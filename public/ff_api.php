@@ -96,6 +96,18 @@ $needPresentation = static function (bool $write) use ($s, $person, $fail): stri
     return $id;
 };
 
+/* 4.2: Verwendung der Medien aus der Medien-Bibliothek an MediaForge melden (nach der Antwort, Fehler nur ins Hub-Log). */
+$meldeMedien = static function (string $id, string $schluessel = '', string $titel = '') use ($person): void {
+    $w = Workspace::forPresentation($id);
+    if ($schluessel === '' && $w !== null) {
+        $schluessel = (string)$w['ref'] !== '' ? (string)$w['ref'] : ((string)$w['share'] !== '' ? 'ff-share:' . (string)$w['share'] : '');
+    }
+    if ($titel === '') {
+        $titel = (string)(Presentation::getMeta($id)['title'] ?? '');
+    }
+    MfMedium::meldeVerwendung($id, $person, $schluessel, $titel);
+};
+
 switch ($action) {
     case 'open':
         $r = Workspace::open($person, $s('ref'), $s('share'));
@@ -104,16 +116,25 @@ switch ($action) {
     case 'create':
         $tpl = $s('template');
         $r = Workspace::createNew($person, $s('dir'), $s('name'), FfFile::parseRef($tpl) !== null ? $tpl : '');
+        if ($r['ok']) {
+            $meldeMedien((string)$r['id']);
+        }
         $r['ok'] ? $out(['ok' => true, 'id' => $r['id']]) : $fail($r['error']);
 
     case 'save':
         $id = $needPresentation(true);
         $r = Workspace::save($id, $person);
+        if ($r['ok'] && !empty($r['saved'])) {
+            $meldeMedien($id);
+        }
         $r['ok'] ? $out(['ok' => true, 'saved' => !empty($r['saved']), 'status' => Workspace::status($id, $person)]) : $fail($r['error']);
 
     case 'save_copy':
         $id = $needPresentation(false);
         $r = Workspace::saveCopy($id, $person, $s('dir'), $s('name'));
+        if ($r['ok']) {
+            $meldeMedien($id);
+        }
         $r['ok'] ? $out(['ok' => true, 'name' => $r['name'], 'status' => Workspace::status($id, $person)]) : $fail($r['error']);
 
     case 'save_template':
@@ -128,6 +149,9 @@ switch ($action) {
         $loc = FfFile::parseRef($t['ref']);
         $c = $p['ok'] && $loc !== null ? FfFile::create($person, $loc['repo'], $loc['path'], (string)preg_replace('/\.cfs\z/i', '', $s('name') !== '' ? $s('name') : 'Vorlage') . '.cfs', $tmp) : ['ok' => false, 'error' => $p['error'] ?: 'bad_request'];
         @unlink($tmp);
+        if (!empty($c['ok']) && (string)($c['ref'] ?? '') !== '') {
+            $meldeMedien($id, (string)$c['ref'], (string)preg_replace('/\.cfs\z/i', '', (string)$c['name']));
+        }
         !empty($c['ok']) ? $out(['ok' => true, 'name' => $c['name']]) : $fail((string)$c['error']);
 
     case 'status':

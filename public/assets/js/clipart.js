@@ -40,7 +40,7 @@
     const el = $('openclipartStatus');
     if (!el) return;
     el.textContent = msg || '';
-    el.classList.toggle('pixabay-status-error', !!isError);
+    el.classList.toggle('stock-status-error', !!isError);
   }
 
   function closeOpenclipartModal() {
@@ -158,7 +158,7 @@
 
     if (!hits.length) {
       lastHits = [];
-      grid.innerHTML = '<p class="pixabay-empty">' + escapeHtml(t('noResults')) + '</p>';
+      grid.innerHTML = '<p class="stock-empty">' + escapeHtml(t('noResults')) + '</p>';
       $('openclipartPager').hidden = true;
       return;
     }
@@ -168,14 +168,14 @@
       const thumb = previewUrl(hit);
       const label = hit.name || hit.id || '';
       return (
-        '<div class="pixabay-card openclipart-card" data-idx="' + idx + '">' +
-          '<button type="button" class="pixabay-card-thumb openclipart-card-thumb" title="' + escapeHtml(t('previewHint')) + '" aria-label="' + escapeHtml(t('previewHint')) + '">' +
+        '<div class="stock-card openclipart-card" data-idx="' + idx + '">' +
+          '<button type="button" class="stock-card-thumb openclipart-card-thumb" title="' + escapeHtml(t('previewHint')) + '" aria-label="' + escapeHtml(t('previewHint')) + '">' +
             (thumb ? '<img src="' + escapeHtml(thumb) + '" alt="" loading="lazy">' : '') +
           '</button>' +
-          '<div class="pixabay-card-meta">' +
-            '<span class="pixabay-card-user">' + escapeHtml(label) + '</span>' +
+          '<div class="stock-card-meta">' +
+            '<span class="stock-card-user">' + escapeHtml(label) + '</span>' +
           '</div>' +
-          '<div class="pixabay-card-actions">' +
+          '<div class="stock-card-actions">' +
             '<button type="button" class="button button-sm openclipart-use-obj hub-btn hub-btn--primary hub-btn--sm">' + escapeHtml(t('useObject')) + '</button>' +
           '</div>' +
         '</div>'

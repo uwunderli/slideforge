@@ -86,15 +86,6 @@ final class SettingsMigration
             }
         }
 
-        // Pixabay: ohne neuen Schlüssel den alten Abschnitt (Schalter + Schlüssel)
-        if (is_array($old['pixabay'] ?? null) && trim((string)($old['pixabay']['api_key'] ?? '')) !== '') {
-            $take = trim((string)($new['pixabay']['api_key'] ?? '')) === '';
-            if ($take) {
-                $set['pixabay'] = ['enabled' => !empty($old['pixabay']['enabled']), 'api_key' => (string)$old['pixabay']['api_key']];
-            }
-            $note('pixabay.api_key', $take);
-        }
-
         // Iconify, Openclipart: nur der Schalter, wenn neu noch nie gesetzt
         foreach (['iconify', 'openclipart'] as $sec) {
             if (is_array($old[$sec] ?? null)) {

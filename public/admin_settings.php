@@ -97,15 +97,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    if ($action === 'save_pixabay') {
-        $existing = Config::pixabay();
-        Config::update(['pixabay' => [
-            'enabled' => isset($_POST['px_enabled']),
-            'api_key' => ($_POST['px_api_key'] ?? '') !== '' ? trim($_POST['px_api_key']) : ($existing['api_key'] ?? ''),
-        ]]);
-        $msg = t('admin.pixabay_saved');
-    }
-
     if ($action === 'save_iconify') {
         Config::update(['iconify' => ['enabled' => isset($_POST['ic_enabled'])]]);
         $msg = t('admin.iconify_saved');
@@ -125,7 +116,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $cfg = Config::all();
 $languagetool = Config::languageTool();
-$pixabay = Config::pixabay();
 $iconify = Config::iconify();
 $openclipart = Config::openclipart();
 $keepPh = t('admin.smtp_password_unchanged');
@@ -189,23 +179,7 @@ require __DIR__ . '/includes/header.php';
     </form>
 
   <?php else: /* media */ ?>
-    <div class="section-header" style="margin-top:8px;"><h2><?= h(t('admin.pixabay_heading')) ?></h2></div>
-    <p class="muted small"><?= t('admin.pixabay_intro') ?></p>
-    <form method="post" class="sf-set__form" data-sf-autosave>
-      <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
-      <input type="hidden" name="action" value="save_pixabay">
-      <label class="hub-admin-check"><input type="checkbox" name="px_enabled" <?= !empty($pixabay['enabled']) ? 'checked' : '' ?>>
-        <span><?= h(t('admin.pixabay_enabled')) ?></span></label>
-      <label class="hub-admin-field"><span><?= h(t('admin.pixabay_api_key')) ?></span>
-        <input type="password" name="px_api_key" data-sf-secret placeholder="<?= !empty($pixabay['api_key']) ? h($keepPh) : 'Pixabay API Key' ?>" data-keep-ph="<?= h($keepPh) ?>" autocomplete="new-password"></label>
-      <p class="muted small" style="margin:0;">
-        <button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="pixabayHelpBtn" aria-haspopup="dialog"><?= h(t('admin.pixabay_help_btn')) ?></button>
-        <a href="https://pixabay.com/api/docs/" target="_blank" rel="noopener"><?= h(t('admin.pixabay_docs_link')) ?></a>
-      </p>
-      <span class="sf-set__state" data-sf-save-state aria-live="polite"></span>
-    </form>
-
-    <div class="section-header" style="margin-top:24px;"><h2><?= h(t('admin.iconify_heading')) ?></h2></div>
+    <div class="section-header" style="margin-top:8px;"><h2><?= h(t('admin.iconify_heading')) ?></h2></div>
     <p class="muted small"><?= t('admin.iconify_intro') ?></p>
     <form method="post" class="sf-set__form" data-sf-autosave>
       <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
@@ -225,33 +199,6 @@ require __DIR__ . '/includes/header.php';
       <span class="sf-set__state" data-sf-save-state aria-live="polite"></span>
     </form>
 
-    <div class="modal-backdrop" id="pixabayHelpModal" aria-hidden="true">
-      <div class="modal admin-help-modal" role="dialog" aria-modal="true" aria-labelledby="pixabayHelpTitle">
-        <div class="sf-dialog-header admin-help-modal-header">
-          <h2 id="pixabayHelpTitle" class="sf-dialog-title"><?= h(t('admin.pixabay_help_title')) ?></h2>
-          <button type="button" class="sf-dialog-close" id="pixabayHelpClose" aria-label="<?= h(t('common.close')) ?>">×</button>
-        </div>
-        <div class="admin-help-modal-body">
-          <?= str_replace('assets/images/pixabay-api-key-help.png', 'assets/images/pixabay-api-key-help.png?v=' . ASSET_VERSION, t('admin.pixabay_help_body')) ?>
-        </div>
-        <div class="modal-actions">
-          <button type="button" class="hub-btn hub-btn--primary" id="pixabayHelpOk"><?= h(t('common.close')) ?></button>
-        </div>
-      </div>
-    </div>
-    <script>
-    (function () {
-      var modal = document.getElementById('pixabayHelpModal'), btn = document.getElementById('pixabayHelpBtn');
-      if (!modal || !btn) return;
-      function open() { modal.classList.add('open'); modal.setAttribute('aria-hidden', 'false'); document.getElementById('pixabayHelpClose').focus(); }
-      function close() { modal.classList.remove('open'); modal.setAttribute('aria-hidden', 'true'); btn.focus(); }
-      btn.addEventListener('click', open);
-      document.getElementById('pixabayHelpClose').addEventListener('click', close);
-      document.getElementById('pixabayHelpOk').addEventListener('click', close);
-      if (window.SFModalBackdrop) SFModalBackdrop.bindDismiss(modal, close);
-      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modal.classList.contains('open')) close(); });
-    })();
-    </script>
   <?php endif; ?>
 </div>
 

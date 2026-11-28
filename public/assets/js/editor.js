@@ -78,7 +78,7 @@
     presentConfig: boot.presentConfig || null,
     share: boot.share || null,
     spellConfig: boot.spellcheck || null,
-    pixabayConfig: boot.pixabay || null,
+    mediathekConfig: boot.mediathek || null,
     iconifyConfig: boot.iconify || null,
     openclipartConfig: boot.openclipart || null,
     i18n: boot.i18n || {},
@@ -684,7 +684,7 @@
 
       const toolBtn = e.target.closest('.tool-btn-block, .ribbon-tool-btn, .ribbon-btn[data-tool], .ribbon-insert-icon[data-tool]');
       if (toolBtn && ribbonEl.contains(toolBtn)) {
-        if (toolBtn.id === 'pixabayOpenBtn' || toolBtn.id === 'iconifyOpenBtn' || toolBtn.id === 'openclipartOpenBtn') return;
+        if (toolBtn.id === 'mediathekOpenBtn' || toolBtn.id === 'iconifyOpenBtn' || toolBtn.id === 'openclipartOpenBtn') return;
         if (toolBtn.closest('#logosSlideInsertButtons')) return;
         if (toolBtn.dataset.setRole) {
           addLogosPlaceholder(toolBtn.dataset.setRole);
@@ -704,7 +704,7 @@
       if (mediaBtn && ribbonEl.contains(mediaBtn)) {
         const action = mediaBtn.dataset.mediaAction;
         if (action === 'image' || action === 'audio' || action === 'video') pickObjectMedia(action);
-        else if (action === 'pixabay') document.getElementById('pixabayOpenBtn')?.click();
+        else if (action === 'mediathek') pickLibraryMedia();
         else if (action === 'iconify') document.getElementById('iconifyOpenBtn')?.click();
         else if (action === 'openclipart') document.getElementById('openclipartOpenBtn')?.click();
         else if (action === 'fromurl') openInsertFromUrl();
@@ -1493,7 +1493,6 @@
     initRibbonObjectColor();
     initRibbonObjectDelete();
     initSpellcheckPanel();
-    initPixabayPanel();
     initIconifyPanel();
     initOpenclipartPanel();
     initMediaSearchButtons();
@@ -3172,10 +3171,11 @@
 
   async function uploadAsset(kind, src) {
     if (!src) return;
-    setSaveStatus('Übernimmt ' + (kind === 'video' ? 'Video' : 'Bild') + ' aus FileForge…');
+    setSaveStatus(src.mediaRef ? (SF.mediathekConfig?.i18n?.importing || 'Medium wird übernommen …') : 'Übernimmt ' + (kind === 'video' ? 'Video' : 'Bild') + ' aus FileForge…');
     try {
       const json = await storeMediaAsset(kind, src);
       SF.currentBackground = { type: kind, value: json.url };
+      if (src.mediaRef) SF.currentBackground.mediaRef = src.mediaRef;
       applyBackgroundVisual(SF.currentBackground);
       populateBackgroundControls(SF.currentBackground);
       updateCurrentTabSwatch();
@@ -3307,11 +3307,6 @@
     SF.slideBgMediaModalKind = mediaKind;
     const title = document.getElementById('slideBgMediaModalTitle');
     if (title) title.textContent = mediaKind === 'video' ? (I.bgVideo || 'Video') : (I.bgImage || 'Bild');
-    const pixabayBtn = document.getElementById('slideBgMediaModalPixabay');
-    if (pixabayBtn) {
-      pixabayBtn.dataset.pixabayOpen = mediaKind === 'video' ? 'background-video' : 'background-image';
-      pixabayBtn.hidden = false;
-    }
     const existing = document.getElementById('slideBgMediaModalExisting');
     if (existing) existing.hidden = false;
     updateSlideBgMediaModalPreview();
@@ -3355,8 +3350,11 @@
       scheduleSave();
       updateSlideBgMediaModalPreview();
     });
-    document.getElementById('slideBgMediaModalPixabay')?.addEventListener('click', () => {
-      closeSlideBgMediaModal();
+    document.getElementById('slideBgMediaModalLibrary')?.addEventListener('click', async () => {
+      const kind = SF.slideBgMediaModalKind === 'video' ? 'video' : 'image';
+      const src = await chooseLibraryMedia(kind === 'video' ? ['video'] : ['bild']);
+      if (!src) return;
+      await uploadAsset(kind, src);
     });
     document.getElementById('slideBgMediaModalExistingGrid')?.addEventListener('click', (e) => {
       const btn = e.target.closest('.slide-bg-media-modal-existing-item[data-url]');
@@ -4405,6 +4403,7 @@
       node.setAttr('src', obj.src || '');
       if (obj.iconId) node.setAttr('iconId', obj.iconId);
       if (obj.iconColor) node.setAttr('iconColor', obj.iconColor);
+      if (obj.mediaRef) node.setAttr('mediaRef', obj.mediaRef);
       if (!obj.deferImageLoad) loadImageAsync(node, obj.src, obj.iconColor);
       return node;
     }
@@ -4426,6 +4425,7 @@
       group.setAttr('playDelay', obj.playDelay || 0);
       group.setAttr('hideControls', !!obj.hideControls);
       group.setAttr('loop', !!obj.loop);
+      if (obj.mediaRef) group.setAttr('mediaRef', obj.mediaRef);
       return group;
     }
     if (obj.type === 'audio') {
@@ -4634,11 +4634,13 @@
       const iconColor = node.getAttr('iconColor');
       if (iconId) data.iconId = iconId;
       if (iconColor) data.iconColor = iconColor;
+      const mediaRef = node.getAttr('mediaRef');
+      if (mediaRef) data.mediaRef = mediaRef;
       return Object.assign(base, data);
     }
     if (type === 'video') {
       const baseW = node.getAttr('baseW') || 400, baseH = node.getAttr('baseH') || 260;
-      return Object.assign(base, {
+      const videoData = {
         x: Math.round(node.x()), y: Math.round(node.y()),
         w: Math.round(baseW * node.scaleX()), h: Math.round(baseH * node.scaleY()),
         src: node.getAttr('src') || '',
@@ -4646,7 +4648,9 @@
         playDelay: node.getAttr('playDelay') || 0,
         hideControls: !!node.getAttr('hideControls'),
         loop: !!node.getAttr('loop'),
-      });
+      };
+      if (node.getAttr('mediaRef')) videoData.mediaRef = node.getAttr('mediaRef');
+      return Object.assign(base, videoData);
     }
     if (type === 'audio') {
       const baseW = node.getAttr('baseW') || 280, baseH = node.getAttr('baseH') || 56;
@@ -10154,11 +10158,45 @@
     formData.append('id', SF.id);
     formData.append('kind', kind);
     formData.append('csrf_token', SF.csrfToken);
-    formData.append('ref', src.ref);
+    if (src.mediaRef) formData.append('media_ref', src.mediaRef);
+    else formData.append('ref', src.ref);
     const res = await fetch('upload.php', { method: 'POST', body: formData });
     const json = await res.json().catch(() => ({ ok: false }));
     if (!json.ok) throw new Error(json.error || 'Die Datei liess sich nicht übernehmen.');
     return json;
+  }
+
+  /**
+   * Medien-Bibliothek (4.2, MediaForge über den Hub-Baustein HubMedia): gewählt wird als die angemeldete Person, die App bekommt nur
+   * `mf:<id>`; upload.php holt die Datei über den AppCall-Haken von MediaForge und legt eine Kopie in assets/ (kein Hotlink).
+   * Fehlt MediaForge, zeigt HubMedia.choose selbst die Meldung (Ergebnis null). → {mediaRef, kind} oder null
+   */
+  async function chooseLibraryMedia(arten) {
+    if (!SF.canEdit) return null;
+    const L = SF.mediathekConfig?.i18n || {};
+    if (!window.HubMedia || !window.HubMedia.choose) {
+      setSaveStatus(L.error || 'Die Medien-Bibliothek ist nicht erreichbar.', true);
+      return null;
+    }
+    let r = null;
+    try {
+      r = await window.HubMedia.choose({ arten, zweck: 'folie', title: L.choose || 'Medium wählen' });
+    } catch (e) {
+      if (e && e.code !== 'busy') setSaveStatus(L.error || 'Die Medien-Bibliothek ist nicht erreichbar.', true);
+      return null;
+    }
+    if (!r || !r.ref) return null;
+    const mime = String(r.mime || '');
+    const kind = r.art === 'video' || mime.startsWith('video/') ? 'video' : 'image';
+    return { mediaRef: r.ref, kind, name: r.name || '' };
+  }
+
+  /** Menüband «Medien-Bibliothek»: Bild, Video oder Clipart wählen und als Objekt einfügen. */
+  async function pickLibraryMedia() {
+    replaceTargetNode = null;
+    const src = await chooseLibraryMedia(['bild', 'video', 'clipart']);
+    if (!src) return;
+    await uploadObjectAsset(src.kind, src);
   }
 
   /** Menüband «Einfügen» und «Ersetzen» in den Eigenschaften: Datei wählen, übernehmen, einfügen bzw. ersetzen. */
@@ -10171,7 +10209,7 @@
 
   async function uploadObjectAsset(kind, src) {
     if (!src) return;
-    setSaveStatus('Übernimmt ' + (MEDIA_LABEL[kind] || kind) + ' aus FileForge…');
+    setSaveStatus(src.mediaRef ? (SF.mediathekConfig?.i18n?.importing || 'Medium wird übernommen …') : 'Übernimmt ' + (MEDIA_LABEL[kind] || kind) + ' aus FileForge…');
     try {
       const json = await storeMediaAsset(kind, src);
 
@@ -10179,6 +10217,7 @@
         const node = replaceTargetNode;
         replaceTargetNode = null;
         node.setAttr('src', json.url);
+        node.setAttr('mediaRef', src.mediaRef || '');
         if (kind === 'image') loadImageAsync(node, json.url);
         refreshCanvas();
         refreshPropsPanel();
@@ -10191,54 +10230,17 @@
       const centerY = Math.round(SF.meta.height / 2) - defaultSize.h / 2;
       const id = 'o' + Math.random().toString(16).slice(2, 10);
       if (kind === 'image') {
-        await insertImageObjectAtCenter(json.url);
+        await insertImageObjectAtCenter(json.url, src.mediaRef ? { objProps: { mediaRef: src.mediaRef } } : {});
         return;
       }
       const obj = { id, type: kind, x: centerX, y: centerY, w: defaultSize.w, h: defaultSize.h, rotation: 0, opacity: 1, src: json.url };
+      if (src.mediaRef) obj.mediaRef = src.mediaRef;
       insertNode(createNode(obj));
     } catch (e) {
       replaceTargetNode = null;
       setSaveStatus(e.message || 'Die Datei liess sich nicht übernehmen.', true);
       console.error(e);
     }
-  }
-
-  function initPixabayPanel() {
-    if (!SF.pixabayConfig?.enabled || !window.SlideForgePixabay) return;
-
-    async function applyPixabayAsset(mode, url, kind) {
-      const isBg = mode === 'background-image' || mode === 'background-video';
-      if (isBg) {
-        const bgKind = mode === 'background-video' ? 'video' : 'image';
-        setBgType(bgKind);
-        SF.currentBackground = { type: bgKind, value: url };
-        applyBackgroundVisual(SF.currentBackground);
-        populateBackgroundControls(SF.currentBackground);
-        updateCurrentTabSwatch();
-        scheduleSave();
-        return;
-      }
-
-      const objKind = kind === 'video' ? 'video' : 'image';
-      if (objKind === 'image') {
-        await insertImageObjectAtCenter(url);
-        return;
-      }
-      const defaultSize = { w: 400, h: 240 };
-      const centerX = Math.round(SF.meta.width / 2) - defaultSize.w / 2;
-      const centerY = Math.round(SF.meta.height / 2) - defaultSize.h / 2;
-      const id = 'o' + Math.random().toString(16).slice(2, 10);
-      const obj = { id, type: objKind, x: centerX, y: centerY, w: defaultSize.w, h: defaultSize.h, rotation: 0, opacity: 1, src: url };
-      insertNode(createNode(obj));
-    }
-
-    window.SlideForgePixabay.init({
-      id: SF.id,
-      csrfToken: SF.csrfToken,
-      pixabayConfig: SF.pixabayConfig,
-      applyPixabay: applyPixabayAsset,
-      refreshMediaLibrary: () => SF.refreshMediaLibrary?.(),
-    });
   }
 
   function initIconifyPanel() {
@@ -10295,13 +10297,7 @@
   }
 
   function initMediaSearchButtons() {
-    document.getElementById('pixabayOpenBtn')?.addEventListener('click', () => {
-      if (window.SlideForgePixabay?.openPixabayModal) {
-        window.SlideForgePixabay.openPixabayModal('object-image');
-        return;
-      }
-      document.getElementById('pixabayModal')?.classList.add('open');
-    });
+    document.getElementById('mediathekOpenBtn')?.addEventListener('click', () => pickLibraryMedia());
 
     document.getElementById('iconifyOpenBtn')?.addEventListener('click', () => {
       if (window.SlideForgeIconify?.openIconifyModal) {
@@ -11034,7 +11030,7 @@
 
     document.querySelectorAll('.tool-btn-block, .ribbon-tool-btn').forEach((btn) => {
       if (btn.closest('#editorRibbon')) return;
-      if (btn.id === 'pixabayOpenBtn' || btn.id === 'iconifyOpenBtn' || btn.id === 'openclipartOpenBtn') return;
+      if (btn.id === 'mediathekOpenBtn' || btn.id === 'iconifyOpenBtn' || btn.id === 'openclipartOpenBtn') return;
       if (btn.closest('#logosSlideInsertButtons')) return;
       if (btn.dataset.toolWiredOutsideRibbon === '1') return;
       btn.dataset.toolWiredOutsideRibbon = '1';

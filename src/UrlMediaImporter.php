@@ -2,8 +2,7 @@
 /**
  * Importiert ein Medium von einer frei eingegebenen Adresse in eine Präsentation.
  *
- * Bewusst getrennt von PixabayClient: dort schützt eine Host-Positivliste
- * (ALLOWED_HOSTS), die hier nicht anwendbar ist. Stattdessen prüft diese Klasse
+ * Eine Host-Positivliste ist hier nicht anwendbar. Stattdessen prüft diese Klasse
  * jede Adresse einzeln, damit der Knopf kein Werkzeug wird, mit dem man vom
  * Server aus ins interne Netz greift.
  */

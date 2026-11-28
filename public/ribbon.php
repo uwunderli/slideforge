@@ -29,7 +29,7 @@ if ($raw !== '' && str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'application/
 $action = $_GET['action'] ?? $body['action'] ?? '';
 $token = $body['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
 if ($action !== 'layout' && !hash_equals($_SESSION['csrf_token'] ?? '', $token)) {
-    ribbon_json_fail(t('pixabay.error_csrf'), 403);
+    ribbon_json_fail(t('ribbon.error_csrf'), 403);
 }
 
 $context = RibbonLayout::buildContext([
@@ -37,7 +37,6 @@ $context = RibbonLayout::buildContext([
     'isTemplateMode' => !empty($body['templateMode']) || !empty($_GET['templateMode']),
     'isLayoutSetMode' => !empty($body['layoutSetMode']) || !empty($_GET['layoutSetMode']),
     'spellcheckEnabled' => Config::languageToolEnabled(),
-    'pixabayEnabled' => Config::pixabayEnabled(),
     'iconifyEnabled' => Config::iconifyEnabled(),
     'openclipartEnabled' => Config::openclipartEnabled(),
     'showMasterSlideNav' => !empty($body['showMasterSlideNav']) || !empty($_GET['showMasterSlideNav']),
@@ -96,7 +95,7 @@ try {
             break;
 
         default:
-            ribbon_json_fail(t('pixabay.error_unknown_action'), 400);
+            ribbon_json_fail(t('ribbon.error_unknown_action'), 400);
     }
 } catch (InvalidArgumentException $e) {
     ribbon_json_fail($e->getMessage());

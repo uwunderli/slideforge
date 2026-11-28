@@ -368,7 +368,7 @@ return [
     'ribbon.group_slide_timing' => 'Minutage',
     'ribbon.slide_pick_file' => 'Choisir un fichier …',
     'ribbon.slide_media_change' => 'Choisir',
-    'ribbon.slide_media_hint' => 'Choisir un fichier dans FileForge (y compris depuis l\'ordinateur) ou importer depuis Pixabay.',
+    'ribbon.slide_media_hint' => 'Choisir un fichier dans FileForge (y compris depuis l\'ordinateur) ou le reprendre de la médiathèque.',
     'ribbon.slide_media_existing' => 'Dans cette présentation',
     'ribbon.slide_media_existing_empty' => 'Aucun média correspondant dans cette présentation.',
     'ribbon.slide_autoadvance_short' => 'Auto (s)',
@@ -1118,105 +1118,17 @@ return [
     'admin.languagetool_save_btn' => 'Enregistrer LanguageTool',
     'admin.languagetool_saved' => 'Paramètres LanguageTool enregistrés.',
     'admin.languagetool_url_invalid' => 'L’adresse n’est pas valide.',
-    'admin.pixabay_heading' => 'Médias libres (Pixabay)',
-    'admin.pixabay_intro' => 'Permet de rechercher des images et vidéos libres de droits dans l’éditeur. Clé API gratuite sur <a href="https://pixabay.com/api/docs/" target="_blank" rel="noopener">pixabay.com/api/docs</a>.',
-    'admin.pixabay_enabled' => 'Activer la recherche Pixabay dans l’éditeur',
-    'admin.pixabay_api_key' => 'Clé API Pixabay',
-    'admin.pixabay_docs_link' => 'Documentation API & demander une clé',
-    'admin.pixabay_save_btn' => 'Enregistrer Pixabay',
-    'admin.pixabay_saved' => 'Paramètres Pixabay enregistrés.',
-    'admin.pixabay_help_btn' => 'Aide : clé API Pixabay',
-    'admin.pixabay_help_title' => 'Clé API Pixabay — étape par étape',
-    'admin.pixabay_help_body' => '<p>Pixabay propose des images et vidéos libres de droits. La recherche dans l’éditeur utilise l’<strong>API Pixabay gratuite</strong>. Il vous faut une clé API personnelle.</p>'
-        . '<h3>Étape 1 : Créer un compte Pixabay</h3>'
-        . '<ol>'
-        . '<li>Ouvrez <a href="https://pixabay.com/" target="_blank" rel="noopener">pixabay.com</a> dans votre navigateur.</li>'
-        . '<li>Cliquez sur <strong>Join</strong> (inscription) en haut à droite — ou sur <strong>Log in</strong> si vous avez déjà un compte.</li>'
-        . '<li>Inscrivez-vous gratuitement (e-mail + mot de passe ou connexion Google/Facebook).</li>'
-        . '<li>Confirmez votre adresse e-mail via le lien reçu si nécessaire.</li>'
-        . '</ol>'
-        . '<h3>Étape 2 : Trouver la clé API sur la page Pixabay</h3>'
-        . '<p><strong>Important :</strong> inutile de générer une clé séparément. Pixabay n’a <strong>pas de bouton « Create API key »</strong>. Une fois connecté, la clé existe automatiquement et s’affiche sur la page de documentation.</p>'
-        . '<ol>'
-        . '<li>Connectez-vous sur <a href="https://pixabay.com/" target="_blank" rel="noopener">pixabay.com</a> (en haut à droite : <strong>Log in</strong>).</li>'
-        . '<li>Ouvrez la documentation API : <a href="https://pixabay.com/api/docs/" target="_blank" rel="noopener">pixabay.com/api/docs</a> — ou directement : <a href="https://pixabay.com/api/docs/#api_key" target="_blank" rel="noopener">pixabay.com/api/docs/#api_key</a>.</li>'
-        . '<li><strong>Faites défiler vers le bas</strong> — la clé n’est <em>pas</em> tout en haut de la page.</li>'
-        . '<li>Repérez la section <strong>Search Images</strong> (titre avec le lien vert <code>GET https://pixabay.com/api/</code>).</li>'
-        . '<li>En dessous, ouvrez le tableau <strong>Parameters</strong> — colonnes <em>Parameter</em>, <em>Type</em>, <em>Description</em>.</li>'
-        . '<li>Dans la <strong>première ligne</strong> : <strong>key (required)</strong>.</li>'
-        . '<li><strong>Connecté :</strong> votre clé s’affiche dans cette ligne, p.ex. <code>4487644-95cacc5eaf664d0de7a0d3b6</code> (chiffres et lettres avec tirets).</li>'
-        . '<li><strong>Non connecté :</strong> seul le message <em>« Please login to see your API key here »</em> avec <strong>Login | Sign up</strong> — connectez-vous, rechargez avec <kbd>F5</kbd>, puis retournez à <strong>key (required)</strong>.</li>'
-        . '<li>Sélectionnez et copiez la clé (<kbd>Ctrl</kbd>+<kbd>C</kbd> ou <kbd>Cmd</kbd>+<kbd>C</kbd>).</li>'
-        . '</ol>'
-        . '<p><em>Astuce :</em> si la page paraît « nue » (texte seul, sans style), le contenu est quand même là — un bloqueur de pub peut masquer le CSS. Descendez jusqu’à <strong>Search Images</strong>.</p>'
-        . '<figure class="admin-help-figure">'
-        . '<img src="assets/images/pixabay-api-key-help.png" alt="Documentation API Pixabay : ligne key (required) avec clé surlignée" loading="lazy">'
-        . '<figcaption>Voici à quoi cela ressemble : sous <strong>Search Images → Parameters</strong>, la première ligne <strong>key (required)</strong> affiche votre clé dans le champ vert (anonymisée ici).</figcaption>'
-        . '</figure>'
-        . '<h3>Étape 3 : Saisir dans SlideForge</h3>'
-        . '<ol>'
-        . '<li>Restez sur cette page : <strong>Admin → Paramètres → Médias libres (Pixabay)</strong>.</li>'
-        . '<li>Cochez <strong>Activer la recherche Pixabay dans l’éditeur</strong>.</li>'
-        . '<li>Collez la clé copiée dans le champ <strong>Clé API Pixabay</strong>.</li>'
-        . '<li>Cliquez sur <strong>Enregistrer Pixabay</strong>.</li>'
-        . '</ol>'
-        . '<h3>À savoir</h3>'
-        . '<ul>'
-        . '<li>La clé est <strong>gratuite</strong> et stockée <strong>uniquement sur le serveur</strong> — les rédacteurs ne la voient pas.</li>'
-        . '<li>Pixabay autorise environ <strong>100 requêtes par minute</strong> par clé (largement suffisant).</li>'
-        . '<li>Les médias sont copiés sur votre serveur à l’import (Pixabay interdit le hotlinking permanent).</li>'
-        . '<li>L’interface de recherche indique que les médias proviennent de Pixabay.</li>'
-        . '</ul>',
 
-    'pixabay.title' => 'Pixabay',
-    'pixabay.search' => 'Rechercher',
-    'pixabay.search_placeholder' => 'Mot-clé, p.ex. nature, église…',
-    'pixabay.searching' => 'Recherche…',
-    'pixabay.importing' => 'Téléchargement…',
-    'pixabay.import_done' => 'Appliqué.',
-    'pixabay.no_results' => 'Aucun résultat.',
-    'pixabay.result_count' => '{count} résultats (total {total})',
-    'pixabay.enter_query' => 'Veuillez saisir un terme de recherche.',
-    'pixabay.error_generic' => 'Échec de la requête Pixabay.',
-    'pixabay.error_auth' => 'Non connecté.',
-    'pixabay.error_not_found' => 'Présentation introuvable.',
-    'pixabay.error_forbidden' => 'Accès refusé.',
-    'pixabay.error_disabled' => 'Pixabay n’est pas configuré. Contactez l’administrateur.',
-    'pixabay.error_edit' => 'Pas de droit de modification.',
-    'pixabay.error_csrf' => 'Jeton de session invalide. Rechargez la page.',
-    'pixabay.error_unknown_action' => 'Action inconnue.',
-    'pixabay.error_api' => 'API Pixabay inaccessible.',
-    'pixabay.error_invalid_url' => 'URL de téléchargement invalide.',
-    'pixabay.error_download' => 'Échec du téléchargement.',
-    'pixabay.error_too_large' => 'Fichier trop volumineux.',
-    'pixabay.error_type' => 'Type de fichier non pris en charge.',
-    'pixabay.error_save' => 'Échec de l’enregistrement.',
-    'pixabay.use_background' => 'Comme fond',
-    'pixabay.use_object' => 'Sur la diapo',
-    'pixabay.media_label' => 'Médias',
-    'pixabay.media_image' => 'Images',
-    'pixabay.media_video' => 'Videos',
-    'pixabay.attribution' => 'Médias de <a href="https://pixabay.com/" target="_blank" rel="noopener">Pixabay</a>',
-    'pixabay.target_bg_image' => 'Cliquez pour utiliser comme fond d’image',
-    'pixabay.target_bg_video' => 'Cliquez pour utiliser comme fond vidéo',
-    'pixabay.target_object_image' => 'Cliquez pour insérer comme image',
-    'pixabay.target_object_video' => 'Cliquez pour insérer comme vidéo',
-    'pixabay.open_from_bg' => 'Parcourir Pixabay…',
-    'pixabay.prev' => 'Précédent',
-    'pixabay.next' => 'Suivant',
-    'pixabay.filter_orientation' => 'Orientation',
-    'pixabay.filter_type' => 'Type',
-    'pixabay.orientation_all' => 'Toutes',
-    'pixabay.orientation_horizontal' => 'Paysage',
-    'pixabay.orientation_vertical' => 'Portrait',
-    'pixabay.image_type_all' => 'Toutes les images',
-    'pixabay.image_type_photo' => 'Photos',
-    'pixabay.image_type_illustration' => 'Illustrations',
-    'pixabay.video_type_all' => 'Toutes les vidéos',
-    'pixabay.video_type_film' => 'Film',
-    'pixabay.video_type_animation' => 'Animation',
-    'pixabay.preview_hint' => 'Cliquer pour agrandir',
-    'pixabay.preview_by' => 'Par {user}',
+    'mediathek.title' => 'Médiathèque',
+    'mediathek.choose' => 'Choisir un média',
+    'mediathek.open_from_bg' => 'Depuis la médiathèque …',
+    'mediathek.importing' => 'Reprise du média …',
+    'mediathek.error' => 'Le média n\'a pas pu être repris.',
+    'mediathek.error_access' => 'Pas d\'accès à ce média.',
+    'mediathek.error_type' => 'Ce type de média ne convient pas à une diapositive.',
+    'mediathek.error_too_large' => 'Le média est trop volumineux (max. {mb} Mo).',
+    'ribbon.error_csrf' => 'Jeton de session invalide. Rechargez la page.',
+    'ribbon.error_unknown_action' => 'Action inconnue.',
 
     'admin.iconify_heading' => 'Icônes (Iconify)',
     'admin.iconify_intro' => 'Recherche d\'icônes SVG parmi plus de 150 jeux d\'icônes dans l\'éditeur. Pas de clé API — service <a href="https://iconify.design/" target="_blank" rel="noopener">iconify.design</a>.',

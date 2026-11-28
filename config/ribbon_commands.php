@@ -75,7 +75,8 @@ function ribbon_command_catalog(): array
         ['id' => 'media:image', 'kind' => 'media', 'category' => 'insert', 'labelKey' => 'shape.image', 'icon' => 'media_image', 'mediaAction' => 'image', 'visibleWhen' => ['canEdit']],
         ['id' => 'media:audio', 'kind' => 'media', 'category' => 'insert', 'labelKey' => 'shape.audio', 'icon' => 'media_audio', 'mediaAction' => 'audio', 'visibleWhen' => ['canEdit']],
         ['id' => 'media:video', 'kind' => 'media', 'category' => 'insert', 'labelKey' => 'shape.video', 'icon' => 'media_video', 'mediaAction' => 'video', 'visibleWhen' => ['canEdit']],
-        ['id' => 'media:pixabay', 'kind' => 'media', 'category' => 'insert', 'labelKey' => 'pixabay.title', 'icon' => 'pixabay', 'mediaAction' => 'pixabay', 'visibleWhen' => ['canEdit', 'pixabayEnabled']],
+        /* 4.2: Medien-Bibliothek (MediaForge über HubMedia.choose); ersetzt den eigenen Pixabay-Dialog. */
+        ['id' => 'media:mediathek', 'kind' => 'media', 'category' => 'insert', 'labelKey' => 'mediathek.title', 'icon' => 'mediathek', 'mediaAction' => 'mediathek', 'visibleWhen' => ['canEdit']],
         ['id' => 'media:iconify', 'kind' => 'media', 'category' => 'insert', 'labelKey' => 'iconify.title', 'icon' => 'iconify', 'mediaAction' => 'iconify', 'visibleWhen' => ['canEdit', 'iconifyEnabled']],
         ['id' => 'media:openclipart', 'kind' => 'media', 'category' => 'insert', 'labelKey' => 'openclipart.title', 'icon' => 'clipart', 'mediaAction' => 'openclipart', 'visibleWhen' => ['canEdit', 'openclipartEnabled']],
         ['id' => 'media:insert_presentation', 'kind' => 'media', 'category' => 'insert', 'labelKey' => 'insertpres.title', 'icon' => 'insert_presentation', 'mediaAction' => 'insert_presentation', 'visibleWhen' => ['canEdit', 'showInsertSlides']],

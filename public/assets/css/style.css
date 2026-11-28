@@ -915,9 +915,8 @@ input[type=text], input[type=email], input[type=password], input[type=number], i
 /* Shared dialog chrome (Header / Title / Close / Hint) */
 .sf-dialog-header,
 .ribbon-customize-header,
-.pixabay-modal-header,
+.stock-modal-header,
 .share-modal-header,
-.admin-help-modal-header,
 .import-dialog-header {
   display: flex;
   align-items: center;
@@ -929,8 +928,7 @@ input[type=text], input[type=email], input[type=password], input[type=number], i
 }
 .sf-dialog-title,
 .ribbon-customize-header h2,
-.pixabay-modal-title,
-.admin-help-modal-header h2,
+.stock-modal-title,
 .share-modal-header .modal-dialog-title,
 .share-modal-header .sf-dialog-title,
 .import-dialog-header .sf-dialog-title,
@@ -980,7 +978,7 @@ input[type=text], input[type=email], input[type=password], input[type=number], i
 .sf-dialog-hint,
 .ribbon-customize-hint,
 .modal-dialog-hint,
-.pixabay-target-hint,
+.stock-target-hint,
 .import-dialog-hint {
   margin: 0;
   padding: 8px 14px 0;
@@ -989,7 +987,7 @@ input[type=text], input[type=email], input[type=password], input[type=number], i
   line-height: 1.4;
 }
 .sf-dialog-hint:empty,
-.pixabay-target-hint:empty,
+.stock-target-hint:empty,
 .modal-dialog-hint:empty {
   display: none;
 }
@@ -1277,71 +1275,6 @@ input[type=text], input[type=email], input[type=password], input[type=number], i
   background: rgba(58, 108, 141, 0.12);
   outline: none;
 }
-.admin-help-modal {
-  max-width: 560px;
-  max-height: 85vh;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.admin-help-modal-body {
-  padding: 12px 14px;
-  overflow-y: auto;
-  font-size: 0.9rem;
-  line-height: 1.55;
-  color: var(--text-muted);
-}
-.admin-help-modal-body h3 {
-  font-size: 0.95rem;
-  color: var(--text);
-  margin: 18px 0 8px;
-  text-transform: none;
-  letter-spacing: normal;
-}
-.admin-help-modal-body h3:first-child { margin-top: 0; }
-.admin-help-modal-body ol,
-.admin-help-modal-body ul {
-  margin: 0 0 12px;
-  padding-left: 1.35rem;
-}
-.admin-help-modal-body li { margin-bottom: 6px; }
-.admin-help-modal-body p { margin: 0 0 12px; }
-.admin-help-modal-body a { color: var(--accent); }
-.admin-help-modal-body code,
-.admin-help-modal-body kbd {
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  padding: 1px 5px;
-  border-radius: 4px;
-  border: 1px solid var(--border);
-  background: var(--surface-raised);
-}
-.admin-help-modal-body code { word-break: break-all; }
-.admin-help-figure {
-  margin: 16px 0 20px;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: #fff;
-}
-.admin-help-figure img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 4px;
-}
-.admin-help-figure figcaption {
-  margin-top: 10px;
-  font-size: 0.82rem;
-  line-height: 1.45;
-  color: var(--text-muted);
-}
-.admin-help-modal .modal-actions {
-  padding: 0 28px 24px;
-  margin-top: 0;
-}
-
 /* ---------- Share-Seite ---------- */
 .share-list {
   list-style: none; padding: 0; margin: 14px 0 0;
@@ -9816,8 +9749,8 @@ body:has(.editor-layout) > .editor-layout {
   line-height: 1.4;
 }
 
-/* Pixabay / Iconify / Cliparts / WebDAV — Chrome wie Ribbon anpassen */
-.modal.pixabay-modal {
+/* Iconify / Cliparts / WebDAV — Chrome wie Ribbon anpassen */
+.modal.stock-modal {
   max-width: min(960px, 94vw);
   max-height: min(88vh, 900px);
   width: 100%;
@@ -9826,12 +9759,12 @@ body:has(.editor-layout) > .editor-layout {
   flex-direction: column;
   gap: 0;
 }
-.pixabay-modal-header .sf-dialog-title,
-.pixabay-modal-title {
+.stock-modal-header .sf-dialog-title,
+.stock-modal-title {
   flex: 1;
   min-width: 0;
 }
-.pixabay-modal-toolbar {
+.stock-modal-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -9840,23 +9773,15 @@ body:has(.editor-layout) > .editor-layout {
   padding: 12px 14px;
   border-bottom: 1px solid var(--border);
 }
-.pixabay-modal-toolbar .pixabay-search-block {
+.stock-modal-toolbar .stock-search-block {
   flex: 1 1 240px;
   min-width: 0;
   margin-bottom: 0;
 }
-.pixabay-modal-toolbar .pixabay-search-row {
+.stock-modal-toolbar .stock-search-row {
   margin-bottom: 0;
 }
-.pixabay-modal-toolbar .pixabay-filters {
-  flex: 2 1 360px;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 10px 14px;
-  margin-bottom: 0;
-}
-.pixabay-filter-item {
+.stock-filter-item {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -9865,16 +9790,13 @@ body:has(.editor-layout) > .editor-layout {
   margin: 0;
   min-width: 0;
 }
-.pixabay-filter-item span {
+.stock-filter-item span {
   white-space: nowrap;
 }
-.pixabay-filter-item select {
+.stock-filter-item select {
   min-width: 110px;
 }
-.pixabay-filter-group {
-  display: contents;
-}
-.pixabay-modal-meta {
+.stock-modal-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -9883,26 +9805,26 @@ body:has(.editor-layout) > .editor-layout {
   padding: 8px 14px 0;
   min-height: 1.4em;
 }
-.pixabay-modal-meta .pixabay-status {
+.stock-modal-meta .stock-status {
   margin-bottom: 0;
   flex: 1;
 }
-.pixabay-modal-meta .pixabay-pager {
+.stock-modal-meta .stock-pager {
   flex-shrink: 0;
   margin-bottom: 0;
 }
-.pixabay-modal-body {
+.stock-modal-body {
   flex: 1;
   min-height: 200px;
   overflow-y: auto;
   overflow-x: hidden;
   padding: 8px 14px;
 }
-.pixabay-modal-body .pixabay-grid {
+.stock-modal-body .stock-grid {
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
 }
-.pixabay-modal-body .iconify-grid {
+.stock-modal-body .iconify-grid {
   grid-template-columns: repeat(4, 1fr);
 }
 .iconify-modal-toolbar {
@@ -9921,12 +9843,12 @@ body:has(.editor-layout) > .editor-layout {
   gap: 12px 16px;
   width: 100%;
 }
-.iconify-search-row .pixabay-search-block {
+.iconify-search-row .stock-search-block {
   flex: 1 1 280px;
   min-width: 0;
   margin-bottom: 0;
 }
-.iconify-search-row .pixabay-search-row {
+.iconify-search-row .stock-search-row {
   margin-bottom: 0;
 }
 .iconify-set-filter {
@@ -9960,7 +9882,7 @@ body:has(.editor-layout) > .editor-layout {
   max-height: min(240px, 60vh);
   object-fit: contain;
 }
-.pixabay-modal-footer {
+.stock-modal-footer {
   margin: 0;
   padding: 10px 14px 12px;
   border-top: 1px solid var(--border);
@@ -9969,44 +9891,41 @@ body:has(.editor-layout) > .editor-layout {
   flex-shrink: 0;
 }
 @media (max-width: 760px) {
-  .pixabay-modal-body .pixabay-grid {
+  .stock-modal-body .stock-grid {
     grid-template-columns: repeat(2, 1fr);
   }
-  .pixabay-modal-body .iconify-grid {
+  .stock-modal-body .iconify-grid {
     grid-template-columns: repeat(3, 1fr);
-  }
-  .pixabay-modal-toolbar .pixabay-filters {
-    flex-basis: 100%;
   }
 }
 @media (max-width: 480px) {
-  .pixabay-modal-body .pixabay-grid {
+  .stock-modal-body .stock-grid {
     grid-template-columns: 1fr;
   }
 }
-.pixabay-attribution {
+.stock-attribution {
   font-size: 0.78rem;
   color: var(--text-muted);
   margin: 0 0 8px;
   line-height: 1.35;
 }
-.pixabay-attribution a { color: var(--accent, #3a6c8d); }
-.pixabay-target-hint {
+.stock-attribution a { color: var(--accent, #3a6c8d); }
+.stock-target-hint {
   font-size: 0.8rem;
   color: var(--text-muted);
   margin: 0 0 10px;
   min-height: 1.1em;
 }
-.pixabay-search-row {
+.stock-search-row {
   display: flex;
   gap: 8px;
   margin-bottom: 4px;
 }
-.pixabay-search-row input[type="search"] {
+.stock-search-row input[type="search"] {
   flex: 1;
   min-width: 0;
 }
-.pixabay-search-actions {
+.stock-search-actions {
   display: flex;
   flex-shrink: 0;
   gap: 6px;
@@ -10016,43 +9935,26 @@ body:has(.editor-layout) > .editor-layout {
   font-size: 0.85rem;
   color: var(--text-muted, #9ca3af);
 }
-.pixabay-filters {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-.pixabay-filters label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.78rem;
-  color: var(--text-muted);
-  margin: 0;
-}
-.pixabay-filters select {
-  width: 100%;
-}
-.pixabay-status {
+.stock-status {
   font-size: 0.8rem;
   color: var(--text-muted);
   min-height: 1.2em;
   margin-bottom: 8px;
 }
-.pixabay-status-error { color: var(--danger, #e05); }
-.pixabay-grid {
+.stock-status-error { color: var(--danger, #e05); }
+.stock-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
   margin-bottom: 8px;
 }
-.pixabay-empty {
+.stock-empty {
   grid-column: 1 / -1;
   font-size: 0.85rem;
   color: var(--text-muted);
   margin: 8px 0;
 }
-.pixabay-card {
+.stock-card {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface-raised);
@@ -10060,7 +9962,7 @@ body:has(.editor-layout) > .editor-layout {
   display: flex;
   flex-direction: column;
 }
-.pixabay-card-thumb {
+.stock-card-thumb {
   position: relative;
   display: block;
   width: 100%;
@@ -10071,17 +9973,17 @@ body:has(.editor-layout) > .editor-layout {
   cursor: zoom-in;
   text-align: left;
 }
-.pixabay-card-thumb:focus-visible {
+.stock-card-thumb:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.pixabay-card-thumb img {
+.stock-card-thumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
 }
-.pixabay-card-badge {
+.stock-card-badge {
   position: absolute;
   right: 6px;
   bottom: 6px;
@@ -10091,7 +9993,7 @@ body:has(.editor-layout) > .editor-layout {
   padding: 2px 6px;
   border-radius: 4px;
 }
-.pixabay-card-meta {
+.stock-card-meta {
   display: flex;
   justify-content: space-between;
   gap: 6px;
@@ -10099,33 +10001,32 @@ body:has(.editor-layout) > .editor-layout {
   font-size: 0.68rem;
   color: var(--text-muted);
 }
-.pixabay-card-user {
+.stock-card-user {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.pixabay-card-actions {
+.stock-card-actions {
   display: flex;
   flex-direction: row;
   gap: 6px;
   padding: 0 8px 8px;
 }
-.pixabay-card-actions .button {
+.stock-card-actions .button {
   flex: 1;
 }
-.pixabay-pager {
+.stock-pager {
   display: flex;
   justify-content: space-between;
   gap: 8px;
 }
 
-/* Pixabay / Iconify / Openclipart Lightbox (Vorschau vergrössert) */
-.modal-backdrop#pixabayModal,
+/* Iconify / Openclipart Lightbox (Vorschau vergrössert) */
 .modal-backdrop#iconifyModal,
 .modal-backdrop#openclipartModal {
   position: fixed;
 }
-.pixabay-lightbox {
+.stock-lightbox {
   display: none;
   position: fixed;
   inset: 0;
@@ -10134,15 +10035,15 @@ body:has(.editor-layout) > .editor-layout {
   justify-content: center;
   padding: 24px 16px;
 }
-.pixabay-lightbox.open {
+.stock-lightbox.open {
   display: flex;
 }
-.pixabay-lightbox-backdrop {
+.stock-lightbox-backdrop {
   position: absolute;
   inset: 0;
   background: rgba(0, 0, 0, 0.88);
 }
-.pixabay-lightbox-close {
+.stock-lightbox-close {
   position: absolute;
   top: 16px;
   right: 16px;
@@ -10157,11 +10058,11 @@ body:has(.editor-layout) > .editor-layout {
   line-height: 1;
   cursor: pointer;
 }
-.pixabay-lightbox-close:hover {
+.stock-lightbox-close:hover {
   background: rgba(0, 0, 0, 0.75);
   border-color: rgba(255, 255, 255, 0.35);
 }
-.pixabay-lightbox-panel {
+.stock-lightbox-panel {
   position: relative;
   z-index: 1;
   display: flex;
@@ -10171,7 +10072,7 @@ body:has(.editor-layout) > .editor-layout {
   width: 100%;
   gap: 12px;
 }
-.pixabay-lightbox-media {
+.stock-lightbox-media {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -10181,7 +10082,7 @@ body:has(.editor-layout) > .editor-layout {
   border-radius: var(--radius-sm);
   background: rgba(0, 0, 0, 0.35);
 }
-.pixabay-lightbox-media img {
+.stock-lightbox-media img {
   display: block;
   max-width: 100%;
   max-height: calc(92vh - 88px);
@@ -10189,7 +10090,7 @@ body:has(.editor-layout) > .editor-layout {
   height: auto;
   object-fit: contain;
 }
-.pixabay-lightbox-media video {
+.stock-lightbox-media video {
   display: block;
   max-width: 100%;
   max-height: calc(92vh - 88px);
@@ -10197,7 +10098,7 @@ body:has(.editor-layout) > .editor-layout {
   height: auto;
   background: #000;
 }
-.pixabay-lightbox-footer {
+.stock-lightbox-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -10205,11 +10106,11 @@ body:has(.editor-layout) > .editor-layout {
   gap: 12px;
   padding: 0 4px;
 }
-.pixabay-lightbox-meta {
+.stock-lightbox-meta {
   font-size: 0.85rem;
   color: rgba(255, 255, 255, 0.78);
 }
-.pixabay-lightbox-actions {
+.stock-lightbox-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -10482,7 +10383,7 @@ body:has(.editor-layout) > .editor-layout {
   animation: spell-spin 0.75s linear infinite;
   flex-shrink: 0;
 }
-.pixabay-card-thumb.webdav-thumb-pending {
+.stock-card-thumb.webdav-thumb-pending {
   position: relative;
 }
 .webdav-thumb-spinner {
@@ -10495,14 +10396,14 @@ body:has(.editor-layout) > .editor-layout {
   border-width: 2px;
   z-index: 1;
 }
-.pixabay-card-thumb.webdav-thumb-pending img {
+.stock-card-thumb.webdav-thumb-pending img {
   opacity: 0;
   transition: opacity 0.2s ease;
 }
-.pixabay-card-thumb.webdav-thumb-ready img {
+.stock-card-thumb.webdav-thumb-ready img {
   opacity: 1;
 }
-.pixabay-card-thumb.webdav-thumb-ready .webdav-thumb-spinner {
+.stock-card-thumb.webdav-thumb-ready .webdav-thumb-spinner {
   display: none;
 }
 .webdav-media-placeholder {
@@ -10526,8 +10427,8 @@ body:has(.editor-layout) > .editor-layout {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-.pixabay-lightbox-media video,
-.pixabay-lightbox-media audio {
+.stock-lightbox-media video,
+.stock-lightbox-media audio {
   max-width: min(960px, 100%);
   max-height: min(70vh, 720px);
   width: 100%;
@@ -11953,56 +11854,6 @@ html[data-theme="light"] .editor-ribbon .effect-icon-btn.active {
   color: var(--text);
 }
 
-/* ---- Pixabay: Suche und Einstellungen auf zwei Zeilen ----------------------
-   Zeile 1 die Suche, Zeile 2 die Einstellungen als Symbolschalter. Die <select>
-   dahinter bleiben als Zustandsspeicher im Dokument, werden aber nicht gezeigt.
-
-   ALLES unter #pixabayModal: `.pixabay-modal-toolbar` und `.pixabay-search-block`
-   benutzen auch die Dialoge für Icons, Clipart und WebDAV. Ungenaue Regeln haben
-   dort am 10.10. die Suche unbrauchbar gemacht. */
-#pixabayModal .pixabay-modal-toolbar {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 12px;
-}
-#pixabayModal .pixabay-state-selects { display: none; }
-#pixabayModal .pixabay-search-block,
-#pixabayModal .pixabay-filters { flex: 0 0 auto; }
-#pixabayModal .pixabay-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 22px;
-}
-/* `display: contents` stach bisher das hidden-Attribut aus — darum standen die
-   Video-Einstellungen auch im Bild-Modus da, mit zwei Feldern namens „Typ". */
-#pixabayModal .pixabay-filter-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 22px;
-}
-#pixabayModal .pixabay-filter-group[hidden] { display: none; }
-#pixabayModal .pixabay-switch-group {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-#pixabayModal .pixabay-switch-label {
-  font-size: 0.78rem;
-  color: var(--text-muted);
-  line-height: 1;
-}
-#pixabayModal .pixabay-switch-row { display: flex; gap: 4px; }
-#pixabayModal .pixabay-switch {
-  width: 36px;
-  height: 32px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-#pixabayModal .pixabay-switch svg { display: block; }
 .editor-topbar-context { flex: 1 1 auto; }
 
 /* ── Menüband nach Hub-Standard (Urs 27.11.2026: «Die Icons im Ribbon dünken mich ein wenig klobig … vorallem die grossen»).

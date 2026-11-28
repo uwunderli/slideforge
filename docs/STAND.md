@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **28.11. 4.2.0 gebaut** (`entwickler/sf-media-picker` ab 4.1.1 66e23b6, Worktree `gemeinde/wt-sf-media`): Medien-Bibliothek (MediaForge, `HubMedia.choose`) statt eigenem Pixabay-Dialog; Medium per AppCall als Person geholt (`src/MfMedium.php`, `upload.php` `media_ref`), `mediaRef` an Objekt/Hintergrund; Verwendung beim Speichern an MediaForge (`ff_api.php`). Pixabay ganz raus. Nicht im Browser und nicht mit echtem MediaForge geprüft. Nicht ausgeliefert.
 - **28.11. 4.1.1 gebaut** (`entwickler/sf-hub-admin` ab 4.1.0, Worktree `gemeinde/wt-sf-admin`): Admin = Hub-Admin über `api/acl.php` (Urs: Reiter Medien fehlte).
 - **28.11. 4.1.0 gebaut** (`entwickler/sf-signage-render` ab 4.0.0 5b07170, Worktree `gemeinde/wt-sf-signage`): Render-Haken `public/hooks/render.php` für SignForge (S1, `_berichte/signage/schnittstellen-signforge-0.1-2026-11-28.md`); `fonts.css.php` und `reveal-autoslide.js` laufen ohne Anmeldung und ohne Presenter-Globale, unverändert. Nicht ausgeliefert.
 - **27.11. 4.0.0 gebaut** (gleicher Zweig nach 3.12.55): übrige Menüband-Blöcke aus Einzelbefehlen (Übergänge, Hintergrundfarbe, Automatisch weiter, Einstellungen, Zoom); CHANGELOG «Neu in 4.0», docs/RELEASE_v4.0.0.md. Nicht im Browser geprüft.

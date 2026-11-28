@@ -129,7 +129,6 @@ $ribbonContext = RibbonLayout::buildContext([
     'isLayoutSetMode' => $isLayoutSetMode,
     'masterSlideEditing' => $masterSlideNavActive,
     'spellcheckEnabled' => Config::languageToolEnabled(),
-    'pixabayEnabled' => Config::pixabayEnabled(),
     'iconifyEnabled' => Config::iconifyEnabled(),
     'openclipartEnabled' => Config::openclipartEnabled(),
     'showMasterSlideNav' => $showMasterSlideNav,
@@ -597,47 +596,13 @@ $bootstrap = [
             'proceedPresent' => t('spell.proceed_present'),
         ],
     ],
-    'pixabay' => [
-        'enabled' => $canEdit && Config::pixabayEnabled(),
-        'lang' => substr((string)($me['language'] ?? 'de'), 0, 2),
+    'mediathek' => [
+        'enabled' => $canEdit,
         'i18n' => [
-            'title' => t('pixabay.title'),
-            'search' => t('pixabay.search'),
-            'searching' => t('pixabay.searching'),
-            'importing' => t('pixabay.importing'),
-            'importDone' => t('pixabay.import_done'),
-            'noResults' => t('pixabay.no_results'),
-            'resultCount' => t('pixabay.result_count'),
-            'enterQuery' => t('pixabay.enter_query'),
-            'errorGeneric' => t('pixabay.error_generic'),
-            'useBackground' => t('pixabay.use_background'),
-            'useObject' => t('pixabay.use_object'),
-            'mediaImage' => t('pixabay.media_image'),
-            'mediaVideo' => t('pixabay.media_video'),
-            'attribution' => t('pixabay.attribution'),
-            'targetBgImage' => t('pixabay.target_bg_image'),
-            'targetBgVideo' => t('pixabay.target_bg_video'),
-            'targetObjectImage' => t('pixabay.target_object_image'),
-            'targetObjectVideo' => t('pixabay.target_object_video'),
-            'openFromBg' => t('pixabay.open_from_bg'),
-            'prev' => t('pixabay.prev'),
-            'next' => t('pixabay.next'),
-            'filterOrientation' => t('pixabay.filter_orientation'),
-            'filterType' => t('pixabay.filter_type'),
-            'orientationAll' => t('pixabay.orientation_all'),
-            'orientationHorizontal' => t('pixabay.orientation_horizontal'),
-            'orientationVertical' => t('pixabay.orientation_vertical'),
-            'imageTypeAll' => t('pixabay.image_type_all'),
-            'imageTypePhoto' => t('pixabay.image_type_photo'),
-            'imageTypeIllustration' => t('pixabay.image_type_illustration'),
-            'videoTypeAll' => t('pixabay.video_type_all'),
-            'videoTypeFilm' => t('pixabay.video_type_film'),
-            'videoTypeAnimation' => t('pixabay.video_type_animation'),
-            'previewHint' => t('pixabay.preview_hint'),
-            'previewBy' => t('pixabay.preview_by'),
-            'searchEnglish' => t('media.search_english'),
-            'searchEnglishHint' => t('media.search_english_hint'),
-            'translating' => t('media.translating'),
+            'title' => t('mediathek.title'),
+            'choose' => t('mediathek.choose'),
+            'importing' => t('mediathek.importing'),
+            'error' => t('mediathek.error'),
         ],
     ],
     'iconify' => [
@@ -1269,8 +1234,8 @@ $sfGripSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentCol
     <div class="slide-bg-media-modal-preview" id="slideBgMediaModalPreview" hidden></div>
     <div class="slide-bg-media-modal-actions">
       <button type="button" class="button hub-btn hub-btn--primary" id="slideBgMediaModalBrowse"><?= h(t('ribbon.slide_pick_file')) ?></button>
-      <?php if ($canEdit && Config::pixabayEnabled()): ?>
-      <button type="button" class="button button-ghost pixabay-open-btn hub-btn hub-btn--ghost" id="slideBgMediaModalPixabay" data-pixabay-open="background-image"><?= h(t('pixabay.open_from_bg')) ?></button>
+      <?php if ($canEdit): ?>
+      <button type="button" class="button button-ghost hub-btn hub-btn--ghost" id="slideBgMediaModalLibrary"><?= h(t('mediathek.open_from_bg')) ?></button>
       <?php endif; ?>
     </div>
     <div class="slide-bg-media-modal-existing" id="slideBgMediaModalExisting" hidden>
@@ -1414,133 +1379,27 @@ $sfGripSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentCol
   </div>
 </div>
 
-<?php if (Config::pixabayEnabled()): ?>
-<div class="modal-backdrop" id="pixabayModal" aria-hidden="true">
-  <div class="modal pixabay-modal" role="dialog" aria-modal="true" aria-labelledby="pixabayModalTitle">
-    <div class="sf-dialog-header pixabay-modal-header">
-      <h2 id="pixabayModalTitle" class="sf-dialog-title pixabay-modal-title"><?= h(t('pixabay.title')) ?></h2>
-      <button type="button" class="sf-dialog-close" id="pixabayModalClose" aria-label="<?= h(t('common.close')) ?>">×</button>
-    </div>
-    <p class="sf-dialog-hint pixabay-target-hint" id="pixabayTargetHint"></p>
-    <div class="pixabay-modal-toolbar">
-      <div class="pixabay-search-block">
-        <div class="pixabay-search-row">
-          <input type="search" id="pixabayQuery" placeholder="<?= h(t('pixabay.search_placeholder')) ?>" autocomplete="off">
-          <div class="pixabay-search-actions">
-            <button type="button" class="button button-sm hub-btn hub-btn--primary hub-btn--sm" id="pixabaySearchBtn"><?= h(t('pixabay.search')) ?></button>
-            <button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="pixabaySearchEnglishBtn"><?= h(t('media.search_english')) ?></button>
-          </div>
-        </div>
-        <p class="media-search-english-hint" id="pixabaySearchEnglishHint" hidden></p>
-      </div>
-      <!-- Die <select> bleiben als Zustandsspeicher: Die Suchlogik in pixabay.js liest
-           weiterhin deren .value. Bedient werden sie über die Schalter darunter. -->
-      <div class="pixabay-state-selects">
-        <select id="pixabayMedia">
-          <option value="image"><?= h(t('pixabay.media_image')) ?></option>
-          <option value="video"><?= h(t('pixabay.media_video')) ?></option>
-        </select>
-        <select id="pixabayImageType">
-          <option value="all"><?= h(t('pixabay.image_type_all')) ?></option>
-          <option value="photo"><?= h(t('pixabay.image_type_photo')) ?></option>
-          <option value="illustration"><?= h(t('pixabay.image_type_illustration')) ?></option>
-        </select>
-        <select id="pixabayOrientation">
-          <option value="all"><?= h(t('pixabay.orientation_all')) ?></option>
-          <option value="horizontal"><?= h(t('pixabay.orientation_horizontal')) ?></option>
-          <option value="vertical"><?= h(t('pixabay.orientation_vertical')) ?></option>
-        </select>
-        <select id="pixabayVideoType">
-          <option value="all"><?= h(t('pixabay.video_type_all')) ?></option>
-          <option value="film"><?= h(t('pixabay.video_type_film')) ?></option>
-          <option value="animation"><?= h(t('pixabay.video_type_animation')) ?></option>
-        </select>
-      </div>
-      <div class="pixabay-filters" id="pixabayFilters">
-        <div class="pixabay-switch-group">
-          <span class="pixabay-switch-label"><?= h(t('pixabay.media_label')) ?></span>
-          <div class="pixabay-switch-row" role="group" aria-label="<?= h(t('pixabay.media_label')) ?>">
-            <button type="button" class="format-toggle-btn pixabay-switch" data-pxb-target="pixabayMedia" data-pxb-value="image" title="<?= h(t('pixabay.media_image')) ?>" aria-label="<?= h(t('pixabay.media_image')) ?>"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 16l-5.5-5.5L5 21"/></svg></button>
-            <button type="button" class="format-toggle-btn pixabay-switch" data-pxb-target="pixabayMedia" data-pxb-value="video" title="<?= h(t('pixabay.media_video')) ?>" aria-label="<?= h(t('pixabay.media_video')) ?>"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="14" height="12" rx="2"/><path d="M17 10l4-2v8l-4-2"/></svg></button>
-          </div>
-        </div>
-        <div id="pixabayImageFilters" class="pixabay-filter-group">
-          <div class="pixabay-switch-group">
-            <span class="pixabay-switch-label"><?= h(t('pixabay.filter_type')) ?></span>
-            <div class="pixabay-switch-row" role="group" aria-label="<?= h(t('pixabay.filter_type')) ?>">
-              <button type="button" class="format-toggle-btn pixabay-switch" data-pxb-target="pixabayImageType" data-pxb-value="all" title="<?= h(t('pixabay.image_type_all')) ?>" aria-label="<?= h(t('pixabay.image_type_all')) ?>"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg></button>
-              <button type="button" class="format-toggle-btn pixabay-switch" data-pxb-target="pixabayImageType" data-pxb-value="photo" title="<?= h(t('pixabay.image_type_photo')) ?>" aria-label="<?= h(t('pixabay.image_type_photo')) ?>"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h2.5l1.2-2h6.6l1.2 2H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg></button>
-              <button type="button" class="format-toggle-btn pixabay-switch" data-pxb-target="pixabayImageType" data-pxb-value="illustration" title="<?= h(t('pixabay.image_type_illustration')) ?>" aria-label="<?= h(t('pixabay.image_type_illustration')) ?>"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5L9 20H4v-5z"/><path d="M12.5 6.5l5 5"/></svg></button>
-            </div>
-          </div>
-          <div class="pixabay-switch-group">
-            <span class="pixabay-switch-label"><?= h(t('pixabay.filter_orientation')) ?></span>
-            <div class="pixabay-switch-row" role="group" aria-label="<?= h(t('pixabay.filter_orientation')) ?>">
-              <button type="button" class="format-toggle-btn pixabay-switch" data-pxb-target="pixabayOrientation" data-pxb-value="all" title="<?= h(t('pixabay.orientation_all')) ?>" aria-label="<?= h(t('pixabay.orientation_all')) ?>"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="9" height="10" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/></svg></button>
-              <button type="button" class="format-toggle-btn pixabay-switch" data-pxb-target="pixabayOrientation" data-pxb-value="horizontal" title="<?= h(t('pixabay.orientation_horizontal')) ?>" aria-label="<?= h(t('pixabay.orientation_horizontal')) ?>"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="10" rx="1.5"/></svg></button>
-              <button type="button" class="format-toggle-btn pixabay-switch" data-pxb-target="pixabayOrientation" data-pxb-value="vertical" title="<?= h(t('pixabay.orientation_vertical')) ?>" aria-label="<?= h(t('pixabay.orientation_vertical')) ?>"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="1.5"/></svg></button>
-            </div>
-          </div>
-        </div>
-        <div id="pixabayVideoFilters" class="pixabay-filter-group" hidden>
-          <div class="pixabay-switch-group">
-            <span class="pixabay-switch-label"><?= h(t('pixabay.filter_type')) ?></span>
-            <div class="pixabay-switch-row" role="group" aria-label="<?= h(t('pixabay.filter_type')) ?>">
-              <button type="button" class="format-toggle-btn pixabay-switch" data-pxb-target="pixabayVideoType" data-pxb-value="all" title="<?= h(t('pixabay.video_type_all')) ?>" aria-label="<?= h(t('pixabay.video_type_all')) ?>"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg></button>
-              <button type="button" class="format-toggle-btn pixabay-switch" data-pxb-target="pixabayVideoType" data-pxb-value="film" title="<?= h(t('pixabay.video_type_film')) ?>" aria-label="<?= h(t('pixabay.video_type_film')) ?>"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9.5h18M7.5 5v4.5M12 5v4.5M16.5 5v4.5"/></svg></button>
-              <button type="button" class="format-toggle-btn pixabay-switch" data-pxb-target="pixabayVideoType" data-pxb-value="animation" title="<?= h(t('pixabay.video_type_animation')) ?>" aria-label="<?= h(t('pixabay.video_type_animation')) ?>"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l1.9 4.1 4.1 1.9-4.1 1.9L12 15.5l-1.9-4.1L6 9.5l4.1-1.9z"/><path d="M18 15.5l.9 1.9 1.9.9-1.9.9-.9 1.9-.9-1.9-1.9-.9 1.9-.9z"/></svg></button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="pixabay-modal-meta">
-      <div class="pixabay-status" id="pixabayStatus"></div>
-      <div class="pixabay-pager" id="pixabayPager" hidden>
-        <button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="pixabayPrev"><?= h(t('pixabay.prev')) ?></button>
-        <button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="pixabayNext"><?= h(t('pixabay.next')) ?></button>
-      </div>
-    </div>
-    <div class="pixabay-modal-body">
-      <div class="pixabay-grid" id="pixabayGrid"></div>
-    </div>
-    <p class="pixabay-attribution pixabay-modal-footer"><?= t('pixabay.attribution') ?></p>
-  </div>
-  <div class="pixabay-lightbox" id="pixabayLightbox" aria-hidden="true">
-    <button type="button" class="pixabay-lightbox-close" id="pixabayLightboxClose" aria-label="<?= h(t('common.close')) ?>">✕</button>
-    <div class="pixabay-lightbox-backdrop" id="pixabayLightboxBackdrop" aria-hidden="true"></div>
-    <div class="pixabay-lightbox-panel" role="dialog" aria-modal="true" aria-labelledby="pixabayLightboxTitle">
-      <div class="pixabay-lightbox-media" id="pixabayLightboxMedia"></div>
-      <div class="pixabay-lightbox-footer">
-        <div class="pixabay-lightbox-meta" id="pixabayLightboxMeta"></div>
-        <div class="pixabay-lightbox-actions" id="pixabayLightboxActions"></div>
-      </div>
-    </div>
-  </div>
-</div>
-<?php endif; ?>
-
 <?php if (Config::iconifyEnabled()): ?>
 <div class="modal-backdrop" id="iconifyModal" aria-hidden="true">
-  <div class="modal pixabay-modal" role="dialog" aria-modal="true" aria-labelledby="iconifyModalTitle">
-    <div class="sf-dialog-header pixabay-modal-header">
-      <h2 id="iconifyModalTitle" class="sf-dialog-title pixabay-modal-title"><?= h(t('iconify.title')) ?></h2>
+  <div class="modal stock-modal" role="dialog" aria-modal="true" aria-labelledby="iconifyModalTitle">
+    <div class="sf-dialog-header stock-modal-header">
+      <h2 id="iconifyModalTitle" class="sf-dialog-title stock-modal-title"><?= h(t('iconify.title')) ?></h2>
       <button type="button" class="sf-dialog-close" id="iconifyModalClose" aria-label="<?= h(t('common.close')) ?>">×</button>
     </div>
-    <p class="sf-dialog-hint pixabay-target-hint"><?= h(t('iconify.target_object')) ?></p>
-    <div class="pixabay-modal-toolbar iconify-modal-toolbar">
+    <p class="sf-dialog-hint stock-target-hint"><?= h(t('iconify.target_object')) ?></p>
+    <div class="stock-modal-toolbar iconify-modal-toolbar">
       <div class="iconify-toolbar-row iconify-search-row">
-        <div class="pixabay-search-block">
-          <div class="pixabay-search-row">
+        <div class="stock-search-block">
+          <div class="stock-search-row">
             <input type="search" id="iconifyQuery" placeholder="<?= h(t('iconify.search_placeholder')) ?>" autocomplete="off">
-            <div class="pixabay-search-actions">
+            <div class="stock-search-actions">
               <button type="button" class="button button-sm hub-btn hub-btn--primary hub-btn--sm" id="iconifySearchBtn"><?= h(t('iconify.search')) ?></button>
               <button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="iconifySearchEnglishBtn"><?= h(t('media.search_english')) ?></button>
             </div>
           </div>
           <p class="media-search-english-hint" id="iconifySearchEnglishHint" hidden></p>
         </div>
-        <label class="pixabay-filter-item iconify-set-filter">
+        <label class="stock-filter-item iconify-set-filter">
           <span><?= h(t('iconify.filter_collection')) ?></span>
           <select id="iconifyPrefix">
             <option value=""><?= h(t('iconify.collection_all')) ?></option>
@@ -1559,32 +1418,32 @@ $sfGripSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentCol
         </label>
       </div>
       <div class="iconify-toolbar-row iconify-color-row">
-        <label class="pixabay-filter-item iconify-color-filter">
+        <label class="stock-filter-item iconify-color-filter">
           <span><?= h(t('iconify.icon_color')) ?></span>
           <input type="color" id="iconifyColor" value="<?= h($defaultIconColor) ?>">
         </label>
       </div>
     </div>
-    <div class="pixabay-modal-meta">
-      <div class="pixabay-status" id="iconifyStatus"></div>
-      <div class="pixabay-pager" id="iconifyPager" hidden>
+    <div class="stock-modal-meta">
+      <div class="stock-status" id="iconifyStatus"></div>
+      <div class="stock-pager" id="iconifyPager" hidden>
         <button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="iconifyPrev"><?= h(t('iconify.prev')) ?></button>
         <button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="iconifyNext"><?= h(t('iconify.next')) ?></button>
       </div>
     </div>
-    <div class="pixabay-modal-body">
-      <div class="pixabay-grid iconify-grid" id="iconifyGrid"></div>
+    <div class="stock-modal-body">
+      <div class="stock-grid iconify-grid" id="iconifyGrid"></div>
     </div>
-    <p class="pixabay-attribution pixabay-modal-footer"><?= t('iconify.attribution') ?></p>
+    <p class="stock-attribution stock-modal-footer"><?= t('iconify.attribution') ?></p>
   </div>
-  <div class="pixabay-lightbox" id="iconifyLightbox" aria-hidden="true">
-    <button type="button" class="pixabay-lightbox-close" id="iconifyLightboxClose" aria-label="<?= h(t('common.close')) ?>">✕</button>
-    <div class="pixabay-lightbox-backdrop" id="iconifyLightboxBackdrop" aria-hidden="true"></div>
-    <div class="pixabay-lightbox-panel" role="dialog" aria-modal="true">
-      <div class="pixabay-lightbox-media iconify-lightbox-media" id="iconifyLightboxMedia"></div>
-      <div class="pixabay-lightbox-footer">
-        <div class="pixabay-lightbox-meta" id="iconifyLightboxMeta"></div>
-        <div class="pixabay-lightbox-actions" id="iconifyLightboxActions"></div>
+  <div class="stock-lightbox" id="iconifyLightbox" aria-hidden="true">
+    <button type="button" class="stock-lightbox-close" id="iconifyLightboxClose" aria-label="<?= h(t('common.close')) ?>">✕</button>
+    <div class="stock-lightbox-backdrop" id="iconifyLightboxBackdrop" aria-hidden="true"></div>
+    <div class="stock-lightbox-panel" role="dialog" aria-modal="true">
+      <div class="stock-lightbox-media iconify-lightbox-media" id="iconifyLightboxMedia"></div>
+      <div class="stock-lightbox-footer">
+        <div class="stock-lightbox-meta" id="iconifyLightboxMeta"></div>
+        <div class="stock-lightbox-actions" id="iconifyLightboxActions"></div>
       </div>
     </div>
   </div>
@@ -1593,17 +1452,17 @@ $sfGripSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentCol
 
 <?php if (Config::openclipartEnabled()): ?>
 <div class="modal-backdrop" id="openclipartModal" aria-hidden="true">
-  <div class="modal pixabay-modal" role="dialog" aria-modal="true" aria-labelledby="openclipartModalTitle">
-    <div class="sf-dialog-header pixabay-modal-header">
-      <h2 id="openclipartModalTitle" class="sf-dialog-title pixabay-modal-title"><?= h(t('openclipart.title')) ?></h2>
+  <div class="modal stock-modal" role="dialog" aria-modal="true" aria-labelledby="openclipartModalTitle">
+    <div class="sf-dialog-header stock-modal-header">
+      <h2 id="openclipartModalTitle" class="sf-dialog-title stock-modal-title"><?= h(t('openclipart.title')) ?></h2>
       <button type="button" class="sf-dialog-close" id="openclipartModalClose" aria-label="<?= h(t('common.close')) ?>">×</button>
     </div>
-    <p class="sf-dialog-hint pixabay-target-hint"><?= h(t('openclipart.target_object')) ?></p>
-    <div class="pixabay-modal-toolbar openclipart-modal-toolbar">
-      <div class="pixabay-search-block">
-        <div class="pixabay-search-row">
+    <p class="sf-dialog-hint stock-target-hint"><?= h(t('openclipart.target_object')) ?></p>
+    <div class="stock-modal-toolbar openclipart-modal-toolbar">
+      <div class="stock-search-block">
+        <div class="stock-search-row">
           <input type="search" id="openclipartQuery" placeholder="<?= h(t('openclipart.search_placeholder')) ?>" autocomplete="off">
-          <div class="pixabay-search-actions">
+          <div class="stock-search-actions">
             <button type="button" class="button button-sm hub-btn hub-btn--primary hub-btn--sm" id="openclipartSearchBtn"><?= h(t('openclipart.search')) ?></button>
             <button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="openclipartSearchEnglishBtn"><?= h(t('media.search_english')) ?></button>
           </div>
@@ -1611,26 +1470,26 @@ $sfGripSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentCol
         <p class="media-search-english-hint" id="openclipartSearchEnglishHint" hidden></p>
       </div>
     </div>
-    <div class="pixabay-modal-meta">
-      <div class="pixabay-status" id="openclipartStatus"></div>
-      <div class="pixabay-pager" id="openclipartPager" hidden>
+    <div class="stock-modal-meta">
+      <div class="stock-status" id="openclipartStatus"></div>
+      <div class="stock-pager" id="openclipartPager" hidden>
         <button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="openclipartPrev"><?= h(t('openclipart.prev')) ?></button>
         <button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="openclipartNext"><?= h(t('openclipart.next')) ?></button>
       </div>
     </div>
-    <div class="pixabay-modal-body">
-      <div class="pixabay-grid openclipart-grid" id="openclipartGrid"></div>
+    <div class="stock-modal-body">
+      <div class="stock-grid openclipart-grid" id="openclipartGrid"></div>
     </div>
-    <p class="pixabay-attribution pixabay-modal-footer"><?= t('openclipart.attribution') ?></p>
+    <p class="stock-attribution stock-modal-footer"><?= t('openclipart.attribution') ?></p>
   </div>
-  <div class="pixabay-lightbox" id="openclipartLightbox" aria-hidden="true">
-    <button type="button" class="pixabay-lightbox-close" id="openclipartLightboxClose" aria-label="<?= h(t('common.close')) ?>">✕</button>
-    <div class="pixabay-lightbox-backdrop" id="openclipartLightboxBackdrop" aria-hidden="true"></div>
-    <div class="pixabay-lightbox-panel" role="dialog" aria-modal="true">
-      <div class="pixabay-lightbox-media openclipart-lightbox-media" id="openclipartLightboxMedia"></div>
-      <div class="pixabay-lightbox-footer">
-        <div class="pixabay-lightbox-meta" id="openclipartLightboxMeta"></div>
-        <div class="pixabay-lightbox-actions" id="openclipartLightboxActions"></div>
+  <div class="stock-lightbox" id="openclipartLightbox" aria-hidden="true">
+    <button type="button" class="stock-lightbox-close" id="openclipartLightboxClose" aria-label="<?= h(t('common.close')) ?>">✕</button>
+    <div class="stock-lightbox-backdrop" id="openclipartLightboxBackdrop" aria-hidden="true"></div>
+    <div class="stock-lightbox-panel" role="dialog" aria-modal="true">
+      <div class="stock-lightbox-media openclipart-lightbox-media" id="openclipartLightboxMedia"></div>
+      <div class="stock-lightbox-footer">
+        <div class="stock-lightbox-meta" id="openclipartLightboxMeta"></div>
+        <div class="stock-lightbox-actions" id="openclipartLightboxActions"></div>
       </div>
     </div>
   </div>
@@ -1643,11 +1502,8 @@ window.SF_BOOTSTRAP = <?= json_encode($bootstrap, JSON_UNESCAPED_UNICODE) ?>;
 </script>
 <script src="assets/js/present-config.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/spellcheck.js?v=<?= ASSET_VERSION ?>"></script>
-<?php if ($canEdit && (Config::pixabayEnabled() || Config::iconifyEnabled() || Config::openclipartEnabled())): ?>
+<?php if ($canEdit && (Config::iconifyEnabled() || Config::openclipartEnabled())): ?>
 <script src="assets/js/media-search-translate.js?v=<?= ASSET_VERSION ?>"></script>
-<?php endif; ?>
-<?php if ($canEdit && Config::pixabayEnabled()): ?>
-<script src="assets/js/pixabay.js?v=<?= ASSET_VERSION ?>"></script>
 <?php endif; ?>
 <?php if ($canEdit && Config::iconifyEnabled()): ?>
 <script src="assets/js/icons.js?v=<?= ASSET_VERSION ?>"></script>
@@ -1656,6 +1512,9 @@ window.SF_BOOTSTRAP = <?= json_encode($bootstrap, JSON_UNESCAPED_UNICODE) ?>;
 <script src="assets/js/clipart.js?v=<?= ASSET_VERSION ?>"></script>
 <?php endif; ?>
 <script src="https://cdn.jsdelivr.net/npm/konva@9/konva.min.js"></script>
+<?php if ($canEdit): /* 4.2: Medien-Bibliothek (MediaForge) über den Hub-Baustein HubMedia; Stil in hub-kit.css */ ?>
+<script src="<?= h(sf_hub_asset('js/hub-media.js')) ?>"></script>
+<?php endif; ?>
 <?php if ($canEdit): ?>
 <script src="assets/js/modal-backdrop.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/ui-dialog.js?v=<?= ASSET_VERSION ?>"></script>

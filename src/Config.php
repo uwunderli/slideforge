@@ -20,10 +20,6 @@ class Config
                     'api_username' => '',
                     'api_key' => '',
                 ],
-                'pixabay' => [
-                    'enabled' => true,
-                    'api_key' => '',
-                ],
             ]);
         }
         return self::$cache;
@@ -92,21 +88,6 @@ class Config
     public static function languageToolEnabled(): bool
     {
         return (bool)(self::languageTool()['enabled'] ?? true);
-    }
-
-    public static function pixabay(): array
-    {
-        $defaults = [
-            'enabled' => true,
-            'api_key' => '',
-        ];
-        return array_merge($defaults, self::get('pixabay', []));
-    }
-
-    public static function pixabayEnabled(): bool
-    {
-        $cfg = self::pixabay();
-        return !empty($cfg['enabled']) && trim((string)($cfg['api_key'] ?? '')) !== '';
     }
 
     /** Optionale LAN-IP/Hostname für Remote-QR bei localhost-Zugriff (data/config.json). */

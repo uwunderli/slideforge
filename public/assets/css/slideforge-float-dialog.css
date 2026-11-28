@@ -4,7 +4,7 @@
  * hub-kit.css, Teil hub-float-dialog.css — diese Datei wird DANACH geladen.
  *
  * Grund: Der Hub gibt 420x280 vor, das passt fuer kurze Rueckfragen. Die
- * SlideForge-Dialoge sind Arbeitsflaechen (Import, Pixabay, Suchen und
+ * SlideForge-Dialoge sind Arbeitsflaechen (Import, Suchen und
  * Ersetzen, Gliederung) und brauchen die Breite; ohne diese Regel schrumpfen
  * sie alle auf Hub-Mass.
  *

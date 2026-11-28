@@ -45,7 +45,7 @@ define('DEMO_MODE', false);
 // Versionsnummer für CSS/JS-Cache-Busting: bei jedem Deployment mit
 // geänderten assets/-Dateien hochzählen, damit Browser nicht die alte
 // gecachte Version von style.css / editor.js weiterverwenden.
-define('ASSET_VERSION', '805');
+define('ASSET_VERSION', '806');
 
 /** Seed-Ordnername des Standard-Folien-Sets (seed/layout-sets/<name>/). */
 define('DEFAULT_LAYOUT_SET_SEED', 'schlicht');
@@ -144,14 +144,6 @@ if (!is_dir(EXPORT_CACHE_PATH)) {
 
 
 
-$__cfg = Storage::read(SITE_CONFIG_FILE, []);
-if (!isset($__cfg['pixabay'])) {
-    Storage::update(SITE_CONFIG_FILE, function ($cfg) {
-        $cfg['pixabay'] = ['enabled' => true, 'api_key' => ''];
-        return $cfg;
-    }, []);
-}
-unset($__cfg);
 
 // Migration: bestehende Textvorlagen (aus einer Version vor den erweiterten
 // Textformaten) bekommen die neuen Felder mit sicheren Defaults nachgetragen.

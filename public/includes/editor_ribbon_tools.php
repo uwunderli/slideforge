@@ -2,8 +2,8 @@
 /** @var bool $canEdit */
 ?>
 <div class="editor-media-insert-triggers" hidden aria-hidden="true">
-  <?php if ($canEdit && Config::pixabayEnabled()): ?>
-  <button type="button" id="pixabayOpenBtn" tabindex="-1"></button>
+  <?php if ($canEdit): ?>
+  <button type="button" id="mediathekOpenBtn" tabindex="-1"></button>
   <?php endif; ?>
   <?php if ($canEdit && Config::iconifyEnabled()): ?>
   <button type="button" id="iconifyOpenBtn" tabindex="-1"></button>

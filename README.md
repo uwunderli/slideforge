@@ -44,7 +44,7 @@ Präsentationen. Läuft auf jedem PHP-Webspace, **keine Datenbank** nötig.
 - **Eigenschaften-Panel** in Tabs **Format**, **Form**, **Position**, **Effekt** – inkl. Füllfarbe/Verlauf, Rahmen, Schrift, Teilformatierung, Animationen
 - **Hintergründe:** Volltonfarbe (Marken-Palette), Farbverlauf, Bild-/Video-Upload – Medien liegen ausserhalb des Web-Roots und werden über `asset.php` ausgeliefert
 - **Medien-Tab:** Stock-Medien und eigene Quellen direkt im Editor einbinden
-- **Pixabay-Suche** (optional, Admin): lizenzfreie Bilder und Videos
+- **Medien-Bibliothek** (MediaForge über den Hub): Bilder, Videos und Cliparts mit Rechten und Verwendungsnachweis
 - **Iconify-Icon-Suche:** 150+ SVG-Icon-Sets durchsuchen, Farbe wählbar (Markenpalette), ohne API-Key
 - **Openclipart-Clipart-Suche:** SVG-Illustrationen (Public Domain), ohne API-Key
 - **WebDAV-Ordner:** im Profil konfigurierte Cloud-/NAS-Laufwerke erscheinen als Buttons — Ordner durchsuchen, Lightbox-Vorschau, Import von Bildern, SVG, Audio und Video auf Folie oder als Hintergrund
@@ -91,7 +91,7 @@ Präsentationen. Läuft auf jedem PHP-Webspace, **keine Datenbank** nötig.
 - **Allgemein:** Seitentitel, Logo, offene Registrierung an-/abschaltbar
 - **SMTP:** Konfiguration und Test-Mail (reiner PHP-SMTP-Client, kein Composer) – für Einladungs-Mails
 - **Rechtschreibung:** LanguageTool-Server (eigene Instanz oder Cloud-API)
-- **Medien:** Pixabay-API-Schlüssel (optional); Iconify- und Openclipart-Suche an-/abschaltbar; Vorlagen für Markenfarben und Textstile
+- **Medien:** Iconify- und Openclipart-Suche an-/abschaltbar; Vorlagen für Markenfarben und Textstile
 - **Benutzer:** Rollen ändern, Nutzer löschen (optional inkl. Präsentationen), **Einladungslinks** mit optionalem E-Mail-Versand
 - Mehrsprachige Oberfläche: Deutsch, Englisch, Französisch, Italienisch, Rumantsch
 - Hell/Dunkel-Theme pro Benutzer

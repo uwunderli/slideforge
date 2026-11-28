@@ -303,6 +303,35 @@ final class HubApp
     }
 
     /**
+     * Eintrag ins Hub-Log (`api/logs.php`, Modul-Token wie MediaForge `MfHub::log`). Still: klappt es nicht, landet die Zeile im
+     * PHP-Fehlerlog. Nur Kennungen und Zahlen in `$ctx`, keine Inhalte.
+     *
+     * @param array<string,mixed> $ctx
+     */
+    public static function log(string $event, array $ctx = [], string $level = 'info'): void
+    {
+        $ctx2 = self::context();
+        if ($ctx2 !== []) {
+            $body = (string)json_encode(['module' => 'slideforge', 'level' => $level, 'event' => $event, 'message' => $event, 'context' => $ctx,
+                'ts' => time()], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+            $h = ['Authorization: Bearer ' . $ctx2['hubToken'], 'Accept: application/json', 'Content-Type: application/json'];
+            if ($ctx2['hostHeader'] !== '') {
+                $h[] = 'Host: ' . $ctx2['hostHeader'];
+            }
+            $ch = curl_init($ctx2['hubBaseUrl'] . '/api/logs.php');
+            curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 2,
+                CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_FOLLOWLOCATION => false, CURLOPT_HTTPHEADER => $h]);
+            curl_exec($ch);
+            $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if ($code >= 200 && $code < 300) {
+                return;
+            }
+        }
+        error_log('SlideForge ' . $level . ' ' . $event . ' ' . (string)json_encode($ctx, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+
+    /**
      * @param array<string,string> $headers
      * @return array{ok:bool,caller:string,person:string,error:string}
      */

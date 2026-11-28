@@ -43,8 +43,11 @@ if (!is_dir($assetsDir)) {
 /* Medien kommen aus dem FileForge-Dialog des Hubs (27.11.2026, Urs: «FF Piker verwenden, bei Bilder, Audio Video auch»;
    Hochladen vom Rechner bietet der Dialog selbst an). `ref` wird als die angemeldete Person über AppCall gelesen, das
    Recht prüft FileForge. Die Kopie landet in assets/ der Arbeitskopie und damit in der .cfs. */
+/* 4.2: oder aus der Medien-Bibliothek (`media_ref` = mf:<id> aus HubMedia.choose): MediaForge prüft das Recht der Person und liefert
+   die Datei über seinen AppCall-Haken (MfMedium). Gleicher Weg danach: Typprüfung, Grenzen, Kopie in assets/. */
 $ffRef = (string)($_POST['ref'] ?? '');
-if (FfFile::parseRef($ffRef) === null) {
+$mfRef = (string)($_POST['media_ref'] ?? '');
+if ($mfRef !== '' ? !MfMedium::validRef($mfRef) : FfFile::parseRef($ffRef) === null) {
     upload_fail('Keine Datei gewählt.');
 }
 $tmpFf = (string)tempnam(sys_get_temp_dir(), 'sf-ff-');   // nicht in assets/: sonst sähe die Medienliste die halbe Datei
@@ -53,7 +56,18 @@ register_shutdown_function(static function () use (&$tmpFf): void {
         @unlink($tmpFf);
     }
 });
-$r = FfFile::read((string)$me['id'], $ffRef, '', $tmpFf);
+if ($mfRef !== '') {
+    $r = MfMedium::read((string)$me['id'], $mfRef, $tmpFf, $maxSize);
+    if (!$r['ok']) {
+        $mfMsg = [
+            'too_large' => str_replace('{mb}', (string)round($maxSize / 1024 / 1024), t('mediathek.error_too_large')),
+            'no_access' => t('mediathek.error_access'),
+        ];
+        upload_fail($mfMsg[$r['error']] ?? t('mediathek.error'), in_array($r['error'], ['too_large', 'no_access'], true) ? 400 : 502);
+    }
+} else {
+    $r = FfFile::read((string)$me['id'], $ffRef, '', $tmpFf);
+}
 if (!$r['ok']) {
     $ffMsg = [
         'too_large' => 'Datei ist zu gross (max. ' . round($maxSize / 1024 / 1024) . ' MB).',
@@ -91,6 +105,9 @@ if ($kind !== 'video' && $kind !== 'audio' && is_string($mime)
 }
 
 if ($mime === false || !isset($allowed[$mime])) {
+    if ($mfRef !== '') {
+        upload_fail(t('mediathek.error_type'));
+    }
     upload_fail('Nicht unterstützter Dateityp' . ($mime ? ': ' . h($mime) : '') . '. Erlaubt: ' . implode(', ', $allowed));
 }
 

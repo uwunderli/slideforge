@@ -1,6 +1,6 @@
 <?php
 /**
- * Übersetzt Medien-Suchbegriffe für externe APIs (Pixabay, Icons, OpenClipart).
+ * Übersetzt Medien-Suchbegriffe für externe APIs (Icons, OpenClipart).
  */
 class MediaTranslate
 {

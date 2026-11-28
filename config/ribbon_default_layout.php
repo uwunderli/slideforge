@@ -76,7 +76,7 @@ function ribbon_default_layout(): array
                         ['id' => 'media:video', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                     ]],
                     ['id' => 'g_media_online', 'labelKey' => 'ribbon.group_media_online', 'items' => [
-                        ['id' => 'media:pixabay', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
+                        ['id' => 'media:mediathek', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                         ['id' => 'media:iconify', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                         ['id' => 'media:openclipart', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                         ['id' => 'media:fromurl', 'gridSpan' => ['cols' => 2, 'rows' => 2]],

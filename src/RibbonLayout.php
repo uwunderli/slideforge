@@ -23,7 +23,6 @@ class RibbonLayout
             'layoutSetMode' => !empty($vars['isLayoutSetMode']),
             'masterSlideEditing' => $masterSlideEditing,
             'spellcheckEnabled' => !empty($vars['spellcheckEnabled']),
-            'pixabayEnabled' => !empty($vars['pixabayEnabled']),
             'iconifyEnabled' => !empty($vars['iconifyEnabled']),
             'openclipartEnabled' => !empty($vars['openclipartEnabled']),
             'showMasterSlideNav' => !empty($vars['showMasterSlideNav']),
@@ -46,7 +45,6 @@ class RibbonLayout
             'showInsertSlides' => true,
             'layoutSetMode' => true,
             'spellcheckEnabled' => true,
-            'pixabayEnabled' => true,
             'iconifyEnabled' => true,
             'openclipartEnabled' => true,
             'showMasterSlideNav' => true,
@@ -149,6 +147,8 @@ class RibbonLayout
         // 3.8.0: «Fenster» (preview_window) und «Lokal» (present_local) sind ein Knopf «Auf Gerät» (preview_device) geworden.
         $previewAliases = ['preview_window' => 'preview_device', 'present_local' => 'preview_device'];
         // 4.0: Einzelfeld-Blöcke sind Einzelbefehle mit neuer Kennung (Spanne der Person bleibt).
+        // 4.2: eigener Pixabay-Dialog weg, der Knopf öffnet die Medien-Bibliothek (MediaForge, HubMedia).
+        $previewAliases += ['media:pixabay' => 'media:mediathek'];
         $previewAliases += [
             'widget:slide_bg_color' => 'slide_bg_color',
             'widget:slide_autoadvance' => 'slide_autoadvance',

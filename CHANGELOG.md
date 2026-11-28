@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.2.0] - 2026-11-28
+### Neu
+- **Medien-Bibliothek (MediaForge):** Der Knopf «Medien-Bibliothek» im Menüband (Einfügen) und «Aus der Medien-Bibliothek …» im Hintergrund-Dialog öffnen den Hub-Dialog «Medium wählen» (`HubMedia.choose`, Zweck «folie»; Bild/Video/Clipart bzw. Bild oder Video für den Hintergrund). SlideForge holt das gewählte Medium als die angemeldete Person über den AppCall-Haken von MediaForge und legt eine Kopie in die Präsentation (gleicher Weg und gleiche Grenzen wie der FileForge-Import, kein Hotlink). Objekt bzw. Hintergrund merkt sich die Herkunft als `mediaRef` (`mf:<id>`).
+- **Verwendungsnachweis:** Beim Speichern einer Präsentation in FileForge (Speichern, Als Kopie, Neu, Als Vorlage) meldet SlideForge die verwendeten Medien an MediaForge (`verwendung_setzen`, Schlüssel = FileForge-Verweis der .cfs). Gemeldet wird nach der Antwort, nur bei Änderungen; Fehler gehen ins Hub-Log, das Speichern hält nie an. Ohne MediaForge geschieht nichts.
+### Entfernt
+- Eigener Pixabay-Dialog samt `pixabay.php`, `pixabay.js`, `PixabayClient`, Einstellungs-Abschnitt «Stock-Medien (Pixabay)» mit Hilfe-Dialog, Sprachschlüsseln und Stilen. Der Konfig-Wert `pixabay` wird nicht mehr gelesen. Gespeicherte Menübänder mit dem alten Knopf bekommen den neuen an derselben Stelle.
+### Geändert
+- Gemeinsame Stile der Such-Dialoge (Icons, Cliparts) heissen `stock-*` statt `pixabay-*`.
+
 ## [4.1.1] - 2026-11-28
 ### Changed
 - Admin der FolienSchmiede ist der Admin des Hubs (`api/acl.php`), nicht mehr eine Gruppe «admins» im Anmelde-Payload. Damit erscheinen Allgemein, Rechtschreibung und Medien (Pixabay) für Hub-Admins.

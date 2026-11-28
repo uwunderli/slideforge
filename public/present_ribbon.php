@@ -29,7 +29,7 @@ if ($raw !== '' && str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'application/
 $action = $_GET['action'] ?? $body['action'] ?? '';
 $token = $body['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
 if ($action !== 'layout' && !hash_equals($_SESSION['csrf_token'] ?? '', $token)) {
-    present_ribbon_json_fail(t('pixabay.error_csrf'), 403);
+    present_ribbon_json_fail(t('ribbon.error_csrf'), 403);
 }
 
 /* Speichern immer mit vollem Katalog; Request-Kontext filtert nur die Antwort-Sichtbarkeit. */
@@ -95,7 +95,7 @@ try {
             break;
 
         default:
-            present_ribbon_json_fail(t('pixabay.error_unknown_action'), 400);
+            present_ribbon_json_fail(t('ribbon.error_unknown_action'), 400);
     }
 } catch (InvalidArgumentException $e) {
     present_ribbon_json_fail($e->getMessage());

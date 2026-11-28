@@ -361,7 +361,7 @@ return [
     'ribbon.group_slide_timing' => 'Temporisaziun',
     'ribbon.slide_pick_file' => 'Tscherner ina datoteca …',
     'ribbon.slide_media_change' => 'Tscherner',
-    'ribbon.slide_media_hint' => 'Tscherna ina datoteca en FileForge (er chargiar da voss computer) u impurtar da Pixabay.',
+    'ribbon.slide_media_hint' => 'Tscherna ina datoteca en FileForge (er chargiar da voss computer) u surpiglia ina da la mediateca.',
     'ribbon.slide_media_existing' => 'Da questa presentaziun',
     'ribbon.slide_media_existing_empty' => 'Anc nagins medias adattads en questa presentaziun.',
     'ribbon.slide_autoadvance_short' => 'Auto (s)',
@@ -1111,105 +1111,17 @@ return [
     'admin.languagetool_save_btn' => 'Guardar LanguageTool',
     'admin.languagetool_saved' => 'Configuraziun LanguageTool guardada.',
     'admin.languagetool_url_invalid' => 'L’adressa n’è betg valida.',
-    'admin.pixabay_heading' => 'Medias da stock (Pixabay)',
-    'admin.pixabay_intro' => 'Permetta tschertgar maletgs e videos senza licenza en l\'editur. Clav API gratuita sin <a href="https://pixabay.com/api/docs/" target="_blank" rel="noopener">pixabay.com/api/docs</a>.',
-    'admin.pixabay_enabled' => 'Activar tschertga Pixabay en l\'editur',
-    'admin.pixabay_api_key' => 'Clav API Pixabay',
-    'admin.pixabay_docs_link' => 'Docs API &amp; dumandar clav',
-    'admin.pixabay_save_btn' => 'Guardar Pixabay',
-    'admin.pixabay_saved' => 'Configuraziun Pixabay guardada.',
-    'admin.pixabay_help_btn' => 'Agid: Clav API Pixabay',
-    'admin.pixabay_help_title' => 'Clav API Pixabay — pass per pass',
-    'admin.pixabay_help_body' => '<p>Pixabay metta a disposiziun maletgs e videos senza licenza. La tschertga en l\'editur utilisescha l\'<strong>API gratuita Pixabay</strong>. Ti has basegn d\'in\' clav API persunala.</p>'
-        . '<h3>Pass 1: Crear in conto Pixabay</h3>'
-        . '<ol>'
-        . '<li>Avra <a href="https://pixabay.com/" target="_blank" rel="noopener">pixabay.com</a> en tes navigatur.</li>'
-        . '<li>Clicca sin <strong>Join</strong> (sur a dretga) — u sin <strong>Log in</strong> sche ti has gia in conto.</li>'
-        . '<li>Registra tai gratuitamain (e-mail + pled-clav u s\'annunzia cun Google/Facebook).</li>'
-        . '<li>Conferma tia adressa d\'e-mail cun il link en l\'e-mail da conferma sche necessari.</li>'
-        . '</ol>'
-        . '<h3>Pass 2: Chattar la clav API sin la pagina Pixabay</h3>'
-        . '<p><strong>Impurtant:</strong> Ti na stos betg generar ina clav separadamein. Pixabay n\'ha <strong>betg in buttun «Create API key»</strong>. Uschèbain che ti es connectà, exista la clav automaticamain e vegn mussada sin la pagina da docs.</p>'
-        . '<ol>'
-        . '<li>Connecta tai sin <a href="https://pixabay.com/" target="_blank" rel="noopener">pixabay.com</a> (sur a dretga: <strong>Log in</strong>).</li>'
-        . '<li>Avra la documentaziun API: <a href="https://pixabay.com/api/docs/" target="_blank" rel="noopener">pixabay.com/api/docs</a> — u directamain: <a href="https://pixabay.com/api/docs/#api_key" target="_blank" rel="noopener">pixabay.com/api/docs/#api_key</a>.</li>'
-        . '<li><strong>Scrolla vers sut</strong> — la clav n\'è <em>betg</em> visibla en la part sura da la pagina.</li>'
-        . '<li>Chatta la secziun <strong>Search Images</strong> (titels cun link verd <code>GET https://pixabay.com/api/</code>).</li>'
-        . '<li>Sutvart, avra la tabella <strong>Parameters</strong> — colonnas sco <em>Parameter</em>, <em>Type</em>, <em>Description</em>.</li>'
-        . '<li>En la <strong>emprima lingia</strong> vegn mussà <strong>key (required)</strong>.</li>'
-        . '<li><strong>Connectà:</strong> Tia clav vegn mussada en questa lingia, p.ex. <code>4487644-95cacc5eaf664d0de7a0d3b6</code> (cifras e bustas cun tratgs).</li>'
-        . '<li><strong>Betg connectà:</strong> Vesa mo <em>«Please login to see your API key here»</em> cun links <strong>Login | Sign up</strong> — connecta tai, rechargia cun <kbd>F5</kbd>, lura scrolla danovamain fin a <strong>key (required)</strong>.</li>'
-        . '<li>Selecziuna e copia la clav (<kbd>Ctrl</kbd>+<kbd>C</kbd> u <kbd>Cmd</kbd>+<kbd>C</kbd>).</li>'
-        . '</ol>'
-        . '<p><em>Tip:</em> Sche la pagina pare «nuda» (mo text, nagin design), il cuntegn è anc là — blockaders da reclama u protecziun da tracking pon blocar il CSS. Scrolla simplamain vers sut fin a <strong>Search Images</strong>.</p>'
-        . '<figure class="admin-help-figure">'
-        . '<img src="assets/images/pixabay-api-key-help.png" alt="Docs API Pixabay: lingia key (required) cun clav evidenziada" loading="lazy">'
-        . '<figcaption>Uschì pare: sut <strong>Search Images → Parameters</strong>, mussa la emprima lingia <strong>key (required)</strong> tia clav en il champ verd (anonimisada qua).</figcaption>'
-        . '</figure>'
-        . '<h3>Pass 3: Endatar en SlideForge</h3>'
-        . '<ol>'
-        . '<li>Resta sin questa pagina: <strong>Admin → Configuraziun → Medias da stock (Pixabay)</strong>.</li>'
-        . '<li>Activa <strong>Activar tschertga Pixabay en l\'editur</strong>.</li>'
-        . '<li>Colla la clav copiada en il champ <strong>Clav API Pixabay</strong>.</li>'
-        . '<li>Clicca sin <strong>Guardar Pixabay</strong>.</li>'
-        . '</ol>'
-        . '<h3>Da savair</h3>'
-        . '<ul>'
-        . '<li>La clav è <strong>gratuita</strong> e vegn memorisada <strong>mo sin il server</strong> — editurs na la vesan betg.</li>'
-        . '<li>Pixabay permetta circa <strong>100 dumondas per minuta</strong> per clav (sufficient per utilisaziun normala).</li>'
-        . '<li>Medias vegnan copiads sin tes server durant l\'import (Pixabay na permetta betg hotlinking permanent).</li>'
-        . '<li>L\'interfatscha da tschertga indica che las medias provienan da Pixabay.</li>'
-        . '</ul>',
 
-    'pixabay.title' => 'Pixabay',
-    'pixabay.search' => 'Tschertgar',
-    'pixabay.search_placeholder' => 'Parola-clav, p.ex. natira, baselgia…',
-    'pixabay.searching' => 'Tschertga…',
-    'pixabay.importing' => 'Telechargia medias…',
-    'pixabay.import_done' => 'Applitgà.',
-    'pixabay.no_results' => 'Nagins resultats.',
-    'pixabay.result_count' => '{count} resultats (total {total})',
-    'pixabay.enter_query' => 'Endatescha in term da tschertga.',
-    'pixabay.error_generic' => 'Dumonda Pixabay nun reussida.',
-    'pixabay.error_auth' => 'Betg connectà.',
-    'pixabay.error_not_found' => 'Preschataziun betg chattada.',
-    'pixabay.error_forbidden' => 'Access refusà.',
-    'pixabay.error_disabled' => 'Pixabay n\'è betg configurà. Contacta l\'administratur.',
-    'pixabay.error_edit' => 'Nagin permess da modifitgar.',
-    'pixabay.error_csrf' => 'Token da sessiun nunvalid. Rechargia la pagina.',
-    'pixabay.error_unknown_action' => 'Acziun nunconuschenta.',
-    'pixabay.error_api' => 'API Pixabay betg accessibla.',
-    'pixabay.error_invalid_url' => 'URL da telechargiament nunvalid.',
-    'pixabay.error_download' => 'Telechargiament nun reussì.',
-    'pixabay.error_too_large' => 'File memia grond.',
-    'pixabay.error_type' => 'Tip da file betg sustegnì.',
-    'pixabay.error_save' => 'Guardar nun reussì.',
-    'pixabay.use_background' => 'Sco fund',
-    'pixabay.use_object' => 'Sin la slide',
-    'pixabay.media_label' => 'Medias',
-    'pixabay.media_image' => 'Maletgs',
-    'pixabay.media_video' => 'Videos',
-    'pixabay.attribution' => 'Medias da <a href="https://pixabay.com/" target="_blank" rel="noopener">Pixabay</a>',
-    'pixabay.target_bg_image' => 'Clicca sin in resultat per utilisà sco fund da slide',
-    'pixabay.target_bg_video' => 'Clicca sin in resultat per utilisà sco fund video',
-    'pixabay.target_object_image' => 'Clicca sin in resultat per inserir sco object maletg',
-    'pixabay.target_object_video' => 'Clicca sin in resultat per inserir sco object video',
-    'pixabay.open_from_bg' => 'Navigar Pixabay…',
-    'pixabay.prev' => 'Precedent',
-    'pixabay.next' => 'Proxim',
-    'pixabay.filter_orientation' => 'Orientaziun',
-    'pixabay.filter_type' => 'Tip',
-    'pixabay.orientation_all' => 'Tut',
-    'pixabay.orientation_horizontal' => 'Landscape',
-    'pixabay.orientation_vertical' => 'Portrait',
-    'pixabay.image_type_all' => 'Tut ils maletgs',
-    'pixabay.image_type_photo' => 'Fotografias',
-    'pixabay.image_type_illustration' => 'Illustraziuns',
-    'pixabay.video_type_all' => 'Tut ils videos',
-    'pixabay.video_type_film' => 'Film',
-    'pixabay.video_type_animation' => 'Animaziun',
-    'pixabay.preview_hint' => 'Clicca per ingrandir',
-    'pixabay.preview_by' => 'Da {user}',
+    'mediathek.title' => 'Mediateca',
+    'mediathek.choose' => 'Tscherner in medium',
+    'mediathek.open_from_bg' => 'Da la mediateca …',
+    'mediathek.importing' => 'Il medium vegn surpiglià …',
+    'mediathek.error' => 'Il medium n\'ha betg pudì vegnir surpiglià.',
+    'mediathek.error_access' => 'Nagin access a quest medium.',
+    'mediathek.error_type' => 'Quest gener da medium na va betg sin ina folia.',
+    'mediathek.error_too_large' => 'Il medium è memia grond (max. {mb} MB).',
+    'ribbon.error_csrf' => 'Token da sessiun nunvalid. Rechargia la pagina.',
+    'ribbon.error_unknown_action' => 'Acziun nunconuschenta.',
 
     'admin.iconify_heading' => 'Icons (Iconify)',
     'admin.iconify_intro' => 'Tschertgar icons SVG ord 150+ sets en l\'editur. Nagin clav API — servetsch da <a href="https://iconify.design/" target="_blank" rel="noopener">iconify.design</a>.',
