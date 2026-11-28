@@ -275,6 +275,34 @@ final class HubApp
     }
 
     /**
+     * Ist die Person Admin des Hubs (`api/acl.php?for=…` → `isAdmin`)? 4.1.1 (Urs 28.11.: SlideForge erkannte Admins nur über eine Gruppe
+     * «admins» im Anmelde-Payload, nicht den Hub-Admin wie die anderen Apps). Modul-Token `cfm_` wie die Hub-Kopplung; fail-closed.
+     */
+    public static function istHubAdmin(string $person): bool
+    {
+        $ctx = self::context();
+        if ($person === '' || $ctx === []) {
+            return false;
+        }
+        $h = ['Accept: application/json', 'Authorization: Bearer ' . $ctx['hubToken']];
+        if ($ctx['hostHeader'] !== '') {
+            $h[] = 'Host: ' . $ctx['hostHeader'];
+        }
+        $ch = curl_init($ctx['hubBaseUrl'] . '/api/acl.php?for=' . rawurlencode($person));
+        curl_setopt_array($ch, [CURLOPT_HTTPHEADER => $h, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_CONNECTTIMEOUT => 4,
+            CURLOPT_FOLLOWLOCATION => false]);
+        $resp = curl_exec($ch);
+        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        $j = is_string($resp) ? json_decode($resp, true) : null;
+        if ($status !== 200 || !is_array($j) || empty($j['ok'])) {
+            error_log('SlideForge: Hub-ACL nicht abrufbar (HTTP ' . $status . ')');
+            return false;
+        }
+        return ($j['isAdmin'] ?? false) === true;
+    }
+
+    /**
      * @param array<string,string> $headers
      * @return array{ok:bool,caller:string,person:string,error:string}
      */

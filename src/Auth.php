@@ -30,7 +30,8 @@ class Auth
         }
         $_SESSION['user_id'] = (string)$user['id'];
         $_SESSION['username'] = (string)($user['username'] ?? '');
-        $_SESSION['is_admin'] = self::payloadIsAdmin($payload);
+        // 4.1.1: Admin = Hub-Admin (wie die anderen Apps), nicht mehr eine Gruppe «admins» im Anmelde-Payload; ermittelt in ensureFromHubPayload.
+        $_SESSION['is_admin'] = ($user['role'] ?? '') === 'admin';
     }
 
     /** Personenschlüssel des Hubs aus der Anmeldung (`ct:<id>` bzw. `u:<name>`), leer wenn keiner. */
@@ -48,16 +49,6 @@ class Auth
     }
 
     /** @param array<string,mixed> $payload */
-    private static function payloadIsAdmin(array $payload): bool
-    {
-        $groups = is_array($payload['groups'] ?? null) ? $payload['groups'] : [];
-        foreach ($groups as $g) {
-            if (strcasecmp(trim((string)$g), 'admins') === 0) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     public static function isLoggedIn(): bool
     {
@@ -115,6 +106,18 @@ class Auth
         return null;
     }
 
+    /** Hub-Admin der Person, je Sitzung 5 Minuten gemerkt (bootstrapHub läuft vor jeder Seite). */
+    private static function istHubAdmin(string $key): bool
+    {
+        $c = $_SESSION['sf_hub_admin'] ?? null;
+        if (is_array($c) && ($c['key'] ?? '') === $key && (int)($c['at'] ?? 0) > time() - 300) {
+            return !empty($c['admin']);
+        }
+        $admin = class_exists('HubApp') && HubApp::istHubAdmin($key);
+        $_SESSION['sf_hub_admin'] = ['key' => $key, 'at' => time(), 'admin' => $admin];
+        return $admin;
+    }
+
     /**
      * Person aus der Hub-Anmeldung finden oder anlegen; ID = Personenschlüssel des Hubs.
      * Anzeigename, E-Mail und Bild werden bei jeder Anmeldung vom Hub übernommen.
@@ -135,7 +138,7 @@ class Auth
             $email = '';
         }
         $avatarUrl = trim((string)($payload['avatar_url'] ?? ''));
-        $role = self::payloadIsAdmin($payload) ? 'admin' : 'editor';
+        $role = self::istHubAdmin($key) ? 'admin' : 'editor';   // 4.1.1: Hub-Admin
         $firstUser = false;
         Storage::update(USERS_FILE, function ($users) use ($key, $username, $display, $email, $avatarUrl, $role, &$firstUser) {
             $users = is_array($users) ? $users : [];
