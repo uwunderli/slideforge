@@ -21,6 +21,17 @@ class Config
                     'api_key' => '',
                 ],
             ]);
+            // 4.2.0 (Controller S1): alter Pixabay-Abschnitt samt Schlüssel einmalig entfernen (Stock-Suche nur noch in MediaForge).
+            if (is_array(self::$cache) && array_key_exists('pixabay', self::$cache)) {
+                Storage::update(SITE_CONFIG_FILE, static function ($cfg) {
+                    if (is_array($cfg)) {
+                        unset($cfg['pixabay']);
+                    }
+                    return $cfg;
+                });
+                self::$cache = null;
+                return self::all();   // neu lesen mit den Vorgaben; der Abschnitt ist jetzt weg
+            }
         }
         return self::$cache;
     }
