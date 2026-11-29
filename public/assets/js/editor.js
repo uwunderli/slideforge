@@ -36,7 +36,8 @@
     playFrag: null,
     activeSideTab: (boot.editorUi && boot.editorUi.sideTab) || 'templates',
     activePosSubtab: (boot.editorUi && boot.editorUi.posSubtab) || 'layout',
-    activeFormatSubtab: (boot.editorUi && boot.editorUi.formatSubtab) || 'text',
+    // 4.8.0: Unterreiter «Text» weg; gespeichertes 'text' (oder Unbekanntes) fällt auf «Effekte» ('stil') zurück.
+    activeFormatSubtab: ['stil', 'templates', 'format'].indexOf(boot.editorUi && boot.editorUi.formatSubtab) !== -1 ? boot.editorUi.formatSubtab : 'stil',
     /* Effekte-Untertab bei gewähltem Objekt (3.12.5): in | out | order, serverseitig in editor_ui.fxSubtab */
     activeFxSubtab: ['in', 'out', 'text', 'order'].indexOf(boot.editorUi && boot.editorUi.fxSubtab) !== -1 ? boot.editorUi.fxSubtab : 'in',
     /* «Beim Wählen abspielen» (4.7.1): null = Vorgabe (an, bei «Bewegung reduzieren» aus), serverseitig editor_ui.fxAutoPlay */
@@ -143,7 +144,7 @@
         changed = true;
       }
       if (format) {
-        SF.activeFormatSubtab = format;
+        SF.activeFormatSubtab = ['stil', 'templates', 'format'].indexOf(format) !== -1 ? format : 'stil';   // altes 'text' (4.8.0)
         changed = true;
       }
       if (objectOpen !== null) {
@@ -299,6 +300,137 @@
     let t = (I.taStartOpt && I.taStartOpt[s]) || { klick: 'Beim Klicken', mit: 'Mit vorherigem', nach: 'Nach vorherigem' }[s];
     if (ta.verzoegerung) t += ' +' + String(ta.verzoegerung).replace('.', ',') + ' s';
     return t;
+  }
+
+  /* Schrift-Stile (4.8.0, Urs 29.11.: «wie Canva»): Feld textStil {art, …} an Textobjekten, eine Art zur Zeit, und textForm
+     {art:'kurve', kruemmung} für Text im Bogen. Gleiche Regeln wie SlideRenderer::textStilOf/textFormOf/textStilEbenen.
+     Gezeichnet wird aus «Ebenen» in em (Schriftgrösse des Objekts): schatten = Kopien hinter dem Text (Versatz, Unschärfe, Farbe),
+     haupt = Füllung/Kontur des Textes, flaeche = Hintergrund. Die Bühne malt sie im SfRichText (sfRichDraw), der SlideRenderer
+     schreibt dieselben Werte als text-shadow/-webkit-text-stroke bzw. als SVG (Kurve). */
+  const TS_ARTEN = {
+    schatten: { farbe: '#000000', abstand: 30, richtung: 45, unschaerfe: 30, deckkraft: 60 },
+    anheben: { staerke: 50 },
+    hohl: { staerke: 50 },
+    kontur: { farbe: '#000000', staerke: 50 },
+    spleissen: { farbe: '#f2c94c', staerke: 50, abstand: 50, richtung: 45 },
+    echo: { farbe: '', abstand: 50, richtung: 45 },
+    glitch: { farbe: '#00ffff', farbe2: '#ff00ff', abstand: 30, richtung: 0 },
+    neon: { farbe: '', intensitaet: 50 },
+    hintergrund: { farbe: '#000000', rundung: 30, abstand: 50, deckkraft: 100 },
+  };
+  /* Farbfelder, die leer bleiben dürfen (= Schriftfarbe). */
+  const TS_FARBE_LEER = { echo: true, neon: true };
+  const TS_BEREICH = { richtung: [0, 360] };
+
+  /** Schrift-Stil bereinigt; null = keiner. */
+  function normTextStil(t) {
+    if (!t || typeof t !== 'object' || !Object.prototype.hasOwnProperty.call(TS_ARTEN, t.art)) return null;
+    const vorgabe = TS_ARTEN[t.art];
+    const out = { art: t.art };
+    Object.keys(vorgabe).forEach((k) => {
+      const v = vorgabe[k];
+      if (typeof v === 'string') {
+        const s = String(t[k] == null ? v : t[k]).trim().toLowerCase();
+        out[k] = /^#[0-9a-f]{6}$/.test(s) ? s : ((s === '' && k === 'farbe' && TS_FARBE_LEER[t.art]) ? '' : v);
+      } else {
+        const b = TS_BEREICH[k] || [0, 100];
+        const n = parseFloat(t[k]);
+        out[k] = Number.isFinite(n) ? Math.round(Math.max(b[0], Math.min(b[1], n))) : v;
+      }
+    });
+    return out;
+  }
+  /** Textform bereinigt; null = gerade. */
+  function normTextForm(f) {
+    if (!f || typeof f !== 'object' || f.art !== 'kurve') return null;
+    const k = parseFloat(f.kruemmung);
+    return { art: 'kurve', kruemmung: Number.isFinite(k) ? Math.round(Math.max(-100, Math.min(100, k))) : 50 };
+  }
+  function nodeTextStil(node) {
+    return node && node.getAttr('objType') === 'text' ? normTextStil(node.getAttr('textStil')) : null;
+  }
+  function nodeTextForm(node) {
+    return node && node.getAttr('objType') === 'text' ? normTextForm(node.getAttr('textForm')) : null;
+  }
+  function tsRund(n) { return Math.round(n * 10000) / 10000; }
+  /** #rrggbb + Deckkraft 0–1 → rgba(). */
+  function tsRgba(hex, a) {
+    const h = /^#[0-9a-f]{6}$/i.test(hex || '') ? hex : '#000000';
+    const al = Math.round(Math.max(0, Math.min(1, a)) * 1000) / 1000;
+    if (al >= 1) return h.toLowerCase();
+    return 'rgba(' + parseInt(h.slice(1, 3), 16) + ',' + parseInt(h.slice(3, 5), 16) + ',' + parseInt(h.slice(5, 7), 16) + ',' + al + ')';
+  }
+  function tsVersatz(abstandEm, richtung) {
+    const r = richtung * Math.PI / 180;
+    return { dx: tsRund(Math.cos(r) * abstandEm), dy: tsRund(Math.sin(r) * abstandEm) };
+  }
+  /**
+   * Ebenen eines Schrift-Stils (alle Masse in em): schatten = Liste von hinten nach vorne {dx, dy, blur, farbe},
+   * haupt = {fuellen, kontur: {farbe|null (= Farbe des Textes), breite} | null, konturZuerst}, flaeche = {farbe, rundung, abstand} | null.
+   * textFarbe = Schriftfarbe des Objekts (für Echo/Neon ohne eigene Farbe).
+   */
+  function textStilEbenen(ts, textFarbe) {
+    const e = { schatten: [], haupt: { fuellen: true, kontur: null, konturZuerst: false }, flaeche: null };
+    if (!ts) return e;
+    const eigen = ts.farbe || textFarbe || '#ffffff';
+    switch (ts.art) {
+      case 'schatten': {
+        const v = tsVersatz(ts.abstand * 0.005, ts.richtung);
+        e.schatten.push({ dx: v.dx, dy: v.dy, blur: tsRund(ts.unschaerfe * 0.005), farbe: tsRgba(ts.farbe, ts.deckkraft / 100) });
+        break;
+      }
+      case 'anheben':
+        e.schatten.push({ dx: 0, dy: tsRund(0.02 + ts.staerke * 0.0006), blur: tsRund(0.08 + ts.staerke * 0.004),
+          farbe: tsRgba('#000000', 0.15 + ts.staerke * 0.0045) });
+        break;
+      case 'hohl':
+        e.haupt = { fuellen: false, kontur: { farbe: null, breite: tsRund(0.01 + ts.staerke * 0.0009) }, konturZuerst: false };
+        break;
+      case 'kontur':
+        e.haupt = { fuellen: true, kontur: { farbe: ts.farbe, breite: tsRund(0.02 + ts.staerke * 0.0018) }, konturZuerst: true };
+        break;
+      case 'spleissen': {
+        const v = tsVersatz(ts.abstand * 0.003, ts.richtung);
+        e.schatten.push({ dx: v.dx, dy: v.dy, blur: 0, farbe: ts.farbe });
+        e.haupt = { fuellen: false, kontur: { farbe: null, breite: tsRund(0.01 + ts.staerke * 0.0009) }, konturZuerst: false };
+        break;
+      }
+      case 'echo': {
+        const v2 = tsVersatz(ts.abstand * 0.006, ts.richtung);
+        const v1 = tsVersatz(ts.abstand * 0.003, ts.richtung);
+        e.schatten.push({ dx: v2.dx, dy: v2.dy, blur: 0, farbe: tsRgba(eigen, 0.25) });
+        e.schatten.push({ dx: v1.dx, dy: v1.dy, blur: 0, farbe: tsRgba(eigen, 0.5) });
+        break;
+      }
+      case 'glitch': {
+        const v = tsVersatz(ts.abstand * 0.002, ts.richtung);
+        e.schatten.push({ dx: tsRund(-v.dx), dy: tsRund(-v.dy), blur: 0, farbe: ts.farbe2 });
+        e.schatten.push({ dx: v.dx, dy: v.dy, blur: 0, farbe: ts.farbe });
+        break;
+      }
+      case 'neon': {
+        const k = 0.3 + ts.intensitaet * 0.007;
+        [0.4, 0.2, 0.08].forEach((b) => e.schatten.push({ dx: 0, dy: 0, blur: tsRund(b * k), farbe: tsRgba(eigen, 1) }));
+        break;
+      }
+      case 'hintergrund':
+        e.flaeche = { farbe: tsRgba(ts.farbe, ts.deckkraft / 100), rundung: tsRund(ts.rundung * 0.01), abstand: tsRund(ts.abstand * 0.006) };
+        break;
+    }
+    return e;
+  }
+  /**
+   * Bogen für Text in Kurve (gleich wie SlideRenderer::textKurve): Bogenlänge = Breite w, Winkel = kruemmung/100 × 1,9 π,
+   * Grundlinie im Scheitel bei F × (Zeilenhöhe/2 + 0,32); Höhe = F × Zeilenhöhe + Stich. k > 0 nach oben gewölbt, k < 0 nach unten.
+   */
+  function textKurve(w, F, LH, k) {
+    const yb = F * (LH / 2 + 0.32);
+    const phi = (Math.abs(k) / 100) * 1.9 * Math.PI;
+    if (phi < 0.001) return { gerade: true, w: w, yb: yb, hoehe: F * LH };
+    const R = w / phi;
+    const stich = R * (1 - Math.cos(Math.min(phi / 2, Math.PI)));
+    const oben = k > 0;
+    return { gerade: false, w: w, yb: yb, R: R, phi: phi, oben: oben, cx: w / 2, cy: oben ? yb + R : yb + stich - R, hoehe: F * LH + stich };
   }
 
   /** Ausblende-Effekt bereinigt; null = keiner. */
@@ -1444,24 +1576,31 @@
     return { lines: lines, height: lines.length ? y : F * LH };
   }
 
-  function sfRichDraw(node, context) {
+  /* Zeilen zeichnen. modus.schatten: nur Glyphen, Aufzählungspunkte und Linien (wie CSS text-shadow), ohne Marker-/Code-Flächen;
+     sonst Hauptebene mit Füllung und Kontur nach dem Schrift-Stil (4.8.0). */
+  function sfRichLines(node, ctx, modus) {
     const L = node._sfGetLayout();
-    const ctx = context._context || context;
     const fill = node.fill() || '#000000';
     const deco = String(node.textDecoration() || '');
     const baseU = /underline/.test(deco);
     const baseS = /line-through/.test(deco);
     const ls = node.letterSpacing() || 0;
-    ctx.save();
-    ctx.textBaseline = 'alphabetic';
-    ctx.textAlign = 'left';
+    const haupt = modus.haupt || { fuellen: true, kontur: null, konturZuerst: false };
+    const F = node.fontSize() || 32;
     const hasLs = 'letterSpacing' in ctx;
+    if (haupt.kontur) { ctx.lineWidth = haupt.kontur.breite * F; ctx.lineJoin = 'round'; }
+    const glyphe = (txt, x, y, color) => {
+      if (modus.schatten) { ctx.fillStyle = '#000000'; ctx.fillText(txt, x, y); return; }
+      const strich = haupt.kontur ? (haupt.kontur.farbe || color) : null;
+      if (strich && haupt.konturZuerst) { ctx.strokeStyle = strich; ctx.strokeText(txt, x, y); }
+      if (haupt.fuellen) { ctx.fillStyle = color; ctx.fillText(txt, x, y); }
+      if (strich && !haupt.konturZuerst) { ctx.strokeStyle = strich; ctx.strokeText(txt, x, y); }
+    };
     L.lines.forEach((line) => {
       if (line.bullet) {
         ctx.font = line.bullet.font;
         if (hasLs) ctx.letterSpacing = '0px';
-        ctx.fillStyle = line.color || fill;
-        ctx.fillText('•', line.bullet.x, line.baseline);
+        glyphe('•', line.bullet.x, line.baseline, line.color || fill);
       }
       if (hasLs) ctx.letterSpacing = ls + 'px';
       let x = line.x0;
@@ -1469,13 +1608,15 @@
         const r = p.run;
         const top = line.baseline - p.m.asc;
         const h = p.m.asc + p.m.desc;
-        if (r.mark) { ctx.fillStyle = r.mark; ctx.fillRect(x, top, p.w, h); }
-        if (r.code) { ctx.fillStyle = 'rgba(127,127,127,0.25)'; ctx.fillRect(x, top, p.w, h); }
+        if (!modus.schatten) {
+          if (r.mark) { ctx.fillStyle = r.mark; ctx.fillRect(x, top, p.w, h); }
+          if (r.code) { ctx.fillStyle = 'rgba(127,127,127,0.25)'; ctx.fillRect(x, top, p.w, h); }
+        }
         const color = r.color || line.color || fill;
-        ctx.fillStyle = color;
         ctx.font = p.font;
-        if (!p.space) ctx.fillText(p.text, x + p.padL, line.baseline);
+        if (!p.space) glyphe(p.text, x + p.padL, line.baseline, color);
         if (idx <= line.lastContent) {
+          ctx.fillStyle = modus.schatten ? '#000000' : color;
           const th = Math.max(1, p.px / 16);
           if (r.u || r.href || baseU) ctx.fillRect(x, line.baseline + p.px * 0.1, p.w, th);
           if (r.s || baseS) ctx.fillRect(x, line.baseline - p.px * 0.28, p.w, th);
@@ -1483,13 +1624,120 @@
         x += p.w;
       });
     });
+  }
+
+  /** Klartext für Text in Kurve: Auszeichnung weg, Zeilen mit Leerschlag verbunden (gleich wie SlideRenderer::textKurveText). */
+  function sfKurveText(node) {
+    const blocks = window.SfMarkup.parse(node.text() || '').filter((b) => b.type !== 'blank');
+    const t = blocks.map((b) => b.runs.map((r) => r.text).join('').trim()).filter((s) => s !== '').join(' ');
+    return node.getAttr('uppercase') ? t.toUpperCase() : t;
+  }
+
+  /* Text in Kurve (4.8.0): Zeichen einzeln auf dem Bogen von textKurve, mittig, nur die Grundschrift des Objekts
+     (wie das SVG mit textPath im SlideRenderer; Zeichen über die Bogenenden hinaus entfallen dort wie hier). */
+  function sfKurveDraw(node, ctx, modus, form) {
+    const F = node.fontSize() || 32;
+    const baseStyle = String(node.fontStyle() || 'normal');
+    const font = sfRichFont({ bold: /bold|[6-9]00/.test(baseStyle), italic: /italic/.test(baseStyle),
+      sc: node.fontVariant() === 'small-caps' || !!node.getAttr('smallCaps') }, F, sfRichFamily(node.fontFamily()));
+    const K = textKurve(Math.max(1, node.width() || 1), F, node.lineHeight() || 1.2, form.kruemmung);
+    const ls = node.letterSpacing() || 0;
+    const haupt = modus.haupt || { fuellen: true, kontur: null, konturZuerst: false };
+    const color = node.fill() || '#000000';
+    ctx.font = font;
+    ctx.textBaseline = 'alphabetic';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    if (haupt.kontur) { ctx.lineWidth = haupt.kontur.breite * F; ctx.lineJoin = 'round'; }
+    const zeichen = Array.from(sfKurveText(node));
+    const breiten = zeichen.map((c) => ctx.measureText(c).width + ls);
+    let s = -breiten.reduce((a, b) => a + b, 0) / 2;
+    zeichen.forEach((c, i) => {
+      const cw = breiten[i];
+      const mitte = s + cw / 2;
+      s += cw;
+      if (Math.abs(mitte) > K.w / 2 + 0.01 || /^\s$/.test(c)) return;
+      let x, y, rot = 0;
+      if (K.gerade) { x = K.w / 2 + mitte; y = K.yb; } else {
+        const th = mitte / K.R;
+        x = K.cx + K.R * Math.sin(th);
+        y = K.oben ? K.cy - K.R * Math.cos(th) : K.cy + K.R * Math.cos(th);
+        rot = K.oben ? th : -th;
+      }
+      ctx.save();
+      ctx.translate(x, y);
+      if (rot) ctx.rotate(rot);
+      const gx = -cw / 2;
+      if (modus.schatten) { ctx.fillStyle = '#000000'; ctx.fillText(c, gx, 0); } else {
+        const strich = haupt.kontur ? (haupt.kontur.farbe || color) : null;
+        if (strich && haupt.konturZuerst) { ctx.strokeStyle = strich; ctx.strokeText(c, gx, 0); }
+        if (haupt.fuellen) { ctx.fillStyle = color; ctx.fillText(c, gx, 0); }
+        if (strich && !haupt.konturZuerst) { ctx.strokeStyle = strich; ctx.strokeText(c, gx, 0); }
+      }
+      ctx.restore();
+    });
+  }
+
+  /* Rechteck mit runden Ecken als Pfad (Radius wie CSS auf die halbe Seite begrenzt). */
+  function sfRundRechteck(ctx, x, y, w, h, r) {
+    const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  /**
+   * Textobjekt zeichnen (T2 3.12.33, Schrift-Stile 4.8.0): Fläche, dann die Schatten-Ebenen von hinten nach vorne, dann der Text.
+   * Schatten wie CSS text-shadow: nur der Schatten wird gemalt — der Text dazu liegt weit ausserhalb, der Canvas-Schatten
+   * (Versatz in Gerätepixeln, unabhängig von Drehung/Zoom) holt ihn an die Stelle; Versatz und Unschärfe werden deshalb über
+   * die aktuelle Matrix umgerechnet.
+   */
+  function sfRichDraw(node, context) {
+    const ctx = context._context || context;
+    const F = node.fontSize() || 32;
+    const ebenen = textStilEbenen(nodeTextStil(node), node.fill());
+    const form = nodeTextForm(node);
+    const zeichnen = (modus) => (form ? sfKurveDraw(node, ctx, modus, form) : sfRichLines(node, ctx, modus));
+    ctx.save();
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    if (ebenen.flaeche) {
+      const fl = ebenen.flaeche;
+      const p = fl.abstand * F;
+      sfRundRechteck(ctx, -p, -p, (node.width() || 0) + 2 * p, (node.height() || 0) + 2 * p, fl.rundung * F);
+      ctx.fillStyle = fl.farbe;
+      ctx.fill();
+    }
+    if (ebenen.schatten.length && typeof ctx.getTransform === 'function') {
+      const T = ctx.getTransform();
+      const det = T.a * T.d - T.b * T.c;
+      if (Math.abs(det) > 1e-9) {
+        const WEIT = 30000;
+        const ux = -T.d * WEIT / det, uy = T.b * WEIT / det;
+        const mass = Math.sqrt(Math.abs(det));
+        ebenen.schatten.forEach((s) => {
+          ctx.save();
+          ctx.shadowColor = s.farbe;
+          ctx.shadowBlur = s.blur * F * mass;
+          ctx.shadowOffsetX = WEIT;
+          ctx.shadowOffsetY = 0;
+          ctx.translate(s.dx * F + ux, s.dy * F + uy);
+          zeichnen({ schatten: true });
+          ctx.restore();
+        });
+      }
+    }
+    zeichnen({ haupt: ebenen.haupt });
     ctx.restore();
   }
 
   const SfRichText = (window.Konva && Konva.Text && window.SfMarkup) ? class extends Konva.Text {
     constructor(config) {
       super(config);
-      this.on('uppercaseChange smallCapsChange', () => {
+      this.on('uppercaseChange smallCapsChange textFormChange textStilChange', () => {
         this._sfLayout = null;
         const layer = this.getLayer();
         if (layer) layer.batchDraw();
@@ -1508,7 +1756,11 @@
     }
     getHeight() {
       const h = this.attrs.height;
-      if (h === undefined || h === 'auto') return this._sfGetLayout().height;
+      if (h === undefined || h === 'auto') {
+        const form = nodeTextForm(this);
+        if (form) return textKurve(Math.max(1, this.width() || 1), this.fontSize() || 32, this.lineHeight() || 1.2, form.kruemmung).hoehe;
+        return this._sfGetLayout().height;
+      }
       return h;
     }
     _sceneFunc(context) {
@@ -4457,6 +4709,8 @@
       node.setAttr('smallCaps', !!obj.smallCaps);
       node.setAttr('animPerLine', !!obj.animPerLine);
       node.setAttr('textAnim', normTextAnim(obj.textAnim, obj.animType) || undefined);
+      node.setAttr('textStil', normTextStil(obj.textStil) || undefined);
+      node.setAttr('textForm', normTextForm(obj.textForm) || undefined);
       return node;
     }
     if (obj.type === 'ellipse') {
@@ -4660,6 +4914,8 @@
         smallCaps: !!node.getAttr('smallCaps'),
         animPerLine: !!node.getAttr('animPerLine'),
         textAnim: nodeTextAnim(node) || undefined,
+        textStil: nodeTextStil(node) || undefined,
+        textForm: nodeTextForm(node) || undefined,
         lineHeight: node.getAttr('lineHeight') || node.lineHeight() || 1.2,
         letterSpacing: node.getAttr('letterSpacing') ?? (node.letterSpacing() / Math.max(1, node.fontSize())),
         color: node.fill(),
@@ -5749,19 +6005,16 @@
   }
 
   /* Bedienelemente, die eine laufende Bearbeitung an Ort nicht beenden (Texteditor T4, 3.12.37):
-     Menüband «Zeichen»/«Farben» und die Format-Knöpfe der Format-Spalte. Bei den Knöpfen verhindert
+     Menüband «Zeichen»/«Farben» (die Format-Knöpfe des Reiters «Text» sind seit 4.8.0 weg). Bei den Knöpfen verhindert
      mousedown den Fokuswechsel, damit Fokus und Markierung im Feld bleiben; Felder (Grösse, Farbe)
      bekommen den Fokus, die Markierung merkt sich das Feld (saved). */
-  const INLINE_EDIT_BTN_SEL = '#rb_bold, #rb_italic, #rb_underline, #rb_strikethrough, #rb_uppercase, #rb_smallcaps, #rb_mark_clear, ' +
-    '.format-toggle-btn[data-wrap], .format-toggle-btn[data-wraptag], #markSelectionBtn, #colorSelectionBtn';
-  const INLINE_EDIT_ZONE_SEL = INLINE_EDIT_BTN_SEL + ', #ribbonStartZeichen, #ribbonStartColors, ' +
-    '#markSelectionPalette, #colorSelectionPalette';
+  const INLINE_EDIT_BTN_SEL = '#rb_bold, #rb_italic, #rb_underline, #rb_strikethrough, #rb_uppercase, #rb_smallcaps, #rb_mark_clear';
+  const INLINE_EDIT_ZONE_SEL = INLINE_EDIT_BTN_SEL + ', #ribbonStartZeichen, #ribbonStartColors';
   function inlineEditKeepZone(t) {
     return !!(t && t.closest && t.closest(INLINE_EDIT_ZONE_SEL));
   }
-  /* Run-Schlüssel der Menüband-Knöpfe und der Format-Spalte (data-wrap/-wraptag) */
+  /* Run-Schlüssel der Menüband-Knöpfe */
   const RB_INLINE_KEY = { rb_bold: 'b', rb_italic: 'i', rb_underline: 'u', rb_strikethrough: 's', rb_uppercase: 'upper', rb_smallcaps: 'sc' };
-  const WRAP_INLINE_KEY = { '**': 'b', '*': 'i', '++': 'u', '~~': 's', upper: 'upper', sc: 'sc' };
 
   /* Rohtext-Bearbeitung (bis 3.12.35), nur noch ohne sf-markup.js/sf-richedit.js. */
   function editTextInlineRaw(node) {
@@ -6182,7 +6435,7 @@
     const single = !!(node && SF.selectedNodes.length === 1 && !isObjectGroup(node));
     const isText = single && node.getAttr('objType') === 'text';
     return {
-      text: isText,
+      stil: isText,
       templates: isText && !!SF.hasLayoutSet,
       /* Fläche/Kontur/Form — auch bei Text (ggf. deaktiviert), sonst nur dieses Panel */
       format: single,
@@ -6196,7 +6449,7 @@
     if (!buttons.length || !panels.length) return;
 
     const avail = (opts && opts.availability) || formatSubtabAvailability(SF.selectedNode);
-    const allowed = ['text', 'templates', 'format'].filter((id) => avail[id]);
+    const allowed = ['stil', 'templates', 'format'].filter((id) => avail[id]);
     let next = subId;
     if (!allowed.includes(next)) {
       next = allowed.includes(SF.activeFormatSubtab) ? SF.activeFormatSubtab : (allowed[0] || 'format');
@@ -6233,7 +6486,7 @@
     const avail = formatSubtabAvailability(node);
     let preferred = SF.activeFormatSubtab;
     if (!avail[preferred]) {
-      preferred = avail.text ? 'text' : (avail.templates ? 'templates' : 'format');
+      preferred = avail.stil ? 'stil' : (avail.templates ? 'templates' : 'format');
     }
     setFormatSubtab(preferred, { availability: avail, persist: false });
   }
@@ -7348,7 +7601,7 @@
   }
 
   function refreshPropsPanel() {
-    const textPanel = document.getElementById('propsTextPanel');
+    const textPanel = document.getElementById('propsTextStilPanel');
     const templatesPanel = document.getElementById('propsTextTemplatesPanel');
     const positionPanel = document.getElementById('propsPositionPanel');
     if (SF.selectedNodes.length > 1) {
@@ -7789,7 +8042,7 @@
           { id: 'p_animAuto', icon: 'refresh', label: I.animAutostart, options: ANIM_AUTOSTART_OPTIONS, value: obj.animAutoAdvance || 0 }
         );
       }
-      if (isText && !ta) {
+      if (isText && !ta && !normTextForm(obj.textForm)) {   // Text im Bogen (4.8.0): keine Zeilen einzeln
         html += '<label style="display:flex; align-items:center; gap:8px; margin-top:12px;"><input type="checkbox" id="p_animPerLine" style="width:auto;" ' + (obj.animPerLine ? 'checked' : '') + '> ' + I.animPerLine + '</label>';
         html += '<div class="props-video-note">' + I.animPerLineHint + '</div>';
       }
@@ -8746,7 +8999,7 @@
   }
 
   function renderPropsPanel(node) {
-    const textPanel = document.getElementById('propsTextPanel');
+    const textPanel = document.getElementById('propsTextStilPanel');
     const templatesPanel = document.getElementById('propsTextTemplatesPanel');
     const objectPanel = document.getElementById('propsObjectPanel');
     if (!textPanel && !objectPanel && !document.getElementById('propsEffectsPanel')) return;
@@ -8773,7 +9026,7 @@
 
     if (isText) {
       if (objectPanel) objectPanel.innerHTML = '';
-      renderTextPropsPanel(textPanel, node, obj);
+      renderTextStilPanel(textPanel, node, obj);
       renderTextTemplatesPanel(templatesPanel, obj);
       syncFormatSubtabs(node);
       wirePropsPanel(node, obj);
@@ -8793,33 +9046,117 @@
     syncRibbonObjectDelete();
   }
 
-  function renderTextPropsPanel(panel, node, obj) {
+  /* Unterreiter «Effekte» (4.8.0): Schrift-Stile wie Canva, an der Stelle des früheren Reiters «Text» (Rohtext + Format-Knöpfe;
+     Text wird auf der Folie bearbeitet, formatiert im Menüband). Kacheln mit «Ag»-Vorschau (feste Klassen, keine Nutzerwerte). */
+  const TS_ART_LISTE = ['keiner'].concat(Object.keys(TS_ARTEN));
+  const TS_EINHEIT = { richtung: '°', deckkraft: '%' };
+  function tsText(key, fallback) {
+    return (I.textStil && I.textStil[key]) || fallback;
+  }
+  function tsArtName(art) {
+    return (I.textStil && I.textStil.art && I.textStil.art[art]) || art;
+  }
+  function tsKachelHtml(art, aktiv) {
+    const name = tsArtName(art);
+    return '<button type="button" class="format-toggle-btn sf-ts-tile' + (aktiv ? ' active' : '') + '" data-ts-art="' + escapeHtml(art)
+      + '" aria-pressed="' + (aktiv ? 'true' : 'false') + '" title="' + escapeHtml(name) + '">'
+      + '<span class="sf-ts-ag sf-ts-ag--' + escapeHtml(art) + '" aria-hidden="true">Ag</span>'
+      + '<span class="sf-ts-name">' + escapeHtml(name) + '</span></button>';
+  }
+  function tsRangeHtml(id, label, min, max, value, unit) {
+    return '<div><label for="' + id + '">' + escapeHtml(label) + '</label>'
+      + '<input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="1" value="' + value + '" data-hub-range'
+      + (unit ? ' data-hub-range-unit="' + escapeHtml(unit) + '"' : '') + ' aria-label="' + escapeHtml(label) + '"></div>';
+  }
+
+  function renderTextStilPanel(panel, node, obj) {
     if (!panel) return;
-    SF.activePropsTab = 'format';
+    const ts = normTextStil(obj.textStil);
+    const form = normTextForm(obj.textForm);
+    const art = ts ? ts.art : 'keiner';
+    let body = '<label>' + escapeHtml(tsText('stil', 'Stil')) + '</label>'
+      + '<div class="sf-ts-grid" id="p_tsArt" role="group" aria-label="' + escapeHtml(tsText('stil', 'Stil')) + '">'
+      + TS_ART_LISTE.map((a) => tsKachelHtml(a, a === art)).join('') + '</div>';
+    if (ts) {
+      Object.keys(TS_ARTEN[art]).forEach((k) => {
+        const id = 'p_ts_' + k;
+        const label = tsText(k, k);
+        if (typeof TS_ARTEN[art][k] === 'string') {
+          const leer = k === 'farbe' && TS_FARBE_LEER[art];
+          const wert = ts[k] || (obj.color && /^#[0-9a-f]{6}$/i.test(obj.color) ? obj.color.toLowerCase() : '#ffffff');
+          body += '<div><label for="' + id + '">' + escapeHtml(label) + '</label>'
+            + '<input type="color" id="' + id + '" value="' + escapeHtml(wert) + '" aria-label="' + escapeHtml(label) + '"></div>';
+          if (leer) {
+            body += '<label class="props-check-row"><input type="checkbox" id="p_ts_farbeText" style="width:auto;"' + (ts.farbe ? '' : ' checked')
+              + '> ' + escapeHtml(tsText('wieSchrift', 'Wie die Schriftfarbe')) + '</label>';
+          }
+        } else {
+          const b = TS_BEREICH[k] || [0, 100];
+          body += tsRangeHtml(id, label, b[0], b[1], ts[k], TS_EINHEIT[k] || '');
+        }
+      });
+    }
+    body += '<label class="props-check-row"><input type="checkbox" id="p_tfKurve" style="width:auto;"' + (form ? ' checked' : '') + '> '
+      + escapeHtml(tsText('kurve', 'Text im Bogen')) + '</label>';
+    if (form) {
+      body += tsRangeHtml('p_tfKruemmung', tsText('kruemmung', 'Krümmung'), -100, 100, form.kruemmung, '');
+      body += '<div class="props-video-note">' + escapeHtml(tsText('kurveHint', 'Im Bogen steht der Text in einer Zeile in der Grundschrift des Objekts; eine Text-Animation läuft fürs ganze Objekt.')) + '</div>';
+    }
+    panel.innerHTML = ribbonPropsSection('', body, 'props-text-stil');
+  }
 
-    let body = '';
-    body += '<label for="p_text" class="sr-only">' + escapeHtml(I.text || 'Text') + '</label>';
-    body += '<textarea id="p_text" class="props-text-autoheight" rows="1">' + escapeHtml(obj.text) + '</textarea>';
-    body += '<label>' + I.formatSelection + '</label>';
-    body += '<div class="format-toggle-group">' +
-      '<button type="button" class="format-toggle-btn" data-wrap="**" style="font-weight:700;" title="' + I.bold + '">B</button>' +
-      '<button type="button" class="format-toggle-btn" data-wrap="*" style="font-style:italic;" title="' + I.italic + '">I</button>' +
-      '<button type="button" class="format-toggle-btn" data-wrap="++" style="text-decoration:underline;" title="' + I.underline + '">U</button>' +
-      '<button type="button" class="format-toggle-btn" data-wrap="~~" style="text-decoration:line-through;" title="' + I.strikethrough + '">S</button>' +
-      '<button type="button" class="format-toggle-btn" data-wraptag="upper" style="font-size:0.72em;" title="' + I.uppercase + '">AA</button>' +
-      '<button type="button" class="format-toggle-btn" data-wraptag="sc" style="font-variant:small-caps;" title="' + I.smallcaps + '">Aa</button>' +
-      '<button type="button" class="format-toggle-btn" id="markSelectionBtn" title="' + I.mark + '">🖊</button>' +
-      '<button type="button" class="format-toggle-btn" id="colorSelectionBtn" title="' + I.textColorBtn + '">🎨</button>' +
-      '</div>';
-    body += '<div id="markSelectionPalette" hidden><div class="options-subtitle" style="margin-top:8px;">' + I.markColorPick + '</div><input type="color" id="markColorPicker" value="#fff176" style="width:100%; height:32px; margin-bottom:6px;">' + '</div>';
-    body += '<div id="colorSelectionPalette" hidden><div class="options-subtitle" style="margin-top:8px;">' + I.textColorPick + '</div><input type="color" id="textColorPicker" value="#3a6c8d" style="width:100%; height:32px; margin-bottom:6px;">' + '</div>';
-    body += propsHelpDisclosure('selection', I.selectionHintTitle || 'Hilfe: Text markieren', I.selectionHint);
-    body += propsHelpDisclosure('markdown', I.markdownHintTitle || 'Hilfe: Markdown', I.markdownHint);
-
-    panel.innerHTML = ribbonPropsSection('', body);
-    bindPropsHelpDisclosures(panel);
-    applySpellcheckAttrs(document.getElementById('p_text'));
-    scheduleAutoGrowTextarea();
+  function wireTextStilPanel(node) {
+    const grid = document.getElementById('p_tsArt');
+    if (!grid) return;
+    const nach = (neu) => { refreshCanvas(); scheduleSave(); if (neu) refreshPropsPanel(); };
+    grid.querySelectorAll('[data-ts-art]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const art = btn.dataset.tsArt;
+        const alt = nodeTextStil(node);
+        node.setAttr('textStil', art === 'keiner' ? undefined : normTextStil(alt && alt.art === art ? alt : { art: art }) || undefined);
+        nach(true);
+      });
+    });
+    const ts = nodeTextStil(node);
+    if (ts) {
+      Object.keys(TS_ARTEN[ts.art]).forEach((k) => {
+        const el = document.getElementById('p_ts_' + k);
+        if (!el) return;
+        el.addEventListener('input', () => {
+          const neu = Object.assign({}, nodeTextStil(node));
+          neu[k] = el.value;
+          node.setAttr('textStil', normTextStil(neu) || undefined);
+          const leer = document.getElementById('p_ts_farbeText');
+          if (k === 'farbe' && leer) leer.checked = false;
+          nach(false);
+        });
+      });
+      const leer = document.getElementById('p_ts_farbeText');
+      if (leer) {
+        leer.addEventListener('change', () => {
+          const neu = Object.assign({}, nodeTextStil(node));
+          const feld = document.getElementById('p_ts_farbe');
+          neu.farbe = leer.checked ? '' : ((feld && feld.value) || '#ffffff');
+          node.setAttr('textStil', normTextStil(neu) || undefined);
+          nach(false);
+        });
+      }
+    }
+    const kurve = document.getElementById('p_tfKurve');
+    if (kurve) {
+      kurve.addEventListener('change', () => {
+        node.setAttr('textForm', kurve.checked ? normTextForm({ art: 'kurve', kruemmung: 50 }) : undefined);
+        if (kurve.checked) node.setAttr('animPerLine', undefined);   // im Bogen gibt es keine Zeilen einzeln
+        nach(true);
+      });
+    }
+    const kr = document.getElementById('p_tfKruemmung');
+    if (kr) {
+      kr.addEventListener('input', () => {
+        node.setAttr('textForm', normTextForm({ art: 'kurve', kruemmung: kr.value }));
+        nach(false);
+      });
+    }
   }
 
   function renderTextTemplatesPanel(panel, obj) {
@@ -8893,27 +9230,6 @@
   }
   function fieldTextarea(id, label, value) {
     return '<label for="' + id + '">' + label + '</label><textarea id="' + id + '" class="props-text-autoheight" rows="1">' + escapeHtml(value) + '</textarea>';
-  }
-  function autoGrowTextarea(el) {
-    if (!el) return;
-    const cs = window.getComputedStyle(el);
-    const lineHeight = parseFloat(cs.lineHeight) || 20;
-    const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-    const borderY = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
-    const lines = (el.value.match(/\n/g) || []).length + 1;
-    const lineBased = Math.ceil(lines * lineHeight + padY + borderY + 8);
-    el.style.overflow = 'hidden';
-    el.style.height = '0px';
-    const scrollBased = el.scrollHeight + borderY + 8;
-    el.style.height = Math.max(lineBased, scrollBased, 96) + 'px';
-  }
-  function scheduleAutoGrowTextarea() {
-    const run = () => autoGrowTextarea(document.getElementById('p_text'));
-    run();
-    requestAnimationFrame(run);
-    setTimeout(run, 0);
-    setTimeout(run, 60);
-    setTimeout(run, 180);
   }
   function fieldSelect(id, label, options, selected) {
     return '<div><label for="' + id + '">' + label + '</label><select id="' + id + '">' +
@@ -9247,8 +9563,7 @@
 
 
     if (type === 'text') {
-      on('p_text', 'input', (e) => { node.text(e.target.value); refreshCanvas(); scheduleSave(); autoGrowTextarea(e.target); });
-      scheduleAutoGrowTextarea();
+      wireTextStilPanel(node);
 
       const refreshSetBtn = document.getElementById('refreshSetPlaceholderBtn');
       if (refreshSetBtn) {
@@ -9267,15 +9582,7 @@
           node.setAttr('setRole', role);
           node.setAttr('logosRole', null);
           const label = SF.logosRoleLabels[role] || role;
-          if (!node.text().trim()) {
-            const placeholder = '«' + label + '»';
-            node.text(placeholder);
-            const ta = document.getElementById('p_text');
-            if (ta) {
-              ta.value = placeholder;
-              autoGrowTextarea(ta);
-            }
-          }
+          if (!node.text().trim()) node.text('«' + label + '»');
         } else {
           node.setAttr('setRole', null);
           node.setAttr('logosRole', null);
@@ -9283,71 +9590,6 @@
         refreshCanvas();
         scheduleSave();
       });
-
-      function wrapTextSelection(before, after) {
-        const ta = document.getElementById('p_text');
-        if (!ta) return;
-        const start = ta.selectionStart, end = ta.selectionEnd;
-        if (start === end) { ta.focus(); return; }
-        const value = ta.value;
-        const newValue = value.slice(0, start) + before + value.slice(start, end) + after + value.slice(end);
-        ta.value = newValue;
-        node.text(newValue);
-        refreshCanvas(); scheduleSave();
-        autoGrowTextarea(ta);
-        ta.focus();
-        ta.setSelectionRange(start + before.length, end + before.length);
-      }
-      /* T4: während Bearbeiten an Ort wirken die Knöpfe auf die Markierung im Feld (ohne Markierung: nichts). */
-      const inlineFor = () => (SF.inlineEdit && SF.inlineEdit.node === node ? SF.inlineEdit : null);
-      document.querySelectorAll('[data-wrap]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const w = btn.dataset.wrap;
-          const ie = inlineFor();
-          if (ie) { ie.applyToggle(WRAP_INLINE_KEY[w]); return; }
-          wrapTextSelection(w, w);
-        });
-      });
-      document.querySelectorAll('[data-wraptag]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const t = btn.dataset.wraptag;
-          const ie = inlineFor();
-          if (ie) { ie.applyToggle(WRAP_INLINE_KEY[t]); return; }
-          wrapTextSelection('[' + t + ']', '[/' + t + ']');
-        });
-      });
-
-      function bindColorSelectionTool(btnId, paletteId, pickerId, tagName) {
-        const btn = document.getElementById(btnId);
-        const palette = document.getElementById(paletteId);
-        const picker = document.getElementById(pickerId);
-        if (!btn || !palette || !picker) return;
-        btn.addEventListener('click', () => {
-          const willOpen = palette.hidden;
-          document.getElementById('markSelectionPalette')?.setAttribute('hidden', '');
-          document.getElementById('colorSelectionPalette')?.setAttribute('hidden', '');
-          document.getElementById('markSelectionBtn')?.classList.remove('active');
-          document.getElementById('colorSelectionBtn')?.classList.remove('active');
-          if (willOpen) {
-            palette.hidden = false;
-            btn.classList.add('active');
-          } else {
-            palette.hidden = true;
-          }
-        });
-        picker.addEventListener('change', () => {
-          const ie = inlineFor();
-          if (ie) {
-            if (/^#[0-9a-f]{6}$/i.test(picker.value)) ie.applyValue(tagName, picker.value.toLowerCase(), true);   // gleiche Farbe nochmals = entfernen
-          } else {
-            wrapTextSelection('[' + tagName + '=' + picker.value + ']', '[/' + tagName + ']');
-          }
-          palette.hidden = true;
-          btn.classList.remove('active');
-        });
-      }
-      bindColorSelectionTool('markSelectionBtn', 'markSelectionPalette', 'markColorPicker', 'mark');
-      bindColorSelectionTool('colorSelectionBtn', 'colorSelectionPalette', 'textColorPicker', 'color');
     } else if (type === 'rect' || type === 'ellipse' || type === 'shape') {
       function recomputeShapePoints() {
         const baseW = node.getAttr('baseW'), baseH = node.getAttr('baseH');
@@ -11527,9 +11769,6 @@
         if (willOpen) g.classList.toggle('open', g.dataset.accordionGroup === groupId);
         else g.classList.remove('open');
       });
-      if (willOpen && container.dataset.accordionName === 'textProps' && groupId === 'edit') {
-        scheduleAutoGrowTextarea();
-      }
     });
     document.getElementById('autoAdvanceInput').addEventListener('input', () => {
       if (SF.editorViewMode === 'grid') return;

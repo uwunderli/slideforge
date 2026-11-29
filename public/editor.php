@@ -264,21 +264,12 @@ $bootstrap = [
         'typeVideo' => t('props.type_video'),
         'typeAudio' => t('props.type_audio'),
         'text' => t('props.text'),
-        'formatSelection' => t('props.format_selection'),
         'bold' => t('props.bold'),
         'italic' => t('props.italic'),
         'underline' => t('props.underline'),
         'strikethrough' => t('props.strikethrough'),
         'uppercase' => t('props.uppercase'),
         'smallcaps' => t('props.smallcaps'),
-        'mark' => t('props.mark'),
-        'textColorBtn' => t('props.text_color_btn'),
-        'markColorPick' => t('props.mark_color_pick'),
-        'textColorPick' => t('props.text_color_pick'),
-        'selectionHint' => t('props.selection_hint'),
-        'selectionHintTitle' => t('props.selection_hint_title'),
-        'markdownHint' => t('props.markdown_hint'),
-        'markdownHintTitle' => t('props.markdown_hint_title'),
         'font' => t('props.font'),
         'size' => t('props.size'),
         'lineHeight' => t('props.line_height'),
@@ -433,6 +424,14 @@ $bootstrap = [
         'animPlayLoading' => t('props.anim_play_loading'),
         'animPlayError' => t('props.anim_play_error'),
         'textAnim' => t('props.text_anim'),
+        'textStil' => ['stil' => t('props.ts_stil'), 'farbe' => t('props.ts_farbe'), 'farbe2' => t('props.ts_farbe2'),
+            'abstand' => t('props.ts_abstand'), 'richtung' => t('props.ts_richtung'), 'unschaerfe' => t('props.ts_unschaerfe'),
+            'deckkraft' => t('props.ts_deckkraft'), 'staerke' => t('props.ts_staerke'), 'intensitaet' => t('props.ts_intensitaet'),
+            'rundung' => t('props.ts_rundung'), 'wieSchrift' => t('props.ts_wie_schrift'), 'kurve' => t('props.ts_kurve'),
+            'kruemmung' => t('props.ts_kruemmung'), 'kurveHint' => t('props.ts_kurve_hint'),
+            'art' => ['keiner' => t('opt.ts_keiner'), 'schatten' => t('opt.ts_schatten'), 'anheben' => t('opt.ts_anheben'), 'hohl' => t('opt.ts_hohl'),
+                'kontur' => t('opt.ts_kontur'), 'spleissen' => t('opt.ts_spleissen'), 'echo' => t('opt.ts_echo'), 'glitch' => t('opt.ts_glitch'),
+                'neon' => t('opt.ts_neon'), 'hintergrund' => t('opt.ts_hintergrund')]],
         'taEffekt' => ['schreibmaschine' => t('opt.ta_schreibmaschine'), 'aufstieg' => t('opt.ta_aufstieg'), 'verschiebung' => t('opt.ta_verschiebung'),
             'unschaerfe' => t('opt.ta_unschaerfe'), 'aufploppen' => t('opt.ta_aufploppen'), 'huepfen' => t('opt.ta_huepfen'), 'stampfen' => t('opt.ta_stampfen'),
             'rollen' => t('opt.ta_rollen'), 'wischen' => t('opt.ta_wischen'), 'zusammenfuehren' => t('opt.ta_zusammenfuehren'), 'flackern' => t('opt.ta_flackern')],
@@ -1050,13 +1049,13 @@ $sfGripSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentCol
             <h2 class="props-side-panel-title"><?= h(t('props.side_tab_format')) ?></h2>
           </header>
           <div class="props-pos-subtabs" id="propsFormatSubtabs" role="tablist" hidden>
-            <button type="button" class="props-pos-subtab" role="tab" data-format-subtab="text" aria-selected="false"><?= h(t('props.side_format_text')) ?></button>
+            <button type="button" class="props-pos-subtab" role="tab" data-format-subtab="stil" aria-selected="false"><?= h(t('props.side_format_stil')) ?></button>
             <button type="button" class="props-pos-subtab" role="tab" data-format-subtab="templates" aria-selected="false"><?= h(t('props.side_format_templates')) ?></button>
             <button type="button" class="props-pos-subtab active" role="tab" data-format-subtab="format" aria-selected="true"><?= h(t('props.side_format_style')) ?></button>
           </div>
           <div class="props-side-panel-body" id="propsSelectionBody">
-            <div class="props-format-subpanel" data-format-panel="text" hidden>
-              <div class="props-text-panel" id="propsTextPanel"></div>
+            <div class="props-format-subpanel" data-format-panel="stil" hidden>
+              <div class="props-text-panel" id="propsTextStilPanel"></div>
             </div>
             <div class="props-format-subpanel" data-format-panel="templates" hidden>
               <div class="props-text-templates-panel" id="propsTextTemplatesPanel"></div>

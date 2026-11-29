@@ -418,7 +418,7 @@ class SlideRenderer
         if (($o['animType'] ?? 'none') !== 'none' && ($o['type'] ?? '') !== 'group') {
             $baseOrder = max(1, (int)($o['animOrder'] ?? 1));
             $ms = (int)($o['animAutoAdvance'] ?? 0);
-            if (($o['type'] ?? '') === 'text' && !empty($o['animPerLine']) && self::textAnimOf($o) === null) {
+            if (($o['type'] ?? '') === 'text' && !empty($o['animPerLine']) && self::textAnimOf($o) === null && self::textFormOf($o) === null) {
                 $lines = preg_split('/\n/', $o['text'] ?? '');
                 $sub = 0;
                 foreach (array_keys($lines) as $lineIndex) {
@@ -729,6 +729,270 @@ class SlideRenderer
             $out['betonung'] = $betonung;
         }
         return $out;
+    }
+
+    /** Schrift-Stile (4.8.0) mit Vorgaben; gleich wie TS_ARTEN in editor.js. */
+    private const TS_ARTEN = [
+        'schatten' => ['farbe' => '#000000', 'abstand' => 30, 'richtung' => 45, 'unschaerfe' => 30, 'deckkraft' => 60],
+        'anheben' => ['staerke' => 50],
+        'hohl' => ['staerke' => 50],
+        'kontur' => ['farbe' => '#000000', 'staerke' => 50],
+        'spleissen' => ['farbe' => '#f2c94c', 'staerke' => 50, 'abstand' => 50, 'richtung' => 45],
+        'echo' => ['farbe' => '', 'abstand' => 50, 'richtung' => 45],
+        'glitch' => ['farbe' => '#00ffff', 'farbe2' => '#ff00ff', 'abstand' => 30, 'richtung' => 0],
+        'neon' => ['farbe' => '', 'intensitaet' => 50],
+        'hintergrund' => ['farbe' => '#000000', 'rundung' => 30, 'abstand' => 50, 'deckkraft' => 100],
+    ];
+    /** Arten, deren Farbe leer bleiben darf (= Schriftfarbe). */
+    private const TS_FARBE_LEER = ['echo' => true, 'neon' => true];
+
+    /**
+     * Schrift-Stil eines Textobjekts bereinigt (4.8.0, Feld textStil {art, …}); null = keiner.
+     * Gleiche Regeln wie normTextStil() in editor.js: Farben #rrggbb (klein), Zahlen gerundet, richtung 0–360, sonst 0–100.
+     */
+    public static function textStilOf(array $o): ?array
+    {
+        if (($o['type'] ?? '') !== 'text') {
+            return null;
+        }
+        $t = $o['textStil'] ?? null;
+        if (!is_array($t) || !is_string($t['art'] ?? null) || !isset(self::TS_ARTEN[$t['art']])) {
+            return null;
+        }
+        $art = $t['art'];
+        $out = ['art' => $art];
+        foreach (self::TS_ARTEN[$art] as $k => $v) {
+            if (is_string($v)) {
+                $s = strtolower(trim(is_scalar($t[$k] ?? null) ? (string)$t[$k] : $v));
+                $out[$k] = preg_match('/^#[0-9a-f]{6}$/', $s) ? $s
+                    : (($s === '' && $k === 'farbe' && isset(self::TS_FARBE_LEER[$art])) ? '' : $v);
+            } else {
+                [$min, $max] = $k === 'richtung' ? [0, 360] : [0, 100];
+                $out[$k] = is_numeric($t[$k] ?? null) ? (int)round(max($min, min($max, (float)$t[$k]))) : $v;
+            }
+        }
+        return $out;
+    }
+
+    /** Textform bereinigt (4.8.0, Feld textForm {art:'kurve', kruemmung −100…100}); null = gerade. Wie normTextForm() in editor.js. */
+    public static function textFormOf(array $o): ?array
+    {
+        if (($o['type'] ?? '') !== 'text') {
+            return null;
+        }
+        $f = $o['textForm'] ?? null;
+        if (!is_array($f) || ($f['art'] ?? '') !== 'kurve') {
+            return null;
+        }
+        $k = is_numeric($f['kruemmung'] ?? null) ? (int)round(max(-100, min(100, (float)$f['kruemmung']))) : 50;
+        return ['art' => 'kurve', 'kruemmung' => $k];
+    }
+
+    private static function tsRund(float $n): float
+    {
+        return round($n * 10000) / 10000;
+    }
+
+    private static function tsRgba(string $hex, float $a): string
+    {
+        $h = preg_match('/^#[0-9a-f]{6}$/i', $hex) ? strtolower($hex) : '#000000';
+        $al = round(max(0.0, min(1.0, $a)) * 1000) / 1000;
+        if ($al >= 1) {
+            return $h;
+        }
+        return 'rgba(' . hexdec(substr($h, 1, 2)) . ',' . hexdec(substr($h, 3, 2)) . ',' . hexdec(substr($h, 5, 2)) . ',' . self::emZahl($al) . ')';
+    }
+
+    /** Zahl ohne überflüssige Nullen, Punkt als Dezimalzeichen. */
+    private static function emZahl(float $v): string
+    {
+        $s = rtrim(rtrim(sprintf('%.4F', $v), '0'), '.');
+        return ($s === '-0' || $s === '') ? '0' : $s;
+    }
+
+    /** @return array{0: float, 1: float} */
+    private static function tsVersatz(float $abstandEm, float $richtung): array
+    {
+        $r = deg2rad($richtung);
+        return [self::tsRund(cos($r) * $abstandEm), self::tsRund(sin($r) * $abstandEm)];
+    }
+
+    /**
+     * Ebenen eines Schrift-Stils in em, gleich wie textStilEbenen() in editor.js:
+     * schatten = von hinten nach vorne [dx, dy, blur, farbe], haupt = [fuellen, kontur [farbe|null, breite]|null, konturZuerst],
+     * flaeche = [farbe, rundung, abstand]|null.
+     */
+    private static function textStilEbenen(?array $ts, string $textFarbe): array
+    {
+        $e = ['schatten' => [], 'haupt' => ['fuellen' => true, 'kontur' => null, 'konturZuerst' => false], 'flaeche' => null];
+        if ($ts === null) {
+            return $e;
+        }
+        $eigen = ($ts['farbe'] ?? '') !== '' ? $ts['farbe'] : $textFarbe;
+        $sch = function (float $dx, float $dy, float $blur, string $farbe) use (&$e): void {
+            $e['schatten'][] = ['dx' => $dx, 'dy' => $dy, 'blur' => $blur, 'farbe' => $farbe];
+        };
+        switch ($ts['art']) {
+            case 'schatten':
+                [$dx, $dy] = self::tsVersatz($ts['abstand'] * 0.005, $ts['richtung']);
+                $sch($dx, $dy, self::tsRund($ts['unschaerfe'] * 0.005), self::tsRgba($ts['farbe'], $ts['deckkraft'] / 100));
+                break;
+            case 'anheben':
+                $sch(0, self::tsRund(0.02 + $ts['staerke'] * 0.0006), self::tsRund(0.08 + $ts['staerke'] * 0.004),
+                    self::tsRgba('#000000', 0.15 + $ts['staerke'] * 0.0045));
+                break;
+            case 'hohl':
+                $e['haupt'] = ['fuellen' => false, 'kontur' => ['farbe' => null, 'breite' => self::tsRund(0.01 + $ts['staerke'] * 0.0009)], 'konturZuerst' => false];
+                break;
+            case 'kontur':
+                $e['haupt'] = ['fuellen' => true, 'kontur' => ['farbe' => $ts['farbe'], 'breite' => self::tsRund(0.02 + $ts['staerke'] * 0.0018)], 'konturZuerst' => true];
+                break;
+            case 'spleissen':
+                [$dx, $dy] = self::tsVersatz($ts['abstand'] * 0.003, $ts['richtung']);
+                $sch($dx, $dy, 0, $ts['farbe']);
+                $e['haupt'] = ['fuellen' => false, 'kontur' => ['farbe' => null, 'breite' => self::tsRund(0.01 + $ts['staerke'] * 0.0009)], 'konturZuerst' => false];
+                break;
+            case 'echo':
+                [$dx2, $dy2] = self::tsVersatz($ts['abstand'] * 0.006, $ts['richtung']);
+                [$dx1, $dy1] = self::tsVersatz($ts['abstand'] * 0.003, $ts['richtung']);
+                $sch($dx2, $dy2, 0, self::tsRgba($eigen, 0.25));
+                $sch($dx1, $dy1, 0, self::tsRgba($eigen, 0.5));
+                break;
+            case 'glitch':
+                [$dx, $dy] = self::tsVersatz($ts['abstand'] * 0.002, $ts['richtung']);
+                $sch(self::tsRund(-$dx), self::tsRund(-$dy), 0, $ts['farbe2']);
+                $sch($dx, $dy, 0, $ts['farbe']);
+                break;
+            case 'neon':
+                $k = 0.3 + $ts['intensitaet'] * 0.007;
+                foreach ([0.4, 0.2, 0.08] as $b) {
+                    $sch(0, 0, self::tsRund($b * $k), self::tsRgba($eigen, 1));
+                }
+                break;
+            case 'hintergrund':
+                $e['flaeche'] = ['farbe' => self::tsRgba($ts['farbe'], $ts['deckkraft'] / 100),
+                    'rundung' => self::tsRund($ts['rundung'] * 0.01), 'abstand' => self::tsRund($ts['abstand'] * 0.006)];
+                break;
+        }
+        return $e;
+    }
+
+    /**
+     * CSS des Textcontainers für einen Schrift-Stil: Schatten-Ebenen als text-shadow (CSS: erste = oberste, darum umgekehrt),
+     * Kontur als -webkit-text-stroke (+ paint-order, hohl: Füllung transparent, Kontur in der Farbe des Textes), Fläche als
+     * Hintergrund, der um den Innenabstand über den Rahmen hinausragt (negativer Rand + Innenabstand, Text bleibt an Ort).
+     * $mitText = false (Kurve): nur die Fläche, den Rest zeichnet das SVG.
+     */
+    private static function textStilCss(array $e, bool $mitText = true): string
+    {
+        $css = '';
+        if ($mitText && $e['schatten']) {
+            $teile = [];
+            foreach (array_reverse($e['schatten']) as $s) {
+                $teile[] = self::emZahl($s['dx']) . 'em ' . self::emZahl($s['dy']) . 'em ' . self::emZahl($s['blur']) . 'em ' . $s['farbe'];
+            }
+            $css .= 'text-shadow:' . implode(', ', $teile) . ';';
+        }
+        $k = $e['haupt']['kontur'];
+        if ($mitText && $k !== null) {
+            $css .= '-webkit-text-stroke-width:' . self::emZahl($k['breite']) . 'em;';
+            if ($k['farbe'] !== null) {
+                $css .= '-webkit-text-stroke-color:' . $k['farbe'] . ';';
+            }
+            if (!$e['haupt']['fuellen']) {
+                $css .= '-webkit-text-fill-color:transparent;';
+            }
+            if ($e['haupt']['konturZuerst']) {
+                $css .= 'paint-order:stroke fill;';
+            }
+        }
+        if ($e['flaeche'] !== null) {
+            $p = self::emZahl($e['flaeche']['abstand']) . 'em';
+            $css .= 'margin:-' . $p . '; padding:' . $p . '; width:calc(100% + 2 * ' . $p . '); height:calc(100% + 2 * ' . $p . ');'
+                . 'background:' . $e['flaeche']['farbe'] . '; border-radius:' . self::emZahl($e['flaeche']['rundung']) . 'em;';
+        }
+        return $css;
+    }
+
+    /** Klartext für Text in Kurve: Auszeichnung weg, Zeilen mit Leerschlag verbunden (wie sfKurveText() in editor.js). */
+    private static function textKurveText(array $obj): string
+    {
+        $teile = [];
+        foreach (preg_split('/\r?\n/', (string)($obj['text'] ?? '')) as $zeile) {
+            $t = trim(html_entity_decode(strip_tags(Markdown::render($zeile, false)), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            if ($t !== '') {
+                $teile[] = $t;
+            }
+        }
+        $t = implode(' ', $teile);
+        return !empty($obj['uppercase']) ? mb_strtoupper($t, 'UTF-8') : $t;
+    }
+
+    /**
+     * Bogen für Text in Kurve, gleich wie textKurve() in editor.js: Bogenlänge = Breite, Winkel = kruemmung/100 × 1,9 π,
+     * Grundlinie im Scheitel bei F × (Zeilenhöhe/2 + 0,32), Höhe = F × Zeilenhöhe + Stich.
+     */
+    public static function textKurve(float $w, float $F, float $LH, int $k): array
+    {
+        $yb = $F * ($LH / 2 + 0.32);
+        $phi = (abs($k) / 100) * 1.9 * M_PI;
+        if ($phi < 0.001) {
+            return ['gerade' => true, 'w' => $w, 'yb' => $yb, 'hoehe' => $F * $LH];
+        }
+        $R = $w / $phi;
+        $stich = $R * (1 - cos(min($phi / 2, M_PI)));
+        $oben = $k > 0;
+        return ['gerade' => false, 'w' => $w, 'yb' => $yb, 'R' => $R, 'phi' => $phi, 'oben' => $oben,
+            'cx' => $w / 2, 'cy' => $oben ? $yb + $R : $yb + $stich - $R, 'hoehe' => $F * $LH + $stich];
+    }
+
+    private static int $kurveNr = 0;
+
+    /**
+     * Text in Kurve als SVG mit textPath (4.8.0): Pfad = Bogen aus textKurve(), Text mittig (startOffset 50 %, text-anchor middle);
+     * Schrift erbt das SVG vom Textcontainer. Schatten-Ebenen als eigene <text> dahinter (versetzt, Unschärfe als Filter),
+     * Kontur/hohl über stroke/paint-order — gleiche Ebenen wie die Bühne.
+     */
+    private static function textKurveSvg(array $obj, array $e, array $form, float $F, float $LH, string $color): string
+    {
+        $w = max(1.0, (float)($obj['w'] ?? 100));
+        $K = self::textKurve($w, $F, $LH, (int)$form['kruemmung']);
+        $n = ++self::$kurveNr;
+        $id = 'sf-kurve-' . $n;
+        $z = fn(float $v): string => self::emZahl($v);
+        if ($K['gerade']) {
+            $d = 'M 0 ' . $z($K['yb']) . ' L ' . $z($w) . ' ' . $z($K['yb']);
+        } else {
+            $h = $K['phi'] / 2;
+            $x0 = $K['cx'] - $K['R'] * sin($h);
+            $x1 = $K['cx'] + $K['R'] * sin($h);
+            $yEnde = $K['oben'] ? $K['cy'] - $K['R'] * cos($h) : $K['cy'] + $K['R'] * cos($h);
+            $gross = $K['phi'] > M_PI ? 1 : 0;
+            $d = 'M ' . $z($x0) . ' ' . $z($yEnde) . ' A ' . $z($K['R']) . ' ' . $z($K['R']) . ' 0 ' . $gross . ' ' . ($K['oben'] ? 1 : 0)
+                . ' ' . $z($x1) . ' ' . $z($yEnde);
+        }
+        $text = h(self::textKurveText($obj));
+        $pfad = '<textPath href="#' . $id . '" startOffset="50%" text-anchor="middle">' . $text . '</textPath>';
+        $defs = '<path id="' . $id . '" d="' . $d . '" fill="none"/>';
+        $body = '';
+        foreach ($e['schatten'] as $i => $s) {
+            $filter = '';
+            if ($s['blur'] > 0) {
+                $defs .= '<filter id="' . $id . '-f' . $i . '" x="-50%" y="-50%" width="200%" height="200%">'
+                    . '<feGaussianBlur stdDeviation="' . $z($s['blur'] * $F / 2) . '"/></filter>';
+                $filter = ' filter="url(#' . $id . '-f' . $i . ')"';
+            }
+            $body .= '<text fill="' . h($s['farbe']) . '" transform="translate(' . $z($s['dx'] * $F) . ' ' . $z($s['dy'] * $F) . ')"' . $filter . '>' . $pfad . '</text>';
+        }
+        $hp = $e['haupt'];
+        $attr = ' fill="' . ($hp['fuellen'] ? h($color) : 'none') . '"';
+        if ($hp['kontur'] !== null) {
+            $attr .= ' stroke="' . h($hp['kontur']['farbe'] ?? $color) . '" stroke-width="' . $z($hp['kontur']['breite'] * $F) . '" stroke-linejoin="round"'
+                . ($hp['konturZuerst'] ? ' paint-order="stroke"' : '');
+        }
+        $body .= '<text' . $attr . '>' . $pfad . '</text>';
+        return '<svg class="sf-text-kurve" xmlns="http://www.w3.org/2000/svg" width="' . $z($w) . '" height="' . $z($K['hoehe']) . '" viewBox="0 0 '
+            . $z($w) . ' ' . $z($K['hoehe']) . '" style="display:block; overflow:visible;" aria-label="' . $text . '"><defs>' . $defs . '</defs>' . $body . '</svg>';
     }
 
     /**
@@ -1252,6 +1516,12 @@ JS;
             'font-family:%s,sans-serif; font-size:%dpx; font-weight:%s; font-style:%s; text-decoration:%s; text-transform:%s; font-variant:%s; color:%s; text-align:%s; white-space:pre-wrap; line-height:%s; letter-spacing:%s;',
             h($fontFamily), $fontSize, h($fontWeight), $fontStyleCss, $textDecoration, $textTransform, $fontVariant, h($color), h($align), $lineHeight, h($letterSpacing)
         );
+        // Schrift-Stil (4.8.0): Schatten/Kontur an jeder Zeile, die Fläche am ganzen Text.
+        $tsEbenen = self::textStilEbenen(self::textStilOf($obj), $color);
+        $tsFlaeche = $tsEbenen['flaeche'];
+        $tsEbenen['flaeche'] = null;
+        $baseTextStyle .= self::textStilCss($tsEbenen);
+        $flaecheCss = $tsFlaeche !== null ? self::textStilCss(['schatten' => [], 'haupt' => ['kontur' => null], 'flaeche' => $tsFlaeche]) : '';
         $durationCss = !empty($obj['animDuration']) ? 'transition-duration:' . (int)$obj['animDuration'] . 'ms !important;' : '';
 
         $autoAdvanceForOrder = $plan['autoAdvanceForOrder'] ?? [];
@@ -1271,7 +1541,7 @@ JS;
         }
 
         $opacity = self::num($obj['opacity'] ?? 1, 1.0);
-        return '<div style="' . $outerStyle . '"><div class="sf-object sf-text" style="width:100%; height:100%; box-sizing:border-box; opacity:' . $opacity . ';">' . $linesHtml . '</div></div>' . "\n";
+        return '<div style="' . $outerStyle . '"><div class="sf-object sf-text" style="width:100%; height:100%; box-sizing:border-box; opacity:' . $opacity . ';' . $flaecheCss . '">' . $linesHtml . '</div></div>' . "\n";
     }
 
     /**
@@ -1359,7 +1629,7 @@ JS;
         $taTeile = $ta !== null && $ta['effekt'] !== 'keiner';
         $taIn = $taTeile && $ta['wann'] !== 'ende';
         $taOut = $taTeile && $ta['wann'] !== 'anfang';
-        if ($type === 'text' && !empty($obj['animPerLine']) && $animType !== 'none' && $ta === null) {
+        if ($type === 'text' && !empty($obj['animPerLine']) && $animType !== 'none' && $ta === null && self::textFormOf($obj) === null) {
             return self::renderTextPerLine($obj, $outerStyle, $animType, $plan, $objIndex);
         }
         // «mit/nach vorherigem» hinter einem Klick-Schritt (4.7.0): wird Teil dieses Fragments, ohne eigenen Klick.
@@ -1419,13 +1689,22 @@ JS;
                 'font-family:%s,sans-serif; font-size:%dpx; font-weight:%s; font-style:%s; text-decoration:%s; text-transform:%s; font-variant:%s; color:%s; text-align:%s; white-space:pre-wrap; line-height:%s; letter-spacing:%s;',
                 h($fontFamily), $fontSize, h($fontWeight), $fontStyleCss, $textDecoration, $textTransform, $fontVariant, h($color), h($align), $lineHeight, h($letterSpacing)
             );
-            $content = Markdown::render($obj['text'] ?? '', false);
+            // Schrift-Stil und Text im Bogen (4.8.0): gleiche Ebenen wie die Bühne (textStilEbenen).
+            $tsForm = self::textFormOf($obj);
+            $tsEbenen = self::textStilEbenen(self::textStilOf($obj), $color);
+            $innerStyle .= self::textStilCss($tsEbenen, $tsForm === null);
+            $content = $tsForm !== null
+                ? self::textKurveSvg($obj, $tsEbenen, $tsForm, (float)$fontSize, $lineHeight, $color)
+                : Markdown::render($obj['text'] ?? '', false);
             $extraClass = ' sf-text';
             if ($ta !== null) {
                 $tm = self::textAnimTiming($ta);
                 $taMax = 0;
                 if ($taTeile) {
-                    $content = self::textAnimSplit($content, $ta['einheit'], $taMax);
+                    // Im Bogen gibt es keine Teile: das ganze SVG ist ein Teil (Animation fällt aufs ganze Objekt zurück).
+                    $content = $tsForm !== null
+                        ? '<span class="sf-ta-u" style="--sf-ta-i:0;--sf-ta-s:-1;display:block;">' . $content . '</span>'
+                        : self::textAnimSplit($content, $ta['einheit'], $taMax);
                 }
                 $betonung = $ta['betonung'] ?? '';
                 $vzMs = (int)round(($ta['verzoegerung'] ?? 0) * 1000);

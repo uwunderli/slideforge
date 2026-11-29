@@ -197,6 +197,58 @@ class PptxExporter
         return $text ?? '';
     }
 
+    /** Farbe mit Deckkraft (0–1) als a:srgbClr. */
+    private static function clrXml(string $hex, float $alpha = 1.0): string
+    {
+        $a = (int)round(max(0, min(1, $alpha)) * 100000);
+        return '<a:srgbClr val="' . self::hex($hex) . '"' . ($a < 100000 ? '><a:alpha val="' . $a . '"/></a:srgbClr>' : '/>');
+    }
+
+    /**
+     * Schrift-Stil (4.8.0) für PowerPoint, nur was sich einfach abbilden lässt: Schatten/Anheben als a:outerShdw, Kontur/Hohl als a:ln
+     * (Hohl ohne Füllung), Neon als a:glow. Spleissen, Echo, Glitch und Text im Bogen entfallen (Text bleibt normal).
+     * @return array{0: string, 1: string, 2: string} [a:ln, Füllung, a:effectLst]
+     */
+    private static function textStilXml(array $obj, string $color): array
+    {
+        $fill = '<a:solidFill><a:srgbClr val="' . $color . '"/></a:solidFill>';
+        $ts = SlideRenderer::textStilOf($obj);
+        if ($ts === null) {
+            return ['', $fill, ''];
+        }
+        $F = max(1.0, (float)($obj['fontSize'] ?? 32));
+        $schatten = function (float $distEm, float $grad, float $blurEm, string $hex, float $alpha) use ($F): string {
+            return '<a:effectLst><a:outerShdw blurRad="' . self::px($blurEm * $F) . '" dist="' . self::px($distEm * $F) . '" dir="'
+                . ((int)round(fmod($grad + 360, 360) * 60000)) . '" algn="ctr" rotWithShape="0">' . self::clrXml($hex, $alpha) . '</a:outerShdw></a:effectLst>';
+        };
+        $ln = fn(float $breiteEm, string $hex): string => '<a:ln w="' . self::px($breiteEm * $F) . '"><a:solidFill>' . self::clrXml($hex) . '</a:solidFill></a:ln>';
+        switch ($ts['art']) {
+            case 'schatten':
+                return ['', $fill, $schatten($ts['abstand'] * 0.005, $ts['richtung'], $ts['unschaerfe'] * 0.005, $ts['farbe'], $ts['deckkraft'] / 100)];
+            case 'anheben':
+                return ['', $fill, $schatten(0.02 + $ts['staerke'] * 0.0006, 90, 0.08 + $ts['staerke'] * 0.004, '#000000', 0.15 + $ts['staerke'] * 0.0045)];
+            case 'hohl':
+                return [$ln(0.01 + $ts['staerke'] * 0.0009, '#' . $color), '<a:noFill/>', ''];
+            case 'kontur':
+                return [$ln(0.02 + $ts['staerke'] * 0.0018, $ts['farbe']), $fill, ''];
+            case 'neon':
+                $eigen = $ts['farbe'] !== '' ? $ts['farbe'] : '#' . $color;
+                return ['', $fill, '<a:effectLst><a:glow rad="' . self::px(0.4 * (0.3 + $ts['intensitaet'] * 0.007) * $F) . '">'
+                    . self::clrXml($eigen, 0.6) . '</a:glow></a:effectLst>'];
+        }
+        return ['', $fill, ''];
+    }
+
+    /** Fläche hinter dem Text (Schrift-Stil «Hintergrund», 4.8.0) als Füllung des Textfelds; Rundung und Innenabstand entfallen. */
+    private static function textFlaecheXml(array $obj): string
+    {
+        $ts = SlideRenderer::textStilOf($obj);
+        if ($ts === null || $ts['art'] !== 'hintergrund') {
+            return '<a:noFill/>';
+        }
+        return '<a:solidFill>' . self::clrXml($ts['farbe'], $ts['deckkraft'] / 100) . '</a:solidFill>';
+    }
+
     private static function textBodyXml(array $obj): string
     {
         $raw = self::stripMarkdown($obj['text'] ?? '');
@@ -212,9 +264,10 @@ class PptxExporter
         $underline = !empty($obj['underline']) ? ' u="sng"' : '';
         $strike = !empty($obj['strikethrough']) ? ' strike="sngStrike"' : '';
 
+        [$lnXml, $fillXml, $effXml] = self::textStilXml($obj, $color);
         $paras = '';
         foreach ($lines as $line) {
-            $paras .= '<a:p><a:pPr algn="' . $align . '"/><a:r><a:rPr lang="de-DE" sz="' . $sz . '" b="' . $bold . '" i="' . $italic . '"' . $underline . $strike . '><a:solidFill><a:srgbClr val="' . $color . '"/></a:solidFill><a:latin typeface="' . $font . '"/></a:rPr><a:t>' . h($line) . '</a:t></a:r></a:p>';
+            $paras .= '<a:p><a:pPr algn="' . $align . '"/><a:r><a:rPr lang="de-DE" sz="' . $sz . '" b="' . $bold . '" i="' . $italic . '"' . $underline . $strike . '>' . $lnXml . $fillXml . $effXml . '<a:latin typeface="' . $font . '"/></a:rPr><a:t>' . h($line) . '</a:t></a:r></a:p>';
         }
         if ($paras === '') $paras = '<a:p><a:endParaRPr lang="de-DE"/></a:p>';
 
@@ -273,7 +326,7 @@ class PptxExporter
         // ---- Text ----
         if ($type === 'text') {
             return '<p:sp><p:nvSpPr><p:cNvPr id="' . $shapeId . '" name="' . $name . '"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>' .
-                '<p:spPr>' . $xfrm . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>' .
+                '<p:spPr>' . $xfrm . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' . self::textFlaecheXml($obj) . '</p:spPr>' .
                 self::textBodyXml($obj) . '</p:sp>';
         }
 

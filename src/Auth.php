@@ -660,7 +660,7 @@ class Auth
         return [
             'sideTab' => 'templates',
             'posSubtab' => 'layout',
-            'formatSubtab' => 'text',
+            'formatSubtab' => 'stil',
             /* Effekte-Reiter: zuletzt benutzter Untertab bei gewähltem Objekt (3.12.5): in | out | order */
             'fxSubtab' => 'in',
             /* «Beim Wählen abspielen» im Effekte-Reiter (4.7.1): null = Vorgabe (an, bei «Bewegung reduzieren» aus; entscheidet der Browser). */
@@ -708,7 +708,8 @@ class Auth
         }
         $posSubtab = (($ui['posSubtab'] ?? '') === 'layers') ? 'layers' : 'layout';
         $formatSubtab = (string)($ui['formatSubtab'] ?? $defaults['formatSubtab']);
-        if (!in_array($formatSubtab, ['text', 'templates', 'format'], true)) {
+        // 4.8.0: Unterreiter «Text» ersetzt durch «Effekte» ('stil'); gespeichertes 'text' fällt auf die Vorgabe zurück.
+        if (!in_array($formatSubtab, ['stil', 'templates', 'format'], true)) {
             $formatSubtab = $defaults['formatSubtab'];
         }
         $fxSubtab = (string)($ui['fxSubtab'] ?? $defaults['fxSubtab']);

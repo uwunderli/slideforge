@@ -11864,3 +11864,45 @@ select.sf-fsel-native { display: none !important; }
 }
 .sf-inline-rich code { font-family: ui-monospace, Menlo, Consolas, monospace; background: rgba(127, 127, 127, 0.2); }
 .sf-inline-rich a { color: inherit; text-decoration: underline; }
+
+/* Schrift-Stile (4.8.0): Kacheln im Unterreiter «Effekte», Vorschau «Ag» in der Textfarbe der Oberfläche. */
+.sf-ts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  margin: 4px 0 8px;
+}
+.sf-ts-grid .sf-ts-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 58px;
+  padding: 6px 4px;
+}
+.sf-ts-ag {
+  font: 700 22px/1.1 var(--font-body);
+  color: var(--text);
+}
+.sf-ts-name {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sf-ts-ag--schatten { text-shadow: 0.08em 0.08em 0.06em color-mix(in srgb, var(--text) 45%, transparent); }
+.sf-ts-ag--anheben { text-shadow: 0 0.05em 0.2em color-mix(in srgb, var(--text) 55%, transparent); }
+.sf-ts-ag--hohl { -webkit-text-fill-color: transparent; -webkit-text-stroke: 1px var(--text); }
+.sf-ts-ag--kontur { -webkit-text-stroke: 3px var(--accent); paint-order: stroke fill; }
+.sf-ts-ag--spleissen { -webkit-text-fill-color: transparent; -webkit-text-stroke: 1px var(--text); text-shadow: 0.08em 0.08em 0 var(--accent); }
+.sf-ts-ag--echo { text-shadow: 0.08em 0.08em 0 color-mix(in srgb, var(--text) 50%, transparent), 0.16em 0.16em 0 color-mix(in srgb, var(--text) 25%, transparent); }
+.sf-ts-ag--glitch { text-shadow: 0.06em 0 0 #00ffff, -0.06em 0 0 #ff00ff; }
+.sf-ts-ag--neon { color: var(--text); text-shadow: 0 0 0.08em var(--accent), 0 0 0.2em var(--accent), 0 0 0.4em var(--accent); }
+.sf-ts-ag--hintergrund { background: var(--accent); color: var(--bg, #fff); border-radius: 4px; padding: 0 4px; }

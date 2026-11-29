@@ -6,10 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.8.0] - 2026-11-29
+### Added
+- **Schrift-Stile wie Canva** (Urs 29.11.): neuer Unterreiter «Effekte» unter Format (nur bei Textobjekten), Kacheln mit «Ag»-Vorschau, ein Stil zur Zeit: Keiner, Schatten (Farbe, Abstand, Richtung, Unschärfe, Deckkraft), Anheben (Stärke), Hohl (Stärke), Kontur (Farbe, Stärke), Spleissen (Farbe, Stärke, Abstand, Richtung), Echo (Farbe oder Schriftfarbe, Abstand, Richtung), Glitch (zwei Farben, Vorgabe Cyan/Magenta, Abstand, Richtung), Neon (Farbe oder Schriftfarbe, Intensität), Hintergrund (Farbe, Rundung, Innenabstand, Deckkraft). Dazu unabhängig «Text im Bogen» mit Krümmung −100…100. Felder `textStil {art, …}` und `textForm {art:'kurve', kruemmung}`; Farben über die Farbwahl mit Markenfarben.
+- Gleiche Darstellung auf der Bühne (SfRichText) und in Präsentation, Zuschauer, Abspielen, Signage und Vorschaubildern (SlideRenderer: text-shadow, -webkit-text-stroke/paint-order, Fläche am Textcontainer, Bogen als SVG mit textPath). Text-Animationen erben den Stil; im Bogen läuft die Text-Animation fürs ganze Objekt, «Jede Zeile einzeln» entfällt.
+- PPTX-Export: Schatten/Anheben (a:outerShdw), Kontur/Hohl (a:ln), Neon (a:glow), Hintergrund (Füllung des Textfelds); Spleissen, Echo, Glitch und Bogen werden weggelassen.
+### Removed
+- **Unterreiter «Text»** unter Format (Rohtext-Feld mit Markdown, Knöpfe «Markierten Text formatieren», Hilfen): Text wird auf der Folie bearbeitet, formatiert im Menüband. Gespeicherte Wahl «Text» fällt auf «Effekte» zurück.
+
 ## [4.7.2] - 2026-11-29
 ### Added
 - **Knöpfe im Medien-Wähler** (Urs 29.11.; braucht Hub 2.42.0 und MediaForge 1.4.0): Menüband «Medien-Bibliothek» zeigt im Wähler «Einfügen» (hervorgehoben) und «Als Hintergrund»; «Als Hintergrund» setzt Bild oder Video als Folienhintergrund auf dem gleichen Weg wie der Hintergrund-Dialog (Verweis `mediaRef`, Verwendung beim Speichern). Icons und Cliparts zeigen nur «Einfügen». Der Hintergrund-Dialog (Bild/Video aus der Bibliothek) zeigt nur «Als Hintergrund». Ältere Hub/MediaForge: wie bisher ein Knopf «Wählen» = Einfügen.
-
 ## [4.7.1] - 2026-11-29
 ### Added
 - **Effekt gleich abspielen beim Wählen** (Urs 29.11.: «Kannst du das so machen, dass wenn ich einen Effekt anwähle, der gleich mal abspielt?»): Einblenden und Ausblenden führen den gewählten Effekt (auch nach Änderung der Dauer) sofort einmal auf der Bühne vor, wie ▶. Schnelle Wahl nacheinander: nur die letzte (250 ms), eine laufende Vorführung bricht ab.
