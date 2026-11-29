@@ -22,10 +22,14 @@ class Config
                 ],
             ]);
             // 4.2.0 (Controller S1): alter Pixabay-Abschnitt samt Schlüssel einmalig entfernen (Stock-Suche nur noch in MediaForge).
-            if (is_array(self::$cache) && array_key_exists('pixabay', self::$cache)) {
-                Storage::update(SITE_CONFIG_FILE, static function ($cfg) {
+            // 4.3.0: ebenso die Schalter von Iconify und Openclipart (Icons/Cliparts kommen aus MediaForge).
+            $alt = ['pixabay', 'iconify', 'openclipart'];
+            if (is_array(self::$cache) && array_intersect($alt, array_keys(self::$cache)) !== []) {
+                Storage::update(SITE_CONFIG_FILE, static function ($cfg) use ($alt) {
                     if (is_array($cfg)) {
-                        unset($cfg['pixabay']);
+                        foreach ($alt as $k) {
+                            unset($cfg[$k]);
+                        }
                     }
                     return $cfg;
                 });
@@ -105,27 +109,5 @@ class Config
     public static function presentReachableHost(): string
     {
         return trim((string)self::get('present_reachable_host', ''));
-    }
-
-    public static function iconify(): array
-    {
-        $defaults = ['enabled' => true];
-        return array_merge($defaults, self::get('iconify', []));
-    }
-
-    public static function iconifyEnabled(): bool
-    {
-        return !empty(self::iconify()['enabled']);
-    }
-
-    public static function openclipart(): array
-    {
-        $defaults = ['enabled' => true];
-        return array_merge($defaults, self::get('openclipart', []));
-    }
-
-    public static function openclipartEnabled(): bool
-    {
-        return !empty(self::openclipart()['enabled']);
     }
 }

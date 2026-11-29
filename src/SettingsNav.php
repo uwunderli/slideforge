@@ -26,7 +26,6 @@ final class SettingsNav
         'colors' => ['/templates.php', 'tab=colors', 'tpl.tab_colors', false, 'palette'],
         'general' => ['/admin_settings.php', 'tab=general', 'admin.tab_general', true, 'cog'],
         'spellcheck' => ['/admin_settings.php', 'tab=spellcheck', 'admin.tab_spellcheck', true, 'list'],
-        'media' => ['/admin_settings.php', 'tab=media', 'admin.tab_media', true, 'files'],
     ];
 
     /**
@@ -41,7 +40,6 @@ final class SettingsNav
         'palette' => '<path d="M12 21a9 9 0 1 1 9-9c0 2-1.6 2.6-3 2.6h-1.4c-1.3 0-2.1 1.5-1.3 2.5.7 1-.1 3.9-3.3 3.9z"/><circle cx="8" cy="10" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="15.8" cy="10" r="1"/>',
         'cog' => '<circle cx="12" cy="12" r="3"/><path d="M19.9 15a1.6 1.6 0 0 0 .3 1.8 2 2 0 1 1-2.8 2.8 1.6 1.6 0 0 0-2.7 1.1 2 2 0 1 1-4 0 1.6 1.6 0 0 0-2.8-1.1 2 2 0 1 1-2.8-2.8A1.6 1.6 0 0 0 4 12.3a2 2 0 1 1 0-4 1.6 1.6 0 0 0 1.1-2.8 2 2 0 1 1 2.8-2.8A1.6 1.6 0 0 0 10.6 4a2 2 0 1 1 4 0 1.6 1.6 0 0 0 2.8 1.1 2 2 0 1 1 2.8 2.8A1.6 1.6 0 0 0 21.3 11a2 2 0 1 1 0 4z"/>',
         'list' => '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
-        'files' => '<path d="M4 6.6A1.6 1.6 0 0 1 5.6 5h3.1l1.8 2.2h7.9A1.6 1.6 0 0 1 20 8.8v9.6A1.6 1.6 0 0 1 18.4 20H5.6A1.6 1.6 0 0 1 4 18.4z"/>',
     ];
 
     /** @return array<string,array{href:string,label:string,admin:bool,icon:string}> für die Reiterleiste (Sprache der Person) */

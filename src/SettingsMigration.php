@@ -86,17 +86,6 @@ final class SettingsMigration
             }
         }
 
-        // Iconify, Openclipart: nur der Schalter, wenn neu noch nie gesetzt
-        foreach (['iconify', 'openclipart'] as $sec) {
-            if (is_array($old[$sec] ?? null)) {
-                $take = !is_array($new[$sec] ?? null);
-                if ($take) {
-                    $set[$sec] = ['enabled' => !empty($old[$sec]['enabled'])];
-                }
-                $note($sec, $take);
-            }
-        }
-
         if ($set !== [] && !$dryRun) {
             self::backup(SITE_CONFIG_FILE);
             Config::update($set);

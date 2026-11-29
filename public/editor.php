@@ -56,8 +56,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $canEdit) {
 
 $isTemplateMode = !empty($meta['is_template']);
 $isLayoutSetMode = $isTemplateMode && !empty($meta['is_layout_set']);
-$iconBrandColors = Config::brandColors();
-$defaultIconColor = $iconBrandColors[0]['hex'] ?? '#3a6c8d';
 
 
 if (!isset($meta['safe_margin'])) {
@@ -129,8 +127,6 @@ $ribbonContext = RibbonLayout::buildContext([
     'isLayoutSetMode' => $isLayoutSetMode,
     'masterSlideEditing' => $masterSlideNavActive,
     'spellcheckEnabled' => Config::languageToolEnabled(),
-    'iconifyEnabled' => Config::iconifyEnabled(),
-    'openclipartEnabled' => Config::openclipartEnabled(),
     'showMasterSlideNav' => $showMasterSlideNav,
     /* Bei Masterfolie-Bearbeitung: Owner der Ausgangspräsentation, damit Teilen sichtbar bleibt (disabled). */
     'isOwner' => $masterSlideNavActive ? (($returnPerm ?? '') === 'owner') : ($perm === 'owner'),
@@ -601,68 +597,10 @@ $bootstrap = [
         'i18n' => [
             'title' => t('mediathek.title'),
             'choose' => t('mediathek.choose'),
+            'chooseIcon' => t('mediathek.choose_icon'),
+            'chooseClipart' => t('mediathek.choose_clipart'),
             'importing' => t('mediathek.importing'),
             'error' => t('mediathek.error'),
-        ],
-    ],
-    'iconify' => [
-        'enabled' => $canEdit && Config::iconifyEnabled(),
-        'i18n' => [
-            'title' => t('iconify.title'),
-            'search' => t('iconify.search'),
-            'searching' => t('iconify.searching'),
-            'importing' => t('iconify.importing'),
-            'importDone' => t('iconify.import_done'),
-            'noResults' => t('iconify.no_results'),
-            'resultCount' => t('iconify.result_count'),
-            'enterQuery' => t('iconify.enter_query'),
-            'errorGeneric' => t('iconify.error_generic'),
-            'useObject' => t('iconify.use_object'),
-            'openFromMedia' => t('iconify.open_from_media'),
-            'prev' => t('iconify.prev'),
-            'next' => t('iconify.next'),
-            'filterCollection' => t('iconify.filter_collection'),
-            'collectionAll' => t('iconify.collection_all'),
-            'collectionMdi' => t('iconify.collection_mdi'),
-            'collectionFa6Solid' => t('iconify.collection_fa6_solid'),
-            'collectionFa6Regular' => t('iconify.collection_fa6_regular'),
-            'collectionLucide' => t('iconify.collection_lucide'),
-            'collectionTabler' => t('iconify.collection_tabler'),
-            'collectionMaterialSymbols' => t('iconify.collection_material_symbols'),
-            'collectionBi' => t('iconify.collection_bi'),
-            'collectionPh' => t('iconify.collection_ph'),
-            'collectionCarbon' => t('iconify.collection_carbon'),
-            'collectionRi' => t('iconify.collection_ri'),
-            'collectionSimpleIcons' => t('iconify.collection_simple_icons'),
-            'previewHint' => t('iconify.preview_hint'),
-            'targetObject' => t('iconify.target_object'),
-            'iconColor' => t('iconify.icon_color'),
-            'searchEnglish' => t('media.search_english'),
-            'searchEnglishHint' => t('media.search_english_hint'),
-            'translating' => t('media.translating'),
-        ],
-    ],
-    'openclipart' => [
-        'enabled' => $canEdit && Config::openclipartEnabled(),
-        'i18n' => [
-            'title' => t('openclipart.title'),
-            'search' => t('openclipart.search'),
-            'searching' => t('openclipart.searching'),
-            'importing' => t('openclipart.importing'),
-            'importDone' => t('openclipart.import_done'),
-            'noResults' => t('openclipart.no_results'),
-            'resultCount' => t('openclipart.result_count'),
-            'enterQuery' => t('openclipart.enter_query'),
-            'errorGeneric' => t('openclipart.error_generic'),
-            'useObject' => t('openclipart.use_object'),
-            'openFromMedia' => t('openclipart.open_from_media'),
-            'prev' => t('openclipart.prev'),
-            'next' => t('openclipart.next'),
-            'previewHint' => t('openclipart.preview_hint'),
-            'targetObject' => t('openclipart.target_object'),
-            'searchEnglish' => t('media.search_english'),
-            'searchEnglishHint' => t('media.search_english_hint'),
-            'translating' => t('media.translating'),
         ],
     ],
     'mediaLibrary' => [
@@ -1379,138 +1317,12 @@ $sfGripSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentCol
   </div>
 </div>
 
-<?php if (Config::iconifyEnabled()): ?>
-<div class="modal-backdrop" id="iconifyModal" aria-hidden="true">
-  <div class="modal stock-modal" role="dialog" aria-modal="true" aria-labelledby="iconifyModalTitle">
-    <div class="sf-dialog-header stock-modal-header">
-      <h2 id="iconifyModalTitle" class="sf-dialog-title stock-modal-title"><?= h(t('iconify.title')) ?></h2>
-      <button type="button" class="sf-dialog-close" id="iconifyModalClose" aria-label="<?= h(t('common.close')) ?>">×</button>
-    </div>
-    <p class="sf-dialog-hint stock-target-hint"><?= h(t('iconify.target_object')) ?></p>
-    <div class="stock-modal-toolbar iconify-modal-toolbar">
-      <div class="iconify-toolbar-row iconify-search-row">
-        <div class="stock-search-block">
-          <div class="stock-search-row">
-            <input type="search" id="iconifyQuery" placeholder="<?= h(t('iconify.search_placeholder')) ?>" autocomplete="off">
-            <div class="stock-search-actions">
-              <button type="button" class="button button-sm hub-btn hub-btn--primary hub-btn--sm" id="iconifySearchBtn"><?= h(t('iconify.search')) ?></button>
-              <button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="iconifySearchEnglishBtn"><?= h(t('media.search_english')) ?></button>
-            </div>
-          </div>
-          <p class="media-search-english-hint" id="iconifySearchEnglishHint" hidden></p>
-        </div>
-        <label class="stock-filter-item iconify-set-filter">
-          <span><?= h(t('iconify.filter_collection')) ?></span>
-          <select id="iconifyPrefix">
-            <option value=""><?= h(t('iconify.collection_all')) ?></option>
-            <option value="mdi"><?= h(t('iconify.collection_mdi')) ?></option>
-            <option value="fa6-solid"><?= h(t('iconify.collection_fa6_solid')) ?></option>
-            <option value="fa6-regular"><?= h(t('iconify.collection_fa6_regular')) ?></option>
-            <option value="lucide"><?= h(t('iconify.collection_lucide')) ?></option>
-            <option value="tabler"><?= h(t('iconify.collection_tabler')) ?></option>
-            <option value="material-symbols"><?= h(t('iconify.collection_material_symbols')) ?></option>
-            <option value="bi"><?= h(t('iconify.collection_bi')) ?></option>
-            <option value="ph"><?= h(t('iconify.collection_ph')) ?></option>
-            <option value="carbon"><?= h(t('iconify.collection_carbon')) ?></option>
-            <option value="ri"><?= h(t('iconify.collection_ri')) ?></option>
-            <option value="simple-icons"><?= h(t('iconify.collection_simple_icons')) ?></option>
-          </select>
-        </label>
-      </div>
-      <div class="iconify-toolbar-row iconify-color-row">
-        <label class="stock-filter-item iconify-color-filter">
-          <span><?= h(t('iconify.icon_color')) ?></span>
-          <input type="color" id="iconifyColor" value="<?= h($defaultIconColor) ?>">
-        </label>
-      </div>
-    </div>
-    <div class="stock-modal-meta">
-      <div class="stock-status" id="iconifyStatus"></div>
-      <div class="stock-pager" id="iconifyPager" hidden>
-        <button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="iconifyPrev"><?= h(t('iconify.prev')) ?></button>
-        <button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="iconifyNext"><?= h(t('iconify.next')) ?></button>
-      </div>
-    </div>
-    <div class="stock-modal-body">
-      <div class="stock-grid iconify-grid" id="iconifyGrid"></div>
-    </div>
-    <p class="stock-attribution stock-modal-footer"><?= t('iconify.attribution') ?></p>
-  </div>
-  <div class="stock-lightbox" id="iconifyLightbox" aria-hidden="true">
-    <button type="button" class="stock-lightbox-close" id="iconifyLightboxClose" aria-label="<?= h(t('common.close')) ?>">✕</button>
-    <div class="stock-lightbox-backdrop" id="iconifyLightboxBackdrop" aria-hidden="true"></div>
-    <div class="stock-lightbox-panel" role="dialog" aria-modal="true">
-      <div class="stock-lightbox-media iconify-lightbox-media" id="iconifyLightboxMedia"></div>
-      <div class="stock-lightbox-footer">
-        <div class="stock-lightbox-meta" id="iconifyLightboxMeta"></div>
-        <div class="stock-lightbox-actions" id="iconifyLightboxActions"></div>
-      </div>
-    </div>
-  </div>
-</div>
-<?php endif; ?>
-
-<?php if (Config::openclipartEnabled()): ?>
-<div class="modal-backdrop" id="openclipartModal" aria-hidden="true">
-  <div class="modal stock-modal" role="dialog" aria-modal="true" aria-labelledby="openclipartModalTitle">
-    <div class="sf-dialog-header stock-modal-header">
-      <h2 id="openclipartModalTitle" class="sf-dialog-title stock-modal-title"><?= h(t('openclipart.title')) ?></h2>
-      <button type="button" class="sf-dialog-close" id="openclipartModalClose" aria-label="<?= h(t('common.close')) ?>">×</button>
-    </div>
-    <p class="sf-dialog-hint stock-target-hint"><?= h(t('openclipart.target_object')) ?></p>
-    <div class="stock-modal-toolbar openclipart-modal-toolbar">
-      <div class="stock-search-block">
-        <div class="stock-search-row">
-          <input type="search" id="openclipartQuery" placeholder="<?= h(t('openclipart.search_placeholder')) ?>" autocomplete="off">
-          <div class="stock-search-actions">
-            <button type="button" class="button button-sm hub-btn hub-btn--primary hub-btn--sm" id="openclipartSearchBtn"><?= h(t('openclipart.search')) ?></button>
-            <button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="openclipartSearchEnglishBtn"><?= h(t('media.search_english')) ?></button>
-          </div>
-        </div>
-        <p class="media-search-english-hint" id="openclipartSearchEnglishHint" hidden></p>
-      </div>
-    </div>
-    <div class="stock-modal-meta">
-      <div class="stock-status" id="openclipartStatus"></div>
-      <div class="stock-pager" id="openclipartPager" hidden>
-        <button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="openclipartPrev"><?= h(t('openclipart.prev')) ?></button>
-        <button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="openclipartNext"><?= h(t('openclipart.next')) ?></button>
-      </div>
-    </div>
-    <div class="stock-modal-body">
-      <div class="stock-grid openclipart-grid" id="openclipartGrid"></div>
-    </div>
-    <p class="stock-attribution stock-modal-footer"><?= t('openclipart.attribution') ?></p>
-  </div>
-  <div class="stock-lightbox" id="openclipartLightbox" aria-hidden="true">
-    <button type="button" class="stock-lightbox-close" id="openclipartLightboxClose" aria-label="<?= h(t('common.close')) ?>">✕</button>
-    <div class="stock-lightbox-backdrop" id="openclipartLightboxBackdrop" aria-hidden="true"></div>
-    <div class="stock-lightbox-panel" role="dialog" aria-modal="true">
-      <div class="stock-lightbox-media openclipart-lightbox-media" id="openclipartLightboxMedia"></div>
-      <div class="stock-lightbox-footer">
-        <div class="stock-lightbox-meta" id="openclipartLightboxMeta"></div>
-        <div class="stock-lightbox-actions" id="openclipartLightboxActions"></div>
-      </div>
-    </div>
-  </div>
-</div>
-<?php endif; ?>
-
 
 <script>
 window.SF_BOOTSTRAP = <?= json_encode($bootstrap, JSON_UNESCAPED_UNICODE) ?>;
 </script>
 <script src="assets/js/present-config.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/spellcheck.js?v=<?= ASSET_VERSION ?>"></script>
-<?php if ($canEdit && (Config::iconifyEnabled() || Config::openclipartEnabled())): ?>
-<script src="assets/js/media-search-translate.js?v=<?= ASSET_VERSION ?>"></script>
-<?php endif; ?>
-<?php if ($canEdit && Config::iconifyEnabled()): ?>
-<script src="assets/js/icons.js?v=<?= ASSET_VERSION ?>"></script>
-<?php endif; ?>
-<?php if ($canEdit && Config::openclipartEnabled()): ?>
-<script src="assets/js/clipart.js?v=<?= ASSET_VERSION ?>"></script>
-<?php endif; ?>
 <script src="https://cdn.jsdelivr.net/npm/konva@9/konva.min.js"></script>
 <?php if ($canEdit): /* 4.2: Medien-Bibliothek (MediaForge) über den Hub-Baustein HubMedia; Stil in hub-kit.css */ ?>
 <script src="<?= h(sf_hub_asset('js/hub-media.js')) ?>"></script>

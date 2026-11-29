@@ -37,8 +37,6 @@ $context = RibbonLayout::buildContext([
     'isTemplateMode' => !empty($body['templateMode']) || !empty($_GET['templateMode']),
     'isLayoutSetMode' => !empty($body['layoutSetMode']) || !empty($_GET['layoutSetMode']),
     'spellcheckEnabled' => Config::languageToolEnabled(),
-    'iconifyEnabled' => Config::iconifyEnabled(),
-    'openclipartEnabled' => Config::openclipartEnabled(),
     'showMasterSlideNav' => !empty($body['showMasterSlideNav']) || !empty($_GET['showMasterSlideNav']),
     /* Layout ist nutzerweit — Owner-Befehle (Teilen) nicht beim Speichern verwerfen.
        Sichtbarkeit filtert editor.php anhand der aktuellen Präsentation. */

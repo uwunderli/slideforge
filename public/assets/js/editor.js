@@ -79,8 +79,6 @@
     share: boot.share || null,
     spellConfig: boot.spellcheck || null,
     mediathekConfig: boot.mediathek || null,
-    iconifyConfig: boot.iconify || null,
-    openclipartConfig: boot.openclipart || null,
     i18n: boot.i18n || {},
   };
 
@@ -684,7 +682,7 @@
 
       const toolBtn = e.target.closest('.tool-btn-block, .ribbon-tool-btn, .ribbon-btn[data-tool], .ribbon-insert-icon[data-tool]');
       if (toolBtn && ribbonEl.contains(toolBtn)) {
-        if (toolBtn.id === 'mediathekOpenBtn' || toolBtn.id === 'iconifyOpenBtn' || toolBtn.id === 'openclipartOpenBtn') return;
+        if (toolBtn.id === 'mediathekOpenBtn') return;
         if (toolBtn.closest('#logosSlideInsertButtons')) return;
         if (toolBtn.dataset.setRole) {
           addLogosPlaceholder(toolBtn.dataset.setRole);
@@ -705,8 +703,8 @@
         const action = mediaBtn.dataset.mediaAction;
         if (action === 'image' || action === 'audio' || action === 'video') pickObjectMedia(action);
         else if (action === 'mediathek') pickLibraryMedia();
-        else if (action === 'iconify') document.getElementById('iconifyOpenBtn')?.click();
-        else if (action === 'openclipart') document.getElementById('openclipartOpenBtn')?.click();
+        else if (action === 'iconify') pickStockSvg('iconify');
+        else if (action === 'openclipart') pickStockSvg('openclipart');
         else if (action === 'fromurl') openInsertFromUrl();
         else if (action === 'insert_presentation') insertPresentationFile();
         return;
@@ -1493,8 +1491,6 @@
     initRibbonObjectColor();
     initRibbonObjectDelete();
     initSpellcheckPanel();
-    initIconifyPanel();
-    initOpenclipartPanel();
     initMediaSearchButtons();
     bindNotesResize();
     bindEditorSplit();
@@ -5997,7 +5993,7 @@
       return preview.length > 30 ? preview.slice(0, 30) + '…' : preview;
     }
     if ((obj.type === 'image' || obj.type === 'video' || obj.type === 'audio') && obj.src) {
-      if (obj.iconId && !isClipartIconId(obj.iconId)) {
+      if (obj.iconId && !isClipartIconId(obj.iconId) && !String(obj.iconId).startsWith('mf:')) {
         const label = obj.iconId;
         return label.length > 36 ? label.slice(0, 36) + '…' : label;
       }
@@ -10171,7 +10167,7 @@
    * `mf:<id>`; upload.php holt die Datei über den AppCall-Haken von MediaForge und legt eine Kopie in assets/ (kein Hotlink).
    * Fehlt MediaForge, zeigt HubMedia.choose selbst die Meldung (Ergebnis null). → {mediaRef, kind} oder null
    */
-  async function chooseLibraryMedia(arten) {
+  async function chooseLibraryMedia(arten, extra) {
     if (!SF.canEdit) return null;
     const L = SF.mediathekConfig?.i18n || {};
     if (!window.HubMedia || !window.HubMedia.choose) {
@@ -10180,7 +10176,7 @@
     }
     let r = null;
     try {
-      r = await window.HubMedia.choose({ arten, zweck: 'folie', title: L.choose || 'Medium wählen' });
+      r = await window.HubMedia.choose(Object.assign({ arten, zweck: 'folie', title: L.choose || 'Medium wählen' }, extra || {}));
     } catch (e) {
       if (e && e.code !== 'busy') setSaveStatus(L.error || 'Die Medien-Bibliothek ist nicht erreichbar.', true);
       return null;
@@ -10188,7 +10184,7 @@
     if (!r || !r.ref) return null;
     const mime = String(r.mime || '');
     const kind = r.art === 'video' || mime.startsWith('video/') ? 'video' : 'image';
-    return { mediaRef: r.ref, kind, name: r.name || '' };
+    return { mediaRef: r.ref, kind, name: r.name || '', mime };
   }
 
   /** Menüband «Medien-Bibliothek»: Bild, Video oder Clipart wählen und als Objekt einfügen. */
@@ -10243,88 +10239,43 @@
     }
   }
 
-  function initIconifyPanel() {
-    if (!SF.iconifyConfig?.enabled || !window.SlideForgeIconify) return;
-
-    async function applyIconifyAsset(url, iconId, iconColor) {
-      const defaultSize = { w: 128, h: 128 };
-      const centerX = Math.round(SF.meta.width / 2) - defaultSize.w / 2;
-      const centerY = Math.round(SF.meta.height / 2) - defaultSize.h / 2;
-      const id = 'o' + Math.random().toString(16).slice(2, 10);
-      const color = iconColor || defaultIconColor();
-      const obj = {
-        id, type: 'image', x: centerX, y: centerY, w: defaultSize.w, h: defaultSize.h,
-        rotation: 0, opacity: 1, src: url, iconId: iconId || '', iconColor: color,
-      };
-      const node = createNode(obj);
-      insertNode(node);
-      loadImageAsync(node, url, color);
-    }
-
-    window.SlideForgeIconify.init({
-      id: SF.id,
-      csrfToken: SF.csrfToken,
-      iconifyConfig: SF.iconifyConfig,
-      defaultIconColor: defaultIconColor(),
-      applyIconify: applyIconifyAsset,
-      refreshMediaLibrary: () => SF.refreshMediaLibrary?.(),
-    });
-  }
-
-  function initOpenclipartPanel() {
-    if (!window.SlideForgeOpenclipart) return;
-
-    const cfg = SF.openclipartConfig || {
-      enabled: !!document.getElementById('openclipartOpenBtn'),
-      i18n: {},
-    };
-    if (!cfg.enabled) return;
-
-    async function applyOpenclipartAsset(url) {
-      await insertImageObjectAtCenter(url, {
+  /**
+   * 4.3: Menüband «Icons» und «Cliparts» öffnen die Medien-Bibliothek mit Vorauswahl Iconify bzw. OpenClipart (HubMedia.choose
+   * `stock`); die eigenen Such-Dialoge sind weg. Übernahme wie bei der Medien-Bibliothek (upload.php `media_ref`, Verweis
+   * `mediaRef`, Verwendung beim Speichern). Ein SVG aus Iconify bleibt einfärbbar: `iconId` = Verweis, `iconColor` = erste
+   * Markenfarbe; die Farbe ändert man danach in den Eigenschaften (asset.php `color=`, SvgHelper::tintSvg).
+   */
+  async function pickStockSvg(stock) {
+    replaceTargetNode = null;
+    const L = SF.mediathekConfig?.i18n || {};
+    const src = await chooseLibraryMedia(['clipart'], { stock, title: stock === 'iconify' ? (L.chooseIcon || 'Icon wählen') : (L.chooseClipart || 'Clipart wählen') });
+    if (!src) return;
+    if (src.kind !== 'image') { await uploadObjectAsset(src.kind, src); return; }
+    setSaveStatus(SF.mediathekConfig?.i18n?.importing || 'Medium wird übernommen …');
+    try {
+      const json = await storeMediaAsset('image', src);
+      const isSvg = src.mime === 'image/svg+xml' || /\.svg$/i.test(String(json.filename || json.url || ''));
+      if (stock === 'iconify' && isSvg) {
+        const color = defaultIconColor();
+        const node = await insertImageObjectAtCenter(json.url, {
+          sizeOptions: { maxW: 128, maxH: 128, minLongest: 128, fallback: { w: 128, h: 128 } },
+          objProps: { mediaRef: src.mediaRef, iconId: src.mediaRef, iconColor: color },
+        });
+        loadImageAsync(node, json.url, color);   // eingefärbt neu laden (vorgeladen war das Original)
+        return;
+      }
+      await insertImageObjectAtCenter(json.url, {
         sizeOptions: { maxW: 480, maxH: 480, minLongest: 128, fallback: { w: 256, h: 256 } },
+        objProps: { mediaRef: src.mediaRef },
       });
+    } catch (e) {
+      setSaveStatus(e.message || 'Die Datei liess sich nicht übernehmen.', true);
+      console.error(e);
     }
-
-    window.SlideForgeOpenclipart.init({
-      id: SF.id,
-      csrfToken: SF.csrfToken,
-      openclipartConfig: cfg,
-      defaultIconColor: defaultIconColor(),
-      applyOpenclipart: applyOpenclipartAsset,
-      refreshMediaLibrary: () => SF.refreshMediaLibrary?.(),
-    });
   }
 
   function initMediaSearchButtons() {
     document.getElementById('mediathekOpenBtn')?.addEventListener('click', () => pickLibraryMedia());
-
-    document.getElementById('iconifyOpenBtn')?.addEventListener('click', () => {
-      if (window.SlideForgeIconify?.openIconifyModal) {
-        window.SlideForgeIconify.openIconifyModal();
-        return;
-      }
-      const modal = document.getElementById('iconifyModal');
-      if (modal) {
-        modal.classList.add('open');
-        modal.setAttribute('aria-hidden', 'false');
-        document.getElementById('iconifyQuery')?.focus();
-      }
-    });
-
-    document.getElementById('openclipartOpenBtn')?.addEventListener('click', () => {
-      if (window.SlideForgeOpenclipart?.openOpenclipartModal) {
-        window.SlideForgeOpenclipart.openOpenclipartModal();
-        return;
-      }
-      const modal = document.getElementById('openclipartModal');
-      if (modal) {
-        modal.classList.add('open');
-        modal.setAttribute('aria-hidden', 'false');
-        document.getElementById('openclipartQuery')?.focus();
-      }
-    });
-
   }
 
   function initMediaLibraryPanel() {
@@ -11030,7 +10981,7 @@
 
     document.querySelectorAll('.tool-btn-block, .ribbon-tool-btn').forEach((btn) => {
       if (btn.closest('#editorRibbon')) return;
-      if (btn.id === 'mediathekOpenBtn' || btn.id === 'iconifyOpenBtn' || btn.id === 'openclipartOpenBtn') return;
+      if (btn.id === 'mediathekOpenBtn') return;
       if (btn.closest('#logosSlideInsertButtons')) return;
       if (btn.dataset.toolWiredOutsideRibbon === '1') return;
       btn.dataset.toolWiredOutsideRibbon = '1';

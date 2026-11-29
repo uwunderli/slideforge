@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.3.0] - 2026-11-29
+### Geändert
+- **Icons und Cliparts aus der Medien-Bibliothek:** Die Knöpfe «Icons» und «Cliparts» (Menüband Einfügen) öffnen den Hub-Dialog «Medium wählen» mit Vorauswahl Iconify bzw. OpenClipart (`HubMedia.choose`, `stock`, braucht Hub 2.41.0 und MediaForge 0.9.3). Übernahme wie bei der Medien-Bibliothek (Kopie in der Präsentation, `mediaRef`, Verwendung beim Speichern). Ein Icon aus Iconify bleibt einfärbbar: Startfarbe ist die erste Markenfarbe, ändern in den Eigenschaften («Iconfarbe»). Gespeicherte Menübänder bleiben gültig (Kennungen `media:iconify`/`media:openclipart` unverändert).
+### Entfernt
+- Eigene Such-Dialoge für Iconify und Openclipart (`icons.php`, `clipart.php`, `icons.js`, `clipart.js`, `IconifyClient`, `OpenclipartClient`), die Übersetzung der Suchbegriffe (`media_translate.php`, `MediaTranslate`, `media-search-translate.js`), die zugehörigen Stile `stock-*` und Sprachschlüssel sowie der Einstellungsreiter «Medien» (enthielt nur die beiden Schalter). Die alten Abschnitte `iconify`/`openclipart` werden beim ersten Lesen aus data/config.json entfernt.
+
 ## [4.2.0] - 2026-11-28
 ### Neu
 - **Medien-Bibliothek (MediaForge):** Der Knopf «Medien-Bibliothek» im Menüband (Einfügen) und «Aus der Medien-Bibliothek …» im Hintergrund-Dialog öffnen den Hub-Dialog «Medium wählen» (`HubMedia.choose`, Zweck «folie»; Bild/Video/Clipart bzw. Bild oder Video für den Hintergrund). SlideForge holt das gewählte Medium als die angemeldete Person über den AppCall-Haken von MediaForge und legt eine Kopie in die Präsentation (gleicher Weg und gleiche Grenzen wie der FileForge-Import, kein Hotlink). Objekt bzw. Hintergrund merkt sich die Herkunft als `mediaRef` (`mf:<id>`).

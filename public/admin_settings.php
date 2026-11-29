@@ -11,7 +11,7 @@ Auth::requireLogin();
 $me = Auth::currentUser();
 $isAdmin = Auth::isAdmin();
 
-$allowedTabs = ['general', 'spellcheck', 'media'];
+$allowedTabs = ['general', 'spellcheck'];
 $activeTab = (string)($_GET['tab'] ?? '');
 if (!$isAdmin || !in_array($activeTab, $allowedTabs, true)) {
     redirect('templates.php?tab=slides');
@@ -97,16 +97,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    if ($action === 'save_iconify') {
-        Config::update(['iconify' => ['enabled' => isset($_POST['ic_enabled'])]]);
-        $msg = t('admin.iconify_saved');
-    }
-
-    if ($action === 'save_openclipart') {
-        Config::update(['openclipart' => ['enabled' => isset($_POST['oc_enabled'])]]);
-        $msg = t('admin.openclipart_saved');
-    }
-
     if ($ajax) {
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode(['ok' => $error === '', 'error' => $error, 'message' => $msg], JSON_UNESCAPED_UNICODE);
@@ -116,8 +106,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $cfg = Config::all();
 $languagetool = Config::languageTool();
-$iconify = Config::iconify();
-$openclipart = Config::openclipart();
 $keepPh = t('admin.smtp_password_unchanged');
 
 $pageTitle = SettingsNav::label((string)$activeTab); // Seitentitel = Name des Unterpunkts (3.9.3)
@@ -175,27 +163,6 @@ require __DIR__ . '/includes/header.php';
         <label class="hub-admin-field"><span><?= h(t('admin.languagetool_api_key')) ?></span>
           <input type="password" name="lt_api_key" data-sf-secret placeholder="<?= !empty($languagetool['api_key']) ? h($keepPh) : h(t('admin.languagetool_optional')) ?>" data-keep-ph="<?= h($keepPh) ?>" autocomplete="new-password"></label>
       </div>
-      <span class="sf-set__state" data-sf-save-state aria-live="polite"></span>
-    </form>
-
-  <?php else: /* media */ ?>
-    <div class="section-header" style="margin-top:8px;"><h2><?= h(t('admin.iconify_heading')) ?></h2></div>
-    <p class="muted small"><?= t('admin.iconify_intro') ?></p>
-    <form method="post" class="sf-set__form" data-sf-autosave>
-      <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
-      <input type="hidden" name="action" value="save_iconify">
-      <label class="hub-admin-check"><input type="checkbox" name="ic_enabled" <?= !empty($iconify['enabled']) ? 'checked' : '' ?>>
-        <span><?= h(t('admin.iconify_enabled')) ?></span></label>
-      <span class="sf-set__state" data-sf-save-state aria-live="polite"></span>
-    </form>
-
-    <div class="section-header" style="margin-top:24px;"><h2><?= h(t('admin.openclipart_heading')) ?></h2></div>
-    <p class="muted small"><?= t('admin.openclipart_intro') ?></p>
-    <form method="post" class="sf-set__form" data-sf-autosave>
-      <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
-      <input type="hidden" name="action" value="save_openclipart">
-      <label class="hub-admin-check"><input type="checkbox" name="oc_enabled" <?= !empty($openclipart['enabled']) ? 'checked' : '' ?>>
-        <span><?= h(t('admin.openclipart_enabled')) ?></span></label>
       <span class="sf-set__state" data-sf-save-state aria-live="polite"></span>
     </form>
 
