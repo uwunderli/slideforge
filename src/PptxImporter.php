@@ -115,8 +115,12 @@ class PptxImporter
     private static function loadXml(string $xml): DOMDocument
     {
         $dom = new DOMDocument();
+        // Sicherheit (Controller X1, 29.11.): keine Entitäten ersetzen, kein Netz, Teile mit DOCTYPE gar nicht laden (XXE/SSRF).
+        if (stripos($xml, '<!DOCTYPE') !== false || stripos($xml, '<!ENTITY') !== false) {
+            return $dom;
+        }
         $prev = libxml_use_internal_errors(true);
-        $dom->loadXML($xml, LIBXML_NOENT | LIBXML_NOCDATA);
+        $dom->loadXML($xml, LIBXML_NONET | LIBXML_NOCDATA);
         libxml_use_internal_errors($prev);
         return $dom;
     }

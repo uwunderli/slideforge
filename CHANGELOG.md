@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [4.16.1] - 2026-11-29
 ### Fixed
+### Security
+- **PPTX/ODP-Import: XXE geschlossen** (Controller X1, besteht seit 1.0.0): XML-Teile wurden mit `LIBXML_NOENT` ohne `LIBXML_NONET` geladen; eine präparierte Datei konnte Serverdateien als Folientext auslesen oder Netzabrufe auslösen. Jetzt `LIBXML_NONET`, keine Entitäten, Teile mit `<!DOCTYPE`/`<!ENTITY` werden nicht geladen (PptxImporter, OdpImporter).
 - **PPTX-Import: Textformat je Lauf** (Urs 29.11. «Importfehler», Canva «Programm - Erwachsene»: ganzer Text in der Schrift des ersten Laufs, Fliesstext 69 px fett grün, lief aus dem Kasten). Grösse, Farbe, fett/kursiv/unterstrichen/durchgestrichen je Lauf als Auszeichnung (`[size]`, `[color]`, `__`, `*`, `++`, `~~`); Grundformat des Textobjekts = Lauf mit den meisten Zeichen. Vererbung aus lstStyle, Layout-/Master-Platzhalter (auch Lage), Master `txStyles` bzw. `defaultTextStyle`; `normAutofit` fontScale/lnSpcReduction; Ausrichtung und Zeilenabstand vom Hauptabsatz (vorher galt das `algn` des letzten Absatzes, `just` wurde links); Prozent-Zeilenabstand × 1.2; leere Absätze behalten ihre Höhe; Innenabstände (lIns/tIns/rIns/bIns); Schriftnamen «… Italics»/«… Regular»; Theme-Farben und -Schriften aus clrMap/Theme; Aufzählung → «- ».
 - **PPTX-Import: Formen ohne Füllung** wurden blaue Flächen (#3A6C8D), z. B. leere Canva-Textrahmen über Kästen: jetzt keine Füllung (bzw. Formvorlage `fillRef`), ohne Text weggelassen. Verläufe mit allen Farbpunkten, Deckkraft und Winkel; Text in gefüllten Formen geht nicht mehr verloren.
 

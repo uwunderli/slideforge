@@ -1,3 +1,4 @@
+- 4.16.1 Nachtrag (entwickler/slideforge-pptx-import, 2026-11-29) · Controller X1 XXE: PptxImporter/OdpImporter::loadXml ohne LIBXML_NOENT, mit LIBXML_NONET, DOCTYPE/ENTITY abgelehnt · php -l ok · Liste ACL: Frage Datenabfluss/Fremdeingaben – Ja, Fremddatei kann keine Serverdateien/Netz mehr lesen · UI nicht berührt · offen X2 ZIP-Bombe (Grösse entpackter Teile begrenzen)
 # Was geprüft wird — statt eines Prüfsatzes
 
 Urs, 21.10.2026: «Ich habe dir den Prüfsatz komplett entzogen. Er liegt jetzt ausserhalb des Jails.
