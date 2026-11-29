@@ -2008,7 +2008,7 @@
       refreshCanvas();
     });
 
-    const finishMarquee = () => {
+    const finishMarquee = (e) => {
       if (!selectStart) return;
       if (isMarquee && selectRect) {
         const box = selectRect.getClientRect({ relativeTo: SF.layer });
@@ -2018,7 +2018,13 @@
         });
         selectNodes(hits);
       } else {
-        deselect();
+        /* 4.17.3 Nachtrag: Klick ins Innere einer Form ohne Füllung, unter der nichts liegt, wählt die Form
+           (das Innere ist auf der Treffer-Leinwand offen, siehe flaechenTreffer). */
+        const leer = leereFormUnterZeiger();
+        if (leer && formatPinselZiel(leer)) { /* Pinsel hat übertragen */ }
+        else if (leer && e && e.evt && e.evt.shiftKey) toggleSelectNode(leer);
+        else if (leer) selectNodes([leer]);
+        else deselect();
       }
       selectStart = null;
       isMarquee = false;
@@ -5009,17 +5015,55 @@
     node.fillPriority('linear-gradient');
   }
 
-  /* 4.17.3 (Urs 29.11.: Rahmen mit Fläche «Keine» «kann ich mit der Maus beinahe nicht positionieren»): Konva trifft eine Form
-     ohne Füllung nur auf der Kontur. Die Trefferfläche zeichnet deshalb die Form der Bühne nach (eigene sceneFunc der Art) und
-     füllt sie auf der Treffer-Leinwand immer, dazu die Kontur. Objekte darüber haben weiter Vorrang (Treffer nach Ebenen);
-     ein tieferes Objekt unter einem leeren Rahmen erreicht Ctrl+Klick. Offene Linien behalten nur die Kontur. */
+  /* 4.17.3 (Urs 29.11.: Rahmen mit Fläche «Keine» «kann ich mit der Maus beinahe nicht positionieren»), Nachtrag:
+     Trefferfläche für Rechteck, Ellipse und Formen. Die Form der Bühne wird nachgezeichnet (eigene sceneFunc der Art) mit
+     - Kontur immer greifbar, Streifen mindestens 10 Bildpunkte am Bildschirm (auch dünne Linien und Formen ohne Kontur);
+     - Innere einer Form ohne Füllung nur, solange sie markiert ist (dann zum Ziehen greifbar). Sonst geht der Klick zum
+       Objekt darunter; liegt dort nichts, wählt finishMarquee die Form (leereFormUnterZeiger), Aufziehen beginnt wie auf
+       leerer Fläche. Formen mit Füllung sind auf der ganzen Fläche greifbar wie bisher. */
+  function trefferStreifen(shape) {
+    const sc = Math.abs(shape.getAbsoluteScale().x) || 1;
+    const hsw = shape.hitStrokeWidth();
+    const basis = hsw === 'auto' ? ((shape.strokeEnabled() && shape.stroke()) ? (shape.strokeWidth() || 0) : 0) : (Number(hsw) || 0);
+    return Math.max(basis, 10 / sc);
+  }
+
+  function formOhneFuellung(shape) {
+    return !shape.fillEnabled() || shape.getAttr('fillType') === 'none';
+  }
+
   function flaechenTreffer(ctx, shape) {
     const szene = typeof shape.getSceneFunc === 'function' ? shape.getSceneFunc() : shape._sceneFunc;
     if (typeof szene !== 'function') return;
+    const innen = !formOhneFuellung(shape) || (SF.selectedNodes || []).indexOf(shape) !== -1;
+    const flaeche = () => { if (innen) { ctx.setAttr('fillStyle', shape.colorKey); ctx.fill(); } };
+    const kontur = () => { ctx.setAttr('lineWidth', trefferStreifen(shape)); ctx.setAttr('strokeStyle', shape.colorKey); ctx.stroke(); };
     const p = Object.create(ctx);
-    p.fillStrokeShape = (s) => { ctx.setAttr('fillStyle', s.colorKey); ctx.fill(); ctx.strokeShape(s); };
-    p.fillShape = (s) => { ctx.setAttr('fillStyle', s.colorKey); ctx.fill(); };
+    p.fillStrokeShape = () => { flaeche(); kontur(); };
+    p.fillShape = flaeche;
+    p.strokeShape = kontur;
     szene.call(shape, p, shape);
+  }
+
+  /** Oberste geschlossene Form ohne Füllung, in deren Innerem der Zeiger steht (Rechteck/Form: Umriss-Box, Ellipse genau). */
+  function leereFormUnterZeiger() {
+    const pos = SF.stage && SF.stage.getPointerPosition();
+    if (!pos) return null;
+    const liste = getTopLevelNodes().filter((n) => n.isVisible() && n.listening()
+      && typeof n.hitFunc === 'function' && n.hitFunc() === flaechenTreffer
+      && !(typeof n.closed === 'function' && !n.closed())
+      && formOhneFuellung(n)).sort((a, b) => b.zIndex() - a.zIndex());
+    for (const n of liste) {
+      const t = n.getAbsoluteTransform().copy().invert().point(pos);
+      if (n.getAttr('objType') === 'ellipse') {
+        const rx = n.radiusX(), ry = n.radiusY();
+        if (rx > 0 && ry > 0 && (t.x * t.x) / (rx * rx) + (t.y * t.y) / (ry * ry) <= 1) return n;
+        continue;
+      }
+      const r = n.getSelfRect();
+      if (t.x >= r.x && t.x <= r.x + r.width && t.y >= r.y && t.y <= r.y + r.height) return n;
+    }
+    return null;
   }
 
   function setShapeFill(node, obj) {
@@ -5632,7 +5676,7 @@
            sich sonst kaum anklicken — bei 80 % Zoom sind das keine zwei Bildpunkte.
            Betrifft nur das Anwählen, nicht die Darstellung. */
         hitStrokeWidth: Math.max(12, (isOpen ? (obj.strokeWidth || 3) : (obj.strokeWidth || 0)) + 8),
-        hitFunc: isOpen ? undefined : flaechenTreffer,
+        hitFunc: flaechenTreffer,
       }));
       node.setAttr('objType', 'shape');
       node.setAttr('shapeType', shapeType);
