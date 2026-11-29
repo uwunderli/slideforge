@@ -220,6 +220,39 @@
   ];
   const EXIT_TYPES = EXIT_ANIMATIONS.map((a) => a.value).filter((v) => v !== 'none');
 
+  /* Text-Animationen (4.5.0, Urs 29.11.: «wie in Canva»): Feld textAnim {effekt, wann, tempo, einheit, richtung} an Textobjekten.
+     Gerechnet und gezeigt wird im SlideRenderer (Wiedergabe, Zuschauer, Signage, Abspielen im Editor). Klick-Schritt:
+     animType 'text' (Fragment ohne eigenen Effekt), ohne Klick läuft der Anfang beim Zeigen der Folie; Ende im Ausblende-Schritt. */
+  const TA_ICONS = {
+    schreibmaschine: effectSvg('<path d="M4 17l3-9 3 9"/><path d="M5 14h4"/><path d="M13 17v-6"/><path d="M17 8v9"/>'),
+    aufstieg: effectSvg('<path d="M4 18h4M10 15h4M16 12h4"/><path d="M12 9V4"/><path d="M9.5 6.5L12 4l2.5 2.5"/>'),
+    verschiebung: effectSvg('<path d="M10 9h10M10 13h8M10 17h10"/><path d="M3 13h4"/><path d="M5.5 10.5L8 13l-2.5 2.5"/>'),
+  };
+  const TA_EFFEKTE = ['schreibmaschine', 'aufstieg', 'verschiebung'];
+  const TEXT_ANIMATIONS = [{ value: 'none', label: I.optAnim?.none || 'Keine', icon: ANIM_ICONS.none }]
+    .concat(TA_EFFEKTE.map((v) => ({ value: v, label: I.taEffekt?.[v] || v, icon: TA_ICONS[v] })));
+
+  /** Text-Animation bereinigt; null = keine (gleiche Regeln wie SlideRenderer::textAnimOf). */
+  function normTextAnim(t) {
+    if (!t || typeof t !== 'object' || TA_EFFEKTE.indexOf(t.effekt) === -1) return null;
+    const richtungen = t.effekt === 'verschiebung' ? ['rechts', 'links'] : ['hoch', 'runter'];
+    const tempo = parseInt(t.tempo, 10);
+    return {
+      effekt: t.effekt,
+      wann: ['beide', 'anfang', 'ende'].indexOf(t.wann) !== -1 ? t.wann : 'anfang',
+      tempo: Number.isFinite(tempo) ? Math.max(1, Math.min(10, tempo)) : 5,
+      einheit: ['zeichen', 'wort', 'zeile'].indexOf(t.einheit) !== -1 ? t.einheit : (t.effekt === 'schreibmaschine' ? 'zeichen' : 'wort'),
+      richtung: richtungen.indexOf(t.richtung) !== -1 ? t.richtung : richtungen[0],
+    };
+  }
+  function nodeTextAnim(node) {
+    return node && node.getAttr('objType') === 'text' ? normTextAnim(node.getAttr('textAnim')) : null;
+  }
+  /** Text-Animation mit Anfang (Einblenden der Teile)? */
+  function taMitAnfang(ta) {
+    return !!ta && ta.wann !== 'ende';
+  }
+
   /** Ausblende-Effekt bereinigt; null = keiner. */
   function normExit(e) {
     if (!e || typeof e !== 'object' || EXIT_TYPES.indexOf(e.type) === -1) return null;
@@ -4373,6 +4406,7 @@
       node.setAttr('uppercase', !!obj.uppercase);
       node.setAttr('smallCaps', !!obj.smallCaps);
       node.setAttr('animPerLine', !!obj.animPerLine);
+      node.setAttr('textAnim', normTextAnim(obj.textAnim) || undefined);
       return node;
     }
     if (obj.type === 'ellipse') {
@@ -4575,6 +4609,7 @@
         uppercase: !!node.getAttr('uppercase'),
         smallCaps: !!node.getAttr('smallCaps'),
         animPerLine: !!node.getAttr('animPerLine'),
+        textAnim: nodeTextAnim(node) || undefined,
         lineHeight: node.getAttr('lineHeight') || node.lineHeight() || 1.2,
         letterSpacing: node.getAttr('letterSpacing') ?? (node.letterSpacing() / Math.max(1, node.fontSize())),
         color: node.fill(),
@@ -7632,16 +7667,52 @@
     return html;
   }
 
+  /** Abschnitt «Text-Animation» (4.5.0) im Reiter Einblenden, nur bei Textobjekten. */
+  function buildTextAnimHtml(ta, obj) {
+    const opts = (werte, texte) => werte.map((v) => ({ value: v, label: escapeHtml((texte && texte[v]) || v) }));
+    let html = fieldIconPicker('p_textAnim', escapeHtml(I.textAnim || 'Text-Animation'), TEXT_ANIMATIONS, ta ? ta.effekt : 'none', 'effect-icon-grid anim-icon-grid');
+    if (!ta) return html;
+    html += '<div class="props-fx-row props-fx-selects">'
+      + fieldSelectKV('p_taWann', escapeHtml(I.taWann || 'Animieren'), opts(['beide', 'anfang', 'ende'], I.taWannOpt), ta.wann)
+      + fieldSelectKV('p_taEinheit', escapeHtml(I.taEinheit || 'Schreibstil'), opts(['zeichen', 'wort', 'zeile'], I.taEinheitOpt), ta.einheit)
+      + '</div>';
+    if (ta.effekt !== 'schreibmaschine') {
+      const richtungen = ta.effekt === 'verschiebung' ? ['rechts', 'links'] : ['hoch', 'runter'];
+      html += '<div class="props-fx-row props-fx-selects">'
+        + fieldSelectKV('p_taRichtung', escapeHtml(I.taRichtung || 'Richtung'), opts(richtungen, I.taRichtungOpt), ta.richtung)
+        + '</div>';
+    }
+    const tempoText = I.taTempo || 'Geschwindigkeit';
+    html += '<div><label for="p_taTempo">' + escapeHtml(tempoText) + '</label>'
+      + '<input type="range" id="p_taTempo" min="1" max="10" step="1" value="' + ta.tempo + '" data-hub-range aria-label="' + escapeHtml(tempoText) + '"></div>';
+    if (taMitAnfang(ta)) {
+      html += '<label class="props-check-row"><input type="checkbox" id="p_taKlick" style="width:auto;"'
+        + ((obj.animType || 'none') !== 'none' ? ' checked' : '') + '> ' + escapeHtml(I.taKlick || 'Bei Klicken einblenden') + '</label>';
+    }
+    if (ta.wann !== 'anfang') {
+      html += '<div class="props-video-note">' + escapeHtml(I.taEndeHint || 'Das Ende läuft beim Ausblende-Schritt (Reiter Ausblenden).') + '</div>';
+    }
+    return html;
+  }
+
   function buildEffectPropsHtml(node, obj, isText) {
-    let html = fieldIconPicker('p_anim', I.effect, ANIMATIONS, obj.animType || 'none', 'effect-icon-grid anim-icon-grid');
+    const ta = isText ? normTextAnim(obj.textAnim) : null;
+    const taIn = taMitAnfang(ta);
+    let html = taIn ? '' : fieldIconPicker('p_anim', I.effect, ANIMATIONS, obj.animType || 'none', 'effect-icon-grid anim-icon-grid');
+    if (isText) html += buildTextAnimHtml(ta, obj);
     html += propsTransferRowHtml('copyAnimationBtn', 'pasteAnimationBtn', I.animationCopy, I.animationPaste, !!SF.animationClipboard, ['files', 'inbox']);
     if ((obj.animType || 'none') !== 'none') {
       html += effektSchrittHtml('p_animOrder', obj.animOrder || 1);
-      html += fxSelectPairHtml(
-        { id: 'p_animDuration', icon: 'clock', label: I.animDuration, options: ANIM_DURATION_OPTIONS, value: obj.animDuration || 0 },
-        { id: 'p_animAuto', icon: 'refresh', label: I.animAutostart, options: ANIM_AUTOSTART_OPTIONS, value: obj.animAutoAdvance || 0 }
-      );
-      if (isText) {
+      if (taIn) {
+        html += '<div class="props-fx-row props-fx-selects">' + fieldSelectKV('p_animAuto', hubSpriteIcon('refresh') + '<span>' + I.animAutostart + '</span>',
+          ANIM_AUTOSTART_OPTIONS, obj.animAutoAdvance || 0) + '</div>';
+      } else {
+        html += fxSelectPairHtml(
+          { id: 'p_animDuration', icon: 'clock', label: I.animDuration, options: ANIM_DURATION_OPTIONS, value: obj.animDuration || 0 },
+          { id: 'p_animAuto', icon: 'refresh', label: I.animAutostart, options: ANIM_AUTOSTART_OPTIONS, value: obj.animAutoAdvance || 0 }
+        );
+      }
+      if (isText && !ta) {
         html += '<label style="display:flex; align-items:center; gap:8px; margin-top:12px;"><input type="checkbox" id="p_animPerLine" style="width:auto;" ' + (obj.animPerLine ? 'checked' : '') + '> ' + I.animPerLine + '</label>';
         html += '<div class="props-video-note">' + I.animPerLineHint + '</div>';
       }
@@ -7766,6 +7837,24 @@
     return best || eigen + 1;
   }
 
+  /**
+   * Hält animType und animExit zur Text-Animation passend (4.5.0): Anfang mit Klick = animType 'text',
+   * ohne Anfang kein 'text'; Ende/Beide braucht einen Ausblende-Schritt — fehlt er, kommt einer nach dem Einblenden dazu.
+   */
+  function taFolgen(node) {
+    const ta = nodeTextAnim(node);
+    const typ = node.getAttr('animType') || 'none';
+    if (!taMitAnfang(ta)) {
+      if (typ === 'text') node.setAttr('animType', 'none');
+    } else if (typ !== 'none' && typ !== 'text') {
+      node.setAttr('animType', 'text');
+    }
+    if (ta && ta.wann !== 'anfang' && !nodeExit(node)) {
+      node.setAttr('animExit', { type: 'fade', order: eigenerEinSchritt(node) + 1, duration: 0, auto: 0 });
+    }
+    exitNachEinblenden(node);
+  }
+
   /** Ausblenden kommt nach dem eigenen Einblenden (mind. ein Schritt später). */
   function exitNachEinblenden(node) {
     const ex = nodeExit(node);
@@ -7790,7 +7879,11 @@
       .sort((a, b) => (a.nr - b.nr) || (a.tiefe - b.tiefe));
   }
 
-  function animationLabel(typ) {
+  function animationLabel(typ, node) {
+    if (typ === 'text') {
+      const ta = nodeTextAnim(node);
+      return (ta && I.taEffekt?.[ta.effekt]) || I.textAnim || 'Text-Animation';
+    }
     const eintrag = ANIMATIONS.find((a) => a.value === typ);
     return (eintrag && eintrag.label) || typ || '';
   }
@@ -7803,7 +7896,7 @@
   /** Effekt-Beschreibung für die Liste: «Einblenden → Ausblenden». */
   function effektBeschreibung(node) {
     const teile = [];
-    if (hatEinblenden(node)) teile.push(animationLabel(node.getAttr('animType')));
+    if (hatEinblenden(node)) teile.push(animationLabel(node.getAttr('animType'), node));
     const ex = nodeExit(node);
     if (ex) teile.push(exitLabel(ex.type));
     return teile.join(' → ');
@@ -7814,7 +7907,7 @@
   }
 
   function effektWeg(node) {
-    ['animType', 'animOrder', 'animDuration', 'animAutoAdvance', 'animPerLine', 'animExit'].forEach((k) => node.setAttr(k, undefined));
+    ['animType', 'animOrder', 'animDuration', 'animAutoAdvance', 'animPerLine', 'animExit', 'textAnim'].forEach((k) => node.setAttr(k, undefined));
     updateAnimationBadge(node);
   }
 
@@ -8223,6 +8316,12 @@
   const PLAY_DEFAULT_MS = 600;
   function playEffectOnStage(node, teil) {
     if (!node || !SF.layer || typeof Konva === 'undefined' || node._sfPlaying) return;
+    /* Text-Animation (4.5.0): die Bühne zeichnet Text als Ganzes; gezeigt wird über Abspielen (gleiches Rendering wie die Wiedergabe). */
+    const ta = nodeTextAnim(node);
+    if (ta && (teil === 'out' ? ta.wann !== 'anfang' && !!nodeExit(node) : taMitAnfang(ta))) {
+      openPlayOverlay('next');
+      return;
+    }
     let type = '';
     let ms = 0;
     if (teil === 'out') {
@@ -8301,7 +8400,7 @@
         inhalt = propsPanelEmptyHtml();
       }
     } else if (aktiv === 'in') {
-      const hatEin = (obj.animType || 'none') !== 'none';
+      const hatEin = (obj.animType || 'none') !== 'none' || (isText && taMitAnfang(normTextAnim(obj.textAnim)));
       inhalt = fxPlayOneHtml('in', I.animIn || 'Einblenden', hatEin) + buildEffectPropsHtml(node, obj, isText);
     } else {
       ex = nodeExit(node);
@@ -8843,6 +8942,7 @@
       animDuration: node.getAttr('animDuration') || 0,
       animPerLine: !!node.getAttr('animPerLine'),
       animExit: nodeExit(node),
+      textAnim: nodeTextAnim(node),
     };
     setSaveStatus(I.propsCopied || 'Kopiert');
   }
@@ -8857,6 +8957,9 @@
     node.setAttr('animExit', c.animExit ? Object.assign({}, c.animExit) : undefined);
     if (node.getAttr('objType') === 'text') {
       node.setAttr('animPerLine', c.animPerLine);
+      node.setAttr('textAnim', c.textAnim ? Object.assign({}, c.textAnim) : undefined);
+    } else if (c.animType === 'text') {
+      node.setAttr('animType', 'fade-in');   // Klick-Schritt ohne Text: gewöhnliches Einblenden
     }
     updateAnimationBadge(node);
     refreshCanvas();
@@ -9375,6 +9478,49 @@
       node.setAttr('animAutoAdvance', parseInt(e.target.value, 10) || 0);
       scheduleSave();
     });
+    /* Text-Animation (4.5.0) */
+    const taFertig = () => {
+      taFolgen(node);
+      updateAnimationBadge(node);
+      refreshCanvas(); scheduleSave(); refreshPropsPanel();
+    };
+    const setzeTa = (teil) => {
+      const alt = nodeTextAnim(node);
+      if (!alt) return;
+      node.setAttr('textAnim', normTextAnim(Object.assign({}, alt, teil)));
+      taFertig();
+    };
+    bindValueIconPicker('p_textAnim', (value) => {
+      const alt = nodeTextAnim(node);
+      if (value === 'none') {
+        node.setAttr('textAnim', undefined);
+      } else {
+        node.setAttr('textAnim', normTextAnim(Object.assign({ wann: 'anfang', tempo: 5 }, alt || {}, alt ? {} : { einheit: undefined }, { effekt: value })));
+        if (!alt) node.setAttr('animPerLine', undefined);
+      }
+      taFertig();
+    });
+    on('p_taWann', 'change', (e) => setzeTa({ wann: e.target.value }));
+    on('p_taEinheit', 'change', (e) => setzeTa({ einheit: e.target.value }));
+    on('p_taRichtung', 'change', (e) => setzeTa({ richtung: e.target.value }));
+    on('p_taTempo', 'change', (e) => {
+      const alt = nodeTextAnim(node);
+      if (!alt) return;
+      node.setAttr('textAnim', normTextAnim(Object.assign({}, alt, { tempo: parseInt(e.target.value, 10) || 5 })));
+      scheduleSave();
+    });
+    on('p_taKlick', 'change', (e) => {
+      if (e.target.checked) {
+        node.setAttr('animType', 'text');
+        node.setAttr('animOrder', hoechsterSchritt(node, 'in') + 1);
+      } else {
+        node.setAttr('animType', 'none');
+      }
+      exitNachEinblenden(node);
+      updateAnimationBadge(node);
+      refreshCanvas(); scheduleSave(); refreshPropsPanel();
+    });
+
     on('p_animPerLine', 'change', (e) => {
       node.setAttr('animPerLine', e.target.checked);
       scheduleSave();

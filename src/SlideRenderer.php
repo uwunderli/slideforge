@@ -418,7 +418,7 @@ class SlideRenderer
         if (($o['animType'] ?? 'none') !== 'none' && ($o['type'] ?? '') !== 'group') {
             $baseOrder = max(1, (int)($o['animOrder'] ?? 1));
             $ms = (int)($o['animAutoAdvance'] ?? 0);
-            if (($o['type'] ?? '') === 'text' && !empty($o['animPerLine'])) {
+            if (($o['type'] ?? '') === 'text' && !empty($o['animPerLine']) && self::textAnimOf($o) === null) {
                 $lines = preg_split('/\n/', $o['text'] ?? '');
                 $sub = 0;
                 foreach (array_keys($lines) as $lineIndex) {
@@ -542,14 +542,14 @@ class SlideRenderer
      * Legt um ein fertig gerendertes Objekt den Ausblende-Wrapper (äusseres Fragment).
      * $html ist das Objekt mit left/top 0 relativ zum Wrapper.
      */
-    private static function wrapExit(string $html, array $exit, array $plan, string $key, $x, $y, $w, $h): string
+    private static function wrapExit(string $html, array $exit, array $plan, string $key, $x, $y, $w, $h, string $extraClass = ''): string
     {
         $order = (int)($plan['exitIndex'][$key] ?? $exit['order']);
         $style = sprintf('position:absolute; left:%dpx; top:%dpx; width:%dpx; height:%dpx;', $x, $y, $w, $h);
         if ($exit['duration'] > 0) {
             $style .= 'transition-duration:' . (int)$exit['duration'] . 'ms !important;';
         }
-        return '<div class="fragment sf-exit sf-exit-' . h($exit['type']) . '" data-fragment-index="' . $order . '"'
+        return '<div class="fragment sf-exit sf-exit-' . h($exit['type']) . $extraClass . '" data-fragment-index="' . $order . '"'
             . self::fragmentAutoSlideAttr($plan, $order) . ' style="' . $style . '">' . $html . "</div>\n";
     }
 
@@ -619,6 +619,199 @@ class SlideRenderer
             . 'if(document.readyState==="complete")init();else window.addEventListener("load",init);})();';
     }
 
+    private const TA_EFFEKTE = ['schreibmaschine', 'aufstieg', 'verschiebung'];
+
+    /**
+     * Text-Animation (4.5.0, wie Canva «Text»): Feld textAnim {effekt, wann, tempo, einheit, richtung} an Textobjekten.
+     * Bereinigt; null = keine. wann: beide|anfang|ende, tempo 1–10, einheit zeichen|wort|zeile,
+     * richtung hoch|runter (Aufstieg) bzw. rechts|links (Verschiebung, Bewegungsrichtung).
+     */
+    public static function textAnimOf(array $o): ?array
+    {
+        if (($o['type'] ?? '') !== 'text') {
+            return null;
+        }
+        $t = $o['textAnim'] ?? null;
+        if (!is_array($t) || !in_array($t['effekt'] ?? '', self::TA_EFFEKTE, true)) {
+            return null;
+        }
+        $effekt = (string)$t['effekt'];
+        $wann = in_array($t['wann'] ?? '', ['beide', 'anfang', 'ende'], true) ? (string)$t['wann'] : 'anfang';
+        $einheit = in_array($t['einheit'] ?? '', ['zeichen', 'wort', 'zeile'], true)
+            ? (string)$t['einheit'] : ($effekt === 'schreibmaschine' ? 'zeichen' : 'wort');
+        $tempo = is_numeric($t['tempo'] ?? null) ? max(1, min(10, (int)$t['tempo'])) : 5;
+        $richtungen = $effekt === 'verschiebung' ? ['rechts', 'links'] : ['hoch', 'runter'];
+        $richtung = in_array($t['richtung'] ?? '', $richtungen, true) ? (string)$t['richtung'] : $richtungen[0];
+        return ['effekt' => $effekt, 'wann' => $wann, 'tempo' => $tempo, 'einheit' => $einheit, 'richtung' => $richtung];
+    }
+
+    /** Hat eine Objektliste (auch Gruppen-Kinder) eine Text-Animation? */
+    private static function objectsHaveTextAnim(array $objects): bool
+    {
+        foreach ($objects as $o) {
+            if (!is_array($o)) {
+                continue;
+            }
+            if (self::textAnimOf($o) !== null) {
+                return true;
+            }
+            if (($o['type'] ?? '') === 'group' && self::objectsHaveTextAnim(array_values($o['children'] ?? []))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Abstand zwischen zwei Teilen und Dauer je Teil in ms, Versatz in em.
+     * Tempo 5 = Grundwert, jeder Schritt rund 25 % schneller bzw. langsamer.
+     * @return array{0:int,1:int,2:string,3:string}
+     */
+    private static function textAnimTiming(array $ta): array
+    {
+        $f = 2 ** ((5 - (int)$ta['tempo']) / 3);
+        $step = ['zeichen' => 55, 'wort' => 180, 'zeile' => 450][$ta['einheit']] ?? 180;
+        $dur = $ta['effekt'] === 'schreibmaschine'
+            ? 10
+            : (['zeichen' => 450, 'wort' => 550, 'zeile' => 700][$ta['einheit']] ?? 550) * $f;
+        $dx = '0';
+        $dy = '0';
+        if ($ta['effekt'] === 'aufstieg') {
+            $dy = $ta['richtung'] === 'runter' ? '-0.6' : '0.6';
+        } elseif ($ta['effekt'] === 'verschiebung') {
+            $dx = $ta['richtung'] === 'links' ? '1' : '-1';
+        }
+        return [max(1, (int)round($step * $f)), max(1, (int)round($dur)), $dx, $dy];
+    }
+
+    /**
+     * Zerlegt fertiges Text-HTML (Markdown/sf-markup) in Teile <span class="sf-ta-u" style="--sf-ta-i:N">.
+     * Nur Textknoten werden geteilt, Auszeichnung (fett, Farbe, Grösse …) und Umbruch bleiben, wie sie sind.
+     * Zeichen: jedes Schriftzeichen eine Nummer. Wort/Zeile: ein Wort eine Nummer, auch über Auszeichnungsgrenzen
+     * («**Ge**samt» bleibt ein Wort); die Zeilennummern setzt textAnimJs() nach dem Umbruch im Browser.
+     */
+    private static function textAnimSplit(string $html, string $einheit): string
+    {
+        if (trim($html) === '' || !class_exists('DOMDocument')) {
+            return $html;
+        }
+        $doc = new \DOMDocument();
+        $prev = libxml_use_internal_errors(true);
+        $ok = $doc->loadHTML(
+            '<div>' . mb_encode_numericentity($html, [0x80, 0x10FFFF, 0, 0x1FFFFF], 'UTF-8') . '</div>',
+            LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD
+        );
+        libxml_clear_errors();
+        libxml_use_internal_errors($prev);
+        $root = $doc->documentElement;
+        if (!$ok || !$root) {
+            return $html;
+        }
+        $idx = -1;
+        $neu = true;
+        $bloecke = ['br', 'div', 'p', 'li', 'ul', 'ol'];
+        $walk = function (\DOMNode $node) use (&$walk, &$idx, &$neu, $doc, $einheit, $bloecke): void {
+            foreach (iterator_to_array($node->childNodes) as $c) {
+                if ($c instanceof \DOMElement) {
+                    $block = in_array(strtolower($c->tagName), $bloecke, true);
+                    if ($block) {
+                        $neu = true;
+                    }
+                    $walk($c);
+                    if ($block) {
+                        $neu = true;
+                    }
+                    continue;
+                }
+                if (!($c instanceof \DOMText)) {
+                    continue;
+                }
+                $teile = preg_split('/(\s+)/u', $c->data, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY);
+                if (!$teile) {
+                    continue;
+                }
+                $frag = $doc->createDocumentFragment();
+                foreach ($teile as $teil) {
+                    if (preg_match('/^\s+$/u', $teil)) {
+                        $frag->appendChild($doc->createTextNode($teil));
+                        $neu = true;
+                        continue;
+                    }
+                    $stuecke = [$teil];
+                    if ($einheit === 'zeichen' && preg_match_all('/\X/u', $teil, $m)) {
+                        $stuecke = $m[0];
+                    }
+                    foreach ($stuecke as $stueck) {
+                        if ($einheit === 'zeichen' || $neu) {
+                            $idx++;
+                        }
+                        $neu = false;
+                        $span = $doc->createElement('span');
+                        $span->setAttribute('class', 'sf-ta-u');
+                        $span->setAttribute('style', '--sf-ta-i:' . $idx);
+                        $span->appendChild($doc->createTextNode($stueck));
+                        $frag->appendChild($span);
+                    }
+                }
+                $node->replaceChild($frag, $c);
+            }
+        };
+        $walk($root);
+        $out = '';
+        foreach ($root->childNodes as $c) {
+            $out .= $doc->saveHTML($c);
+        }
+        return $out;
+    }
+
+    /**
+     * CSS der Text-Animation. Die Teile bewegen sich über position:relative (top/left), nicht transform:
+     * so bleiben sie Inline-Elemente, Unterstreichen/Durchstreichen und der Zeilenumbruch bleiben wie ohne Animation.
+     * Anfang ohne Klick-Schritt läuft, sobald die Folie gezeigt wird; mit Klick-Schritt, wenn das Fragment sichtbar wird.
+     * Ende läuft im Ausblende-Schritt (sf-exit-ta). Druck, Geist-Vorschau und Vorschaubilder zeigen den Endzustand.
+     */
+    private static function textAnimCss(): string
+    {
+        $s = '.reveal .slides section';
+        $ein = 'animation:sf-ta-ein var(--sf-ta-dur) cubic-bezier(.2,.7,.3,1) calc(var(--sf-ta-i,0) * var(--sf-ta-step)) both;';
+        $aus = 'animation:sf-ta-aus var(--sf-ta-dur) cubic-bezier(.6,0,.8,.3) calc(var(--sf-ta-i,0) * var(--sf-ta-step)) both;';
+        $ruhe = '{opacity:1!important;animation:none!important;top:0!important;left:0!important;}';
+        return '<style>'
+            . '@keyframes sf-ta-ein{from{opacity:0;top:var(--sf-ta-dy);left:var(--sf-ta-dx);}to{opacity:1;top:0;left:0;}}'
+            . '@keyframes sf-ta-aus{from{opacity:1;top:0;left:0;}to{opacity:0;top:calc(var(--sf-ta-dy) * -1);left:calc(var(--sf-ta-dx) * -1);}}'
+            . '.sf-ta .sf-ta-u{position:relative;}'
+            . $s . ' .fragment.sf-ta-frag{opacity:1;visibility:inherit;transform:none;transition:none;}'
+            . $s . ' .sf-ta-in .sf-ta-u{opacity:0;}'
+            . $s . '.present .sf-ta-in.sf-ta-auto .sf-ta-u,' . $s . ' .sf-ta-in.fragment.visible .sf-ta-u{' . $ein . '}'
+            . $s . ' .fragment.sf-exit.sf-exit-ta.visible{opacity:1;visibility:inherit;transform:none;}'
+            . $s . ' .fragment.sf-exit.sf-exit-ta.visible .sf-ta-out .sf-ta-u{' . $aus . '}'
+            . $s . ' .sf-ta-schreibmaschine .sf-ta-u{animation-timing-function:step-start!important;}'
+            . '.sf-ta-mess .sf-ta-u{top:0!important;left:0!important;}'
+            . '.sf-slide-ghost .sf-ta-u,html.print-pdf .sf-ta-u,html.reveal-print .sf-ta-u' . $ruhe
+            . '@media (prefers-reduced-motion:reduce){' . $s . ' .sf-ta .sf-ta-u{--sf-ta-dx:0;--sf-ta-dy:0;}}'
+            . '</style>';
+    }
+
+    /**
+     * Laufzeit-Skript der Text-Animation «Zeile»: nummeriert die Teile nach der sichtbaren Zeile (nach dem Umbruch).
+     * Gemessen wird ohne Versatz (sf-ta-mess), auf der gezeigten Folie, nach dem Laden der Schriften erneut.
+     * Öffentlich für den Render-Haken (runtimeJs, wie transitionJs()).
+     */
+    public static function textAnimJs(): string
+    {
+        return '(function(){function lay(root){if(!root||!root.querySelectorAll)return;'
+            . 'root.querySelectorAll(".sf-ta[data-sf-ta-zeile]").forEach(function(box){'
+            . 'var us=box.querySelectorAll(".sf-ta-u");if(!us.length)return;box.classList.add("sf-ta-mess");'
+            . 'var z=-1,unten=0,i,r,mitte;for(i=0;i<us.length;i++){r=us[i].getBoundingClientRect();'
+            . 'if(!r.height){box.classList.remove("sf-ta-mess");return;}mitte=(r.top+r.bottom)/2;'
+            . 'if(z<0||mitte>unten){z++;unten=r.bottom;}us[i].style.setProperty("--sf-ta-i",String(z));}'
+            . 'box.classList.remove("sf-ta-mess");});}'
+            . 'function cur(){var R=window.Reveal,s=R&&R.getCurrentSlide?R.getCurrentSlide():null;lay(s||document);}'
+            . 'function init(){var R=window.Reveal;if(R&&R.on){R.on("ready",cur);R.on("slidechanged",cur);R.on("resize",cur);}'
+            . 'cur();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(cur);}'
+            . 'if(document.readyState==="complete")init();else window.addEventListener("load",init);})();';
+    }
+
     /** @param bool $withScript false: ohne Inline-<script> (Render-Haken; das Skript kommt dann über transitionJs()). */
     public static function renderSections(array $slidesData, ?string $publicToken = null, bool $withScript = true): string
     {
@@ -627,6 +820,12 @@ class SlideRenderer
         $transitionPairs = self::transitionPairs($slidesList);
         if ($slidesList) {
             $html .= self::transitionCss($withScript) . "\n";
+        }
+        foreach ($slidesList as $slide) {
+            if (self::objectsHaveTextAnim($slide['objects'] ?? [])) {
+                $html .= self::textAnimCss() . ($withScript ? '<script>' . self::textAnimJs() . '</script>' : '') . "\n";
+                break;
+            }
         }
         foreach ($slidesList as $slideIdx => $slide) {
             $objects = $slide['objects'] ?? [];
@@ -785,10 +984,14 @@ class SlideRenderer
         $inner = $obj;
         $inner['x'] = 0;
         $inner['y'] = 0;
+        // Text-Animation «Ende»/«Beide» (4.5.0): die Hülle bleibt stehen, die Teile des Textes gehen einzeln.
+        $ta = self::textAnimOf($obj);
+        $taOut = $ta !== null && $ta['wann'] !== 'anfang';
         return self::wrapExit(
             self::renderObjectInner($inner, $publicToken, $plan, $key),
             $exit, $plan, $key,
-            $obj['x'] ?? 0, $obj['y'] ?? 0, $obj['w'] ?? 100, $obj['h'] ?? 100
+            $obj['x'] ?? 0, $obj['y'] ?? 0, $obj['w'] ?? 100, $obj['h'] ?? 100,
+            $taOut ? ' sf-exit-ta' : ''
         );
     }
 
@@ -845,7 +1048,9 @@ class SlideRenderer
         // Sonderfall: zeilenweise animierter Text - jede Zeile wird ein eigenes Fragment
         // statt der ganze Textblock auf einmal. Eigener, in sich geschlossener Zweig, da
         // die normale "1 Fragment pro Objekt"-Logik hier nicht passt.
-        if ($type === 'text' && !empty($obj['animPerLine']) && $animType !== 'none') {
+        $ta = $type === 'text' ? self::textAnimOf($obj) : null;
+        $taIn = $ta !== null && $ta['wann'] !== 'ende';
+        if ($type === 'text' && !empty($obj['animPerLine']) && $animType !== 'none' && $ta === null) {
             return self::renderTextPerLine($obj, $outerStyle, $animType, $plan, $objIndex);
         }
 
@@ -869,7 +1074,8 @@ class SlideRenderer
         $fragmentClass = '';
         $fragmentAttr = '';
         if ($animType !== 'none') {
-            $fragmentClass = ' fragment ' . h($animType);
+            // Text-Animation beim Anfang: das Fragment ist nur der Klick-Schritt, sichtbar machen die Teile selbst.
+            $fragmentClass = ' fragment ' . ($taIn ? 'sf-ta-frag' : h($animType));
             $order = $objectIndices[-1] ?? (int)($obj['animOrder'] ?? 1);
             $fragmentAttr = ' data-fragment-index="' . $order . '"';
             // Auto-Weiter nach diesem Fragment: nur setzen wenn > 0 ms. reveal.js wertet
@@ -902,6 +1108,16 @@ class SlideRenderer
             );
             $content = Markdown::render($obj['text'] ?? '', false);
             $extraClass = ' sf-text';
+            if ($ta !== null) {
+                $content = self::textAnimSplit($content, $ta['einheit']);
+                [$taStep, $taDur, $taDx, $taDy] = self::textAnimTiming($ta);
+                $extraClass .= ' sf-ta sf-ta-' . $ta['effekt'] . ($taIn ? ' sf-ta-in' : '') . ($ta['wann'] !== 'anfang' ? ' sf-ta-out' : '')
+                    . ($taIn && $animType === 'none' ? ' sf-ta-auto' : '');
+                $innerStyle .= sprintf('--sf-ta-step:%dms; --sf-ta-dur:%dms; --sf-ta-dx:%sem; --sf-ta-dy:%sem;', $taStep, $taDur, $taDx, $taDy);
+                if ($ta['einheit'] === 'zeile') {
+                    $fragmentAttr .= ' data-sf-ta-zeile="1"';
+                }
+            }
         } elseif ($type === 'image') {
             $src = self::safeUrl(self::assetUrl((string)($obj['src'] ?? ''), $publicToken));
             if (!empty($obj['iconColor']) && SvgHelper::normalizeHex((string)$obj['iconColor']) !== null) {

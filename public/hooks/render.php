@@ -65,7 +65,7 @@ try {
         $sections .= '<script type="text/plain" id="' . h((string)$ref) . '" data-mime="' . h((string)$data['mime']) . '">' . $data['b64'] . "</script>\n";
     }
     $hydrate = $inline !== [];
-    $runtimeJs = Exporter::mediaRuntimeJs($hydrate) . "\n" . Exporter::mediaSlideBootJs($hydrate) . "\n" . SlideRenderer::transitionJs();
+    $runtimeJs = Exporter::mediaRuntimeJs($hydrate) . "\n" . Exporter::mediaSlideBootJs($hydrate) . "\n" . SlideRenderer::transitionJs() . "\n" . SlideRenderer::textAnimJs();
     $fontsHead = FontLibrary::googleFontsLinkTag() . "\n"
         . '<link rel="stylesheet" href="' . h(FontLibrary::hubCssUrl()) . '" crossorigin="anonymous">' . "\n"
         . '<link rel="stylesheet" href="' . h($fontsCss) . '">' . "\n";
