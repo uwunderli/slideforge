@@ -23,7 +23,7 @@ declare(strict_types=1);
  */
 final class Datenfeld
 {
-    public const QUELLEN = ['termine', 'geburtstage', 'uhr', 'datum', 'wetter', 'termin'];
+    public const QUELLEN = ['termine', 'geburtstage', 'uhr', 'datum', 'wetter', 'termin', 'countdown'];
     /** Quellen, deren Daten der Server holt (Uhr/Datum rechnet der Browser). */
     public const MIT_DATEN = ['termine', 'geburtstage', 'wetter'];
 
@@ -111,6 +111,7 @@ final class Datenfeld
         $da = is_array($d['datum'] ?? null) ? $d['datum'] : [];
         $w = is_array($d['wetter'] ?? null) ? $d['wetter'] : [];
         $te = is_array($d['termin'] ?? null) ? $d['termin'] : [];
+        $cd = is_array($d['countdown'] ?? null) ? $d['countdown'] : [];
         $vorlage = is_scalar($te['vorlage'] ?? null) ? mb_substr(str_replace("\r", '', (string)$te['vorlage']), 0, 300) : '';
         $lat = self::koordinate($w['lat'] ?? null, 90.0);
         $lon = self::koordinate($w['lon'] ?? null, 180.0);
@@ -142,8 +143,39 @@ final class Datenfeld
                 'ortZeigen' => !empty($w['ortZeigen']),
             ],
             'termin' => ['vorlage' => trim($vorlage) !== '' ? $vorlage : self::TERMIN_VORLAGE],
+            'countdown' => self::cdNormalize($cd),
             'leerText' => self::text($d['leerText'] ?? '', 120),
             'takt' => self::zahl($d['takt'] ?? null, 5, 1, 1440),
+        ];
+    }
+
+    /**
+     * Countdown (4.17.0), gleich wie SfZeitwort.cdNormalize (sf-zeitwort.js): ziel fest|termin|taeglich, datum ISO, zeit HH:MM,
+     * tage 0–6 ab Montag (leer = jeden Tag), halten Minuten nach Ablauf (täglich), format mmss|hhmmss|tage|minuten|vorlage, ende text|null|aus.
+     * @return array<string,mixed>
+     */
+    public static function cdNormalize(array $c): array
+    {
+        $tage = [];
+        foreach (is_array($c['tage'] ?? null) ? $c['tage'] : [] as $t) {
+            if (is_numeric($t) && (int)$t >= 0 && (int)$t <= 6 && !in_array((int)$t, $tage, true)) {
+                $tage[] = (int)$t;
+            }
+        }
+        sort($tage);
+        $zeit = is_string($c['zeit'] ?? null) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $c['zeit']) === 1 ? $c['zeit'] : '10:00';
+        $datum = is_string($c['datum'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $c['datum']) === 1 ? $c['datum'] : '';
+        $str = static fn($v): string => is_scalar($v) ? mb_substr(str_replace("\r", '', (string)$v), 0, 120) : '';
+        return [
+            'ziel' => self::wahl($c['ziel'] ?? null, ['fest', 'termin', 'taeglich'], 'taeglich'),
+            'datum' => $datum,
+            'zeit' => $zeit,
+            'tage' => $tage,
+            'halten' => self::zahl($c['halten'] ?? null, 60, 0, 1440),
+            'format' => self::wahl($c['format'] ?? null, ['mmss', 'hhmmss', 'tage', 'minuten', 'vorlage'], 'hhmmss'),
+            'vorlage' => $str($c['vorlage'] ?? ''),
+            'ende' => self::wahl($c['ende'] ?? null, ['text', 'null', 'aus'], 'null'),
+            'endeText' => $str($c['endeText'] ?? ''),
         ];
     }
 
@@ -267,8 +299,8 @@ final class Datenfeld
         if ($q === 'datum') {
             return ['ok' => true, 'zeilen' => [self::datumText($df)], 'stand' => time(), 'fehler' => ''];
         }
-        if ($q === 'termin') {
-            // Den Termin kennt nur der Gastgeber (SignForge-Ablauf); hier gibt es nichts zu holen.
+        if ($q === 'termin' || $q === 'countdown') {
+            // Den Termin kennt nur der Gastgeber; der Countdown läuft im Gerät (Datenfeld::runtimeJs) (SignForge-Ablauf); hier gibt es nichts zu holen.
             return ['ok' => true, 'zeilen' => [], 'stand' => time(), 'fehler' => ''];
         }
         if ($q !== 'wetter' && !self::personGueltig($person)) {
@@ -594,6 +626,7 @@ final class Datenfeld
      * Attribute: data-sf-df=<Quelle>, data-sf-df-id=<Objekt-ID>; Uhr/Datum: data-sf-df-tz, data-sf-df-sek bzw. data-sf-df-fmt;
      * Termine/Geburtstage/Wetter: data-sf-df-takt=<Minuten>. Uhr/Datum mit erstem Stand vom Server, sonst leer bis zum ersten Abruf.
      * Termin (4.16.0): data-sf-df-takt, data-sf-df-tz, data-sf-df-vorlage (Text), data-sf-df-woerter (JSON von woerter()); leer bis zum Abruf.
+     * Countdown (4.17.0): data-sf-df-tz, data-sf-df-cd (JSON von cdNormalize); data-sf-df-takt nur mit Ziel «termin»; leer bis zur ersten Sekunde.
      */
     public static function html(array $obj): string
     {
@@ -608,7 +641,14 @@ final class Datenfeld
             $attr .= $q === 'uhr' ? ' data-sf-df-sek="' . ($df['uhr']['sekunden'] ? '1' : '0') . '"' : ' data-sf-df-fmt="' . h($df['datum']['format']) . '"';
             $zeilen = self::daten($df, '', false)['zeilen'];
         } else {
-            $attr .= ' data-sf-df-takt="' . (int)$df['takt'] . '"';
+            if ($q !== 'countdown' || $df['countdown']['ziel'] === 'termin') {
+                $attr .= ' data-sf-df-takt="' . (int)$df['takt'] . '"';
+            }
+            if ($q === 'countdown') {
+                // 4.17.0: Countdown im Gerät; Takt/Abruf nur für das Ziel «Beginn des Termins».
+                $attr .= ' data-sf-df-tz="' . h(self::zone()->getName()) . '"'
+                    . ' data-sf-df-cd="' . h((string)json_encode($df['countdown'], JSON_UNESCAPED_UNICODE)) . '"';
+            }
             if ($q === 'termin') {
                 $attr .= ' data-sf-df-tz="' . h(self::zone()->getName()) . '"'
                     . ' data-sf-df-vorlage="' . h($df['termin']['vorlage']) . '"'
@@ -650,8 +690,13 @@ final class Datenfeld
     {
         static $js = null;
         if ($js === null) {
-            $js = (string)@file_get_contents(BASE_PATH . '/public/assets/js/sf-zeitwort.js');
-            $js = str_replace('</', '<\\/', $js);
+            $roh = @file_get_contents(BASE_PATH . '/public/assets/js/sf-zeitwort.js');
+            if (!is_string($roh) || $roh === '') {
+                // Controller U3: nicht still ausfallen — im Hub-Log und in der Konsole des Geräts melden.
+                HubApp::log('datenfeld.zeitwort_fehlt', ['datei' => 'public/assets/js/sf-zeitwort.js'], 'error');
+                $roh = 'if(window.console)console.error("SlideForge: sf-zeitwort.js fehlt, Datenfeld und Dynamisches Textfeld bleiben leer.");';
+            }
+            $js = str_replace('</', '<\\/', $roh);
         }
         return $js;
     }
@@ -681,12 +726,15 @@ el.__sfDfW=Z.woerter(w);return el.__sfDfW;}
 function termin(el){var v=Z.termin(el.__sfDfT,el.getAttribute("data-sf-df-tz"),woerter(el),new Date());if(!v){setze(el,[]);return;}
 var z=String(el.getAttribute("data-sf-df-vorlage")||"").replace(/\{(wann|zeit|ende|titel|ort|datum)\}/g,function(m,k){return v[k];}).split("\n").map(function(x){return x.replace(/[ \t]{2,}/g," ").trim();}).filter(function(x){return x!=="";});
 setze(el,z.slice(0,60));}
+function cd(el){if(!el.__sfDfC){var c={};try{c=JSON.parse(el.getAttribute("data-sf-df-cd")||"{}")||{};}catch(e){}el.__sfDfC=Z.cdNormalize(c);}
+var v=Z.countdown(el.__sfDfC,el.getAttribute("data-sf-df-tz"),new Date(),el.__sfDfT);setze(el,v===null||v===""?[]:[v]);}
 function lade(el){var b=window.SF_DATENFELD_URL,id=el.getAttribute("data-sf-df-id");if(typeof b!=="string"||!b||!id)return;
 fetch(b+(b.indexOf("?")===-1?"?":"&")+"objekt="+encodeURIComponent(id),{credentials:"same-origin",cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){
-if(!j)return;if(el.getAttribute("data-sf-df")==="termin"){if((j.termin&&typeof j.termin==="object")||(j.termin===null&&!j.fehler)){el.__sfDfT=j.termin;el.__sfDfHat=1;termin(el);}return;}
+if(!j)return;var q=el.getAttribute("data-sf-df");if(q==="termin"||q==="countdown"){if((j.termin&&typeof j.termin==="object")||(j.termin===null&&!j.fehler)){el.__sfDfT=j.termin;el.__sfDfHat=1;if(q==="termin")termin(el);else cd(el);}return;}
 if(Array.isArray(j.zeilen)&&(j.zeilen.length||!j.fehler))setze(el,j.zeilen.slice(0,60));}).catch(function(){});}
 function takt(){Array.prototype.forEach.call(document.querySelectorAll('[data-sf-df="uhr"],[data-sf-df="datum"]'),uhr);
 Array.prototype.forEach.call(document.querySelectorAll('[data-sf-df="termin"]'),function(el){if(el.__sfDfHat)termin(el);});
+Array.prototype.forEach.call(document.querySelectorAll('[data-sf-df="countdown"]'),cd);
 if(typeof window.SF_DATENFELD_URL!=="string"||!window.SF_DATENFELD_URL)return;
 Array.prototype.forEach.call(document.querySelectorAll("[data-sf-df-takt][data-sf-df-id]"),function(el){if(el.__sfDf)return;el.__sfDf=1;
 var m=Math.max(1,parseInt(el.getAttribute("data-sf-df-takt"),10)||5);setTimeout(function(){lade(el);},Math.random()*3000);

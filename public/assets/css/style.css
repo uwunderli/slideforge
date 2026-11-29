@@ -11989,6 +11989,8 @@ select.sf-fsel-native { display: none !important; }
     user-select: all;
 }
 .sf-dyn-knoepfe { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+/* 4.17.0 Countdown: ungültige Uhrzeit/Datum rot (Prüfliste UI 4, nichts still geleert). */
+.props-table-fields input.is-invalid { border-color: var(--danger); }
 
 /* Schrift-Stile (4.8.0): Kacheln im Unterreiter «Effekte», Vorschau «Ag» in der Textfarbe der Oberfläche.
    4.9.2 (Urs 29.11.): 4 je Zeile wie die Effekt-Kacheln; die Spaltenregel des Text-Panels (flex column) nimmt .sf-ts-grid aus. */

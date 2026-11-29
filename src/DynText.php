@@ -13,6 +13,8 @@ declare(strict_types=1);
  *   {wann:±N}                           Heute/Morgen/Übermorgen, 3–6 Tage Wochentag, sonst «Do 4.12.»
  *   {zeit} {jahr[±N]} {kw[±N]}          HH:MM | Jahr | ISO-Kalenderwoche
  *   {termin.wann|zeit|ende|titel|ort|datum}  Termin des SignForge-Eintrags (Vertrag SF_DATENFELD_URL?objekt=<id> → {termin})
+ *   {countdown:HH:MM[|mm:ss|hh:mm:ss|tage|min]}  Countdown bis täglich HH:MM (nach Ablauf 60 Min. 00:00, dann nächster Tag)
+ *   {countdown:termin[|…]}              Countdown bis Beginn des Termins (Server: leer, das Gerät rechnet)
  * Wörter: Einstellungen › Allgemein (Datenfeld::woerter, Config `datenfeld_woerter`). Zone: Datenfeld::zone().
  *
  * Präsentation/Signage: SlideRenderer setzt jede Marke als <span class="sf-dyn" data-sf-dyn="<Marke>"> mit dem Stand beim Darstellen;
@@ -21,7 +23,7 @@ declare(strict_types=1);
  */
 final class DynText
 {
-    public const MARKE = '/\{(?:termin\.(wann|zeit|ende|titel|ort|datum)|(heute|wochentag|datum|wann|zeit|jahr|kw)(?::(lang|kurz|mittel))?(?::?([+-]\d{1,3}))?)\}/';
+    public const MARKE = '/\{(?:termin\.(wann|zeit|ende|titel|ort|datum)|(heute|wochentag|datum|wann|zeit|jahr|kw)(?::(lang|kurz|mittel))?(?::?([+-]\d{1,3}))?|countdown:(termin|[01]?\d:[0-5]\d|2[0-3]:[0-5]\d)(?:\|(mm:ss|hh:mm:ss|tage|min))?)\}/';
     private const MONATE = [1 => 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
     private const OID_RE = '/^[A-Za-z0-9_-]{1,64}$/';
 
@@ -62,11 +64,14 @@ final class DynText
     /** @param array<int,string|null> $m Treffer von MARKE; Termin-Marken ohne Termin → ''. */
     public static function wert(array $m, ?DateTimeImmutable $jetzt = null, ?array $w = null): string
     {
-        if (($m[1] ?? '') !== '') {
+        if (($m[1] ?? '') !== '' || ($m[5] ?? '') === 'termin') {
             return '';   // Termin kennt nur der Gastgeber (SignForge), das Gerät füllt ihn
         }
         $w ??= Datenfeld::woerter();
         $jetzt ??= self::jetzt();
+        if (($m[5] ?? '') !== '') {
+            return self::countdown((string)$m[5], (string)($m[6] ?? ''), $jetzt);
+        }
         $name = (string)($m[2] ?? '');
         $fmt = (string)($m[3] ?? '');
         $n = isset($m[4]) && $m[4] !== '' ? (int)$m[4] : 0;
@@ -88,6 +93,29 @@ final class DynText
             'jahr' => $t->format('Y'),
             'kw' => (string)(int)$t->format('W'),
             default => (string)($m[0] ?? ''),
+        };
+    }
+
+    /** Countdown bis täglich HH:MM (gleich wie SfZeitwort.countdown mit ziel täglich, halten 60, Ende «00:00»). */
+    private static function countdown(string $hm, string $fmt, DateTimeImmutable $jetzt): string
+    {
+        [$h, $mi] = array_map('intval', explode(':', $hm));
+        $ziel = null;
+        for ($k = -1; $k <= 1; $k++) {
+            $z = $jetzt->modify(($k >= 0 ? '+' : '') . $k . ' days')->setTime($h, $mi, 0);
+            if ($z->getTimestamp() + 3600 > $jetzt->getTimestamp()) {
+                $ziel = $z;
+                break;
+            }
+        }
+        $s = $ziel === null ? 0 : max(0, $ziel->getTimestamp() - $jetzt->getTimestamp());
+        $zwei = static fn(int $n): string => str_pad((string)$n, 2, '0', STR_PAD_LEFT);
+        $t = intdiv($s, 86400);
+        return match ($fmt) {
+            'hh:mm:ss' => $zwei(intdiv($s, 3600)) . ':' . $zwei(intdiv($s % 3600, 60)) . ':' . $zwei($s % 60),
+            'tage' => ($t > 0 ? $t . ($t === 1 ? ' Tag ' : ' Tage ') : '') . $zwei(intdiv($s % 86400, 3600)) . ':' . $zwei(intdiv($s % 3600, 60)),
+            'min' => 'noch ' . (int)ceil($s / 60) . ' Min.',
+            default => $zwei(intdiv($s, 60)) . ':' . $zwei($s % 60),
         };
     }
 
@@ -127,7 +155,7 @@ final class DynText
                     return $v;
                 }
                 $attr = ' data-sf-dyn="' . h(substr($m[0], 1, -1)) . '"';
-                if (($m[1] ?? '') !== '' && $oid !== '') {
+                if ((($m[1] ?? '') !== '' || ($m[5] ?? '') === 'termin') && $oid !== '') {
                     $attr .= ' data-sf-dyn-id="' . h($oid) . '" data-sf-dyn-takt="' . $takt . '"';
                 }
                 return '<span class="sf-dyn"' . $attr . '>' . $v . '</span>';
@@ -168,7 +196,7 @@ fetch(b+(b.indexOf("?")===-1?"?":"&")+"objekt="+encodeURIComponent(id),{credenti
 if(!j)return;if((j.termin&&typeof j.termin==="object")||(j.termin===null&&!j.fehler))T[id]=j.termin;}).catch(function(){});}
 function takt(){var jetzt=new Date(),url=typeof window.SF_DATENFELD_URL==="string"&&window.SF_DATENFELD_URL;
 Array.prototype.forEach.call(document.querySelectorAll("[data-sf-dyn]"),function(el){var k=el.getAttribute("data-sf-dyn")||"",id=el.getAttribute("data-sf-dyn-id")||"";
-if(k.indexOf("termin.")===0){if(!id)return;if(url&&!L[id]){L[id]=1;var m=Math.max(1,parseInt(el.getAttribute("data-sf-dyn-takt"),10)||5);
+if(/^(termin\.|countdown:termin)/.test(k)){if(!id)return;if(url&&!L[id]){L[id]=1;var m=Math.max(1,parseInt(el.getAttribute("data-sf-dyn-takt"),10)||5);
 setTimeout(function(){lade(id);},Math.random()*3000);setInterval(function(){lade(id);},m*60000);}}
 var v=Z.ersetzen("{"+k+"}",{tz:K.tz,w:W,jetzt:jetzt,termin:T[id]});if(el.textContent!==v)el.textContent=v;});}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",takt);else takt();setInterval(takt,1000);})();

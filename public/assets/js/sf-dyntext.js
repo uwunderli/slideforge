@@ -4,7 +4,7 @@
  * Ein normales Textobjekt (type 'text') mit dyn:true. Die Marken stehen als reiner Text im Feld `text`, z. B. «{wann:+1} {termin.zeit}»
  * (Liste und Rechnung: sf-zeitwort.js / src/DynText.php). Hier nur Editor:
  *   SfDynText.vorschau(text)     → Marken ersetzt (Ortszeit des Browsers, Wörter aus den Einstellungen, Beispieltermin)
- *   SfDynText.stand()            → Schlüssel, der sich jede Minute ändert (Bühne zeichnet dann neu)
+ *   SfDynText.stand(text)        → Schlüssel, der sich jede Minute ändert, mit Countdown-Marke jede Sekunde (Bühne zeichnet dann neu)
  *   SfDynText.chipHtml(text)     → escaptes HTML, Marken als Chip (contenteditable=false, Wert im Mouseover) — für SfMarkup opts.marken
  *   SfDynText.panel(host, ctx)   → Knöpfe im Reiter Format; ctx = {takt, einfuegen(marke), taktSetzen(min), fieldNumber(id,label,wert)}
  * Alle Werte gehen durch esc(); Marken passen nur auf das feste Muster SfZeitwort.MARKE.
@@ -15,6 +15,7 @@
   var Z = window.SfZeitwort;
   var KNOPF = 'button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm';
   var versatz = 0;
+  var cdZeit = '10:00', cdFormat = 'mm:ss';
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -32,9 +33,10 @@
   function vorschau(text) {
     return Z.ersetzen(text, kontext());
   }
-  function stand() {
+  function stand(text) {
     var d = new Date();
-    return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate() + ' ' + d.getHours() + ':' + d.getMinutes();
+    return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate() + ' ' + d.getHours() + ':' + d.getMinutes()
+      + (String(text || '').indexOf('{countdown:') !== -1 ? ':' + d.getSeconds() : '');
   }
   function wertVon(marke, k) {
     var v = Z.ersetzen(marke, k || kontext());
@@ -72,12 +74,15 @@
     return '<button type="button" class="' + KNOPF + '" data-dyn-marke="' + esc(m) + '" title="' + esc('Fügt ' + m + ' ein. Beispiel: ' + wertVon(m, k)) + '">'
       + esc(label) + '</button>';
   }
-  function gruppe(label, inhalt) {
-    return '<div class="options-subtitle">' + esc(label) + '</div>'
+  function gruppe(label, inhalt, titel) {
+    return '<div class="options-subtitle"' + (titel ? ' title="' + esc(titel) + '"' : '') + '>' + esc(label) + '</div>'
       + '<div class="sf-dyn-knoepfe" role="group" aria-label="' + esc(label) + '">' + inhalt + '</div>';
   }
-  function hinweis(t) {
-    return '<div class="props-video-note">' + esc(t) + '</div>';
+  function cdMarke(ziel) {
+    return '{countdown:' + ziel + (cdFormat !== 'mm:ss' ? '|' + cdFormat : '') + '}';
+  }
+  function cdKnoepfe(k) {
+    return knopf(cdMarke(cdZeit), 'Bis ' + cdZeit, k) + knopf(cdMarke('termin'), 'Bis Termin', k);
   }
 
   function versatzKnoepfe(k) {
@@ -87,15 +92,24 @@
   function panel(host, ctx) {
     if (!host || !Z) return;
     var k = kontext();
-    var h = hinweis('Marken an der Schreibmarke einfügen (Text vorher mit Doppelklick bearbeiten, sonst kommt die Marke ans Ende). Beim Bearbeiten erscheinen sie als Chips, auf der Folie mit dem aktuellen Wert.');
-    h += gruppe('Datum', knopf('{heute-1}', 'Heute −1', k) + knopf('{heute}', 'Heute', k) + knopf('{heute+1}', 'Heute +1', k) + knopf('{zeit}', 'Zeit', k));
+    /* Erklärungen nur im Mouseover (Urs 29.11. «UI beachten!», Controller U1). */
+    var h = gruppe('Datum', knopf('{heute-1}', 'Heute −1', k) + knopf('{heute}', 'Heute', k) + knopf('{heute+1}', 'Heute +1', k) + knopf('{zeit}', 'Zeit', k),
+      'Klick fügt die Marke an der Schreibmarke ein. Beim Bearbeiten erscheinen Marken als Chips, auf der Folie mit dem aktuellen Wert. Die Wörter (Heute, Morgen, Wochentage) pflegt ein Admin unter Einstellungen › Allgemein.');
     h += '<div class="options-subtitle">' + esc('Mit Versatz') + '</div>';
-    h += ctx.fieldNumber('sfDynVersatz', esc('Versatz (Tage, − = früher)'), versatz);
+    h += ctx.fieldNumber('sfDynVersatz', esc('Versatz (Tage)'), versatz).replace('<label ', '<label title="' + esc('Negativ = früher, z. B. −1 = gestern') + '" ');
     h += '<div class="sf-dyn-knoepfe" role="group" aria-label="' + esc('Mit Versatz') + '" id="sfDynVersatzKnoepfe">' + versatzKnoepfe(k) + '</div>';
-    h += gruppe('Termin (SignForge)', TERMIN.map(function (e) { return knopf('{termin.' + e[1] + '}', e[0], k); }).join(''));
-    h += hinweis('Termin-Marken füllt der Termin des Ablauf-Eintrags auf dem SignForge-Bildschirm; sonst bleiben sie leer. Die Vorschau zeigt einen Beispieltermin (morgen 19:30 «BibleStudy»).');
+    h += '<div class="options-subtitle">' + esc('Countdown') + '</div>';
+    h += '<div class="sf-ws-paar">'
+      + '<div><label for="sfDynCdZeit" title="' + esc('Täglich um diese Uhrzeit, z. B. 1000 → 10:00. Nach Ablauf 60 Min. 00:00, dann nächster Tag.') + '">Uhrzeit</label>'
+      + '<input type="text" id="sfDynCdZeit" value="' + esc(cdZeit) + '" placeholder="HH:MM" autocomplete="off" spellcheck="false" inputmode="numeric"></div>'
+      + '<div><label for="sfDynCdFormat">Format</label><select id="sfDynCdFormat">'
+      + [['mm:ss', 'mm:ss'], ['hh:mm:ss', 'hh:mm:ss'], ['tage', 'T Tage hh:mm'], ['min', 'noch 5 Min.']].map(function (o) {
+        return '<option value="' + esc(o[0]) + '"' + (o[0] === cdFormat ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+      }).join('') + '</select></div></div>';
+    h += '<div class="sf-dyn-knoepfe" role="group" aria-label="' + esc('Countdown') + '" id="sfDynCdKnoepfe">' + cdKnoepfe(k) + '</div>';
+    h += gruppe('Termin (SignForge)', TERMIN.map(function (e) { return knopf('{termin.' + e[1] + '}', e[0], k); }).join(''),
+      'Termin-Marken füllt der Termin des Ablauf-Eintrags auf dem SignForge-Bildschirm; sonst bleiben sie leer. Die Vorschau zeigt einen Beispieltermin (morgen 19:30 «BibleStudy»).');
     h += ctx.fieldNumber('sfDynTakt', esc('Termin neu laden alle … Minuten'), ctx.takt);
-    h += hinweis('Die Wörter (Heute, Morgen, Übermorgen, Wochentage) pflegt ein Admin unter Einstellungen › Allgemein.');
     host.innerHTML = '<div class="props-table-fields sf-dyn-panel">' + h + '</div>';
 
     host.addEventListener('click', function (e) {
@@ -122,6 +136,23 @@
       vf.addEventListener('input', neu);
       vf.addEventListener('change', neu);
     }
+    var zf = host.querySelector('#sfDynCdZeit'), ff = host.querySelector('#sfDynCdFormat');
+    var cdNeu = function () {
+      var box = host.querySelector('#sfDynCdKnoepfe');
+      if (box) box.innerHTML = cdKnoepfe(kontext());
+    };
+    if (zf) {
+      zf.addEventListener('change', function () {
+        var z = Z.zeitLesen(zf.value);
+        var gut = z !== null && z !== '';
+        zf.classList.toggle('is-invalid', !gut);
+        if (!gut) { zf.setAttribute('aria-invalid', 'true'); return; }
+        zf.removeAttribute('aria-invalid');
+        zf.value = cdZeit = z;
+        cdNeu();
+      });
+    }
+    if (ff) ff.addEventListener('change', function () { cdFormat = ff.value; cdNeu(); });
     var tf = host.querySelector('#sfDynTakt');
     if (tf) {
       tf.setAttribute('min', '1');

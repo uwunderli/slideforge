@@ -1475,6 +1475,7 @@ window.SF_BOOTSTRAP = <?= json_encode($bootstrap, JSON_UNESCAPED_UNICODE) ?>;
 <script src="<?= h(sf_hub_asset('js/hub-shortcuts.js')) ?>"></script>
 <script src="<?= h(sf_hub_asset('js/hub-ribbon-customize.js')) ?>"></script>
 <script src="<?= h(sf_hub_asset('js/hub-number-step.js')) ?>"></script>
+<script src="<?= h(sf_hub_asset('js/hub-date-picker.js')) ?>"></script>
 <script src="<?= h(sf_hub_asset('js/hub-ribbon.js')) ?>"></script>
 <script src="assets/js/ribbon-renderer.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/ribbon.js?v=<?= ASSET_VERSION ?>"></script>

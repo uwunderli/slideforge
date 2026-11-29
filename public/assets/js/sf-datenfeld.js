@@ -19,7 +19,7 @@
 (function () {
   'use strict';
 
-  var QUELLEN = [['termine', 'Termine (OfficeForge-Kalender)'], ['geburtstage', 'Geburtstage (Adressbuch)'], ['uhr', 'Uhr'], ['datum', 'Datum'], ['wetter', 'Wetter'], ['termin', 'Termin dieses Eintrags (SignForge)']];
+  var QUELLEN = [['termine', 'Termine (OfficeForge-Kalender)'], ['geburtstage', 'Geburtstage (Adressbuch)'], ['uhr', 'Uhr'], ['datum', 'Datum'], ['wetter', 'Wetter'], ['termin', 'Termin dieses Eintrags (SignForge)'], ['countdown', 'Countdown']];
   var TERMIN_VORLAGE = '{wann} {zeit} · {titel}';
   var PLATZHALTER = [['wann', 'Jetzt, Heute, Morgen, Übermorgen, Wochentag oder Kurzdatum'], ['zeit', 'Beginn HH:MM (ganztägig leer)'],
     ['ende', 'Ende HH:MM (ganztägig leer)'], ['titel', 'Titel des Termins'], ['ort', 'Ort des Termins'], ['datum', 'Kurzdatum, z. B. «Do 4.12.»']];
@@ -86,6 +86,7 @@
         ortZeigen: !!w.ortZeigen,
       },
       termin: { vorlage: vorlage.trim() !== '' ? vorlage : TERMIN_VORLAGE },
+      countdown: Z.cdNormalize(d.countdown),   // 4.17.0, gleich wie Datenfeld::cdNormalize
       leerText: text(d.leerText, 120),
       takt: zahl(d.takt, 5, 1, 1440),
     };
@@ -137,6 +138,10 @@
   function lokal(df) {
     var d = normalize(df), t = new Date(), p = Z.teile('', t);
     if (d.quelle === 'termin') return terminZeilen(beispielTermin(), d.termin.vorlage, woerter(), t);
+    if (d.quelle === 'countdown') {
+      var cv = Z.countdown(d.countdown, '', t, beispielTermin());
+      return cv === null || cv === '' ? [] : [cv];
+    }
     if (d.quelle === 'uhr') return [Z.zwei(p.h) + ':' + Z.zwei(p.mi) + (d.uhr.sekunden ? ':' + Z.zwei(p.s) : '')];
     if (d.quelle !== 'datum') return null;
     return [Z.datumText(p, d.datum.format)];
@@ -158,6 +163,10 @@
   }
   function feldZahl(id, label, wert, min, max) {
     return '<div><label for="' + id + '">' + esc(label) + '</label><input type="number" id="' + id + '" value="' + esc(wert) + '" min="' + min + '" max="' + max + '" data-hub-step></div>';
+  }
+  /** Feld mit Erklärung nur im Mouseover (Urs 29.11. «UI beachten!»). */
+  function mitTitel(html, titel) {
+    return titel ? html.replace('<label ', '<label title="' + esc(titel) + '" ') : html;
   }
   function feldText(id, label, wert, extra) {
     return '<div><label for="' + id + '">' + esc(label) + '</label><input type="text" id="' + id + '" value="' + esc(wert) + '"' + (extra || '') + '></div>';
@@ -229,17 +238,17 @@
     } else if (df.quelle === 'datum') {
       h += feldSelect('df_dFormat', 'Format', [['lang', 'Lang (Sonntag, 29. November 2026)'], ['kurz', 'Kurz (29.11.2026)'], ['wochentag', 'Mit Wochentag (So, 29.11.)']], df.datum.format);
     } else if (df.quelle === 'termin') {
-      h += hinweis('Text kommt vom Termin des Ablauf-Eintrags in SignForge. Die Vorschau zeigt einen Beispieltermin (morgen 19:30 «BibleStudy»).');
-      h += '<div><label for="df_teVorlage">Vorlage</label><textarea id="df_teVorlage" class="props-text-autoheight" rows="2" maxlength="300" spellcheck="false"'
+      h += '<div><label for="df_teVorlage" title="' + esc('Text kommt vom Termin des Ablauf-Eintrags in SignForge. Die Vorschau zeigt einen Beispieltermin (morgen 19:30 «BibleStudy»).') + '">Vorlage</label><textarea id="df_teVorlage" class="props-text-autoheight" rows="2" maxlength="300" spellcheck="false"'
         + ' placeholder="' + esc(TERMIN_VORLAGE) + '">' + esc(df.termin.vorlage) + '</textarea></div>';
-      h += '<div role="group" aria-label="Platzhalter einfügen" style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;">';
+      h += '<div role="group" aria-label="Platzhalter einfügen" title="' + esc('Die Wörter für {wann} und {datum} (Jetzt, Heute, Morgen, Wochentage) pflegt ein Admin unter Einstellungen › Allgemein.') + '" style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;">';
       PLATZHALTER.forEach(function (p) {
         h += knopf('df_tePh_' + p[0], '{' + p[0] + '}', ' data-df-ph="' + esc(p[0]) + '" title="' + esc('{' + p[0] + '}: ' + p[1]) + '"');
       });
       h += '</div>';
-      h += hinweis('Die Wörter für {wann} und {datum} (Jetzt, Heute, Morgen, Wochentage) pflegt ein Admin unter Einstellungen › Allgemein.');
       h += kopf('Wiedergabe');
       h += feldZahl('df_takt', 'Termin neu laden alle … Minuten', df.takt, 1, 1440);
+    } else if (df.quelle === 'countdown') {
+      h += cdHtml(df.countdown, df.takt);
     } else if (df.quelle === 'wetter') {
       h += kopf('Ort');
       h += hinweis(df.wetter.lat !== null ? 'Gewählt: ' + (df.wetter.ort || (df.wetter.lat + ', ' + df.wetter.lon)) : 'Noch kein Ort gewählt.', df.wetter.lat === null);
@@ -272,6 +281,45 @@
       h += '<div style="display:flex; gap:6px; margin-top:8px;">' + knopf('df_aktualisieren', 'Aktualisieren', ' style="flex:1;"') + '</div>';
       h += '<div class="props-video-note" id="df_status" aria-live="polite">' + statusHtml(ctx.status) + '</div>';
     }
+    return h;
+  }
+
+  /* ------------------------------------------------------------ Countdown (4.17.0) */
+  var CD_ZIELE = [['taeglich', 'Täglich um …'], ['fest', 'Fester Zeitpunkt'], ['termin', 'Beginn des Termins']];
+  var CD_FORMATE = [['hhmmss', 'hh:mm:ss'], ['mmss', 'mm:ss'], ['tage', 'T Tage hh:mm'], ['minuten', 'noch 5 Min.'], ['vorlage', 'Eigene Vorlage']];
+  var CD_ENDE = [['null', '00:00 stehen lassen'], ['text', 'Text anzeigen'], ['aus', 'Feld ausblenden']];
+  var WT_KURZ = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+  function datumAnzeige(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    return m ? m[3] + '.' + m[2] + '.' + m[1] : '';
+  }
+  function cdHtml(c, takt) {
+    var h = mitTitel(feldSelect('df_cZiel', 'Ziel', CD_ZIELE, c.ziel),
+      'Täglich: nach Ablauf und Haltezeit zählt es zum nächsten gewählten Tag. Termin: Beginn des Termins dieses Ablauf-Eintrags in SignForge (Vorschau: Beispieltermin morgen 19:30).');
+    if (c.ziel === 'fest') {
+      h += '<div class="sf-ws-paar">'
+        + '<div><label for="df_cDatum">Datum</label><input type="text" id="df_cDatum" value="' + esc(datumAnzeige(c.datum)) + '" autocomplete="off" spellcheck="false" inputmode="numeric"></div>'
+        + '<div><label for="df_cZeit" title="z. B. 800 → 08:00">Uhrzeit</label><input type="text" id="df_cZeit" value="' + esc(c.zeit) + '" placeholder="HH:MM" autocomplete="off" spellcheck="false" inputmode="numeric"></div>'
+        + '</div>';
+    } else if (c.ziel === 'taeglich') {
+      h += '<div><label for="df_cZeit" title="z. B. 1000 → 10:00">Uhrzeit</label><input type="text" id="df_cZeit" value="' + esc(c.zeit) + '" placeholder="HH:MM" autocomplete="off" spellcheck="false" inputmode="numeric"></div>';
+      h += '<div class="options-subtitle" title="Keiner gewählt = jeden Tag">Wochentage</div><div class="sf-dyn-knoepfe" role="group" aria-label="Wochentage">';
+      WT_KURZ.forEach(function (n, i) {
+        var an = c.tage.indexOf(i) !== -1;
+        h += '<button type="button" class="format-toggle-btn' + (an ? ' active' : '') + '" data-df-tag="' + i + '" aria-pressed="' + (an ? 'true' : 'false') + '">' + esc(n) + '</button>';
+      });
+      h += '</div>';
+      h += mitTitel(feldZahl('df_cHalten', 'Nach Ablauf halten (Min.)', c.halten, 0, 1440), 'So lange bleibt das Ende stehen, dann zählt es zum nächsten Tag.');
+    } else {
+      h += mitTitel(feldZahl('df_takt', 'Termin neu laden alle … Minuten', takt, 1, 1440), 'Der Termin kommt vom SignForge-Bildschirm.');
+    }
+    h += feldSelect('df_cFormat', 'Format', CD_FORMATE, c.format);
+    if (c.format === 'vorlage') {
+      h += mitTitel(feldText('df_cVorlage', 'Vorlage', c.vorlage, ' maxlength="120" placeholder="{t} Tage {hh}:{mm}:{ss}" spellcheck="false"'),
+        'Platzhalter: {t} Tage, {h} {m} {s} Stunden/Minuten/Sekunden, {hh} {mm} {ss} zweistellig, {gesamtmin} alle Minuten. Ohne {t} zählen die Tage in die Stunden.');
+    }
+    h += feldSelect('df_cEnde', 'Bei 0', CD_ENDE, c.ende);
+    if (c.ende === 'text') h += feldText('df_cEndeText', 'Text bei 0', c.endeText, ' maxlength="120" placeholder="Jetzt geht\'s los"');
     return h;
   }
 
@@ -319,6 +367,10 @@
     if (subtab === 'quelle' && d.df.quelle === 'termine' && !kalenderCache) listeLaden('kal', ctx, host, d);
     if (subtab === 'quelle' && d.df.quelle === 'geburtstage' && !buecherCache) listeLaden('buch', ctx, host, d);
     if (subtab === 'format' && window.SfFontSelect && ctx.fontAttach) ctx.fontAttach(host.querySelector('#df_schrift'));
+    var datumFeld = host.querySelector('#df_cDatum');
+    if (datumFeld && window.HubDatePicker && window.HubDatePicker.bindField) {
+      window.HubDatePicker.bindField(datumFeld, { onChange: function (iso) { setzeDf(function (n) { n.countdown.datum = iso; }, false); } });
+    }
 
     function setzeDf(fn, neuAufbau) {
       var neu = normalize(JSON.parse(JSON.stringify(d.df)));
@@ -368,6 +420,12 @@
       df_leerText: [function (n) { n.leerText = wert('df_leerText'); }, false],
       df_takt: [function (n) { n.takt = wert('df_takt'); }, false],
       df_teVorlage: [function (n) { n.termin.vorlage = wert('df_teVorlage'); }, false],
+      df_cZiel: [function (n) { n.countdown.ziel = wert('df_cZiel'); }, true],
+      df_cHalten: [function (n) { n.countdown.halten = wert('df_cHalten'); }, false],
+      df_cFormat: [function (n) { n.countdown.format = wert('df_cFormat'); }, true],
+      df_cVorlage: [function (n) { n.countdown.vorlage = wert('df_cVorlage'); }, false],
+      df_cEnde: [function (n) { n.countdown.ende = wert('df_cEnde'); }, true],
+      df_cEndeText: [function (n) { n.countdown.endeText = wert('df_cEndeText'); }, false],
     };
     var DF_SCHALTER = {
       df_uSekunden: function (n, an) { n.uhr.sekunden = an; },
@@ -394,6 +452,15 @@
         }, false);
       }
       if (DF_SCHALTER[id]) return setzeDf(function (n) { DF_SCHALTER[id](n, !!el.checked); }, false);
+      if (id === 'df_cDatum') return;   // über HubDatePicker.bindField
+      if (id === 'df_cZeit') {
+        var z = Z.zeitLesen(el.value);
+        el.classList.toggle('is-invalid', z === null || z === '');
+        if (z === null || z === '') { el.setAttribute('aria-invalid', 'true'); return; }
+        el.removeAttribute('aria-invalid');
+        el.value = z;
+        return setzeDf(function (n) { n.countdown.zeit = z; }, false);
+      }
       if (id === 'df_fett' || id === 'df_kursiv') return setzeF(function (n) { n[id.slice(3)] = !!el.checked; });
       if (id === 'df_farbe') return;   // über input
       if (DF[id]) return setzeDf(DF[id][0], DF[id][1]);
@@ -410,6 +477,15 @@
       var b = e.target.closest('button');
       if (!b || b.disabled) return;
       if (b.id === 'df_aktualisieren') { ctx.aktualisieren(); return; }
+      if (b.dataset.dfTag !== undefined) {
+        var tag = Number(b.dataset.dfTag);
+        setzeDf(function (n) {
+          var l = n.countdown.tage.filter(function (x) { return x !== tag; });
+          if (n.countdown.tage.indexOf(tag) === -1) l.push(tag);
+          n.countdown.tage = l;
+        }, true);
+        return;
+      }
       if (b.dataset.dfPh) {
         // Platzhalter an der Schreibmarke einfügen, dann wie eine Änderung übernehmen.
         var ta = host.querySelector('#df_teVorlage');

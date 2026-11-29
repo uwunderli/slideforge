@@ -12,6 +12,8 @@
  *   {wann:+N}                          Heute/Morgen/Übermorgen, 3–6 Tage Wochentag, sonst «Do 4.12.» (wie {wann} des Datenfelds)
  *   {zeit} {jahr±N} {kw±N}             HH:MM · Jahr · Kalenderwoche nach ISO
  *   {termin.wann|zeit|ende|titel|ort|datum}  Termin des SignForge-Eintrags (leer ohne Termin)
+ *   {countdown:HH:MM[|fmt]} {countdown:termin[|fmt]}  Countdown bis täglich HH:MM bzw. Beginn des Termins;
+ *                                      fmt = mm:ss (Vorgabe) | hh:mm:ss | tage | min; nach Ablauf 60 Min. 00:00, dann nächster Tag
  *
  *   SfZeitwort.teile(tz, d)      → {y,m,t,h,mi,s,w} in der Zone tz (leer = Ortszeit des Browsers); w = 0 Sonntag
  *   SfZeitwort.woerter(roh)      → Wörter mit Vorgaben {jetzt,heute,morgen,uebermorgen,tage[7 ab Mo],kurz[7 ab Mo]}
@@ -19,6 +21,8 @@
  *   SfZeitwort.termin(t, tz, w, jetzt) → {wann,zeit,ende,titel,ort,datum} oder null
  *   SfZeitwort.ersetzen(text, k) → Marken im Text ersetzt; k = {tz, w, jetzt, termin}
  *   SfZeitwort.MARKE             → RegExp (global) der Marken
+ *   SfZeitwort.cdNormalize(c)    → Countdown-Einstellungen {ziel, datum, zeit, tage[], halten, format, vorlage, ende, endeText}
+ *   SfZeitwort.countdown(c, tz, jetzt, termin) → Text (null = Feld leer); Datenfeld-Quelle «countdown» und Marke {countdown:…}
  */
 (function (root) {
   'use strict';
@@ -27,7 +31,7 @@
   var WS = { jetzt: 'Jetzt', heute: 'Heute', morgen: 'Morgen', uebermorgen: 'Übermorgen',
     tage: ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], kurz: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] };
   var MO = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-  var MARKE = /\{(?:termin\.(wann|zeit|ende|titel|ort|datum)|(heute|wochentag|datum|wann|zeit|jahr|kw)(?::(lang|kurz|mittel))?(?::?([+-]\d{1,3}))?)\}/g;
+  var MARKE = /\{(?:termin\.(wann|zeit|ende|titel|ort|datum)|(heute|wochentag|datum|wann|zeit|jahr|kw)(?::(lang|kurz|mittel))?(?::?([+-]\d{1,3}))?|countdown:(termin|[01]?\d:[0-5]\d|2[0-3]:[0-5]\d)(?:\|(mm:ss|hh:mm:ss|tage|min))?)\}/g;
 
   function zwei(n) { return (n < 10 ? '0' : '') + n; }
 
@@ -110,10 +114,107 @@
       titel: String(t.titel || '').slice(0, 300), ort: String(t.ort || '').slice(0, 300), datum: kurzDatum(pb, w) };
   }
 
+  /* ---------------------------------------------------------------- Countdown (4.17.0) */
+
+  /** Uhrzeit nach Lab-Standard lesen: «800» → 08:00, «8» → 08:00, «8.5» / «8:05» → 08:05; '' = leer, null = ungültig. */
+  function zeitLesen(roh) {
+    var s = String(roh == null ? '' : roh).trim().replace(/[.,h ]/g, ':');
+    if (s === '') return '';
+    var m = /^(\d{1,2})(?::(\d{1,2}))?$/.exec(s) || /^(\d{1,2})(\d{2})$/.exec(s);
+    if (!m) return null;
+    var h = parseInt(m[1], 10), mi = m[2] ? parseInt(m[2], 10) : 0;
+    if (h > 23 || mi > 59) return null;
+    return zwei(h) + ':' + zwei(mi);
+  }
+
+  var CD_FORMATE = ['mmss', 'hhmmss', 'tage', 'minuten', 'vorlage'];
+  function cdNormalize(c) {
+    c = c && typeof c === 'object' ? c : {};
+    var tage = [];
+    (Array.isArray(c.tage) ? c.tage : []).forEach(function (t) { t = parseInt(t, 10); if (t >= 0 && t <= 6 && tage.indexOf(t) === -1) tage.push(t); });
+    tage.sort();
+    var halten = parseInt(c.halten, 10);
+    var str = function (v, max) { return (typeof v === 'string' || typeof v === 'number') ? String(v).replace(/\r/g, '').slice(0, max) : ''; };
+    return {
+      ziel: ['fest', 'termin', 'taeglich'].indexOf(c.ziel) !== -1 ? c.ziel : 'taeglich',
+      datum: /^\d{4}-\d{2}-\d{2}$/.test(String(c.datum || '')) ? String(c.datum) : '',
+      zeit: zeitLesen(c.zeit) || '10:00',
+      tage: tage,
+      halten: isNaN(halten) ? 60 : Math.max(0, Math.min(1440, halten)),
+      format: CD_FORMATE.indexOf(c.format) !== -1 ? c.format : 'hhmmss',
+      vorlage: str(c.vorlage, 120),
+      ende: ['text', 'null', 'aus'].indexOf(c.ende) !== -1 ? c.ende : 'null',
+      endeText: str(c.endeText, 120),
+    };
+  }
+
+  /** Wandzeit in der Zone tz → Millisekunden (zwei Annäherungen, sicher bei Sommerzeit). */
+  function epoch(tz, y, m, t, h, mi) {
+    var soll = Date.UTC(y, m - 1, t, h, mi), g = soll;
+    for (var i = 0; i < 2; i++) {
+      var p = teile(tz, new Date(g));
+      g -= Date.UTC(p.y, p.m - 1, p.t, p.h, p.mi) - soll;
+    }
+    return g;
+  }
+
+  /** Ziel in ms oder null (fester Zeitpunkt ohne Datum, Termin fehlt). Täglich: nächster passender Tag, nach Ablauf `halten` Minuten noch dieser. */
+  function cdZiel(c, tz, jetzt, termin) {
+    var ms = jetzt.getTime();
+    if (c.ziel === 'termin') {
+      var b = termin && typeof termin === 'object' ? new Date(String(termin.beginn || '')) : null;
+      return b && !isNaN(b.getTime()) ? b.getTime() : null;
+    }
+    var hm = c.zeit.split(':'), h = parseInt(hm[0], 10), mi = parseInt(hm[1], 10);
+    if (c.ziel === 'fest') {
+      var d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(c.datum);
+      return d ? epoch(tz, +d[1], +d[2], +d[3], h, mi) : null;
+    }
+    var p0 = teile(tz, jetzt);
+    for (var k = -1; k <= 8; k++) {
+      var p = versetzt(p0, k);
+      if (c.tage.length && c.tage.indexOf(wd(p)) === -1) continue;
+      var z = epoch(tz, p.y, p.m, p.t, h, mi);
+      if (z + c.halten * 60000 > ms) return z;
+    }
+    return null;
+  }
+
+  function cdText(c, s) {
+    var t = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sek = s % 60;
+    if (c.format === 'mmss') return zwei(Math.floor(s / 60)) + ':' + zwei(sek);
+    if (c.format === 'hhmmss') return zwei(Math.floor(s / 3600)) + ':' + zwei(m) + ':' + zwei(sek);
+    if (c.format === 'tage') return (t ? t + (t === 1 ? ' Tag ' : ' Tage ') : '') + zwei(h) + ':' + zwei(m);
+    if (c.format === 'minuten') return 'noch ' + Math.ceil(s / 60) + ' Min.';
+    var v = c.vorlage || '{hh}:{mm}:{ss}';
+    if (!/\{t\}/.test(v)) { h += t * 24; t = 0; }
+    if (!/\{hh?\}/.test(v)) { m += h * 60; h = 0; }
+    var w = { t: t, h: h, m: m, s: sek, hh: zwei(h), mm: zwei(m), ss: zwei(sek), gesamtmin: Math.ceil(s / 60) };
+    return v.replace(/\{(t|h|m|s|hh|mm|ss|gesamtmin)\}/g, function (x, k) { return String(w[k]); });
+  }
+
+  /** Text des Countdowns; null = nichts zeigen (Ende «ausblenden» oder kein Ziel). Ende: «text» → endeText, «null» → Format mit 0. */
+  function countdown(c, tz, jetzt, termin) {
+    c = cdNormalize(c);
+    jetzt = jetzt || new Date();
+    var z = cdZiel(c, tz, jetzt, termin);
+    if (z === null) return null;
+    var s = Math.max(0, Math.ceil((z - jetzt.getTime()) / 1000));
+    if (s > 0) return cdText(c, s);
+    if (c.ende === 'aus') return null;
+    if (c.ende === 'text') return c.endeText;
+    return cdText(c, 0);
+  }
+
   /** Wert einer Marke (Treffer von MARKE). k = {tz, w (aus woerter()), jetzt, termin}. */
   function wert(m, k) {
     k = k || {};
     var w = k.w || WS;
+    if (m[5]) {
+      var cf = { 'mm:ss': 'mmss', 'hh:mm:ss': 'hhmmss', tage: 'tage', min: 'minuten' }[m[6] || 'mm:ss'];
+      var cv = countdown({ ziel: m[5] === 'termin' ? 'termin' : 'taeglich', zeit: m[5] === 'termin' ? '' : m[5], format: cf, ende: 'null', halten: 60 }, k.tz, k.jetzt, k.termin);
+      return cv === null ? '' : cv;
+    }
     if (m[1]) {
       var tw = termin(k.termin, k.tz, w, k.jetzt);
       return tw ? tw[m[1]] : '';
@@ -139,5 +240,6 @@
   root.SfZeitwort = {
     WOERTER: WS, MARKE: MARKE, zwei: zwei, teile: teile, tagNr: tagNr, versetzt: versetzt, woerter: woerter,
     kurzDatum: kurzDatum, wannWort: wannWort, datumText: datumText, kw: kw, termin: termin, wert: wert, ersetzen: ersetzen,
+    zeitLesen: zeitLesen, cdNormalize: cdNormalize, countdown: countdown,
   };
 })(typeof window !== 'undefined' ? window : this);

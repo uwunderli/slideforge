@@ -1803,7 +1803,7 @@
       this._sfLayout = null;
     }
     _sfGetLayout() {
-      const dynStand = this.getAttr('dyn') && window.SfDynText ? window.SfDynText.stand() : '';
+      const dynStand = this.getAttr('dyn') && window.SfDynText ? window.SfDynText.stand(this.text()) : '';
       if (!this._sfLayout || this._sfLayoutEpoch !== sfFontEpoch || this._sfDynStand !== dynStand) {
         this._sfLayout = sfRichLayout(this);
         this._sfLayoutEpoch = sfFontEpoch;
@@ -6626,10 +6626,22 @@
      per transform auf die Bühne skaliert (so bleiben [size=NN]-Angaben im Feld in Folien-px). Enter und
      Einfügen laufen über das Zeilenmodell (SfRichEdit), damit beim Speichern SfMarkup.fromHtml() sauberes
      HTML liest. Esc verwirft, Klick daneben/Verlassen speichert. Ohne sf-markup.js/sf-richedit.js: Rohtext. */
-  /** Marke einfügen (4.17.0): beim Bearbeiten an der Schreibmarke, sonst am Ende des Texts (mit Leerschlag). */
+  /** Marke einfügen (4.17.0): an der Schreibmarke; ohne laufende Bearbeitung wechselt der Klick in die Bearbeitung
+      (Schreibmarke am Textende) und fügt dort ein (Controller U2). Ohne Rich-Editor: ans Ende des Texts. */
   function dynMarkeEinfuegen(node, marke) {
     if (!SF.canEdit) return;
-    const ie = SF.inlineEdit;
+    let ie = SF.inlineEdit;
+    if (!(ie && ie.node === node) && window.SfMarkup && window.SfRichEdit) {
+      editTextInline(node);
+      ie = SF.inlineEdit;
+      if (ie && ie.node === node) {
+        try {
+          const sel = window.getSelection();
+          sel.selectAllChildren(ie.el);
+          sel.collapseToEnd();
+        } catch (e) { /* Schreibmarke bleibt, wo sie ist */ }
+      }
+    }
     if (ie && ie.node === node && ie.insertMarke && ie.insertMarke(marke)) return;
     pushHistory();
     const t = String(node.text() || '');
@@ -6637,11 +6649,16 @@
     refreshCanvas();
     scheduleSave();
   }
-  /* Bühne: Dynamische Textfelder jede Minute neu zeichnen (Mitternacht, {zeit}); SfRichText merkt den Stand selbst. */
+  /* Bühne: Dynamische Textfelder neu zeichnen — mit Countdown-Marke jede Sekunde, sonst alle 20 s (Mitternacht, {zeit});
+     SfRichText rechnet nur neu, wenn sich SfDynText.stand() geändert hat. */
+  let dynTick = 0;
   setInterval(() => {
     if (!SF.layer || !window.SfDynText) return;
-    if (SF.layer.find((n) => n.getAttr && n.getAttr('dyn')).length) SF.layer.batchDraw();
-  }, 20000);
+    dynTick++;
+    const knoten = SF.layer.find((n) => n.getAttr && n.getAttr('dyn'));
+    if (!knoten.length) return;
+    if (dynTick % 20 === 0 || knoten.some((n) => String(n.text() || '').indexOf('{countdown:') !== -1)) SF.layer.batchDraw();
+  }, 1000);
 
   function editTextInline(node) {
     if (!window.SfMarkup || !window.SfRichEdit) { editTextInlineRaw(node); return; }
