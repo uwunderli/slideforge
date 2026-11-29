@@ -307,6 +307,27 @@ $bootstrap = [
         'mediaPlaceholderHint' => t('props.media_placeholder_hint'),
         'mediaVideo' => t('props.media_video'),
         'mediaAudio' => t('props.media_audio'),
+        /* Bildfilter im Reiter Medien › Bearbeiten (4.9.0) */
+        'bf_sub_edit' => t('media_edit.sub_edit'),
+        'bf_hint' => t('media_edit.hint'),
+        'bf_target_image' => t('media_edit.target_image'),
+        'bf_target_bg' => t('media_edit.target_bg'),
+        'bf_quick' => t('media_edit.quick'),
+        'bf_q_keiner' => t('media_edit.q_keiner'),
+        'bf_q_schwarzweiss' => t('media_edit.q_schwarzweiss'),
+        'bf_q_sepia' => t('media_edit.q_sepia'),
+        'bf_q_warm' => t('media_edit.q_warm'),
+        'bf_q_kalt' => t('media_edit.q_kalt'),
+        'bf_q_verblasst' => t('media_edit.q_verblasst'),
+        'bf_brightness' => t('media_edit.brightness'),
+        'bf_contrast' => t('media_edit.contrast'),
+        'bf_saturation' => t('media_edit.saturation'),
+        'bf_blur' => t('media_edit.blur'),
+        'bf_overlay' => t('media_edit.overlay'),
+        'bf_overlay_color' => t('media_edit.overlay_color'),
+        'bf_overlay_opacity' => t('media_edit.overlay_opacity'),
+        'bf_reset' => t('media_edit.reset'),
+        'bf_note' => t('media_edit.note'),
         'playTrigger' => t('props.play_trigger'),
         'playDelay' => t('props.play_delay'),
         'hideControls' => t('props.hide_controls'),
@@ -1153,7 +1174,15 @@ $sfGripSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentCol
           <header class="props-side-panel-head">
             <h2 class="props-side-panel-title"><?= h(t('props.side_tab_media')) ?></h2>
           </header>
+          <div class="props-pos-subtabs" id="propsMediaSubtabs" role="tablist" aria-label="<?= h(t('props.side_tab_media')) ?>">
+            <button type="button" class="props-pos-subtab active" role="tab" id="mediaSubtabOverview" data-media-subtab="overview" aria-selected="true" aria-controls="propsMediaSubOverview"><?= h(t('media_lib.sub_overview')) ?></button>
+            <button type="button" class="props-pos-subtab" role="tab" id="mediaSubtabEdit" data-media-subtab="edit" aria-selected="false" aria-controls="propsMediaSubEdit" tabindex="-1"><?= h(t('media_edit.sub_edit')) ?></button>
+          </div>
           <div class="props-side-panel-body">
+            <div class="props-media-subpanel" id="propsMediaSubEdit" data-media-panel="edit" role="tabpanel" aria-labelledby="mediaSubtabEdit" hidden>
+              <div class="props-media-edit" id="propsMediaEditPanel"></div>
+            </div>
+            <div class="props-media-subpanel is-active" id="propsMediaSubOverview" data-media-panel="overview" role="tabpanel" aria-labelledby="mediaSubtabOverview">
             <div class="props-media-section" id="propsMediaPanel">
               <div class="props-media-accordion open" id="propsMediaAccordion">
                 <div class="props-media-body props-section-body">
@@ -1173,6 +1202,7 @@ $sfGripSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentCol
                   <div class="media-library-list" id="mediaLibraryList"></div>
                 </div>
               </div>
+            </div>
             </div>
           </div>
         </section>

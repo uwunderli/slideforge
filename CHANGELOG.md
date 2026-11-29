@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.9.0] - 2026-11-29
+### Added
+- **Bildfilter, nicht-destruktiv** (Urs 29.11.: «Hier einen Tab für die Medienbearbeitung?»): Reiter «Medien» mit Unterreitern «Übersicht» (bisherige Medienliste) und «Bearbeiten». «Bearbeiten» wirkt auf das markierte Bild, ohne Markierung auf das Hintergrundbild der Folie, sonst Hinweis. Schnellfilter (Schwarzweiss, Sepia, Warm, Kalt, Verblasst), Helligkeit, Kontrast, Sättigung (je −100…100), Unschärfe (0–20 px), Überlagerung (Farbe mit Markenfarben, Deckkraft), «Zurücksetzen». Live auf der Bühne, Rückgängig über die normale Speicherkette; der Unterreiter wird je Person gemerkt (`editor_ui.mediaSubtab`).
+- Feld `bildFilter` am Bild-Objekt bzw. `background.bildFilter`; das Original in assets/ bleibt unverändert. Gleiche Formel in Editor und HTML (CSS-Filterkette, beschrieben in SlideRenderer::bildFilterOf): Präsentation, Zuschauer, Abspielen, Signage-Render, Vorschaubilder. PPTX/ODP-Export lassen den Filter weg. Videos: kein Filter (weder Editor noch HTML).
+
 ## [4.8.0] - 2026-11-29
 ### Added
 - **Schrift-Stile wie Canva** (Urs 29.11.): neuer Unterreiter «Effekte» unter Format (nur bei Textobjekten), Kacheln mit «Ag»-Vorschau, ein Stil zur Zeit: Keiner, Schatten (Farbe, Abstand, Richtung, Unschärfe, Deckkraft), Anheben (Stärke), Hohl (Stärke), Kontur (Farbe, Stärke), Spleissen (Farbe, Stärke, Abstand, Richtung), Echo (Farbe oder Schriftfarbe, Abstand, Richtung), Glitch (zwei Farben, Vorgabe Cyan/Magenta, Abstand, Richtung), Neon (Farbe oder Schriftfarbe, Intensität), Hintergrund (Farbe, Rundung, Innenabstand, Deckkraft). Dazu unabhängig «Text im Bogen» mit Krümmung −100…100. Felder `textStil {art, …}` und `textForm {art:'kurve', kruemmung}`; Farben über die Farbwahl mit Markenfarben.

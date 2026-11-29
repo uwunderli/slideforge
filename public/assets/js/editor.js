@@ -40,6 +40,8 @@
     activeFormatSubtab: ['stil', 'templates', 'format'].indexOf(boot.editorUi && boot.editorUi.formatSubtab) !== -1 ? boot.editorUi.formatSubtab : 'stil',
     /* Effekte-Untertab bei gewähltem Objekt (3.12.5): in | out | order, serverseitig in editor_ui.fxSubtab */
     activeFxSubtab: ['in', 'out', 'text', 'order'].indexOf(boot.editorUi && boot.editorUi.fxSubtab) !== -1 ? boot.editorUi.fxSubtab : 'in',
+    /* Medien-Reiter (4.9.0): overview | edit (Bildfilter), serverseitig in editor_ui.mediaSubtab */
+    activeMediaSubtab: (boot.editorUi && boot.editorUi.mediaSubtab === 'edit') ? 'edit' : 'overview',
     /* «Beim Wählen abspielen» (4.7.1): null = Vorgabe (an, bei «Bewegung reduzieren» aus), serverseitig editor_ui.fxAutoPlay */
     fxAutoPlayWahl: boot.editorUi && typeof boot.editorUi.fxAutoPlay === 'boolean' ? boot.editorUi.fxAutoPlay : null,
     layersPanelOpen: true,
@@ -106,6 +108,7 @@
             posSubtab: SF.activePosSubtab,
             formatSubtab: SF.activeFormatSubtab,
             fxSubtab: SF.activeFxSubtab,
+            mediaSubtab: SF.activeMediaSubtab,
             fxAutoPlay: SF.fxAutoPlayWahl,
             objectOpen: SF.objectPanelOpen !== false,
             notesHeight: SF.notesHeight,
@@ -1978,7 +1981,7 @@
     SF.stage.height(h);
     SF.stage.scale({ x: scale, y: scale });
     const bgLayer = document.getElementById('stageBgLayer');
-    if (bgLayer) { bgLayer.style.width = w + 'px'; bgLayer.style.height = h + 'px'; }
+    if (bgLayer) { bgLayer.style.width = w + 'px'; bgLayer.style.height = h + 'px'; bgLayer.style.setProperty('--sf-zoom', String(scale)); }
     const wrapEl = document.getElementById('stageWrap');
     if (wrapEl) { wrapEl.style.width = w + 'px'; wrapEl.style.height = h + 'px'; }
     const label = document.getElementById('zoomLabel');
@@ -3319,7 +3322,15 @@
       SF.bgRect.fillPriority('color');
       SF.bgRect.fill('rgba(0,0,0,0)');
       if (bgLayer) {
-        bgLayer.style.background = bg.value ? "center / cover no-repeat url('" + bg.value + "')" : 'none';
+        const bf = bg.value ? normBildFilter(bg.bildFilter) : null;
+        if (bf) {
+          /* Bildfilter (4.9.0): Bild und Überlagerung als eigene Ebenen, CSS-Filter wie im HTML-Rendering;
+             die Unschärfe folgt dem Zoom der Bühne (--sf-zoom, applyStageScale). */
+          bgLayer.style.background = 'none';
+          bgFilterEbenen(bgLayer, bg, bf);
+        } else {
+          bgLayer.style.background = bg.value ? "center / cover no-repeat url('" + bg.value + "')" : 'none';
+        }
       }
     } else if (bg.type === 'video') {
       SF.bgRect.fillPriority('color');
@@ -3341,6 +3352,31 @@
       if (bgLayer) bgLayer.style.background = 'none';
     }
     refreshCanvas();
+  }
+
+  function bgFilterEbenen(bgLayer, bg, bf) {
+    let bild = bgLayer.querySelector('.stage-bg-bild');
+    if (!bild || bild.dataset.src !== bg.value) {
+      bgLayer.innerHTML = '';
+      bild = document.createElement('div');
+      bild.className = 'stage-bg-bild';
+      bild.dataset.src = bg.value;
+      bild.style.background = "center / cover no-repeat url('" + bg.value + "')";
+      bgLayer.appendChild(bild);
+    }
+    bild.style.filter = bildFilterCss(bf, 'calc(' + bf.unschaerfe + 'px * var(--sf-zoom, 1))');
+    let ueber = bgLayer.querySelector('.stage-bg-ueber');
+    const farbe = bfUeber(bf);
+    if (farbe) {
+      if (!ueber) {
+        ueber = document.createElement('div');
+        ueber.className = 'stage-bg-ueber';
+        bgLayer.appendChild(ueber);
+      }
+      ueber.style.background = farbe;
+    } else if (ueber) {
+      ueber.remove();
+    }
   }
 
   function isFillBgType(type) {
@@ -4336,8 +4372,7 @@
 
   function loadImageAsync(node, src, iconColor, preloaded) {
     if (preloaded) {
-      node.image(preloaded);
-      if (SF.layer) SF.layer.batchDraw();
+      bildSetzen(node, preloaded);
       return;
     }
     const baseSrc = src || node.getAttr('src') || '';
@@ -4347,8 +4382,211 @@
       : baseSrc;
     if (!displaySrc) return;
     const img = new Image();
-    img.onload = () => { node.image(img); if (SF.layer) SF.layer.batchDraw(); };
+    img.onload = () => bildSetzen(node, img);
     img.src = displaySrc;
+  }
+
+  // ---------- Bildfilter (4.9.0) ----------
+  /* Nicht-destruktiv: Feld `bildFilter` am Bild-Objekt bzw. `background.bildFilter`. Das Original in assets/ bleibt; die Bühne
+     zeichnet eine gefilterte Kopie (Leinwand) und setzt sie als Bild des Konva.Image, der Rahmen (stroke) bleibt ungefiltert.
+     Gleiche Formel wie SlideRenderer::bildFilterOf/bildFilterCss (dort beschrieben): Schnellfilter, brightness(1+h/100),
+     contrast(1+k/100), saturate(1+s/100), blur(u px in Folienpixeln), danach die Überlagerung als Farbfläche über dem ganzen Rahmen.
+     Die Leinwand nutzt ctx.filter mit genau dieser CSS-Kette (Chrome, Firefox, Safari ab 18); ohne ctx.filter rechnet bfPixel die
+     Farbmatrizen der Filter-Effects-Spezifikation nach, die Unschärfe dann angenähert über Konva.Filters.Blur.
+     Gezeichnet wird nur bei Änderung (Bild geladen, Filter geändert, Grösse bei Unschärfe), nicht bei jedem Neuzeichnen. */
+  const BF_SCHNELL = {
+    keiner: [],
+    schwarzweiss: [['grayscale', 1]],
+    sepia: [['sepia', 1]],
+    warm: [['sepia', 0.3], ['saturate', 1.4]],
+    kalt: [['hue-rotate', 180], ['sepia', 0.3], ['hue-rotate', 180], ['saturate', 1.2]],
+    verblasst: [['contrast', 0.85], ['brightness', 1.1], ['saturate', 0.7]],
+  };
+  const BF_ORIG = new WeakMap();     // Konva.Image → geladenes Original
+  const BF_LEINWAND = new WeakMap(); // Konva.Image → Leinwand mit der gefilterten Kopie
+  const BF_PLAN = new Set();
+  let bfPlanUhr = 0;
+  let bfCtxFilterOk = null;
+
+  /** Gleiche Regeln wie SlideRenderer::bildFilterOf: ganze Zahlen begrenzt, alles neutral → null. */
+  function normBildFilter(f) {
+    if (!f || typeof f !== 'object' || Array.isArray(f)) return null;
+    const zahl = (v, min, max) => {
+      const n = (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) ? Number(v) : 0;
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : 0;
+    };
+    const ue = (f.ueberlagerung && typeof f.ueberlagerung === 'object') ? f.ueberlagerung : {};
+    const out = {
+      helligkeit: zahl(f.helligkeit, -100, 100),
+      kontrast: zahl(f.kontrast, -100, 100),
+      saettigung: zahl(f.saettigung, -100, 100),
+      unschaerfe: zahl(f.unschaerfe, 0, 20),
+      ueberlagerung: {
+        farbe: (typeof ue.farbe === 'string' && /^#[0-9a-f]{6}$/i.test(ue.farbe)) ? ue.farbe.toLowerCase() : '#000000',
+        deckkraft: zahl(ue.deckkraft, 0, 100),
+      },
+      schnellfilter: Object.prototype.hasOwnProperty.call(BF_SCHNELL, f.schnellfilter) ? f.schnellfilter : 'keiner',
+    };
+    const neutral = !out.helligkeit && !out.kontrast && !out.saettigung && !out.unschaerfe
+      && !out.ueberlagerung.deckkraft && out.schnellfilter === 'keiner';
+    return neutral ? null : out;
+  }
+
+  function bfOps(f) {
+    const ops = BF_SCHNELL[f.schnellfilter].slice();
+    if (f.helligkeit) ops.push(['brightness', 1 + f.helligkeit / 100]);
+    if (f.kontrast) ops.push(['contrast', 1 + f.kontrast / 100]);
+    if (f.saettigung) ops.push(['saturate', 1 + f.saettigung / 100]);
+    return ops;
+  }
+
+  /** CSS-Wert für `filter`; blur = fertige Länge der Unschärfe (z. B. «8px» oder calc()). */
+  function bildFilterCss(f, blur) {
+    const teile = bfOps(f).map(([op, v]) => op + '(' + (Math.round(v * 10000) / 10000) + (op === 'hue-rotate' ? 'deg' : '') + ')');
+    if (f.unschaerfe > 0) teile.push('blur(' + (blur || (f.unschaerfe + 'px')) + ')');
+    return teile.length ? teile.join(' ') : 'none';
+  }
+
+  function bfUeber(f) {
+    return f && f.ueberlagerung.deckkraft > 0 ? gradRgba(f.ueberlagerung.farbe, f.ueberlagerung.deckkraft) : null;
+  }
+
+  function bfCtxFilter() {
+    if (bfCtxFilterOk === null) {
+      try {
+        const t = document.createElement('canvas').getContext('2d');
+        t.filter = 'blur(1px)';
+        bfCtxFilterOk = t.filter === 'blur(1px)';
+      } catch (e) { bfCtxFilterOk = false; }
+    }
+    return bfCtxFilterOk;
+  }
+
+  /** Farbmatrix (3×3 + Verschiebung in 0–255) einer CSS-Filterfunktion, Werte nach der Filter-Effects-Spezifikation (sRGB). */
+  function bfMatrix(op, a) {
+    if (op === 'brightness') return [[a, 0, 0], [0, a, 0], [0, 0, a], 0];
+    if (op === 'contrast') return [[a, 0, 0], [0, a, 0], [0, 0, a], (0.5 - 0.5 * a) * 255];
+    if (op === 'saturate') {
+      return [[0.213 + 0.787 * a, 0.715 - 0.715 * a, 0.072 - 0.072 * a],
+        [0.213 - 0.213 * a, 0.715 + 0.285 * a, 0.072 - 0.072 * a],
+        [0.213 - 0.213 * a, 0.715 - 0.715 * a, 0.072 + 0.928 * a], 0];
+    }
+    if (op === 'grayscale') {
+      const g = 1 - Math.min(1, a);
+      return [[0.2126 + 0.7874 * g, 0.7152 - 0.7152 * g, 0.0722 - 0.0722 * g],
+        [0.2126 - 0.2126 * g, 0.7152 + 0.2848 * g, 0.0722 - 0.0722 * g],
+        [0.2126 - 0.2126 * g, 0.7152 - 0.7152 * g, 0.0722 + 0.9278 * g], 0];
+    }
+    if (op === 'sepia') {
+      const g = 1 - Math.min(1, a);
+      return [[0.393 + 0.607 * g, 0.769 - 0.769 * g, 0.189 - 0.189 * g],
+        [0.349 - 0.349 * g, 0.686 + 0.314 * g, 0.168 - 0.168 * g],
+        [0.272 - 0.272 * g, 0.534 - 0.534 * g, 0.131 + 0.869 * g], 0];
+    }
+    if (op === 'hue-rotate') {
+      const r = a * Math.PI / 180, c = Math.cos(r), n = Math.sin(r);
+      return [[0.213 + c * 0.787 - n * 0.213, 0.715 - c * 0.715 - n * 0.715, 0.072 - c * 0.072 + n * 0.928],
+        [0.213 - c * 0.213 + n * 0.143, 0.715 + c * 0.285 + n * 0.140, 0.072 - c * 0.072 - n * 0.283],
+        [0.213 - c * 0.213 - n * 0.787, 0.715 - c * 0.715 + n * 0.715, 0.072 + c * 0.928 + n * 0.072], 0];
+    }
+    return null;
+  }
+
+  /** Ersatz ohne ctx.filter: Farbmatrizen nacheinander, nach jedem Schritt auf 0–255 begrenzt (wie die Filterkette im Browser). */
+  function bfPixel(data, ops) {
+    const ms = ops.map(([op, a]) => bfMatrix(op, a)).filter(Boolean);
+    if (!ms.length) return;
+    const d = data.data;
+    const k = (v) => (v < 0 ? 0 : (v > 255 ? 255 : v));
+    for (let i = 0; i < d.length; i += 4) {
+      let r = d[i], g = d[i + 1], b = d[i + 2];
+      for (let j = 0; j < ms.length; j++) {
+        const m = ms[j];
+        const o = m[3];
+        const nr = k(m[0][0] * r + m[0][1] * g + m[0][2] * b + o);
+        const ng = k(m[1][0] * r + m[1][1] * g + m[1][2] * b + o);
+        const nb = k(m[2][0] * r + m[2][1] * g + m[2][2] * b + o);
+        r = nr; g = ng; b = nb;
+      }
+      d[i] = r; d[i + 1] = g; d[i + 2] = b;
+    }
+  }
+
+  /** Geladenes Bild an den Knoten: Original merken, mit Filter die gefilterte Kopie zeigen. */
+  function bildSetzen(node, img) {
+    BF_ORIG.set(node, img);
+    if (normBildFilter(node.getAttr('bildFilter'))) bildFilterZeichnen(node);
+    else node.image(img);
+    if (SF.layer) SF.layer.batchDraw();
+  }
+
+  function bildFilterZeichnen(node) {
+    const orig = BF_ORIG.get(node);
+    if (!orig) {
+      /* Kopie eines Knotens (clone) ohne gemerktes Original: neu laden, bildSetzen filtert dann. */
+      if (node.getAttr('src')) loadImageAsync(node, node.getAttr('src'), node.getAttr('iconColor'));
+      return;
+    }
+    const f = normBildFilter(node.getAttr('bildFilter'));
+    if (!f) {
+      if (node.image() !== orig) node.image(orig);
+      if (SF.layer) SF.layer.batchDraw();
+      return;
+    }
+    const w = Math.max(1, node.width() * Math.abs(node.scaleX() || 1));
+    const h = Math.max(1, node.height() * Math.abs(node.scaleY() || 1));
+    const nw = orig.naturalWidth || orig.width || w;
+    const nh = orig.naturalHeight || orig.height || h;
+    const mass = Math.min(1, 2560 / Math.max(nw, nh));
+    const cw = Math.max(1, Math.round(nw * mass));
+    const ch = Math.max(1, Math.round(nh * mass));
+    let c = BF_LEINWAND.get(node);
+    if (!c) { c = document.createElement('canvas'); BF_LEINWAND.set(node, c); }
+    c.width = cw;
+    c.height = ch;
+    const ctx = c.getContext('2d');
+    /* Unschärfe in Folienpixeln → Pixel der Leinwand (Bild wird auf w×h gestreckt). */
+    const blurPx = f.unschaerfe > 0 ? f.unschaerfe * Math.sqrt((cw / w) * (ch / h)) : 0;
+    if (bfCtxFilter()) {
+      ctx.filter = bildFilterCss(f, (Math.round(blurPx * 100) / 100) + 'px');
+      ctx.drawImage(orig, 0, 0, cw, ch);
+      ctx.filter = 'none';
+    } else {
+      ctx.drawImage(orig, 0, 0, cw, ch);
+      try {
+        const data = ctx.getImageData(0, 0, cw, ch);
+        bfPixel(data, bfOps(f));
+        if (blurPx > 0 && Konva.Filters && Konva.Filters.Blur) {
+          Konva.Filters.Blur.call({ blurRadius: () => Math.round(blurPx * 2) }, data);
+        }
+        ctx.putImageData(data, 0, 0);
+      } catch (e) { /* fremde Herkunft: ungefiltert zeigen */ }
+    }
+    const ue = bfUeber(f);
+    if (ue) {
+      ctx.fillStyle = ue;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+    node.image(c);
+    if (SF.layer) SF.layer.batchDraw();
+  }
+
+  /** Beim Schieben nur einmal je Bild und Frame zeichnen. */
+  function bildFilterPlanen(node) {
+    BF_PLAN.add(node);
+    if (bfPlanUhr) return;
+    bfPlanUhr = requestAnimationFrame(() => {
+      bfPlanUhr = 0;
+      const liste = [...BF_PLAN];
+      BF_PLAN.clear();
+      liste.forEach((n) => bildFilterZeichnen(n));
+    });
+  }
+
+  /** Nach Grössenänderung: Unschärfe hängt am Massstab Leinwand/Rahmen. */
+  function bildFilterNachGroesse(node) {
+    const f = normBildFilter(node.getAttr('bildFilter'));
+    if (f && f.unschaerfe > 0) bildFilterPlanen(node);
   }
 
   /* Verlaufsfarbe mit Deckkraft (0–100) als rgba; gleiche Rechnung in SlideRenderer::gradStop (3.12.23). */
@@ -4738,6 +4976,8 @@
       if (obj.iconId) node.setAttr('iconId', obj.iconId);
       if (obj.iconColor) node.setAttr('iconColor', obj.iconColor);
       if (obj.mediaRef) node.setAttr('mediaRef', obj.mediaRef);
+      const bf = normBildFilter(obj.bildFilter);
+      if (bf) node.setAttr('bildFilter', bf);
       if (!obj.deferImageLoad) loadImageAsync(node, obj.src, obj.iconColor);
       return node;
     }
@@ -4973,6 +5213,8 @@
       if (iconColor) data.iconColor = iconColor;
       const mediaRef = node.getAttr('mediaRef');
       if (mediaRef) data.mediaRef = mediaRef;
+      const bf = normBildFilter(node.getAttr('bildFilter'));
+      if (bf) data.bildFilter = bf;
       return Object.assign(base, data);
     }
     if (type === 'video') {
@@ -5058,6 +5300,7 @@
       node.width(Math.max(5, node.width() * node.scaleX()));
       node.height(Math.max(5, node.height() * node.scaleY()));
       node.scaleX(1); node.scaleY(1);
+      bildFilterNachGroesse(node);
     } else if (type === 'text') {
       node.width(Math.max(20, node.width() * node.scaleX()));
       node.scaleX(1); node.scaleY(1);
@@ -5102,6 +5345,7 @@
       child.width(Math.max(5, child.width() * sx));
       child.height(Math.max(5, child.height() * sy));
       child.scaleX(1); child.scaleY(1);
+      bildFilterNachGroesse(child);
     } else if (type === 'text') {
       child.width(Math.max(20, child.width() * sx));
       child.scaleX(1); child.scaleY(1);
@@ -6397,7 +6641,7 @@
     if (next === 'media') {
       SF.mediaPanelOpen = true;
       document.getElementById('propsMediaAccordion')?.classList.add('open');
-      if (SF.refreshMediaLibrary) SF.refreshMediaLibrary();
+      setMediaSubtab(SF.activeMediaSubtab, { persist: false });
     }
     if (next === 'spell' && window.SlideForgeSpellcheck?.ensureOpen) {
       window.SlideForgeSpellcheck.ensureOpen();
@@ -6407,6 +6651,133 @@
     }
     syncLayersPropsLayout();
     requestAnimationFrame(updateTemplatesPickerLayout);
+  }
+
+  /* Unterreiter im Reiter Medien (4.9.0, Urs 29.11.: «Hier einen Tab für die Medienbearbeitung?»): Übersicht | Bearbeiten,
+     gleiche Klassen wie Position. Gemerkt in editor_ui.mediaSubtab: wer zuletzt bearbeitet hat, landet beim Markieren eines
+     Bildes wieder in «Bearbeiten». */
+  function setMediaSubtab(subId, opts) {
+    const next = subId === 'edit' ? 'edit' : 'overview';
+    const changed = next !== SF.activeMediaSubtab;
+    SF.activeMediaSubtab = next;
+    if (changed && (!opts || opts.persist !== false)) persistEditorUi({});
+    document.querySelectorAll('#propsMediaSubtabs [data-media-subtab]').forEach((btn) => {
+      const on = btn.dataset.mediaSubtab === next;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      btn.tabIndex = on ? 0 : -1;
+    });
+    document.querySelectorAll('#propsSidePanelMedia [data-media-panel]').forEach((panel) => {
+      const on = panel.dataset.mediaPanel === next;
+      panel.hidden = !on;
+      panel.classList.toggle('is-active', on);
+    });
+    if (next === 'overview') {
+      if (SF.refreshMediaLibrary) SF.refreshMediaLibrary();
+    } else {
+      renderBildBearbeiten();
+    }
+    requestAnimationFrame(updatePropsSidebarOverflow);
+  }
+
+  /** Ziel von «Bearbeiten»: markiertes Bild; ohne Markierung das Hintergrundbild der Folie; sonst null. */
+  function bildBearbeitenZiel() {
+    if (SF.selectedNodes.length === 1 && SF.selectedNode && SF.selectedNode.getAttr('objType') === 'image') {
+      return { art: 'bild', node: SF.selectedNode };
+    }
+    const bg = SF.currentBackground;
+    if (!SF.selectedNodes.length && bg && bg.type === 'image' && bg.value) return { art: 'hg' };
+    return null;
+  }
+
+  const BF_LEER = { helligkeit: 0, kontrast: 0, saettigung: 0, unschaerfe: 0, ueberlagerung: { farbe: '#000000', deckkraft: 0 }, schnellfilter: 'keiner' };
+
+  function bfRegler(id, label, min, max, wert, einheit) {
+    return '<label class="sf-arrow-slider sf-bf-regler" for="' + id + '">'
+      + '<span class="sf-arrow-slider-label">' + escapeHtml(label) + '</span>'
+      + '<input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="1" value="' + (parseInt(wert, 10) || 0)
+      + '" aria-label="' + escapeHtml(label) + '" data-hub-range' + (einheit ? ' data-hub-range-unit="' + einheit + '"' : '') + '>'
+      + '</label>';
+  }
+
+  function renderBildBearbeiten() {
+    const panel = document.getElementById('propsMediaEditPanel');
+    if (!panel || SF.activeSideTab !== 'media' || SF.activeMediaSubtab !== 'edit') return;
+    const ziel = bildBearbeitenZiel();
+    if (!ziel) {
+      panel.innerHTML = '<div class="props-empty">' + escapeHtml(I.bf_hint || 'Bild oder Folie mit Hintergrundbild wählen') + '</div>';
+      return;
+    }
+    const roh = ziel.art === 'bild' ? ziel.node.getAttr('bildFilter') : SF.currentBackground.bildFilter;
+    const f = normBildFilter(roh) || JSON.parse(JSON.stringify(BF_LEER));
+    const aus = SF.canEdit ? '' : ' disabled';
+    const schnell = Object.keys(BF_SCHNELL).map((k) => '<option value="' + k + '"' + (k === f.schnellfilter ? ' selected' : '') + '>'
+      + escapeHtml(I['bf_q_' + k] || k) + '</option>').join('');
+    panel.innerHTML = '<div class="props-hint sf-bf-ziel">' + escapeHtml(ziel.art === 'bild' ? (I.bf_target_image || 'Markiertes Bild') : (I.bf_target_bg || 'Hintergrundbild der Folie')) + '</div>'
+      + '<div class="sf-bf-feld"><label for="bf_schnell">' + escapeHtml(I.bf_quick || 'Schnellfilter') + '</label><select id="bf_schnell"' + aus + '>' + schnell + '</select></div>'
+      + '<div class="sf-arrow-sliders sf-bf-regler-liste">'
+      + bfRegler('bf_hell', I.bf_brightness || 'Helligkeit', -100, 100, f.helligkeit, '')
+      + bfRegler('bf_kontr', I.bf_contrast || 'Kontrast', -100, 100, f.kontrast, '')
+      + bfRegler('bf_saett', I.bf_saturation || 'Sättigung', -100, 100, f.saettigung, '')
+      + bfRegler('bf_unsch', I.bf_blur || 'Unschärfe', 0, 20, f.unschaerfe, 'px')
+      + '</div>'
+      + '<div class="options-subtitle">' + escapeHtml(I.bf_overlay || 'Überlagerung') + '</div>'
+      + '<div class="sf-bf-feld"><label for="bf_farbe">' + escapeHtml(I.bf_overlay_color || 'Farbe') + '</label><input type="color" id="bf_farbe" value="' + escapeHtml(f.ueberlagerung.farbe) + '"' + aus + '></div>'
+      + '<div class="sf-arrow-sliders">' + bfRegler('bf_deck', I.bf_overlay_opacity || 'Deckkraft', 0, 100, f.ueberlagerung.deckkraft, '%') + '</div>'
+      + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm sf-bf-reset" id="bf_reset"' + aus + '>' + escapeHtml(I.bf_reset || 'Zurücksetzen') + '</button>'
+      + '<p class="props-video-note">' + escapeHtml(I.bf_note || '') + '</p>';
+    if (!SF.canEdit) {
+      panel.querySelectorAll('input').forEach((el) => { el.disabled = true; });
+      return;
+    }
+    const wert = (id) => parseInt(document.getElementById(id)?.value, 10) || 0;
+    const lesen = () => ({
+      helligkeit: wert('bf_hell'),
+      kontrast: wert('bf_kontr'),
+      saettigung: wert('bf_saett'),
+      unschaerfe: wert('bf_unsch'),
+      ueberlagerung: { farbe: document.getElementById('bf_farbe')?.value || '#000000', deckkraft: wert('bf_deck') },
+      schnellfilter: document.getElementById('bf_schnell')?.value || 'keiner',
+    });
+    const anwenden = () => bildFilterSetzen(ziel, lesen());
+    ['bf_hell', 'bf_kontr', 'bf_saett', 'bf_unsch', 'bf_deck'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', anwenden);
+    });
+    document.getElementById('bf_schnell')?.addEventListener('change', anwenden);
+    document.getElementById('bf_farbe')?.addEventListener('input', () => {
+      /* Farbe ohne Deckkraft wäre unsichtbar und ginge beim Normalisieren verloren: dann 40 % vorschlagen. */
+      const deck = document.getElementById('bf_deck');
+      if (deck && wert('bf_deck') === 0) {
+        deck.value = '40';
+        deck.dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+      }
+      anwenden();
+    });
+    document.getElementById('bf_reset')?.addEventListener('click', () => {
+      bildFilterSetzen(ziel, null);
+      renderBildBearbeiten();
+    });
+  }
+
+  /** Filter setzen (live auf der Bühne) und über die normale Speicherkette sichern; Rückgängig über pushHistory beim Speichern. */
+  function bildFilterSetzen(ziel, f) {
+    const norm = normBildFilter(f);
+    if (ziel.art === 'bild') {
+      if (norm) ziel.node.setAttr('bildFilter', norm);
+      else ziel.node.setAttr('bildFilter', undefined);
+      bildFilterPlanen(ziel.node);
+    } else {
+      /* Neues Objekt statt Änderung am alten: der Verlauf hält den alten Hintergrund als Verweis. */
+      const bg = Object.assign({}, SF.currentBackground);
+      if (norm) bg.bildFilter = norm;
+      else delete bg.bildFilter;
+      SF.currentBackground = bg;
+      const bgLayer = document.getElementById('stageBgLayer');
+      if (norm && bgLayer && bgLayer.querySelector('.stage-bg-bild')) bgFilterEbenen(bgLayer, bg, norm);
+      else applyBackgroundVisual(bg);
+    }
+    scheduleSave();
   }
 
   function setPosSubtab(subId, opts) {
@@ -6512,6 +6883,20 @@
       if (!btn || btn.hidden) return;
       e.preventDefault();
       setFormatSubtab(btn.dataset.formatSubtab);
+    });
+    const mediaTabs = document.getElementById('propsMediaSubtabs');
+    mediaTabs?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-media-subtab]');
+      if (!btn) return;
+      e.preventDefault();
+      setMediaSubtab(btn.dataset.mediaSubtab);
+    });
+    mediaTabs?.addEventListener('keydown', (e) => {
+      if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].indexOf(e.key) === -1) return;
+      e.preventDefault();
+      const ziel = (e.key === 'ArrowLeft' || e.key === 'Home') ? 'overview' : 'edit';
+      setMediaSubtab(ziel);
+      mediaTabs.querySelector('[data-media-subtab="' + ziel + '"]')?.focus();
     });
     window.addEventListener('sf-side-tab', (e) => {
       if (e?.detail) setSideTab(String(e.detail));
@@ -7622,12 +8007,14 @@
       syncRibbonObjectColor();
       syncRibbonObjectShapes(null);
       syncRibbonObjectDelete();
+      renderBildBearbeiten();
       return;
     }
     renderPropsPanel(SF.selectedNode);
     syncRibbonStartTab();
     syncRibbonObjectColor();
     syncRibbonObjectDelete();
+    renderBildBearbeiten();
   }
 
   function propsPanelEmptyHtml() {

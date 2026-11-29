@@ -679,6 +679,100 @@ class SlideRenderer
     private const TA_BLOCK = ['aufploppen', 'stampfen', 'rollen', 'wischen'];
 
     /**
+     * Bildfilter (4.9.0), nicht-destruktiv: Feld `bildFilter` am Bild-Objekt bzw. `background.bildFilter` (Hintergrundbild).
+     * Das Original in assets/ bleibt unverändert; Editor (editor.js normBildFilter/bildFilterCss) und HTML rechnen gleich:
+     *   Reihenfolge: Schnellfilter, dann brightness(1 + helligkeit/100), contrast(1 + kontrast/100), saturate(1 + saettigung/100),
+     *   zuletzt blur(unschaerfe px in Folienpixeln). Danach Überlagerung = Farbfläche rgba(farbe, deckkraft/100) über dem ganzen Rahmen.
+     *   Schnellfilter: schwarzweiss grayscale(1) · sepia sepia(1) · warm sepia(.3) saturate(1.4)
+     *   · kalt hue-rotate(180deg) sepia(.3) hue-rotate(180deg) saturate(1.2) · verblasst contrast(.85) brightness(1.1) saturate(.7).
+     * Normalisierung: ganze Zahlen, helligkeit/kontrast/saettigung -100…100, unschaerfe 0…20, deckkraft 0…100, farbe #rrggbb
+     * (sonst #000000), schnellfilter aus der Liste (sonst keiner). Alles neutral → null (Feld entfällt).
+     */
+    private const BF_SCHNELL = [
+        'keiner' => [],
+        'schwarzweiss' => [['grayscale', 1]],
+        'sepia' => [['sepia', 1]],
+        'warm' => [['sepia', 0.3], ['saturate', 1.4]],
+        'kalt' => [['hue-rotate', 180], ['sepia', 0.3], ['hue-rotate', 180], ['saturate', 1.2]],
+        'verblasst' => [['contrast', 0.85], ['brightness', 1.1], ['saturate', 0.7]],
+    ];
+
+    public static function bildFilterOf($f): ?array
+    {
+        if (!is_array($f) || array_is_list($f) && $f !== []) {
+            return null;
+        }
+        $zahl = static function ($v, int $min, int $max): int {
+            $n = (is_int($v) || is_float($v) || (is_string($v) && is_numeric(trim($v)))) ? (float)$v : 0.0;
+            if (!is_finite($n)) {
+                return 0;
+            }
+            return (int)max($min, min($max, round($n)));
+        };
+        $ue = is_array($f['ueberlagerung'] ?? null) ? $f['ueberlagerung'] : [];
+        $farbe = is_string($ue['farbe'] ?? null) && preg_match('/^#[0-9a-f]{6}$/i', $ue['farbe']) ? strtolower($ue['farbe']) : '#000000';
+        $schnell = is_string($f['schnellfilter'] ?? null) && isset(self::BF_SCHNELL[$f['schnellfilter']]) ? $f['schnellfilter'] : 'keiner';
+        $out = [
+            'helligkeit' => $zahl($f['helligkeit'] ?? 0, -100, 100),
+            'kontrast' => $zahl($f['kontrast'] ?? 0, -100, 100),
+            'saettigung' => $zahl($f['saettigung'] ?? 0, -100, 100),
+            'unschaerfe' => $zahl($f['unschaerfe'] ?? 0, 0, 20),
+            'ueberlagerung' => ['farbe' => $farbe, 'deckkraft' => $zahl($ue['deckkraft'] ?? 0, 0, 100)],
+            'schnellfilter' => $schnell,
+        ];
+        $neutral = $out['helligkeit'] === 0 && $out['kontrast'] === 0 && $out['saettigung'] === 0 && $out['unschaerfe'] === 0
+            && $out['ueberlagerung']['deckkraft'] === 0 && $schnell === 'keiner';
+        return $neutral ? null : $out;
+    }
+
+    /** CSS-Wert für `filter`; $blur = fertige Länge der Unschärfe (z. B. «8px» oder ein calc()). */
+    private static function bildFilterCss(array $f, ?string $blur = null): string
+    {
+        $ops = self::BF_SCHNELL[$f['schnellfilter']] ?? [];
+        if ($f['helligkeit'] !== 0) {
+            $ops[] = ['brightness', 1 + $f['helligkeit'] / 100];
+        }
+        if ($f['kontrast'] !== 0) {
+            $ops[] = ['contrast', 1 + $f['kontrast'] / 100];
+        }
+        if ($f['saettigung'] !== 0) {
+            $ops[] = ['saturate', 1 + $f['saettigung'] / 100];
+        }
+        $teile = [];
+        foreach ($ops as [$op, $wert]) {
+            $teile[] = $op . '(' . self::num($wert) . ($op === 'hue-rotate' ? 'deg' : '') . ')';
+        }
+        if ($f['unschaerfe'] > 0) {
+            $teile[] = 'blur(' . ($blur ?? ($f['unschaerfe'] . 'px')) . ')';
+        }
+        return $teile ? implode(' ', $teile) : 'none';
+    }
+
+    /** Farbe der Überlagerung als rgba() oder null (Deckkraft 0). */
+    private static function bildFilterUeber(array $f): ?string
+    {
+        $d = $f['ueberlagerung']['deckkraft'] ?? 0;
+        return $d > 0 ? self::gradRgba($f['ueberlagerung']['farbe'], $d) : null;
+    }
+
+    /** Hintergrundbild mit Bildfilter als zwei Ebenen (Vorschaubilder, Geister-Folie): Bild gefiltert, darüber die Überlagerung. */
+    private static function bildFilterHgEbenen(array $bg, ?string $publicToken): string
+    {
+        $f = self::bildFilterOf($bg['bildFilter'] ?? null);
+        if ($f === null || ($bg['type'] ?? '') !== 'image' || empty($bg['value'])) {
+            return '';
+        }
+        $src = self::assetUrl((string)$bg['value'], $publicToken);
+        $html = '<div style="position:absolute; inset:0; background-image:url(\'' . h(self::cssUrl($src)) . '\'); background-size:cover; background-position:center; filter:'
+            . h(self::bildFilterCss($f)) . ';"></div>';
+        $ue = self::bildFilterUeber($f);
+        if ($ue !== null) {
+            $html .= '<div style="position:absolute; inset:0; background:' . h($ue) . ';"></div>';
+        }
+        return $html;
+    }
+
+    /**
      * Text-Animation (4.5.0, wie Canva «Text»): Feld textAnim an Textobjekten. Bereinigt; null = keine.
      * effekt (TA_EFFEKTE, oder 'keiner' = nur Betonung), wann beide|anfang|ende, tempo 1–10, einheit zeichen|wort|zeile,
      * richtung nur bei TA_RICHTUNGEN, dauer = Anzeigedauer in s (4.6.0; 0,5er-Schritte, 0–600, nur bei beide|ende),
@@ -1398,6 +1492,28 @@ JS;
                 break;
             }
         }
+        /* Bildfilter am Hintergrundbild (4.9.0): reveal.js zeichnet data-background-image in .slide-background und trägt die
+           Klassen der <section> dorthin mit. Klasse nach Inhalt (sf-bf-<hash>), damit gleiche Filter dieselbe Regel teilen.
+           Unschärfe mit --slide-scale von reveal.js, weil der Hintergrund nicht mit der Folie skaliert wird. */
+        $bfRegeln = [];
+        foreach ($slidesList as $slide) {
+            $bg = $slide['background'] ?? null;
+            $bf = is_array($bg) && ($bg['type'] ?? '') === 'image' ? self::bildFilterOf($bg['bildFilter'] ?? null) : null;
+            if ($bf === null) {
+                continue;
+            }
+            $kl = 'sf-bf-' . substr(md5((string)json_encode($bf)), 0, 10);
+            $regel = '.reveal .slide-background.' . $kl . ' .slide-background-content{filter:'
+                . self::bildFilterCss($bf, 'calc(' . $bf['unschaerfe'] . 'px * var(--slide-scale, 1))') . ';}';
+            $ue = self::bildFilterUeber($bf);
+            if ($ue !== null) {
+                $regel .= '.reveal .slide-background.' . $kl . '::after{content:"";position:absolute;inset:0;background:' . $ue . ';pointer-events:none;}';
+            }
+            $bfRegeln[$kl] = $regel;
+        }
+        if ($bfRegeln) {
+            $html .= '<style>' . implode('', $bfRegeln) . "</style>\n";
+        }
         foreach ($slidesList as $slideIdx => $slide) {
             $objects = $slide['objects'] ?? [];
             $plan = self::buildSlideFragmentPlan($objects);
@@ -1416,8 +1532,18 @@ JS;
             if (!empty($plan['wantsGhostPreview'])) {
                 $attrs .= ' data-sf-ghost-preview="1"';
             }
+            $klassen = [];
             if (!empty($slide['presentDisabled'])) {
-                $attrs .= ' data-sf-slide-disabled="1" class="sf-slide-present-disabled"';
+                $attrs .= ' data-sf-slide-disabled="1"';
+                $klassen[] = 'sf-slide-present-disabled';
+            }
+            $bgS = $slide['background'] ?? null;
+            $bfS = is_array($bgS) && ($bgS['type'] ?? '') === 'image' ? self::bildFilterOf($bgS['bildFilter'] ?? null) : null;
+            if ($bfS !== null) {
+                $klassen[] = 'sf-bf-' . substr(md5((string)json_encode($bfS)), 0, 10);
+            }
+            if ($klassen) {
+                $attrs .= ' class="' . h(implode(' ', $klassen)) . '"';
             }
             $html .= "<section{$attrs} style=\"width:100%; height:100%;\">\n";
             if (!empty($plan['hasExit'])) {
@@ -1750,16 +1876,37 @@ JS;
                     self::num($strokeWidth)
                 );
             }
-            $content = sprintf(
-                '<svg viewBox="0 0 %1$d %2$d" preserveAspectRatio="none" style="width:100%%;height:100%%;display:block;overflow:visible;">'
-                . '<image href="%3$s" x="0" y="0" width="%1$d" height="%2$d" preserveAspectRatio="none"/>'
-                . '%4$s'
-                . '</svg>',
-                $viewW,
-                $viewH,
-                h($src),
-                $rectStroke
-            );
+            $bf = self::bildFilterOf($obj['bildFilter'] ?? null);
+            if ($bf === null) {
+                $content = sprintf(
+                    '<svg viewBox="0 0 %1$d %2$d" preserveAspectRatio="none" style="width:100%%;height:100%%;display:block;overflow:visible;">'
+                    . '<image href="%3$s" x="0" y="0" width="%1$d" height="%2$d" preserveAspectRatio="none"/>'
+                    . '%4$s'
+                    . '</svg>',
+                    $viewW,
+                    $viewH,
+                    h($src),
+                    $rectStroke
+                );
+            } else {
+                /* Bildfilter (4.9.0): Filter nur auf dem Bild (eigenes SVG), Überlagerung und Rahmen darüber ungefiltert — wie die Bühne. */
+                $ue = self::bildFilterUeber($bf);
+                $oben = ($ue !== null ? sprintf('<rect x="0" y="0" width="%d" height="%d" fill="%s"/>', $viewW, $viewH, h($ue)) : '') . $rectStroke;
+                $svgStil = 'position:absolute;left:0;top:0;width:100%%;height:100%%;display:block;overflow:visible;';
+                $content = sprintf(
+                    '<div style="position:relative;width:100%%;height:100%%;">'
+                    . '<svg viewBox="0 0 %1$d %2$d" preserveAspectRatio="none" style="' . $svgStil . 'filter:%5$s;">'
+                    . '<image href="%3$s" x="0" y="0" width="%1$d" height="%2$d" preserveAspectRatio="none"/>'
+                    . '</svg>'
+                    . ($oben !== '' ? '<svg viewBox="0 0 %1$d %2$d" preserveAspectRatio="none" style="' . $svgStil . '">%4$s</svg>' : '')
+                    . '</div>',
+                    $viewW,
+                    $viewH,
+                    h($src),
+                    $oben,
+                    h(self::bildFilterCss($bf))
+                );
+            }
         } elseif ($type === 'video' || $type === 'audio') {
             $src = self::safeUrl(self::assetUrl((string)($obj['src'] ?? ''), $publicToken));
             $trigger = $obj['playTrigger'] ?? 'manual';
@@ -2045,6 +2192,10 @@ JS;
         $objects = $slide['objects'] ?? [];
         $plan = self::buildSlideFragmentPlan($objects);
         $html = '<div style="position:relative; width:100%; height:100%; box-sizing:border-box; ' . $bgStyle . ' overflow:hidden;">';
+        $bfEbenen = is_array($bg) ? self::bildFilterHgEbenen($bg, $publicToken) : '';
+        if ($bfEbenen !== '') {
+            $html = str_replace($bgStyle, 'background:#161a12;', $html) . $bfEbenen;
+        }
         foreach (array_values($objects) as $objIndex => $obj) {
             $html .= self::renderObject($obj, $publicToken, $plan, $objIndex);
         }
@@ -2171,6 +2322,10 @@ JS;
         $objects = $slide['objects'] ?? [];
         $plan = self::buildSlideFragmentPlan($objects);
         $html = '<div style="position:relative; width:100%; height:100%; box-sizing:border-box; ' . $bgStyle . ' overflow:hidden;">';
+        $bfEbenen = is_array($bg) ? self::bildFilterHgEbenen($bg, $publicToken) : '';
+        if ($bfEbenen !== '') {
+            $html = str_replace($bgStyle, 'background:#161a12;', $html) . $bfEbenen;
+        }
         foreach (array_values($objects) as $objIndex => $obj) {
             $html .= self::renderObject($obj, $publicToken, $plan, $objIndex);
         }

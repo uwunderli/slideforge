@@ -663,6 +663,8 @@ class Auth
             'formatSubtab' => 'stil',
             /* Effekte-Reiter: zuletzt benutzter Untertab bei gewähltem Objekt (3.12.5): in | out | order */
             'fxSubtab' => 'in',
+            /* Medien-Reiter (4.9.0): overview | edit (Bildfilter). */
+            'mediaSubtab' => 'overview',
             /* «Beim Wählen abspielen» im Effekte-Reiter (4.7.1): null = Vorgabe (an, bei «Bewegung reduzieren» aus; entscheidet der Browser). */
             'fxAutoPlay' => null,
             'objectOpen' => true,
@@ -721,6 +723,7 @@ class Auth
             'posSubtab' => $posSubtab,
             'formatSubtab' => $formatSubtab,
             'fxSubtab' => $fxSubtab,
+            'mediaSubtab' => (($ui['mediaSubtab'] ?? '') === 'edit') ? 'edit' : 'overview',
             'fxAutoPlay' => is_bool($ui['fxAutoPlay'] ?? null) ? $ui['fxAutoPlay'] : null,
             'objectOpen' => array_key_exists('objectOpen', $ui)
                 ? (bool)$ui['objectOpen']
