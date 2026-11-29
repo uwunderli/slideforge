@@ -1078,10 +1078,10 @@
           videoAusschnittBefehl();
           break;
         case 'video_in':
-          vzHier(SF.selectedNode, 'in');
+          vzHier(vzBefehlZiel(), 'in');
           break;
         case 'video_out':
-          vzHier(SF.selectedNode, 'out');
+          vzHier(vzBefehlZiel(), 'out');
           break;
         case 'apply_transition_selected':
           applyTransitionSelectedFromRibbon();
@@ -3431,11 +3431,7 @@
       SF.bgRect.fill('rgba(0,0,0,0)');
       if (bgLayer && bg.value) {
         bgLayer.style.background = 'none';
-        const video = document.createElement('video');
-        video.src = bg.value;
-        video.muted = true; video.loop = true; video.autoplay = true; video.playsInline = true;
-        ausschnittAufElement(video, hgAusschnitt(bg), 'objectPosition');
-        bgLayer.appendChild(video);
+        bgVideoEbenen(bgLayer, bg);
       }
       if (SF.canEdit && bg.value && !bg.poster) standbildFuerHg(bg.value);
     } else if (bg.type === 'none') {
@@ -3448,6 +3444,7 @@
       if (bgLayer) bgLayer.style.background = 'none';
     }
     refreshCanvas();
+    videoBefehleStand();   // 4.18.1: Menüband-Befehle «Video» wirken auch aufs Hintergrund-Video
     /* 4.9.3: Reiter Medien › Hintergrund folgt dem Hintergrund der Folie (nicht während der eigenen Schieber). */
     if (SF.activeMediaSubtab === 'hintergrund' && !SF.bfHgSetzen) renderBildBearbeiten();
   }
@@ -3465,8 +3462,52 @@
       bgLayer.appendChild(bild);
     }
     ausschnittAufElement(bild, ha, 'backgroundPosition');
-    /* Unschärfe in Folienpixeln: vor der Skalierung durch den Zoom des Ausschnitts teilen (SlideRenderer::hgUnschaerfe). */
-    bild.style.filter = bf ? bildFilterCss(bf, 'calc(' + (Math.round(bf.unschaerfe * 10000 / (ha ? ha.zoom : 100)) / 100) + 'px * var(--sf-zoom, 1))') : 'none';
+    bild.style.filter = bgFilterCss(bf, ha);
+    bgUeberEbene(bgLayer, bf);
+  }
+
+  /** Filter der Hintergrund-Ebene; Unschärfe in Folienpixeln: vor der Skalierung durch den Zoom teilen (SlideRenderer::hgUnschaerfe). */
+  function bgFilterCss(bf, ha) {
+    return bf ? bildFilterCss(bf, 'calc(' + (Math.round(bf.unschaerfe * 10000 / (ha ? ha.zoom : 100)) / 100) + 'px * var(--sf-zoom, 1))') : 'none';
+  }
+
+  /** Hintergrund-Video auf der Bühne (4.18.1): Standbild bei In (angehalten), Ausschnitt, Bildfilter und Überlagerung wie in der
+      Präsentation (SlideRenderer::hgRevealRegel). Das Standbild `poster` zeigt sich, solange das Video noch lädt. */
+  function bgVideoEbenen(bgLayer, bg) {
+    let video = bgLayer.querySelector('video.stage-bg-video');
+    if (!video || video.dataset.src !== bg.value) {
+      bgLayer.innerHTML = '';
+      video = document.createElement('video');
+      video.className = 'stage-bg-video';
+      video.dataset.src = bg.value;
+      video.muted = true; video.playsInline = true; video.autoplay = true; video.preload = 'auto';
+      video.setAttribute('aria-hidden', 'true');
+      /* autoplay lädt auch auf dem iPad das Bild; sofort anhalten und auf In stellen. */
+      video.addEventListener('play', () => { video.pause(); hgVideoAufIn(video); });
+      video.addEventListener('loadedmetadata', () => hgVideoAufIn(video));
+      video.src = bg.value;
+      bgLayer.appendChild(video);
+    }
+    if (bg.poster) video.poster = bg.poster;
+    const ha = hgAusschnitt(bg);
+    ausschnittAufElement(video, ha, 'objectPosition');
+    const bf = normBildFilter(bg.bildFilter);
+    video.style.filter = bgFilterCss(bf, ha);
+    bgUeberEbene(bgLayer, bf);
+    if (video.readyState >= 1) hgVideoAufIn(video);
+  }
+
+  function hgVideoAufIn(video) {
+    const bg = SF.currentBackground;
+    if (!bg || bg.type !== 'video' || bg.value !== video.dataset.src) return;
+    const d = video.duration;
+    let t = normVideoZeit(bg).vIn;
+    if (Number.isFinite(d) && d > 0) t = Math.min(t, Math.max(0, d - 0.05));
+    if (Math.abs(video.currentTime - t) > 0.02) { try { video.currentTime = t; } catch (e) { /* Metadaten fehlen noch */ } }
+  }
+
+  /** Überlagerung des Bildfilters über dem Hintergrund (Bild und Video). */
+  function bgUeberEbene(bgLayer, bf) {
     let ueber = bgLayer.querySelector('.stage-bg-ueber');
     const farbe = bf ? bfUeber(bf) : null;
     if (farbe) {
@@ -3725,11 +3766,26 @@
     });
   }
 
-  function standbildFuerHg(src) {
-    videoStandbild(src).then((url) => {
+  /** Standbild des Hintergrund-Videos (4.17.3); 4.18.1: Bild bei In, neu = true (In geändert) ersetzt das vorhandene.
+      Fehler sichtbar wie beim Video-Objekt (Statuszeile, Hinweis in Medien › Hintergrund). */
+  function standbildFuerHg(src, neu) {
+    const folie = (SF.slides[SF.currentIndex] || {}).id;
+    const vIn = normVideoZeit(SF.currentBackground || {}).vIn;
+    videoStandbild(src, vIn).then((url) => {
       const bg = SF.currentBackground;
-      if (!url || !bg || bg.type !== 'video' || bg.value !== src || bg.poster) return;
+      if (!bg || bg.type !== 'video' || bg.value !== src || (SF.slides[SF.currentIndex] || {}).id !== folie) return;
+      if (!url) {
+        SF.hgStillFehler = src;
+        setSaveStatus(I.vid_still_failed || 'Standbild konnte nicht erstellt werden', true);
+        if (SF.activeSideTab === 'media' && SF.activeMediaSubtab === 'hintergrund') renderBildBearbeiten();
+        return;
+      }
+      if (SF.hgStillFehler === src) SF.hgStillFehler = null;
+      if (neu ? normVideoZeit(bg).vIn !== vIn : bg.poster) return;
+      if (bg.poster === url) return;
       SF.currentBackground = Object.assign({}, bg, { poster: url });
+      const v = document.querySelector('#stageBgLayer video.stage-bg-video');
+      if (v) v.poster = url;
       scheduleSave();
     });
   }
@@ -7739,7 +7795,8 @@
   function bildBearbeitenZiel() {
     if (SF.activeMediaSubtab === 'hintergrund') {
       const bg = SF.currentBackground;
-      return (bg && bg.type === 'image' && bg.value) ? { art: 'hg' } : null;
+      /* 4.18.1: auch Hintergrund-Videos (Urs 29.11.: «Das Video ist ein Hintergrund»). */
+      return (bg && (bg.type === 'image' || bg.type === 'video') && bg.value) ? { art: 'hg', video: bg.type === 'video' } : null;
     }
     if (SF.selectedNodes.length === 1 && SF.selectedNode && SF.selectedNode.getAttr('objType') === 'image') {
       return { art: 'bild', node: SF.selectedNode };
@@ -7787,6 +7844,11 @@
       return { src: (img && img.src) || roh, name: bfDateiname(roh), breite: Math.max(1, ziel.node.width() * Math.abs(ziel.node.scaleX() || 1)) };
     }
     const v = SF.currentBackground.value || '';
+    if (ziel.video) {
+      /* Hintergrund-Video (4.18.1): Standbild (Bild bei In) als Vorschau, ohne Standbild das Video selbst. */
+      const still = SF.currentBackground.poster || '';
+      return { src: still || v, video: !still, name: bfDateiname(v), breite: Math.max(1, (SF.meta && SF.meta.width) || 1920) };
+    }
     return { src: v, name: bfDateiname(v), breite: Math.max(1, (SF.meta && SF.meta.width) || 1920) };
   }
 
@@ -7863,7 +7925,7 @@
     };
     if (istVideo) {
       /* Bild bei In zeigen; Fehler sichtbar statt still (B2). */
-      const vIn = ziel.node ? normVideoZeit({ vIn: ziel.node.getAttr('vIn') }).vIn : 0;
+      const vIn = ziel.node ? normVideoZeit({ vIn: ziel.node.getAttr('vIn') }).vIn : (ziel.video ? normVideoZeit(SF.currentBackground || {}).vIn : 0);
       img.addEventListener('loadedmetadata', () => { if (vIn) { try { img.currentTime = vIn; } catch (e) { /* egal */ } } }, { once: true });
       img.addEventListener('loadeddata', fertig, { once: true });
       img.addEventListener('error', () => {
@@ -7943,9 +8005,13 @@
     const ziel = bildBearbeitenZiel();
     if (!ziel) {
       if (sub === 'hintergrund') {
-        panel.innerHTML = '<div class="props-empty">' + escapeHtml(I.bf_hint_bg || 'Diese Folie hat kein Hintergrundbild.') + '</div>'
-          + (SF.canEdit ? '<button type="button" class="hub-btn hub-btn--sm sf-bf-hg-waehlen" id="bf_hg_waehlen">' + escapeHtml(I.bf_bg_open || 'Hintergrundbild wählen …') + '</button>' : '');
+        panel.innerHTML = '<div class="props-empty">' + escapeHtml(I.bf_hint_bg || 'Diese Folie hat kein Hintergrundbild und kein Hintergrund-Video.') + '</div>'
+          + (SF.canEdit ? '<div class="props-transfer-row sf-bf-hg-knoepfe">'
+            + '<button type="button" class="hub-btn hub-btn--sm sf-bf-hg-waehlen" id="bf_hg_waehlen">' + escapeHtml(I.bf_bg_open || 'Hintergrundbild wählen …') + '</button>'
+            + '<button type="button" class="hub-btn hub-btn--sm sf-bf-hg-waehlen" id="bf_hg_waehlen_video">' + escapeHtml(I.bf_bg_open_video || 'Hintergrund-Video wählen …') + '</button>'
+            + '</div>' : '');
         document.getElementById('bf_hg_waehlen')?.addEventListener('click', () => openSlideBgMediaModal('image'));
+        document.getElementById('bf_hg_waehlen_video')?.addEventListener('click', () => openSlideBgMediaModal('video'));
         return;
       }
       panel.innerHTML = '<div class="props-empty">' + escapeHtml(I.bf_hint_bild || 'Bild auf der Folie markieren') + '</div>';
@@ -7973,12 +8039,19 @@
       : (ziel.art === 'video' ? (I.bf_target_video || 'Markiertes Video')
         : (I.bf_target_bg_n || 'Hintergrund der Folie {n}').replace('{n}', String((SF.currentIndex || 0) + 1)));
     const vid = ziel.art === 'video';
+    const hgVid = ziel.art === 'hg' && !!ziel.video;   // 4.18.1: Hintergrund-Video
+    const hgBg = SF.currentBackground || {};
     let html = '<div class="props-hint sf-bf-ziel">' + escapeHtml(titel) + '</div>'
-      + (vid && q.video && VID_STILL_FEHLER.has(ziel.node)
+      + (((vid && VID_STILL_FEHLER.has(ziel.node)) || (hgVid && SF.hgStillFehler === hgBg.value)) && q.video
         ? '<div class="props-empty sf-vid-fehler" role="alert" title="' + escapeHtml(I.vid_still_failed || 'Standbild konnte nicht erstellt werden') + '">'
           + escapeHtml(I.vid_still_failed || 'Standbild konnte nicht erstellt werden') + '</div>'
         : '')
       + bfVorschauHtml(q, ziel.art !== 'bild')
+      /* 4.18.1: Hintergrund ersetzen/entfernen direkt hier (Bild und Video). */
+      + (ziel.art === 'hg' && SF.canEdit ? '<div class="props-transfer-row sf-bf-hg-datei">'
+        + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="bf_hg_ersetzen">' + escapeHtml(I.bf_replace || 'Ersetzen …') + '</button>'
+        + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="bf_hg_entfernen">' + escapeHtml(I.bf_remove || 'Entfernen') + '</button>'
+        + '</div>' : '')
       + (ziel.art === 'hg' ? hgAusschnittHtml(aus) : '')
       + (vid ? hgAusschnittHtml(aus, vidZugriff(ziel.node)) : '')
       + '<div class="options-subtitle" id="bf_schnell_titel">' + escapeHtml(I.bf_quick || 'Schnellfilter') + '</div>'
@@ -7995,15 +8068,39 @@
       + '<div class="sf-arrow-sliders">' + bfRegler('bf_deck', I.bf_overlay_opacity || 'Deckkraft', 0, 100, f.ueberlagerung.deckkraft, '%') + '</div>'
       + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm sf-bf-reset" id="bf_reset"' + aus + '>' + escapeHtml(I.bf_reset || 'Zurücksetzen') + '</button>'
       + (SF.canEdit ? propsTransferRowHtml('bf_copy', 'bf_paste', I.bf_copy || 'Filter kopieren', I.bf_paste || 'Filter einfügen', !!SF.bildFilterClipboard, ['files', 'inbox']) : '')
-      + (vid ? '' : '<p class="props-video-note">' + escapeHtml(I.bf_note || '') + '</p>');
+      + (vid || hgVid ? '' : '<p class="props-video-note">' + escapeHtml(I.bf_note || '') + '</p>');
     if (ziel.art === 'bild') html += bildStilHtml(ziel.node, aus);
-    if (!vid) html += neuSpeichernHtml(ziel);   // Video: ohne Neuberechnung (4.18.0)
+    /* 4.18.1: Hintergrund-Video mit derselben Zeitleiste (In/Out, Tempo) wie das Video-Objekt, dazu die Schleife. */
+    if (hgVid) {
+      html += vzHtml({ src: hgBg.value, poster: hgBg.poster, vIn: hgBg.vIn, vOut: hgBg.vOut, vTempo: hgBg.vTempo }, 'vzh')
+        + toggleRow('id="hg_loop"' + aus, hgBg.loop !== false, I.loop || 'In Dauerschleife wiederholen');
+    }
+    if (!vid && !hgVid) html += neuSpeichernHtml(ziel);   // Video: ohne Neuberechnung (4.18.0)
     panel.innerHTML = html;
     bfVorschauVerdrahten(panel, ziel);
+    if (hgVid) wireVideoZeit(hgZeitZugriff());
     if (!SF.canEdit) {
-      panel.querySelectorAll('input').forEach((el) => { el.disabled = true; });
+      panel.querySelectorAll('input:not(.sf-vz-pos)').forEach((el) => { el.disabled = true; });
       return;
     }
+    if (ziel.art === 'hg') {
+      document.getElementById('bf_hg_ersetzen')?.addEventListener('click', () => openSlideBgMediaModal(hgVid ? 'video' : 'image'));
+      document.getElementById('bf_hg_entfernen')?.addEventListener('click', () => {
+        /* Wie das × an der Vorschau im Menüband (bgImageRemove/bgVideoRemove): Art bleibt, Quelle leer. */
+        SF.currentBackground = { type: hgVid ? 'video' : 'image', value: '' };
+        applyBackgroundVisual(SF.currentBackground);
+        populateBackgroundControls(SF.currentBackground);
+        updateCurrentTabSwatch();
+        scheduleSave();
+      });
+    }
+    document.getElementById('hg_loop')?.addEventListener('change', (e) => {
+      const bg = Object.assign({}, SF.currentBackground);
+      if (e.target.checked) delete bg.loop;
+      else bg.loop = false;
+      SF.currentBackground = bg;
+      scheduleSave();
+    });
     const wert = (id) => parseInt(document.getElementById(id)?.value, 10) || 0;
     let schnell = f.schnellfilter;
     const lesen = () => ({
@@ -8057,7 +8154,7 @@
     if (ziel.art === 'bild') wireBildStil(panel, ziel);
     if (ziel.art === 'hg') wireHgAusschnitt(panel);
     if (vid) wireHgAusschnitt(panel, vidZugriff(ziel.node));
-    else wireNeuSpeichern(panel, ziel);
+    else if (!hgVid) wireNeuSpeichern(panel, ziel);
   }
 
   /* «Neu speichern» (4.9.3, Urs 29.11.: «so kann man dann das Bild mehrfach wieder verwenden»): rechnet das Bild mit allen
@@ -8310,16 +8407,23 @@
       if (norm) bg.bildFilter = norm;
       else delete bg.bildFilter;
       SF.currentBackground = bg;
-      const bgLayer = document.getElementById('stageBgLayer');
-      SF.bfHgSetzen = true;   // applyBackgroundVisual baut das Panel dann nicht neu (Schieber behält den Fokus)
-      try {
-        if ((norm || hgAusschnitt(bg)) && bgLayer && bgLayer.querySelector('.stage-bg-bild')) bgFilterEbenen(bgLayer, bg);
-        else applyBackgroundVisual(bg);
-      } finally {
-        SF.bfHgSetzen = false;
-      }
+      hgBuehneAktualisieren(bg);
     }
     scheduleSave();
+  }
+
+  /** Hintergrund auf der Bühne nach einer Einstellung nachführen, ohne das Panel neu zu bauen (Schieber behält den Fokus):
+      Video (4.18.1) und Bild mit Ebenen direkt, sonst neu zeichnen. */
+  function hgBuehneAktualisieren(bg) {
+    const bgLayer = document.getElementById('stageBgLayer');
+    SF.bfHgSetzen = true;
+    try {
+      if (bgLayer && bg.type === 'video' && bg.value) bgVideoEbenen(bgLayer, bg);
+      else if (bgLayer && bg.type === 'image' && bgLayer.querySelector('.stage-bg-bild')) bgFilterEbenen(bgLayer, bg);
+      else applyBackgroundVisual(bg);
+    } finally {
+      SF.bfHgSetzen = false;
+    }
   }
 
   /* ---------- Ausschnitt des Hintergrunds (Urs 29.11.) ----------
@@ -8503,16 +8607,7 @@
     if (norm) bg.ausschnitt = norm;
     else delete bg.ausschnitt;
     SF.currentBackground = bg;
-    const bgLayer = document.getElementById('stageBgLayer');
-    SF.bfHgSetzen = true;   // Panel nicht neu bauen (Fokus und Zug im Rahmen bleiben)
-    try {
-      const video = bg.type === 'video' && bgLayer ? bgLayer.querySelector('video') : null;
-      if (video) ausschnittAufElement(video, norm, 'objectPosition');
-      else if (bgLayer && bgLayer.querySelector('.stage-bg-bild')) bgFilterEbenen(bgLayer, bg);
-      else applyBackgroundVisual(bg);
-    } finally {
-      SF.bfHgSetzen = false;
-    }
+    hgBuehneAktualisieren(bg);   // Panel nicht neu bauen (Fokus und Zug im Rahmen bleiben)
     scheduleSave();
     hgRahmenAktualisieren();
   }
@@ -9046,19 +9141,33 @@
     setRibbonCommandsDisabled('cut', !hasAny);
     setRibbonCommandsDisabled('group', !hasMultiTopLevel);
     setRibbonCommandsDisabled('ungroup', !canUngroup);
-    /* 4.18.0: Video-Befehle nur bei genau einem markierten Video. */
-    const einVideo = count === 1 && SF.canEdit && !!SF.selectedNode && SF.selectedNode.getAttr('objType') === 'video';
-    ['video_ausschnitt', 'video_in', 'video_out'].forEach((k) => setRibbonCommandsDisabled(k, !einVideo));
+    videoBefehleStand();
     syncRibbonStartTab();
   }
 
-  /** «Ausschnitt bearbeiten» (4.18.0): Medien › Bild zeigen und den Ausschnitt direkt auf der Folie verschieben. */
+  /** Video-Befehle (4.18.0) bei genau einem markierten Video; 4.18.1 auch ohne Markierung, wenn die Folie ein Hintergrund-Video hat. */
+  function videoBefehleStand() {
+    const n = SF.selectedNode;
+    const anz = (SF.selectedNodes || []).length;
+    const ein = SF.canEdit && ((anz === 1 && !!n && n.getAttr('objType') === 'video') || (!anz && hgIstVideo()));
+    ['video_ausschnitt', 'video_in', 'video_out'].forEach((k) => setRibbonCommandsDisabled(k, !ein));
+  }
+
+  /** «Ausschnitt bearbeiten» (4.18.0): Medien › Bild zeigen und den Ausschnitt direkt auf der Folie verschieben;
+      ohne Markierung (4.18.1) Medien › Hintergrund und der Ausschnitt des Hintergrund-Videos. */
   function videoAusschnittBefehl() {
     const node = SF.selectedNode;
-    if (!SF.canEdit || SF.selectedNodes.length !== 1 || !node || node.getAttr('objType') !== 'video') return false;
+    if (!SF.canEdit) return false;
+    if (SF.selectedNodes.length === 1 && node && node.getAttr('objType') === 'video') {
+      setSideTab('media');
+      setMediaSubtab('bild');
+      hgModusStarten(vidZugriff(node));
+      return true;
+    }
+    if (SF.selectedNodes.length || !hgIstVideo()) return false;
     setSideTab('media');
-    setMediaSubtab('bild');
-    hgModusStarten(vidZugriff(node));
+    setMediaSubtab('hintergrund');
+    hgModusStarten(hgZugriff());
     return true;
   }
 
@@ -10239,7 +10348,7 @@
       html += '<label style="display:flex; align-items:center; gap:8px; margin-top:10px;"><input type="checkbox" id="p_hideControls" style="width:auto;" ' + (obj.hideControls ? 'checked' : '') + '> ' + I.hideControls + '</label>';
       html += '<label style="display:flex; align-items:center; gap:8px; margin-top:8px;"><input type="checkbox" id="p_loop" style="width:auto;" ' + (obj.loop ? 'checked' : '') + '> ' + I.loop + '</label>';
       html += '<div class="props-video-note">' + I.playTriggerHint + '</div>';
-      if (!isAudio) html += vzHtml(obj);
+      if (!isAudio) html += vzHtml(obj, 'vz');
     }
 
     return html;
@@ -10248,14 +10357,69 @@
   /* ---------- Zeitleiste In/Out und Tempo (4.18.0) ----------
      Vorschau-Video (stumm) mit Positionsschieber, Bereich In–Out, Felder In/Out (mm:ss,f, tippbar), «In hier»/«Out hier»/
      «Zurücksetzen», Tempo als Stufen + frei. Felder vIn/vOut/vTempo (normVideoZeit); Standbild = Bild bei In. */
-  const VID_POS = new WeakMap();   // Video-Knoten → zuletzt gezeigte Position der Zeitleiste (für die Befehle «In hier»/«Out hier»)
+  const VID_POS = new Map();   // Schlüssel des Videos (vzZugriff) → zuletzt gezeigte Position der Zeitleiste (Befehle «In hier»/«Out hier»)
+  const VZ_UHR = new Map();    // Schlüssel → Uhr des verzögerten Standbilds nach geändertem In
+
+  /* Zugriff auf die Zeitfelder (4.18.1): Video-Objekt oder Hintergrund-Video der Folie, damit Zeitleiste, «In hier»/«Out hier»
+     und Tempo für beide dieselben Funktionen nutzen. p = Kennungs-Vorsatz der Felder (vz im Reiter Format, vzh in Medien ›
+     Hintergrund), damit beide Zeitleisten nebeneinander bestehen können. */
+  function vidZeitZugriff(node) {
+    return {
+      p: 'vz', schluessel: 'n' + node._id,
+      werte: () => normVideoZeit({ vIn: node.getAttr('vIn'), vOut: node.getAttr('vOut'), vTempo: node.getAttr('vTempo') }),
+      schreiben: (vz) => {
+        node.setAttr('vIn', vz.vIn || undefined);
+        node.setAttr('vOut', vz.vOut === null ? undefined : vz.vOut);
+        node.setAttr('vTempo', vz.vTempo === 1 ? undefined : vz.vTempo);
+      },
+      loop: () => !!node.getAttr('loop'),
+      filter: () => normBildFilter(node.getAttr('bildFilter')),
+      standbild: () => standbildFuerKnoten(node, true),
+      oeffnen: () => setSideTab('format'),
+    };
+  }
+
+  function hgZeitZugriff() {
+    const slide = SF.slides[SF.currentIndex] || {};
+    return {
+      p: 'vzh', schluessel: 'hg:' + (slide.id || SF.currentIndex),
+      werte: () => normVideoZeit(SF.currentBackground || {}),
+      schreiben: (vz) => {
+        const bg = Object.assign({}, SF.currentBackground);
+        if (vz.vIn) bg.vIn = vz.vIn; else delete bg.vIn;
+        if (vz.vOut !== null) bg.vOut = vz.vOut; else delete bg.vOut;
+        if (vz.vTempo !== 1) bg.vTempo = vz.vTempo; else delete bg.vTempo;
+        SF.currentBackground = bg;
+        hgBuehneAktualisieren(bg);
+      },
+      loop: () => !!SF.currentBackground && SF.currentBackground.loop !== false,
+      filter: () => normBildFilter((SF.currentBackground || {}).bildFilter),
+      standbild: () => { const bg = SF.currentBackground; if (bg && bg.type === 'video' && bg.value) standbildFuerHg(bg.value, true); },
+      oeffnen: () => { setSideTab('media'); setMediaSubtab('hintergrund'); },
+    };
+  }
+
+  /** Ziel der Befehle «In hier»/«Out hier»: markiertes Video, sonst (nichts markiert) das Hintergrund-Video der Folie. */
+  function vzBefehlZiel() {
+    const n = SF.selectedNode;
+    if (SF.selectedNodes.length === 1 && n && n.getAttr('objType') === 'video') return vidZeitZugriff(n);
+    if (!(SF.selectedNodes || []).length && hgIstVideo()) return hgZeitZugriff();
+    return null;
+  }
+
+  function hgIstVideo() {
+    const bg = SF.currentBackground;
+    return !!(bg && bg.type === 'video' && bg.value);
+  }
   const VZ_PAUSE_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M9 5v14M15 5v14"/></svg>';
 
   function vzTempoText(t) {
     return String(t).replace('.', ',') + '×';
   }
 
-  function vzHtml(obj) {
+  /** p: Kennungs-Vorsatz (vz/vzh); obj: src, poster, vIn/vOut/vTempo. */
+  function vzHtml(obj, p) {
+    const id = (n) => p + '_' + n;
     const vz = normVideoZeit(obj);
     const aus = SF.canEdit ? '' : ' disabled';
     const tempoKnopf = (t) => {
@@ -10263,82 +10427,83 @@
       return '<button type="button" class="format-toggle-btn' + (on ? ' active' : '') + '" role="radio" data-vz-tempo="' + t
         + '" aria-checked="' + (on ? 'true' : 'false') + '" tabindex="' + (on ? '0' : '-1') + '"' + aus + '>' + escapeHtml(vzTempoText(t)) + '</button>';
     };
-    const knopf = (id, label) => '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="' + id + '"' + aus + '>' + escapeHtml(label) + '</button>';
-    return '<div class="options-subtitle" id="vz_titel">' + escapeHtml(I.vz_title || 'Zeitleiste') + '</div>'
-      + '<div class="sf-vz" role="group" aria-labelledby="vz_titel">'
-      + '<div class="sf-vz-vorschau"><video class="sf-vz-video" id="vz_video" src="' + escapeHtml(obj.src || '') + '"'
+    const knopf = (kid, label) => '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="' + kid + '"' + aus + '>' + escapeHtml(label) + '</button>';
+    return '<div class="options-subtitle" id="' + id('titel') + '">' + escapeHtml(I.vz_title || 'Zeitleiste') + '</div>'
+      + '<div class="sf-vz" role="group" aria-labelledby="' + id('titel') + '">'
+      + '<div class="sf-vz-vorschau"><video class="sf-vz-video" id="' + id('video') + '" src="' + escapeHtml(obj.src || '') + '"'
       + (obj.poster ? ' poster="' + escapeHtml(obj.poster) + '"' : '') + ' preload="metadata" muted playsinline aria-hidden="true"></video></div>'
-      + '<div class="sf-vz-leiste"><div class="sf-vz-bereich" id="vz_bereich" aria-hidden="true"></div>'
-      + '<input type="range" class="sf-vz-pos" id="vz_pos" min="0" max="0" step="0.01" value="0" aria-label="' + escapeHtml(I.vz_position || 'Position') + '"></div>'
+      + '<div class="sf-vz-leiste"><div class="sf-vz-bereich" id="' + id('bereich') + '" aria-hidden="true"></div>'
+      + '<input type="range" class="sf-vz-pos" id="' + id('pos') + '" min="0" max="0" step="0.01" value="0" aria-label="' + escapeHtml(I.vz_position || 'Position') + '"></div>'
       + '<div class="sf-vz-zeile">'
-      + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm sf-vz-play" id="vz_play" aria-pressed="false" aria-label="' + escapeHtml(I.vz_play || 'Abspielen') + '" title="' + escapeHtml(I.vz_play || 'Abspielen') + '">' + hubSpriteIcon('play') + '</button>'
-      + '<span class="sf-vz-jetzt" id="vz_jetzt">' + vzText(vz.vIn) + '</span><span class="sf-vz-dauer" id="vz_dauer"></span></div>'
+      + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm sf-vz-play" id="' + id('play') + '" aria-pressed="false" aria-label="' + escapeHtml(I.vz_play || 'Abspielen') + '" title="' + escapeHtml(I.vz_play || 'Abspielen') + '">' + hubSpriteIcon('play') + '</button>'
+      + '<span class="sf-vz-jetzt" id="' + id('jetzt') + '">' + vzText(vz.vIn) + '</span><span class="sf-vz-dauer" id="' + id('dauer') + '"></span></div>'
       + '<div class="sf-vz-felder">'
-      + '<div><label for="vz_in">' + escapeHtml(I.vz_in || 'In') + '</label><input type="text" id="vz_in" inputmode="decimal" autocomplete="off" spellcheck="false" value="' + escapeHtml(vzText(vz.vIn)) + '"' + aus + '></div>'
-      + '<div><label for="vz_out">' + escapeHtml(I.vz_out || 'Out') + '</label><input type="text" id="vz_out" inputmode="decimal" autocomplete="off" spellcheck="false" value="' + escapeHtml(vz.vOut === null ? '' : vzText(vz.vOut)) + '"' + aus + '></div>'
+      + '<div><label for="' + id('in') + '">' + escapeHtml(I.vz_in || 'In') + '</label><input type="text" id="' + id('in') + '" inputmode="decimal" autocomplete="off" spellcheck="false" value="' + escapeHtml(vzText(vz.vIn)) + '"' + aus + '></div>'
+      + '<div><label for="' + id('out') + '">' + escapeHtml(I.vz_out || 'Out') + '</label><input type="text" id="' + id('out') + '" inputmode="decimal" autocomplete="off" spellcheck="false" value="' + escapeHtml(vz.vOut === null ? '' : vzText(vz.vOut)) + '"' + aus + '></div>'
       + '</div>'
-      + '<div class="props-transfer-row sf-vz-knoepfe">' + knopf('vz_in_hier', I.vz_in_here || 'In hier') + knopf('vz_out_hier', I.vz_out_here || 'Out hier')
-      + knopf('vz_reset', I.vz_reset || 'Zurücksetzen') + '</div>'
-      + '<div class="options-subtitle" id="vz_tempo_titel">' + escapeHtml(I.vz_tempo || 'Tempo') + '</div>'
-      + '<div class="format-toggle-group sf-vz-tempi" id="vz_tempi" role="radiogroup" aria-labelledby="vz_tempo_titel">' + VZ_TEMPI.map(tempoKnopf).join('') + '</div>'
-      + '<div><label for="vz_tempo">' + escapeHtml(I.vz_tempo_free || 'Tempo frei') + '</label><input type="number" id="vz_tempo" min="0.25" max="2" step="0.05" value="' + vz.vTempo + '" data-hub-step' + aus + '></div>'
+      + '<div class="props-transfer-row sf-vz-knoepfe">' + knopf(id('in_hier'), I.vz_in_here || 'In hier') + knopf(id('out_hier'), I.vz_out_here || 'Out hier')
+      + knopf(id('reset'), I.vz_reset || 'Zurücksetzen') + '</div>'
+      + '<div class="options-subtitle" id="' + id('tempo_titel') + '">' + escapeHtml(I.vz_tempo || 'Tempo') + '</div>'
+      + '<div class="format-toggle-group sf-vz-tempi" id="' + id('tempi') + '" role="radiogroup" aria-labelledby="' + id('tempo_titel') + '">' + VZ_TEMPI.map(tempoKnopf).join('') + '</div>'
+      + '<div><label for="' + id('tempo') + '">' + escapeHtml(I.vz_tempo_free || 'Tempo frei') + '</label><input type="number" id="' + id('tempo') + '" min="0.25" max="2" step="0.05" value="' + vz.vTempo + '" data-hub-step' + aus + '></div>'
       + '</div>';
   }
 
-  /** Werte der Zeitfelder setzen (undefined = Feld entfällt), Bühne/Speichern; In geändert → neues Standbild (verzögert). */
-  function vzSetzen(node, neu) {
-    const alt = normVideoZeit({ vIn: node.getAttr('vIn'), vOut: node.getAttr('vOut'), vTempo: node.getAttr('vTempo') });
+  /** Werte der Zeitfelder setzen (Neutralwerte entfallen), Bühne/Speichern; In geändert → neues Standbild (verzögert).
+      zz: vidZeitZugriff/hgZeitZugriff. */
+  function vzSetzen(zz, neu) {
+    const alt = zz.werte();
     const vz = normVideoZeit(Object.assign({}, alt, neu));
-    node.setAttr('vIn', vz.vIn || undefined);
-    node.setAttr('vOut', vz.vOut === null ? undefined : vz.vOut);
-    node.setAttr('vTempo', vz.vTempo === 1 ? undefined : vz.vTempo);
+    zz.schreiben(vz);
     scheduleSave();
     if (vz.vIn !== alt.vIn && SF.canEdit) {
-      clearTimeout(node.__sfVzUhr);
-      node.__sfVzUhr = setTimeout(() => standbildFuerKnoten(node, true), 600);
+      clearTimeout(VZ_UHR.get(zz.schluessel));
+      VZ_UHR.set(zz.schluessel, setTimeout(() => { VZ_UHR.delete(zz.schluessel); zz.standbild(); }, 600));
     }
     return vz;
   }
 
-  /** Befehle «In hier»/«Out hier» (Menüband/Kürzel und Knöpfe): Position der Zeitleiste des markierten Videos. */
-  function vzHier(node, teil) {
-    if (!SF.canEdit || !node || node.getAttr('objType') !== 'video') return false;
-    const v = document.getElementById('vz_video');
-    const t = v && v.dataset.sfVzNode === String(node._id) ? v.currentTime : VID_POS.get(node);
+  /** Befehle «In hier»/«Out hier» (Menüband/Kürzel und Knöpfe): Position der Zeitleiste des Videos (Objekt oder Hintergrund). */
+  function vzHier(zz, teil) {
+    if (!SF.canEdit || !zz) return false;
+    const v = document.getElementById(zz.p + '_video');
+    const t = v && v.dataset.sfVzNode === zz.schluessel ? v.currentTime : VID_POS.get(zz.schluessel);
     if (!Number.isFinite(t)) {
-      /* Zeitleiste noch nicht offen: Reiter Format zeigen, Position dort wählen. */
-      setSideTab('format');
+      /* Zeitleiste noch nicht offen: Reiter mit der Zeitleiste zeigen, Position dort wählen. */
+      zz.oeffnen();
       setSaveStatus(I.vz_pick_position || 'Position in der Zeitleiste wählen', true);
       return true;
     }
-    const w = normVideoZeit({ vIn: node.getAttr('vIn'), vOut: node.getAttr('vOut') });
+    const w = zz.werte();
     if (teil === 'in') {
-      vzSetzen(node, { vIn: t, vOut: (w.vOut !== null && t >= w.vOut - 0.04) ? null : w.vOut });
+      vzSetzen(zz, { vIn: t, vOut: (w.vOut !== null && t >= w.vOut - 0.04) ? null : w.vOut });
     } else {
       if (t <= w.vIn + 0.04) { setSaveStatus(I.vz_out_before_in || 'Out muss nach In liegen', true); return true; }
-      vzSetzen(node, { vOut: t });
+      vzSetzen(zz, { vOut: t });
     }
-    if (typeof SF.vzZeichnen === 'function') SF.vzZeichnen();
+    const z = SF.vzZeichner && SF.vzZeichner[zz.p];
+    if (typeof z === 'function') z();
     return true;
   }
 
-  function wireVideoZeit(node) {
-    const v = document.getElementById('vz_video');
+  function wireVideoZeit(zz) {
+    const el = (n) => document.getElementById(zz.p + '_' + n);
+    const v = el('video');
     if (!v) return;
-    v.dataset.sfVzNode = String(node._id);
-    const pos = document.getElementById('vz_pos');
-    const jetzt = document.getElementById('vz_jetzt');
-    const dauer = document.getElementById('vz_dauer');
-    const bereich = document.getElementById('vz_bereich');
-    const inF = document.getElementById('vz_in');
-    const outF = document.getElementById('vz_out');
-    const playBtn = document.getElementById('vz_play');
-    const tempoF = document.getElementById('vz_tempo');
+    v.dataset.sfVzNode = zz.schluessel;
+    const pos = el('pos');
+    const jetzt = el('jetzt');
+    const dauer = el('dauer');
+    const bereich = el('bereich');
+    const inF = el('in');
+    const outF = el('out');
+    const playBtn = el('play');
+    const tempoF = el('tempo');
     let D = 0;
-    const werte = () => normVideoZeit({ vIn: node.getAttr('vIn'), vOut: node.getAttr('vOut'), vTempo: node.getAttr('vTempo') });
+    const werte = zz.werte;
     if ('preservesPitch' in v) v.preservesPitch = true;
     /* Filter wie auf der Folie auch in der Vorschau (ohne Ausschnitt, damit In/Out am ganzen Bild gewählt wird). */
-    const f = normBildFilter(node.getAttr('bildFilter'));
+    const f = zz.filter();
     if (f) v.style.filter = bildFilterCss(f, '0px').replace(/\s*blur\([^)]*\)/, '') || 'none';
     const zeichnen = () => {
       const w = werte();
@@ -10351,7 +10516,7 @@
       if (document.activeElement !== outF) { outF.value = w.vOut === null ? '' : vzText(w.vOut); outF.classList.remove('is-invalid'); outF.removeAttribute('aria-invalid'); }
       outF.placeholder = D > 0 ? vzText(D) : '';
       if (document.activeElement !== tempoF) tempoF.value = String(w.vTempo);
-      document.querySelectorAll('#vz_tempi [data-vz-tempo]').forEach((b) => {
+      el('tempi').querySelectorAll('[data-vz-tempo]').forEach((b) => {
         const on = Math.abs(Number(b.dataset.vzTempo) - w.vTempo) < 0.001;
         b.classList.toggle('active', on);
         b.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -10359,31 +10524,32 @@
       });
       v.playbackRate = w.vTempo;
     };
-    SF.vzZeichnen = () => { if (document.getElementById('vz_video') === v) zeichnen(); };
+    SF.vzZeichner = SF.vzZeichner || {};
+    SF.vzZeichner[zz.p] = () => { if (el('video') === v) zeichnen(); };
     const stelle = (t) => {
       const z = Math.max(0, D > 0 ? Math.min(D, t) : t);
       try { v.currentTime = z; } catch (e) { /* Metadaten fehlen noch */ }
       pos.value = String(z);
       jetzt.textContent = vzText(z);
-      VID_POS.set(node, z);
+      VID_POS.set(zz.schluessel, z);
     };
     v.addEventListener('loadedmetadata', () => {
       D = Number.isFinite(v.duration) ? v.duration : 0;
       pos.max = String(D);
       dauer.textContent = D > 0 ? ' / ' + vzText(D) : '';
-      stelle(VID_POS.has(node) ? VID_POS.get(node) : werte().vIn);
+      stelle(VID_POS.has(zz.schluessel) ? VID_POS.get(zz.schluessel) : werte().vIn);
       zeichnen();
     });
     v.addEventListener('error', () => { dauer.textContent = ' · ' + (I.vz_load_failed || 'Video nicht lesbar'); });
     v.addEventListener('timeupdate', () => {
       const w = werte();
       if (!v.paused && w.vOut !== null && v.currentTime >= w.vOut) {
-        if (node.getAttr('loop')) v.currentTime = w.vIn;
+        if (zz.loop()) v.currentTime = w.vIn;
         else v.pause();
       }
       pos.value = String(v.currentTime);
       jetzt.textContent = vzText(v.currentTime);
-      VID_POS.set(node, v.currentTime);
+      VID_POS.set(zz.schluessel, v.currentTime);
     });
     const knopfStand = () => {
       const laeuft = !v.paused;
@@ -10416,18 +10582,18 @@
       if (t === null || (D > 0 && t >= D)) { feldFehler(inF, true); return; }
       feldFehler(inF, false);
       const w = werte();
-      vzSetzen(node, { vIn: t, vOut: (w.vOut !== null && t >= w.vOut - 0.04) ? null : w.vOut });
+      vzSetzen(zz, { vIn: t, vOut: (w.vOut !== null && t >= w.vOut - 0.04) ? null : w.vOut });
       stelle(t);
       inF.blur();
       zeichnen();
     });
     outF.addEventListener('change', () => {
       const roh = outF.value.trim();
-      if (roh === '') { feldFehler(outF, false); vzSetzen(node, { vOut: null }); zeichnen(); return; }
+      if (roh === '') { feldFehler(outF, false); vzSetzen(zz, { vOut: null }); zeichnen(); return; }
       const t = vzLesen(roh);
       if (t === null || t <= werte().vIn + 0.04) { feldFehler(outF, true); return; }
       feldFehler(outF, false);
-      vzSetzen(node, { vOut: D > 0 && t >= D ? null : t });
+      vzSetzen(zz, { vOut: D > 0 && t >= D ? null : t });
       stelle(t);
       outF.blur();
       zeichnen();
@@ -10435,19 +10601,19 @@
     [inF, outF].forEach((el) => el.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); el.dispatchEvent(new Event('change')); }
     }));
-    document.getElementById('vz_in_hier')?.addEventListener('click', () => vzHier(node, 'in'));
-    document.getElementById('vz_out_hier')?.addEventListener('click', () => vzHier(node, 'out'));
-    document.getElementById('vz_reset')?.addEventListener('click', () => {
-      vzSetzen(node, { vIn: 0, vOut: null });
+    el('in_hier')?.addEventListener('click', () => vzHier(zz, 'in'));
+    el('out_hier')?.addEventListener('click', () => vzHier(zz, 'out'));
+    el('reset')?.addEventListener('click', () => {
+      vzSetzen(zz, { vIn: 0, vOut: null });
       stelle(0);
       zeichnen();
     });
     const tempoSetzen = (t) => {
-      const w = vzSetzen(node, { vTempo: t });
+      const w = vzSetzen(zz, { vTempo: t });
       v.playbackRate = w.vTempo;
       zeichnen();
     };
-    bfOptionsGruppe(document.getElementById('vz_tempi'), 'data-vz-tempo', (t) => tempoSetzen(Number(t)));
+    bfOptionsGruppe(el('tempi'), 'data-vz-tempo', (t) => tempoSetzen(Number(t)));
     tempoF.addEventListener('change', () => {
       const t = Number(String(tempoF.value).replace(',', '.'));
       if (!Number.isFinite(t) || t < 0.25 || t > 2) { feldFehler(tempoF, true); return; }
@@ -13002,7 +13168,7 @@
         node.setAttr('loop', e.target.checked);
         scheduleSave();
       });
-      if (type === 'video') wireVideoZeit(node);
+      if (type === 'video') wireVideoZeit(vidZeitZugriff(node));
     }
 
     // ---- Tab "Position" ----
@@ -15075,8 +15241,8 @@
       return fn() ? true : 'native';
     };
     SFS.register('video_ausschnitt', videoKey(() => videoAusschnittBefehl()));
-    SFS.register('video_in', videoKey(() => vzHier(SF.selectedNode, 'in')));
-    SFS.register('video_out', videoKey(() => vzHier(SF.selectedNode, 'out')));
+    SFS.register('video_in', videoKey(() => vzHier(vzBefehlZiel(), 'in')));
+    SFS.register('video_out', videoKey(() => vzHier(vzBefehlZiel(), 'out')));
     SFS.register('format_paste', formatKey(() => {
       if (!SF.formatClipboard) { setSaveStatus(I.formatNothing || 'Kein Format kopiert', true); return true; }
       return formatEinfuegen(SF.selectedNodes.length ? SF.selectedNodes.slice() : (SF.selectedNode ? [SF.selectedNode] : [])) || true;

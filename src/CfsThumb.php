@@ -34,6 +34,9 @@ final class CfsThumb
         imagefilledrectangle($img, 0, 0, $w, $h, $col);
         if (($bg['type'] ?? '') === 'image') {
             self::blit($img, $dir, (string)($bg['value'] ?? ''), 0, 0, $w, $h, SlideRenderer::ausschnittOf($bg['ausschnitt'] ?? null));
+        } elseif (($bg['type'] ?? '') === 'video' && is_string($bg['poster'] ?? null) && $bg['poster'] !== '') {
+            /* 4.18.1: Hintergrund-Video über sein Standbild (Bild bei In), mit Ausschnitt. */
+            self::blit($img, $dir, $bg['poster'], 0, 0, $w, $h, SlideRenderer::ausschnittOf($bg['ausschnitt'] ?? null));
         }
         $line = imagecolorallocatealpha($img, 220, 235, 248, 10);
         $fill = imagecolorallocatealpha($img, 148, 194, 220, 90);

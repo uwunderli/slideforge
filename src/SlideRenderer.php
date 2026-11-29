@@ -1007,6 +1007,29 @@ class SlideRenderer
         return self::ausschnittOf($bg['ausschnitt'] ?? null);
     }
 
+    /** Bildfilter eines Hintergrunds (Bild, und seit 4.18.1 auch Video, mit Quelle), sonst null. */
+    private static function hgBildFilter($bg): ?array
+    {
+        if (!is_array($bg) || !in_array($bg['type'] ?? '', ['image', 'video'], true) || empty($bg['value'])) {
+            return null;
+        }
+        return self::bildFilterOf($bg['bildFilter'] ?? null);
+    }
+
+    /**
+     * Hintergrund-Video bearbeiten (4.18.1, Urs 29.11.: «Das Video ist ein Hintergrund»): dieselben Felder wie beim Video-Objekt
+     * (4.18.0) am Hintergrund — `ausschnitt`, `bildFilter`, `vIn`/`vOut`/`vTempo` (videoZeitOf) und `loop` (false = einmal
+     * abspielen, fehlt = Schleife wie bisher). reveal.js baut das <video> selbst; die Zeitfelder stehen darum als
+     * data-sf-hg-v-* an der <section>, videoJs überträgt sie aufs Hintergrund-Video. Leer, wenn keine Zeitfelder.
+     */
+    private static function hgVideoZeitAttrs(array $bg): string
+    {
+        $vz = self::videoZeitOf($bg);
+        return ($vz['in'] > 0 ? ' data-sf-hg-v-in="' . self::num($vz['in']) . '"' : '')
+            . ($vz['out'] !== null ? ' data-sf-hg-v-out="' . self::num($vz['out']) . '"' : '')
+            . ($vz['tempo'] !== 1.0 ? ' data-sf-hg-v-tempo="' . self::num($vz['tempo']) . '"' : '');
+    }
+
     /** CSS für die Bild-Ebene (W×H, background-size:cover): Fokuspunkt und Zoom; leer ohne Ausschnitt. */
     private static function ausschnittCss(?array $a, string $posEigenschaft = 'background-position'): string
     {
@@ -1063,7 +1086,7 @@ class SlideRenderer
      */
     private static function hgRevealRegel($bg): ?array
     {
-        $bf = is_array($bg) && ($bg['type'] ?? '') === 'image' ? self::bildFilterOf($bg['bildFilter'] ?? null) : null;
+        $bf = self::hgBildFilter($bg);
         $a = self::hgAusschnitt($bg);
         if ($bf === null && $a === null) {
             return null;
@@ -1992,7 +2015,9 @@ JS;
         /* Video bearbeiten (4.18.0): In/Out/Tempo (ohne Skript: runtimeJs des Render-Hakens). */
         if ($withScript) {
             foreach ($slidesList as $slide) {
-                if (self::objectsHaveVideoZeit(array_values((array)($slide['objects'] ?? [])))) {
+                $hgBg = is_array($slide['background'] ?? null) ? $slide['background'] : [];
+                if (self::objectsHaveVideoZeit(array_values((array)($slide['objects'] ?? [])))
+                    || (($hgBg['type'] ?? '') === 'video' && self::hgVideoZeitAttrs($hgBg) !== '')) {
                     $html .= '<script>' . self::videoJs() . "</script>\n";
                     break;
                 }
@@ -2074,7 +2099,9 @@ JS;
             case 'image':
                 return ' data-background-image="' . h(self::cssUrl(self::assetUrl((string)($bg['value'] ?? ''), $publicToken))) . '"';
             case 'video':
-                return ' data-background-video="' . h(self::safeUrl(self::assetUrl((string)($bg['value'] ?? ''), $publicToken))) . '" data-background-video-loop data-background-video-muted';
+                return ' data-background-video="' . h(self::safeUrl(self::assetUrl((string)($bg['value'] ?? ''), $publicToken))) . '"'
+                    . (($bg['loop'] ?? true) === false ? '' : ' data-background-video-loop') . ' data-background-video-muted'
+                    . self::hgVideoZeitAttrs($bg);
             default:
                 return '';
         }
@@ -2879,7 +2906,9 @@ JS;
         $html = '<div style="position:relative; width:100%; height:100%; box-sizing:border-box; ' . $bgStyle . ' overflow:hidden;">';
         /* 4.17.3 (Urs 29.11.: «Film wird nicht dargestellt, wenigstens ein Symbolbild hinein»): Hintergrund-Video als Standbild. */
         if (is_array($bg) && ($bg['type'] ?? '') === 'video' && !empty($bg['value'])) {
-            $html .= '<div style="position:absolute; inset:0;">' . self::videoStandbildHtml(self::videoPoster($bg['poster'] ?? null, $publicToken)) . '</div>';
+            /* 4.18.1: mit Ausschnitt und Bildfilter des Hintergrund-Videos; Standbild = Bild bei In (editor.js standbildFuerHg). */
+            $html .= '<div style="position:absolute; inset:0; overflow:hidden;">' . self::videoStandbildHtml(self::videoPoster($bg['poster'] ?? null, $publicToken),
+                self::hgAusschnitt($bg), self::hgBildFilter($bg)) . '</div>';
         }
         $bfEbenen = is_array($bg) ? self::hgBildEbenen($bg, $publicToken) : '';
         if ($bfEbenen !== '') {
@@ -2981,7 +3010,11 @@ JS;
         return <<<'JS'
 (function(){if(window.__sfVideoZeit)return;window.__sfVideoZeit=1;
 function z(v,n){var x=parseFloat(v.getAttribute(n));return isFinite(x)?x:null;}
-function ist(v){return!!(v&&v.tagName==="VIDEO"&&(v.hasAttribute("data-v-in")||v.hasAttribute("data-v-out")||v.hasAttribute("data-v-tempo")));}
+/* 4.18.1: Hintergrund-Video (reveal.js baut es selbst): Zeitfelder der <section> (data-sf-hg-v-*) einmal aufs <video> übertragen. */
+function hg(v){if(!v||v.tagName!=="VIDEO"||v.__sfHg||!v.closest||!v.closest(".slide-background"))return;v.__sfHg=1;
+var l=document.querySelectorAll("section[data-sf-hg-v-in],section[data-sf-hg-v-out],section[data-sf-hg-v-tempo]");
+for(var i=0;i<l.length;i++){var b=l[i].slideBackgroundElement;if(b&&b.contains(v)){["in","out","tempo"].forEach(function(n){var w=l[i].getAttribute("data-sf-hg-v-"+n);if(w!==null)v.setAttribute("data-v-"+n,w);});return;}}}
+function ist(v){hg(v);return!!(v&&v.tagName==="VIDEO"&&(v.hasAttribute("data-v-in")||v.hasAttribute("data-v-out")||v.hasAttribute("data-v-tempo")));}
 function werte(v){var b=z(v,"data-v-out");return{a:Math.max(0,z(v,"data-v-in")||0),b:b,t:Math.min(2,Math.max(0.25,z(v,"data-v-tempo")||1))};}
 function stellen(v,t){try{v.currentTime=t;}catch(e){}}
 function tempo(v,w){if("preservesPitch" in v)v.preservesPitch=true;if(v.defaultPlaybackRate!==w.t)v.defaultPlaybackRate=w.t;if(v.playbackRate!==w.t)v.playbackRate=w.t;}
@@ -2997,7 +3030,7 @@ document.addEventListener("play",function(e){var v=e.target;if(!ist(v))return;va
 if(c<w.a-0.05||(w.b!==null&&c>=w.b-0.01))stellen(v,w.a);lauf(v);},true);
 document.addEventListener("timeupdate",function(e){if(ist(e.target))pruefen(e.target);},true);
 document.addEventListener("seeked",function(e){var v=e.target;if(!ist(v)||!v.paused)return;var w=werte(v);if(v.currentTime<w.a-0.05)stellen(v,w.a);},true);
-function alle(){var l=document.querySelectorAll("video[data-v-in],video[data-v-out],video[data-v-tempo]");for(var i=0;i<l.length;i++){if(l[i].readyState>=1)bereit(l[i]);}leisten();}
+function alle(){var h=document.querySelectorAll(".slide-background video");for(var j=0;j<h.length;j++)hg(h[j]);var l=document.querySelectorAll("video[data-v-in],video[data-v-out],video[data-v-tempo]");for(var i=0;i<l.length;i++){if(l[i].readyState>=1)bereit(l[i]);}leisten();}
 /* Eigene Leiste (Nachtrag B1): Video mit Ausschnitt/Filter ohne native controls. */
 function zt(t){t=Math.max(0,Math.floor(t||0));var m=Math.floor(t/60),s=t%60;return m+":"+(s<10?"0":"")+s;}
 function leisteVon(v){var o=v.closest(".sf-object")||v.parentNode.parentNode;return o?o.querySelector("[data-sf-vleiste-bar]"):null;}

@@ -262,6 +262,10 @@ class PresentRibbonLayout
         if ($legacy && empty($prefs['devicesGroup'])) {
             $tabs = self::ensureDevicesGroup($tabs, $catalog);
         }
+        if (!$legacy) {
+            /* 4.18.1: neue Befehle an ihre Standardstelle (vorher stand der ganze Katalog schon in «known», HubRibbon ergänzte nie). */
+            $tabs = RibbonLayout::mergeNewCommands($tabs, $known, self::defaultLayout()['tabs'] ?? [], $catalog);
+        }
         $known = $known ?? [];
         foreach (self::catalogIndex(self::persistContext()) as $cid => $_c) {
             if ($cid !== 'separator' && $cid !== 'row_separator' && !in_array($cid, $known, true)) {

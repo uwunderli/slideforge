@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.18.1] - 2026-11-29
+### Added
+- **Hintergrund-Video bearbeiten** (Urs 29.11., iPad, Folie «Programm - Erwachsene»: «Da kann ich aber nichts einstellen …» – «Das Video ist ein Hintergrund»): Medien › Hintergrund erkennt Hintergrund-Videos — Vorschau (Standbild bzw. Video), Name, «Ersetzen …», «Entfernen», Ausschnitt/Zoom (bestehender Hintergrund-Ausschnitt `background.ausschnitt`), Bildfilter (`background.bildFilter`), Zeitleiste In/Out mit «In hier»/«Out hier»/«Zurücksetzen» und Tempo (`background.vIn`/`vOut`/`vTempo`, dieselben Bausteine wie 4.18.0), Schleife (`background.loop`, false = einmal; fehlt = Schleife wie bisher).
+  - Bühne: Hintergrund-Video steht als Standbild bei In (angehalten) mit Ausschnitt, Filter und Überlagerung; Standbild `poster` = Bild bei In.
+  - Präsentation/Presenter/Zuschauer, Export-HTML, Render-Haken (SignForge): Filter/Ausschnitt über die Hintergrund-Regel (reveal.js), In/Out/Tempo über `videoJs` (Zeitfelder als `data-sf-hg-v-*` an der Folie, aufs reveal-Video übertragen), ohne Bedienleiste; Vorschaubilder und CFS-Vorschau mit Standbild, Ausschnitt und Filter.
+  - Menüband «Ausschnitt bearbeiten», «In hier», «Out hier» wirken aufs Hintergrund-Video, wenn nichts markiert ist.
+  - «Auf alle ausgewählten Folien anwenden»/Filter einfügen auf mehrere Folien gilt auch für Video-Hintergründe.
+### Fixed
+- **Neue Menüband-Befehle erschienen bei angepassten Menübändern nicht** (Gruppe «Video» im Reiter Einfügen fehlte): der Server trug den ganzen Katalog schon vor der Auslieferung in «known» ein, HubRibbon hielt neue Befehle darum für bekannt. Jetzt setzt der Server neue Katalog-Befehle an ihre Standardstelle (gleiche Regel wie Hub 2.43.3) und vermerkt sie erst danach; die Befehle von 4.18.0 werden einmalig nachgetragen (Layout-Feld `stand` = 3). Gilt auch für das Präsentieren-Menüband. Nichts wird zurückgesetzt.
+
 ## [4.18.0] - 2026-11-29
 ### Added
 - **Video bearbeiten** (Urs 29.11.: «Zoomen und verschieben wie bei den Bildern. In- & Out-Marker setzen. Geschwindigkeit anpassen.» und «Kann man da auch Farbfilter darauf schmeissen, wie bei den Bildern?») — ohne Neuberechnung des Videos, wirkt auf der Bühne (Standbild), in Präsentation/Presenter/Zuschauer, Export-HTML und im Render-Haken (SignForge):

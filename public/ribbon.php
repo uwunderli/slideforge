@@ -65,6 +65,8 @@ try {
             }
             $layoutIn = RibbonLayout::restoreLabelKeys($layoutIn, RibbonLayout::defaultLayout());
             $storedUser = Auth::findById($me['id']);
+            /* 4.18.1: Stand der einmaligen Nachträge kommt vom Server, nie vom Browser (sonst liefe der Nachtrag beim Speichern erneut). */
+            $layoutIn['stand'] = (int)($storedUser['ribbon_layout']['stand'] ?? 0);
             $layoutIn = RibbonLayout::keepHiddenItems(
                 $layoutIn,
                 is_array($storedUser['ribbon_layout'] ?? null) ? $storedUser['ribbon_layout'] : RibbonLayout::defaultLayout(),

@@ -11,6 +11,12 @@ class RibbonLayout
      */
     public const KNOWN_MAX = 2000;
 
+    /** Stand der einmaligen Nachträge im gespeicherten Layout (Feld «stand»); 3 = Befehle von 4.18.0 nachgetragen (4.18.1). */
+    public const STAND = 3;
+
+    /** Befehle, die bis 4.18.0 fälschlich schon in «known» landeten und einmalig an ihre Standardstelle kommen (Gruppe «Video»). */
+    private const NACHTRAG_STAND_3 = ['video_ausschnitt', 'video_in', 'video_out'];
+
     /**
      * Ganz entfernte Befehle: gespeicherte Menübänder, «known» und Kürzel der Personen verlieren sie still beim Laden und Speichern
      * (Positionen fallen über den Katalog ohnehin weg; hier auch Kürzel und das Zurückschreiben versteckter Knöpfe).
@@ -110,7 +116,8 @@ class RibbonLayout
         if ($stored !== null) {
             $forPersist = self::sanitizeLayout($stored, self::persistContext());
             $persisted = self::stripRuntimeKeys($forPersist);
-            if (self::layoutItemsSignature($stored) !== self::layoutItemsSignature($persisted) || !is_array($stored['known'] ?? null)) {
+            if (self::layoutItemsSignature($stored) !== self::layoutItemsSignature($persisted) || !is_array($stored['known'] ?? null)
+                || (int)($stored['stand'] ?? 0) < self::STAND) {
                 self::saveLayout($userId, $persisted);
             }
         }
@@ -413,6 +420,15 @@ class RibbonLayout
         $tabs = self::migratePresentModeLabel($tabs);
         $tabs = self::migratePresentPreviewToView($tabs, $injectViewPreviews);
         $known = self::knownList($layout['known'] ?? null);
+        if ($known !== null) {
+            /* 4.18.1: Bis 4.18.0 trug der Server den ganzen Katalog schon vor der Auslieferung in «known» ein; HubRibbon hielt neue
+               Befehle darum für bekannt und setzte sie nie an ihre Standardstelle (Urs 29.11.: Gruppe «Video» fehlte im Reiter
+               Einfügen). Einmalig (Stand < 3) gelten die Befehle von 4.18.0 wieder als neu; danach entscheidet «known». */
+            if ($stand < self::STAND) {
+                $known = array_values(array_diff($known, self::NACHTRAG_STAND_3));
+            }
+            $tabs = self::mergeNewCommands($tabs, $known, $default['tabs'] ?? [], $catalog);
+        }
         if ($known === null) {
             /* Übernahme (3.12.0): Layout ohne «known» bekommt die alten Nachrüstungen ein letztes Mal, danach gilt «known». */
             $tabs = self::migrateRestorePresentTabDefaults($tabs);
@@ -440,6 +456,7 @@ class RibbonLayout
 
         return [
             'version' => 1,
+            'stand' => self::STAND,
             'tabs' => $tabs,
             'known' => array_slice($known, 0, self::KNOWN_MAX),
             'shortcuts' => self::shortcutMap($layout['shortcuts'] ?? null),
@@ -452,6 +469,99 @@ class RibbonLayout
                 'showLabels' => !array_key_exists('showLabels', $prefs) || !empty($prefs['showLabels']),
             ],
         ];
+    }
+
+    /**
+     * Neue Katalog-Befehle an ihrer Standardstelle einsetzen (4.18.1, gleiche Regel wie HubRibbonCustomize.mergeNewCommands, Hub 2.43.3):
+     * nur Befehle aus dem Standard-Layout, die im Katalog sind, nicht in «known» stehen und noch nirgends im Layout liegen. Platz:
+     * nach dem vorangehenden, sonst vor dem folgenden Befehl der Standardgruppe, sonst am Ende. Fehlt die Gruppe oder der Reiter,
+     * entsteht sie an der Standardstelle. Was die Person entfernt hat, steht in «known» und bleibt weg; nichts wird zurückgesetzt.
+     *
+     * @param list<array<string,mixed>> $tabs @param list<string> $known @param list<array<string,mixed>> $defaultTabs
+     * @param array<string,mixed> $catalog @return list<array<string,mixed>>
+     */
+    public static function mergeNewCommands(array $tabs, array $known, array $defaultTabs, array $catalog): array
+    {
+        $itemId = static fn($it): string => is_array($it) ? (string)($it['id'] ?? '') : (string)$it;
+        $knownSet = array_fill_keys($known, true);
+        $used = [];
+        foreach ($tabs as $t) {
+            foreach ($t['groups'] ?? [] as $g) {
+                foreach ($g['items'] ?? [] as $it) {
+                    $used[$itemId($it)] = true;
+                }
+            }
+        }
+        foreach ($defaultTabs as $dti => $dt) {
+            $tid = (string)($dt['id'] ?? '');
+            foreach ($dt['groups'] ?? [] as $dgi => $dg) {
+                $dItems = array_values(array_map($itemId, $dg['items'] ?? []));
+                foreach ($dg['items'] ?? [] as $idx => $raw) {
+                    $id = $itemId($raw);
+                    if ($id === '' || $id === 'separator' || $id === 'row_separator' || !isset($catalog[$id])
+                        || isset($used[$id]) || isset($knownSet[$id])) {
+                        continue;
+                    }
+                    $ti = null;
+                    foreach ($tabs as $i => $t) {
+                        if ((string)($t['id'] ?? '') === $tid) {
+                            $ti = $i;
+                            break;
+                        }
+                    }
+                    if ($ti === null) {
+                        $neuTab = ['id' => $tid, 'groups' => []] + array_intersect_key($dt, ['label' => 1, 'labelKey' => 1]);
+                        $ti = min((int)$dti, count($tabs));
+                        array_splice($tabs, $ti, 0, [$neuTab]);
+                    }
+                    $groups = $tabs[$ti]['groups'] ?? [];
+                    $gi = null;
+                    foreach ($groups as $i => $g) {
+                        if ((string)($g['id'] ?? '') === (string)($dg['id'] ?? '')) {
+                            $gi = $i;
+                            break;
+                        }
+                    }
+                    if ($gi === null) {
+                        $neuGruppe = ['id' => (string)($dg['id'] ?? ('g' . $dgi)), 'items' => []]
+                            + array_intersect_key($dg, ['label' => 1, 'labelKey' => 1]);
+                        if ((int)($dg['rows'] ?? 2) === 1) {
+                            $neuGruppe['rows'] = 1;
+                        }
+                        $gi = min((int)$dgi, count($groups));
+                        array_splice($groups, $gi, 0, [$neuGruppe]);
+                    }
+                    $ids = array_map($itemId, $groups[$gi]['items']);
+                    $at = -1;
+                    for ($j = $idx - 1; $j >= 0 && $at < 0; $j--) {
+                        $k = array_search($dItems[$j], $ids, true);
+                        if ($k !== false && $dItems[$j] !== 'separator' && $dItems[$j] !== 'row_separator') {
+                            $at = $k + 1;
+                        }
+                    }
+                    for ($j = $idx + 1; $j < count($dItems) && $at < 0; $j++) {
+                        $k = array_search($dItems[$j], $ids, true);
+                        if ($k !== false && $dItems[$j] !== 'separator' && $dItems[$j] !== 'row_separator') {
+                            $at = $k;
+                        }
+                    }
+                    if ($at < 0) {
+                        $at = count($ids);
+                    }
+                    $item = ['id' => $id];
+                    if (is_array($raw) && is_array($raw['gridSpan'] ?? null)) {
+                        $item['gridSpan'] = [
+                            'cols' => max(1, min(16, (int)($raw['gridSpan']['cols'] ?? 1))),
+                            'rows' => max(1, min(2, (int)($raw['gridSpan']['rows'] ?? 1))),
+                        ];
+                    }
+                    array_splice($groups[$gi]['items'], $at, 0, [$item]);
+                    $tabs[$ti]['groups'] = $groups;
+                    $used[$id] = true;
+                }
+            }
+        }
+        return $tabs;
     }
 
     /** «known» aus dem Layout: Liste von Befehls-IDs, null = fehlt (altes Layout). @return list<string>|null */
@@ -1063,6 +1173,7 @@ class RibbonLayout
         unset($layout['customized']);
         return [
             'version' => 1,
+            'stand' => max(0, (int)($layout['stand'] ?? 0)),
             'tabs' => $layout['tabs'] ?? [],
             'known' => self::knownList($layout['known'] ?? null) ?? [],
             'shortcuts' => self::shortcutMap($layout['shortcuts'] ?? null),

@@ -512,7 +512,7 @@ class Presentation
     /**
      * Hintergrund auf mehrere Folien (Urs 29.11. «Mehrfachzuweisung ermöglichen»), Folien über ihre Kennung.
      * $background: ganzer Hintergrund, nur Bild/Video mit Quelle (type, value, optional mediaRef); Filter und Ausschnitt entfallen.
-     * $felder: nur `bildFilter` (Bild-Hintergründe) und/oder `ausschnitt` (Bild/Video); null = entfernen, fehlender Schlüssel =
+     * $felder: nur `bildFilter` (Bild- und Video-Hintergründe) und/oder `ausschnitt` (Bild/Video); null = entfernen, fehlender Schlüssel =
      * unverändert; Werte normalisiert wie im Renderer (SlideRenderer::bildFilterOf/ausschnittOf).
      *
      * @return array{0:array,1:list<string>} Folien und Kennungen der geänderten Folien
@@ -553,7 +553,7 @@ class Presentation
                 if (!in_array($typ, ['image', 'video'], true) || empty($bg['value'])) {
                     continue;
                 }
-                if ($setzeFilter && $typ === 'image') {
+                if ($setzeFilter) {   // 4.18.1: auch Hintergrund-Videos
                     if ($filter !== null) {
                         $bg['bildFilter'] = $filter;
                     } else {

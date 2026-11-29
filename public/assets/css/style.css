@@ -8074,6 +8074,9 @@ body.hub-split-resizing {
 .sf-bs-symbol--kontur .sf-bs-form { filter: drop-shadow(1.5px 0 0 var(--accent)) drop-shadow(-1.5px 0 0 var(--accent)) drop-shadow(0 1.5px 0 var(--accent)) drop-shadow(0 -1.5px 0 var(--accent)); }
 .sf-bs-symbol--leuchten .sf-bs-form { filter: drop-shadow(0 0 2px var(--accent)) drop-shadow(0 0 4px var(--accent)); }
 .props-media-edit .sf-bf-hg-waehlen { align-self: flex-start; }
+/* 4.18.1: Hintergrund wählen/ersetzen/entfernen nebeneinander, auf schmalem Panel umbrechend. */
+.props-media-edit .sf-bf-hg-knoepfe,
+.props-media-edit .sf-bf-hg-datei { flex-wrap: wrap; margin-bottom: 0; }
 .props-media-edit .sf-bf-neu { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
 .props-media-edit .sf-bf-neu-meldung { font-size: 0.8rem; color: var(--text-muted); overflow-wrap: anywhere; }
 .props-media-edit .sf-bf-neu-meldung:empty { display: none; }
