@@ -66,7 +66,10 @@ try {
             $layoutIn = RibbonLayout::restoreLabelKeys($layoutIn, RibbonLayout::defaultLayout());
             $storedUser = Auth::findById($me['id']);
             /* 4.18.1: Stand der einmaligen Nachträge kommt vom Server, nie vom Browser (sonst liefe der Nachtrag beim Speichern erneut). */
-            $layoutIn['stand'] = (int)($storedUser['ribbon_layout']['stand'] ?? 0);
+            /* Ohne gespeichertes Menüband (Standard bzw. nach «Zurücksetzen») ist alles schon an der Standardstelle: kein Nachtrag (Controller B1). */
+            $layoutIn['stand'] = is_array($storedUser['ribbon_layout'] ?? null)
+                ? (int)($storedUser['ribbon_layout']['stand'] ?? 0)
+                : RibbonLayout::STAND;
             $layoutIn = RibbonLayout::keepHiddenItems(
                 $layoutIn,
                 is_array($storedUser['ribbon_layout'] ?? null) ? $storedUser['ribbon_layout'] : RibbonLayout::defaultLayout(),

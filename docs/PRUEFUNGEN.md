@@ -1,3 +1,4 @@
+- 4.18.1 Nachtrag (entwickler/slideforge-hgvideo, 2026-11-29) · Controller B1: ribbon.php save ohne gespeichertes Layout → stand = RibbonLayout::STAND (kein ungewollter Nachtrag entfernter Video-Befehle) · php -l ok · Liste ACL: unverändert · UI: unverändert
 - 4.16.1 Nachtrag (entwickler/slideforge-pptx-import, 2026-11-29) · Controller X1 XXE: PptxImporter/OdpImporter::loadXml ohne LIBXML_NOENT, mit LIBXML_NONET, DOCTYPE/ENTITY abgelehnt · php -l ok · Liste ACL: Frage Datenabfluss/Fremdeingaben – Ja, Fremddatei kann keine Serverdateien/Netz mehr lesen · UI nicht berührt · offen X2 ZIP-Bombe (Grösse entpackter Teile begrenzen)
 # Was geprüft wird — statt eines Prüfsatzes
 
