@@ -1378,8 +1378,9 @@ class SlideRenderer
     /**
      * Zerlegt fertiges Text-HTML (Markdown/sf-markup) in Teile <span class="sf-ta-u" style="--sf-ta-i:N">.
      * Nur Textknoten werden geteilt, Auszeichnung (fett, Farbe, Grösse …) und Umbruch bleiben, wie sie sind.
-     * Zeichen: jedes Schriftzeichen eine Nummer. Wort/Zeile: ein Wort eine Nummer, auch über Auszeichnungsgrenzen
-     * («**Ge**samt» bleibt ein Wort); die Zeilennummern setzt textAnimJs() nach dem Umbruch im Browser.
+     * Zeichen: jedes Schriftzeichen eine Nummer. Wort: ein Wort eine Nummer, auch über Auszeichnungsgrenzen
+     * («**Ge**samt» bleibt ein Wort). Zeile (4.11.6): ein Teil je Absatz/Zeilenumbruch (textAnimSplitZeile); textAnimJs()
+     * teilt ihn im Browser nach dem Umbruch in sichtbare Zeilen.
      * 4.7.0: --sf-ta-s = -1 (gerade Nummer) bzw. 1 (ungerade) für «Zusammenführen»; bei «Zeichen» liegen die Zeichen eines Wortes
      * in <span class="sf-ta-w"> (kein Umbruch mitten im Wort, auch wenn die Teile inline-block sind). $max = höchste Nummer.
      */
@@ -1403,6 +1404,15 @@ class SlideRenderer
         $idx = -1;
         $neu = true;
         $bloecke = ['br', 'div', 'p', 'li', 'ul', 'ol'];
+        if ($einheit === 'zeile') {
+            self::textAnimSplitZeile($doc, $root, $bloecke, $idx);
+            $max = max(0, $idx);
+            $out = '';
+            foreach ($root->childNodes as $c) {
+                $out .= $doc->saveHTML($c);
+            }
+            return $out;
+        }
         $walk = function (\DOMNode $node) use (&$walk, &$idx, &$neu, $doc, $einheit, $bloecke): void {
             foreach (iterator_to_array($node->childNodes) as $c) {
                 if ($c instanceof \DOMElement) {
@@ -1460,6 +1470,90 @@ class SlideRenderer
             $out .= $doc->saveHTML($c);
         }
         return $out;
+    }
+
+    /**
+     * «Zeile» ohne Skript (4.11.6, Urs 29.11.: «Bei Zeile wird wortweise animiert statt zeilenweise»): ein Teil
+     * <span class="sf-ta-u"> je Absatz bzw. Stück zwischen Zeilenumbrüchen (<br>, <p>, <div>, <li>, \n), nicht je Wort.
+     * Eine Folge von Geschwistern ohne Block darin wird gemeinsam umhüllt (Auszeichnung bleibt drin); enthält ein Element
+     * einen Block, geht es hinein. Die Nummer steigt nur an Blockgrenzen, Stücke derselben Zeile teilen sie.
+     * textAnimJs() zerlegt die Teile danach in sichtbare Zeilen.
+     *
+     * @param string[] $bloecke
+     */
+    private static function textAnimSplitZeile(\DOMDocument $doc, \DOMNode $root, array $bloecke, int &$idx): void
+    {
+        $neu = true;
+        $hatBlock = function (\DOMNode $n) use (&$hatBlock, $bloecke): bool {
+            if ($n instanceof \DOMText) {
+                return strpos($n->data, "\n") !== false;
+            }
+            if (!($n instanceof \DOMElement)) {
+                return false;
+            }
+            if (in_array(strtolower($n->tagName), $bloecke, true)) {
+                return true;
+            }
+            foreach ($n->childNodes as $c) {
+                if ($hatBlock($c)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        $walk = function (\DOMNode $node) use (&$walk, &$idx, &$neu, $doc, $bloecke, $hatBlock): void {
+            /* Textknoten mit \n in Stücke und Umbrüche teilen (white-space:pre-wrap zeigt \n als Umbruch). */
+            foreach (iterator_to_array($node->childNodes) as $c) {
+                if ($c instanceof \DOMText && strpos($c->data, "\n") !== false) {
+                    $frag = $doc->createDocumentFragment();
+                    foreach (preg_split('/(\n)/u', $c->data, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) as $t) {
+                        $frag->appendChild($doc->createTextNode($t));
+                    }
+                    $node->replaceChild($frag, $c);
+                }
+            }
+            $lauf = [];
+            $huellen = function () use (&$lauf, &$idx, &$neu, $doc, $node): void {
+                $text = '';
+                foreach ($lauf as $n) {
+                    $text .= $n->textContent;
+                }
+                if ($lauf && trim($text) !== '') {
+                    if ($neu) {
+                        $idx++;
+                        $neu = false;
+                    }
+                    $span = $doc->createElement('span');
+                    $span->setAttribute('class', 'sf-ta-u');
+                    $span->setAttribute('style', '--sf-ta-i:' . $idx . ';--sf-ta-s:' . ($idx % 2 === 0 ? '-1' : '1'));
+                    $node->insertBefore($span, $lauf[0]);
+                    foreach ($lauf as $n) {
+                        $span->appendChild($n);
+                    }
+                }
+                $lauf = [];
+            };
+            foreach (iterator_to_array($node->childNodes) as $c) {
+                $istUmbruch = ($c instanceof \DOMText && $c->data === "\n")
+                    || ($c instanceof \DOMElement && in_array(strtolower($c->tagName), $bloecke, true));
+                if (!$istUmbruch && !$hatBlock($c)) {
+                    $lauf[] = $c;
+                    continue;
+                }
+                $huellen();
+                if ($istUmbruch) {
+                    $neu = true;
+                }
+                if ($c instanceof \DOMElement) {
+                    $walk($c);
+                    if ($istUmbruch) {
+                        $neu = true;
+                    }
+                }
+            }
+            $huellen();
+        };
+        $walk($root);
     }
 
     /**
@@ -1588,7 +1682,7 @@ class SlideRenderer
             . '.sf-ta-bw{transform-origin:50% 50%;}'
             . $s . '.present .sf-ta-bet:not(.fragment) .sf-ta-bw,' . $s . ' .sf-ta-bet.fragment.visible .sf-ta-bw'
             . '{animation:var(--sf-ta-bk) var(--sf-ta-bt) ease-in-out var(--sf-ta-bd,0ms) infinite;}'
-            . '.sf-ta-mess .sf-ta-u{top:0!important;left:0!important;transform:none!important;}'
+            . '.sf-ta-mess .sf-ta-u{display:inline!important;top:0!important;left:0!important;transform:none!important;}'
             . '.sf-slide-ghost .sf-ta-u,html.print-pdf .sf-ta-u,html.reveal-print .sf-ta-u' . $ruhe
             . '.sf-slide-ghost .sf-ta-bw,html.print-pdf .sf-ta-bw,html.reveal-print .sf-ta-bw{animation:none!important;}'
             . '@media (prefers-reduced-motion:reduce){' . $s . ' .sf-ta .sf-ta-u{--sf-ta-dx:0em;--sf-ta-dy:0em;'
@@ -1599,8 +1693,12 @@ class SlideRenderer
 
     /**
      * Laufzeit-Skript der Text-Animation.
-     * «Zeile»: nummeriert die Teile nach der sichtbaren Zeile (nach dem Umbruch). Gemessen wird ohne Versatz (sf-ta-mess),
-     * auf der gezeigten Folie, nach dem Laden der Schriften erneut.
+     * «Zeile» (4.11.6): misst jedes Wort (Range) ohne Versatz und als inline (sf-ta-mess) und teilt die Absatz-Teile des Servers
+     * an jedem sichtbaren Zeilenwechsel (Range.extractContents, Auszeichnung wird mitgeteilt): ein Teil = eine Zeile, auch bei
+     * inline-block-Effekten (Wischen, Skalieren, Drehen …). Vorher bekam jedes Wort die Zeilennummer, Wischen lief so je Wort.
+     * Gemessen wird erst, wenn der Text eine Grösse hat (ResizeObserver: Sichtbarwerden, Grössenänderung), bei Folienwechsel,
+     * Schritt, nach dem Laden der Schriften (fonts.ready, loadingdone); geändert wird nur, wenn sich die Zeilen ändern
+     * (sonst bliebe die laufende Animation nicht stehen), dann aus dem gemerkten Ausgangs-HTML neu.
      * Ende ohne Klick (4.6.0): Klasse sf-ta-gehen startet die Ende-Animation der Teile, sie läuft je Text höchstens einmal
      * (der Ausblende-Schritt setzt dieselbe Animation, die zweite startet sie nicht neu).
      *  - Anzeigedauer (data-sf-ta-dauer, ms): ab Erscheinen des Textes, bei «Beide» erst nach dem Ende des Anfangs.
@@ -1619,14 +1717,28 @@ class SlideRenderer
     {
         return <<<'JS'
 (function(){if(window.__sfTaLauf)return;window.__sfTaLauf=1;
+function setz(u,z){u.style.setProperty("--sf-ta-i",String(z));u.style.setProperty("--sf-ta-s",z%2?"1":"-1");}
+function zeilen(box){var us=Array.prototype.slice.call(box.querySelectorAll(".sf-ta-u"));if(!us.length)return;
+var b=box.getBoundingClientRect();if(!b.width||!b.height)return;
+box.classList.add("sf-ta-mess");var ws=[],rg=document.createRange();
+us.forEach(function(u){var tw=document.createTreeWalker(u,NodeFilter.SHOW_TEXT,null),n,m,re,r;
+while((n=tw.nextNode())){re=/\S+/g;while((m=re.exec(n.data))){rg.setStart(n,m.index);rg.setEnd(n,m.index+m[0].length);
+r=rg.getBoundingClientRect();if(r.height)ws.push({u:u,n:n,o:m.index,t:r.top,b:r.bottom});}}});
+box.classList.remove("sf-ta-mess");if(!ws.length)return;
+var z=-1,unten=0;ws.forEach(function(w){var mi=(w.t+w.b)/2;if(z<0||mi>unten){z++;unten=w.b;}w.z=z;});
+var sig=ws.map(function(w){return w.z;}).join(",");if(sig===box._sfTaSig)return;
+if(box._sfTaSig!=null&&box._sfTaOrig!=null){box.innerHTML=box._sfTaOrig;box._sfTaSig=null;zeilen(box);return;}
+if(box._sfTaOrig==null)box._sfTaOrig=box.innerHTML;box._sfTaSig=sig;
+us.forEach(function(u){var eig=ws.filter(function(w){return w.u===u;}),k,neu;if(!eig.length)return;setz(u,eig[0].z);
+for(k=eig.length-1;k>0;k--){if(eig[k].z===eig[k-1].z)continue;rg.setStart(eig[k].n,eig[k].o);rg.setEnd(u,u.childNodes.length);
+neu=u.cloneNode(false);neu.appendChild(rg.extractContents());u.parentNode.insertBefore(neu,u.nextSibling);setz(neu,eig[k].z);}});}
 function lay(root){if(!root||!root.querySelectorAll)return;
-root.querySelectorAll(".sf-ta[data-sf-ta-zeile]").forEach(function(box){
-var us=box.querySelectorAll(".sf-ta-u");if(!us.length)return;box.classList.add("sf-ta-mess");
-var z=-1,unten=0,i,r,mitte;for(i=0;i<us.length;i++){r=us[i].getBoundingClientRect();
-if(!r.height){box.classList.remove("sf-ta-mess");return;}mitte=(r.top+r.bottom)/2;
-if(z<0||mitte>unten){z++;unten=r.bottom;}us[i].style.setProperty("--sf-ta-i",String(z));us[i].style.setProperty("--sf-ta-s",z%2?"1":"-1");}
-box.classList.remove("sf-ta-mess");});
+root.querySelectorAll(".sf-ta[data-sf-ta-zeile]").forEach(zeilen);
 (root.tagName==="SECTION"?[root]:Array.prototype.slice.call(root.querySelectorAll("section"))).forEach(ordnen);}
+var ro=window.ResizeObserver?new ResizeObserver(function(es){es.forEach(function(e){var box=e.target,s;
+if(!box.isConnected)return;zeilen(box);s=box.closest("section");if(s)ordnen(s);});}):null;
+function beobachten(){if(ro)document.querySelectorAll(".sf-ta[data-sf-ta-zeile]").forEach(function(box){
+if(!box._sfTaRo){box._sfTaRo=1;ro.observe(box);}});}
 function hoechste(box){var us=box.querySelectorAll(".sf-ta-u"),m=0,i,v;
 for(i=0;i<us.length;i++){v=parseFloat(us[i].style.getPropertyValue("--sf-ta-i"))||0;if(v>m)m=v;}return m;}
 function ordnen(s){var bs=Array.prototype.slice.call(s.querySelectorAll(".sf-ta")),g=null,ps=0,pe=0;
@@ -1666,13 +1778,14 @@ function zeigen(){var s=folie();if(!s)return;if(s!==aktiv){wechselAb();
 if(aktiv)aktiv.querySelectorAll(".sf-ta-out").forEach(uhrWeg);
 s.querySelectorAll(".sf-ta-out").forEach(function(box){uhrWeg(box);box.classList.remove("sf-ta-gehen");});
 aktiv=s;selbst(s);}stellen(s);}
-function schritt(){stellen(folie());}
+function schritt(){cur();stellen(folie());}
 window.addEventListener("sf-folienwechsel",function(e){var d=e.detail||{};if(d.slide&&d.slide===folie())wechselIn(d.ms,d.slide);});
 window.addEventListener("sf-folienwechsel-ab",function(e){var d=e.detail||{};if(!d.slide||d.slide===wFolie)wechselAb();});
 window.SfTextAnim={wechselIn:wechselIn,wechselAb:wechselAb};
 function init(){var R=window.Reveal;if(R&&R.on){R.on("ready",function(){cur();zeigen();});R.on("slidechanged",function(){cur();zeigen();});
 R.on("resize",cur);R.on("fragmentshown",schritt);R.on("fragmenthidden",schritt);}
-cur();zeigen();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(cur);}
+beobachten();cur();zeigen();if(document.fonts){if(document.fonts.ready)document.fonts.ready.then(cur);
+if(document.fonts.addEventListener)document.fonts.addEventListener("loadingdone",cur);}}
 if(document.readyState==="complete")init();else window.addEventListener("load",init);})();
 JS;
     }
@@ -2032,7 +2145,7 @@ JS;
                     $innerStyle .= sprintf('--sf-ta-bt:%dms; --sf-ta-bd:%dms;', $tm['bt'], $taIn ? $vzMs + $taMax * $tm['step'] + $tm['dur'] : 0);
                     $content = '<div class="sf-ta-bw" style="width:100%; height:100%;">' . $content . '</div>';
                 }
-                if ($taTeile && $ta['einheit'] === 'zeile') {
+                if ($taTeile && $ta['einheit'] === 'zeile' && $tsForm === null) {
                     $fragmentAttr .= ' data-sf-ta-zeile="1"';
                 }
                 if (!empty($ta['dauer'])) {
