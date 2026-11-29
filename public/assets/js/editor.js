@@ -282,6 +282,8 @@
       out.start = animType === 'text' ? 'klick' : (['mit', 'nach'].indexOf(t.start) !== -1 ? t.start : 'mit');
       const vz = Math.round(Math.max(0, Math.min(60, parseFloat(t.verzoegerung) || 0)) * 10) / 10;
       if (vz > 0) out.verzoegerung = vz;
+      const bezug = out.start === 'klick' ? null : normBezug(t.bezug);
+      if (bezug) out.bezug = bezug;
     }
     if (betonung !== 'keine') out.betonung = betonung;
     return out;
@@ -297,12 +299,41 @@
   function taOhneKlick(node) {
     return !hatEinblenden(node) && taMitAnfang(nodeTextAnim(node));
   }
-  /** Startart für Liste und Hinweise, z. B. «Nach vorherigem +0,5 s». */
+  /** Startart für Liste und Hinweise, z. B. «Nach vorherigem +0,5 s» oder «Nach «Begegne…» ausgeblendet» (Bezug, 4.12.0). */
   function taStartText(ta) {
     const s = ta.start || 'mit';
-    let t = (I.taStartOpt && I.taStartOpt[s]) || { klick: 'Beim Klicken', mit: 'Mit vorherigem', nach: 'Nach vorherigem' }[s];
+    let t = startOptionText(s, ta.bezug);
     if (ta.verzoegerung) t += ' +' + String(ta.verzoegerung).replace('.', ',') + ' s';
     return t;
+  }
+
+  /**
+   * Bezug eines Starts «mit/nach» (4.12.0, Urs 29.11.: «Nach Begegne… — die animierten Textfelder, die noch kommen»):
+   * {id, teil 'ein'|'aus'}; null = der vorherige Eintrag der Reihenfolge. Gleiche Regeln wie SlideRenderer::bezugOf.
+   */
+  function normBezug(b) {
+    if (!b || typeof b !== 'object' || b.id == null || typeof b.id === 'object') return null;
+    const id = String(b.id);
+    if (!id || id.length > 64 || !/^[A-Za-z0-9_-]+$/.test(id)) return null;
+    return { id: id, teil: b.teil === 'aus' ? 'aus' : 'ein' };
+  }
+  /** Name eines Objekts für die Start-Auswahl, gekürzt wie in der Reihenfolge-Liste. */
+  function bezugName(id) {
+    const n = (typeof findeAnimKnoten === 'function') ? findeAnimKnoten(id) : null;
+    if (!n) return '';
+    const name = layerItemLabel(n);
+    return name.length > 24 ? name.slice(0, 24) + '…' : name;
+  }
+  /** Beschriftung einer Startart: klick/mit/nach, mit Bezug «Mit «X»», «Nach «X»», «Nach «X» ausgeblendet». */
+  function startOptionText(start, bezug) {
+    const name = bezug ? bezugName(bezug.id) : '';
+    if (name && start === 'mit') return (I.startMitBezug || 'Mit «{name}»').replace('{name}', name);
+    if (name && start === 'nach') {
+      return bezug.teil === 'aus'
+        ? (I.startNachBezugAus || 'Nach «{name}» ausgeblendet').replace('{name}', name)
+        : (I.startNachBezug || 'Nach «{name}»').replace('{name}', name);
+    }
+    return (I.taStartOpt && I.taStartOpt[start]) || { klick: 'Beim Klicken', mit: 'Mit vorherigem', nach: 'Nach vorherigem' }[start] || start;
   }
 
   /* Schrift-Stile (4.8.0, Urs 29.11.: «wie Canva»): Feld textStil {art, …} an Textobjekten, eine Art zur Zeit, und textForm
@@ -436,15 +467,26 @@
     return { gerade: false, w: w, yb: yb, R: R, phi: phi, oben: oben, cx: w / 2, cy: oben ? yb + R : yb + stich - R, hoehe: F * LH + stich };
   }
 
-  /** Ausblende-Effekt bereinigt; null = keiner. */
+  /**
+   * Ausblende-Effekt bereinigt; null = keiner. Gleiche Regeln wie SlideRenderer::exitOf.
+   * 4.12.0: start klick|mit|nach (fehlt = klick), bei «mit/nach» verzoegerung (s) und bezug — dann läuft es ohne Klick in der Abfolge.
+   */
   function normExit(e) {
     if (!e || typeof e !== 'object' || EXIT_TYPES.indexOf(e.type) === -1) return null;
-    return {
+    const out = {
       type: e.type,
       order: Math.max(1, parseInt(e.order, 10) || 1),
-      duration: Math.max(0, parseInt(e.duration, 10) || 0),
-      auto: Math.max(0, parseInt(e.auto, 10) || 0),
+      duration: Math.max(0, Math.min(60000, parseInt(e.duration, 10) || 0)),
+      auto: Math.max(0, Math.min(3600000, parseInt(e.auto, 10) || 0)),
+      start: ['mit', 'nach'].indexOf(e.start) !== -1 ? e.start : 'klick',
     };
+    if (out.start !== 'klick') {
+      const vz = Math.round(Math.max(0, Math.min(60, parseFloat(e.verzoegerung) || 0)) * 10) / 10;
+      if (vz > 0) out.verzoegerung = vz;
+      const bezug = normBezug(e.bezug);
+      if (bezug) out.bezug = bezug;
+    }
+    return out;
   }
   function nodeExit(node) {
     return node ? normExit(node.getAttr('animExit')) : null;
@@ -9332,6 +9374,10 @@
     const ex = nodeExit(node);
     let html = fieldIconPicker('p_exit', escapeHtml(I.exitEffect || 'Effekt'), EXIT_ANIMATIONS, ex ? ex.type : 'none', 'effect-icon-grid anim-icon-grid');
     if (ex) {
+      /* Start (4.12.0): Beim Klicken = Schritt wie bisher; mit/nach (auch mit Bezug) = ohne Klick an seinem Platz in der Reihenfolge. */
+      html += ausStartHtml('p_exitStart', 'p_exitVerz', node, ex, false);
+    }
+    if (ex && ex.start === 'klick') {
       /* Ausblenden (Urs 27.11.: «müsste das hier nicht ‹mit nächstem› sein?»): «Mit nächstem» = zusammen mit dem nächsten
          Einblenden eines anderen Objekts (tauscht beide mit einem Klick), «Beim nächsten Klick» = ein Klick nach dem eigenen Einblenden. */
       html += effektSchrittHtml('p_exitOrder', ex.order, {
@@ -9346,12 +9392,34 @@
       );
       html += '<div class="props-video-note">' + escapeHtml(I.exitHint
         || 'Das Objekt verschwindet bei diesem Schritt. Hat ein anderes Objekt dieselbe Nummer beim Einblenden, tauscht ein Klick die beiden.') + '</div>';
+    } else if (ex) {
+      html += '<div class="props-fx-row props-fx-selects">' + fieldSelectKV('p_exitDuration', hubSpriteIcon('clock') + '<span>' + I.animDuration + '</span>',
+        ANIM_DURATION_OPTIONS, ex.duration) + '</div>';
+      html += '<div class="props-video-note">' + escapeHtml(I.exitOhneKlickHint
+        || 'Ohne Klick: das Ausblenden läuft an seinem Platz im Reiter Reihenfolge, ein automatischer Folienwechsel wartet darauf.') + '</div>';
     }
     return html;
   }
 
+  /**
+   * Start und Verzögerung eines Ausblendens (4.12.0), auch fürs Ende einer Text-Animation (Reiter Text).
+   * ohneText: erster Wert «Ohne Platz» (Ende nach Anzeigedauer bzw. zum Folienwechsel), dann ohne «Beim Klicken».
+   */
+  function ausStartHtml(idStart, idVerz, node, ex, ohneText) {
+    const wert = ex ? startWert(ex.start, ex.bezug) : 'ohne';
+    const vzText = I.taVerzoegerung || 'Verzögerung (s)';
+    let html = '<div class="props-fx-row props-fx-selects">'
+      + fieldSelectKV(idStart, escapeHtml(I.exitStart || 'Start'), startOptionen(node, !ohneText, ohneText || ''), escapeHtml(wert));
+    if (ex && ex.start !== 'klick') {
+      html += '<div><label for="' + idVerz + '">' + escapeHtml(vzText) + '</label>'
+        + '<input type="number" id="' + idVerz + '" min="0" max="60" step="0.1" value="' + (ex.verzoegerung || 0) + '" data-hub-step aria-label="'
+        + escapeHtml(vzText) + '"></div>';
+    }
+    return html + '</div>';
+  }
+
   /** Reiter «Text» (4.5.0/4.7.0), nur bei Textobjekten: Effekt, Start, Ende, darunter die Betonung. */
-  function buildTextAnimHtml(ta, obj) {
+  function buildTextAnimHtml(ta, obj, taNode) {
     const opts = (werte, texte) => werte.map((v) => ({ value: v, label: escapeHtml((texte && texte[v]) || v) }));
     const mitEffekt = !!ta && ta.effekt !== 'keiner';
     let html = fieldIconPicker('p_textAnim', escapeHtml(I.textAnim || 'Text-Animation'), TEXT_ANIMATIONS, mitEffekt ? ta.effekt : 'none', 'effect-icon-grid anim-icon-grid');
@@ -9374,11 +9442,20 @@
     if (taMitAnfang(ta)) {
       const vzText = I.taVerzoegerung || 'Verzögerung (s)';
       html += '<div class="props-fx-row props-fx-selects">'
-        + fieldSelectKV('p_taStart', escapeHtml(I.taStart || 'Start'), opts(['klick', 'mit', 'nach'], I.taStartOpt), ta.start)
+        + fieldSelectKV('p_taStart', escapeHtml(I.taStart || 'Start'), startOptionen(taNode, true, ''), escapeHtml(startWert(ta.start, ta.bezug)))
         + '<div><label for="p_taVerz">' + escapeHtml(vzText) + '</label>'
         + '<input type="number" id="p_taVerz" min="0" max="60" step="0.1" value="' + (ta.verzoegerung || 0) + '" data-hub-step aria-label="'
         + escapeHtml(vzText) + '"></div>'
         + '</div>';
+    }
+    if (mitEffekt && ta.wann !== 'anfang' && taNode) {
+      /* Start des Endes (4.12.0): eigener Platz in der Reihenfolge (Ausblenden animExit) oder «Ohne Platz» (Anzeigedauer/Folienwechsel);
+         ohne Platz nur, wenn das Ende von selbst läuft (sonst legt taFolgen den Ausblende-Schritt an). */
+      const aaEl = document.getElementById('autoAdvanceInput');
+      const vonSelbst = !!ta.dauer || (aaEl && (parseInt(aaEl.value, 10) || 0) > 0);
+      const ex = nodeExit(taNode);
+      html += ausStartHtml('p_taEndeStart', 'p_taEndeVerz', taNode, ex && (ex.start !== 'klick' || !vonSelbst) ? ex : null,
+        vonSelbst ? (I.taEndeOhnePlatz || 'Ohne Platz (Anzeigedauer bzw. Folienwechsel)') : '');
     }
     if (mitEffekt && ta.wann !== 'anfang') {
       html += toggleRow('id="p_taUmkehren"', !!ta.umkehren, I.taUmkehren || 'Beim Ausblenden umkehren');
@@ -9563,7 +9640,8 @@
     const vonSelbst = !!ta && ta.wann !== 'anfang' && (!!ta.dauer || (aaEl && (parseInt(aaEl.value, 10) || 0) > 0));
     const ex = nodeExit(node);
     if (vonSelbst) {
-      if (ex && ex.type === 'fade' && !ex.duration && !ex.auto) node.setAttr('animExit', undefined);
+      /* 4.12.0: ein Ausblenden ohne Klick (eigener Platz in der Reihenfolge) hat der Nutzer gewählt, es bleibt. */
+      if (ex && ex.type === 'fade' && !ex.duration && !ex.auto && ex.start === 'klick') node.setAttr('animExit', undefined);
     } else if (ta && ta.wann !== 'anfang' && !ex) {
       node.setAttr('animExit', { type: 'fade', order: eigenerEinSchritt(node) + 1, duration: 0, auto: 0 });
     }
@@ -9580,20 +9658,26 @@
 
   const ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>';
 
-  /** Die Effekte der Folie in der Reihenfolge, in der sie erscheinen. */
+  /**
+   * Die Effekte der Folie in der Reihenfolge, in der sie erscheinen. 4.12.0 (Urs 29.11.: «Ausblenden als eigener Eintrag»):
+   * je Objekt ein Eintrag fürs Einblenden (teil 'ein', Nummer animOrder) und einer fürs Ausblenden (teil 'aus', animExit.order);
+   * bei gleicher Nummer entscheidet die Lage im Stapel, beim selben Objekt kommt das Einblenden zuerst (wie buildSlideFragmentPlan).
+   */
   function effekteDerFolie() {
-    const alle = animierbareKnoten();
-    return alle
-      .map((n, i) => {
-        const ex = nodeExit(n);
-        const ohneKlick = taOhneKlick(n);   // 4.7.0: Texte «mit/nach vorherigem» haben einen Platz ohne Klick
-        const nurAus = !hatEinblenden(n) && !ohneKlick && !!ex;
-        return { node: n, nurAus: nurAus, ohneKlick: ohneKlick, nr: nurAus ? ex.order : Math.max(1, parseInt(n.getAttr('animOrder'), 10) || 1), tiefe: i };
-      })
-      .filter((e) => hatEinblenden(e.node) || e.nurAus || e.ohneKlick)
-      /* Gleiche Nummer = gleichzeitig; dann entscheidet die Lage im Stapel. */
-      .sort((a, b) => (a.nr - b.nr) || (a.tiefe - b.tiefe));
+    const zeilen = [];
+    animierbareKnoten().forEach((n, i) => {
+      const ex = nodeExit(n);
+      const ohneKlick = taOhneKlick(n);   // 4.7.0: Texte «mit/nach vorherigem» haben einen Platz ohne Klick
+      if (hatEinblenden(n) || ohneKlick) {
+        const ta = nodeTextAnim(n);
+        zeilen.push({ node: n, teil: 'ein', ohneKlick: ohneKlick, bezug: ohneKlick && ta ? ta.bezug || null : null,
+          nr: Math.max(1, parseInt(n.getAttr('animOrder'), 10) || 1), tiefe: i });
+      }
+      if (ex) zeilen.push({ node: n, teil: 'aus', ohneKlick: ex.start !== 'klick', bezug: ex.bezug || null, nr: ex.order, tiefe: i });
+    });
+    return zeilen.sort((a, b) => (a.nr - b.nr) || (a.tiefe - b.tiefe) || ((a.teil === 'aus' ? 1 : 0) - (b.teil === 'aus' ? 1 : 0)));
   }
+  function effektSchluessel(id, teil) { return id + ':' + teil; }
 
   function animationLabel(typ, node) {
     if (typ === 'text') {
@@ -9609,15 +9693,21 @@
     return (eintrag && eintrag.label) || typ || '';
   }
 
-  /** Effekt-Beschreibung für die Liste: «Einblenden → Ausblenden». */
-  function effektBeschreibung(node) {
-    const teile = [];
+  /** Effekt-Beschreibung für die Liste (4.12.0 je Eintrag): Einblenden bzw. Ausblenden mit Startart. */
+  function effektBeschreibung(node, teil) {
+    if (teil === 'aus') {
+      const ex = nodeExit(node);
+      if (!ex) return '';
+      const ta = nodeTextAnim(node);
+      const name = ta && ta.effekt !== 'keiner' && ta.wann !== 'anfang'
+        ? ((I.taEffekt && I.taEffekt[ta.effekt]) || I.textAnim || 'Text-Animation') : exitLabel(ex.type);
+      let start = startOptionText(ex.start, ex.bezug);
+      if (ex.verzoegerung) start += ' +' + String(ex.verzoegerung).replace('.', ',') + ' s';
+      return name + ' (' + start + ')';
+    }
     const ta = nodeTextAnim(node);
-    if (taMitAnfang(ta)) teile.push(((I.taEffekt && I.taEffekt[ta.effekt]) || I.textAnim || 'Text-Animation') + ' (' + taStartText(ta) + ')');
-    else if (hatEinblenden(node)) teile.push(animationLabel(node.getAttr('animType'), node));
-    const ex = nodeExit(node);
-    if (ex) teile.push(exitLabel(ex.type));
-    return teile.join(' → ');
+    if (taMitAnfang(ta)) return ((I.taEffekt && I.taEffekt[ta.effekt]) || I.textAnim || 'Text-Animation') + ' (' + taStartText(ta) + ')';
+    return hatEinblenden(node) ? animationLabel(node.getAttr('animType'), node) : '';
   }
 
   function findeAnimKnoten(id) {
@@ -9651,16 +9741,19 @@
       };
       eintraege.forEach((e) => {
         const an = gewaehlt(e.node);
-        body += '<li' + (an ? ' class="active" aria-current="true"' : '') + ' data-effect-id="' + escapeHtml(e.node.id()) + '" data-anim-order="' + e.nr + '"' + (e.ohneKlick ? ' data-ta-ohne-klick="1"' : '') + ' tabindex="0" title="'
+        const name = layerItemLabel(e.node) + (e.teil === 'aus' ? ' – ' + (I.effectsRowAus || 'Ausblenden') : '');
+        body += '<li' + (an ? ' class="active" aria-current="true"' : '') + ' data-effect-id="' + escapeHtml(e.node.id()) + '" data-fx-teil="' + e.teil + '"'
+          + ' data-anim-order="' + e.nr + '"' + (e.ohneKlick ? ' data-ta-ohne-klick="1"' : '')
+          + (e.bezug ? ' data-bezug="' + escapeHtml(effektSchluessel(e.bezug.id, e.bezug.teil)) + '"' : '') + ' tabindex="0" title="'
           + escapeHtml(I.effectsRowOpen || 'Klick: Objekt wählen · Doppelklick: Effekt bearbeiten') + '">'
           + '<span class="props-layer-drag-handle" draggable="true" title="'
           + escapeHtml(I.effectsListDrag || 'Ziehen ändert die Reihenfolge') + '" aria-hidden="true">⠿</span>'
           + animBadgeHtml(e.node)
           + '<span class="props-effect-text">'
-          + '<span class="props-effect-name">' + escapeHtml(layerItemLabel(e.node)) + '</span>'
-          + '<span class="props-effect-anim">' + escapeHtml(effektBeschreibung(e.node)) + '</span>'
+          + '<span class="props-effect-name">' + escapeHtml(name) + '</span>'
+          + '<span class="props-effect-anim">' + escapeHtml(effektBeschreibung(e.node, e.teil)) + '</span>'
           + '</span>'
-          + '<button type="button" class="props-effect-del" data-effect-id="' + escapeHtml(e.node.id()) + '" title="'
+          + '<button type="button" class="props-effect-del" data-effect-id="' + escapeHtml(e.node.id()) + '" data-fx-teil="' + e.teil + '" title="'
           + escapeHtml(I.effectsRowDelete || 'Diesen Effekt löschen') + '" aria-label="'
           + escapeHtml(I.effectsRowDelete || 'Diesen Effekt löschen') + '">' + ICON_TRASH + '</button>'
           + '</li>';
@@ -9668,6 +9761,10 @@
       body += '</ul>';
       body += '<div class="props-video-note">' + escapeHtml(I.effectsListHint
         || 'Ziehen ändert die Reihenfolge. Objekte mit derselben Nummer erscheinen gleichzeitig.') + '</div>';
+      if (eintraege.some((e) => e.bezug)) {
+        body += '<div class="props-video-note">' + escapeHtml(I.effectsListBezugHint
+          || 'Einträge mit «Mit/Nach «Name»» stehen hinter ihrem Bezug. Zieht man einen davor, gilt wieder «vorheriger».') + '</div>';
+      }
       body += '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="clearSlideEffectsBtn"'
         + ' style="width:100%; margin-top:8px;">'
         + escapeHtml(I.effectsClear || 'Alle Effekte dieser Folie löschen') + '</button>';
@@ -9683,22 +9780,152 @@
    * dieselbe Nummer hatten und nebeneinander geblieben sind, behalten eine
    * gemeinsame Nummer — sonst ginge «gleichzeitig» bei jedem Ziehen verloren.
    * Das gezogene Objekt bekommt immer eine eigene Nummer.
+   * 4.12.0: Zeilen sind Einträge {id, teil, alt, ohneKlick}; gezogen = Schlüssel id:teil.
    */
-  function effektNummernAusListe(listEl, gezogeneId) {
-    const zeilen = [...listEl.querySelectorAll('li[data-effect-id]')].map((li) => ({
-      id: li.dataset.effectId,
-      alt: parseInt(li.dataset.animOrder, 10) || 1,
-      ohneKlick: li.dataset.taOhneKlick === '1',
-    }));
+  function effektNummern(zeilen, gezogen) {
     let nr = 0;
     return zeilen.map((z, i) => {
       const vorige = i > 0 ? zeilen[i - 1] : null;
-      /* Texte ohne Klick (4.7.0) bekommen immer einen eigenen Platz: ihre Abfolge regelt die Startart. */
+      const k = effektSchluessel(z.id, z.teil);
+      /* Einträge ohne Klick (4.7.0/4.12.0) bekommen immer einen eigenen Platz: ihre Abfolge regelt die Startart. */
       const zusammen = vorige !== null && z.alt === vorige.alt && !z.ohneKlick && !vorige.ohneKlick
-        && z.id !== gezogeneId && vorige.id !== gezogeneId;
+        && k !== gezogen && effektSchluessel(vorige.id, vorige.teil) !== gezogen;
       if (!zusammen) nr++;
-      return { id: z.id, nr: nr };
+      return { id: z.id, teil: z.teil, nr: nr };
     });
+  }
+  function effektZeilenAusListe(listEl) {
+    return [...listEl.querySelectorAll('li[data-effect-id]')].map((li) => ({
+      id: li.dataset.effectId,
+      teil: li.dataset.fxTeil === 'aus' ? 'aus' : 'ein',
+      alt: parseInt(li.dataset.animOrder, 10) || 1,
+      ohneKlick: li.dataset.taOhneKlick === '1',
+      bezug: li.dataset.bezug || '',
+    }));
+  }
+  /** Bezug eines Eintrags lesen bzw. setzen (Text-Einblenden: textAnim.bezug, Ausblenden: animExit.bezug). */
+  function eintragBezug(node, teil) {
+    if (teil === 'aus') { const ex = nodeExit(node); return ex && ex.start !== 'klick' ? ex.bezug || null : null; }
+    const ta = nodeTextAnim(node);
+    return taOhneKlick(node) && ta ? ta.bezug || null : null;
+  }
+  function eintragBezugSetzen(node, teil, bezug) {
+    if (teil === 'aus') {
+      const ex = nodeExit(node);
+      if (!ex) return;
+      const neu = Object.assign({}, ex);
+      if (bezug) neu.bezug = bezug; else delete neu.bezug;
+      node.setAttr('animExit', neu);
+      return;
+    }
+    const ta = nodeTextAnim(node);
+    if (!ta) return;
+    const neu = Object.assign({}, ta);
+    if (bezug) neu.bezug = bezug; else delete neu.bezug;
+    node.setAttr('textAnim', normTextAnim(neu, node.getAttr('animType')) || undefined);
+  }
+  /**
+   * Nummern aus einer Zeilenfolge übernehmen. Einträge mit Bezug, die vor ihrem Bezug stehen (gezogen), verlieren ihn
+   * und gelten wieder «mit/nach vorherigem» (4.12.0; verständlicher als ein gesperrter Eintrag).
+   */
+  function effektNummernAnwenden(zeilen, gezogen) {
+    const stelle = {};
+    zeilen.forEach((z, i) => { stelle[effektSchluessel(z.id, z.teil)] = i; });
+    zeilen.forEach((z, i) => {
+      if (!z.bezug) return;
+      if (!(z.bezug in stelle) || stelle[z.bezug] > i) {
+        const node = findeAnimKnoten(z.id);
+        if (node) eintragBezugSetzen(node, z.teil, null);
+      }
+    });
+    effektNummern(zeilen, gezogen).forEach((z) => {
+      const node = findeAnimKnoten(z.id);
+      if (!node) return;
+      if (z.teil === 'aus') {
+        const ex = nodeExit(node);
+        if (ex) node.setAttr('animExit', Object.assign({}, ex, { order: z.nr }));
+      } else {
+        node.setAttr('animOrder', z.nr);
+      }
+    });
+    zeilen.forEach((z) => {
+      const node = findeAnimKnoten(z.id);
+      if (node) { exitNachEinblenden(node); updateAnimationBadge(node); }
+    });
+  }
+
+  /**
+   * Bezug für einen Eintrag wählen (4.12.0). Zyklen (A nach B nach A, auch über «Ausblenden nach dem eigenen Einblenden»)
+   * werden abgelehnt (false). Steht der Eintrag vor seinem Bezug, rückt er direkt dahinter.
+   */
+  function bezugWaehlen(node, teil, bezug) {
+    const eigen = effektSchluessel(node.id(), teil);
+    if (bezug) {
+      const gesehen = new Set();
+      let k = effektSchluessel(bezug.id, bezug.teil);
+      const kette = [k];
+      while (kette.length) {
+        k = kette.pop();
+        if (k === eigen) {
+          setSaveStatus(I.startBezugZyklus || 'Dieser Bezug ergäbe einen Kreis (A nach B nach A) und wurde nicht übernommen.', true);
+          return false;
+        }
+        if (gesehen.has(k)) continue;
+        gesehen.add(k);
+        const [id, t] = [k.slice(0, k.lastIndexOf(':')), k.slice(k.lastIndexOf(':') + 1)];
+        const n = findeAnimKnoten(id);
+        if (!n) continue;
+        const b = eintragBezug(n, t);
+        if (b) kette.push(effektSchluessel(b.id, b.teil));
+        if (t === 'aus' && (hatEinblenden(n) || taOhneKlick(n))) kette.push(effektSchluessel(id, 'ein'));
+      }
+    }
+    eintragBezugSetzen(node, teil, bezug);
+    if (!bezug) return true;
+    const zeilen = effekteDerFolie().map((e) => ({
+      id: e.node.id(), teil: e.teil, alt: e.nr, ohneKlick: e.ohneKlick, bezug: e.bezug ? effektSchluessel(e.bezug.id, e.bezug.teil) : '',
+    }));
+    const von = zeilen.findIndex((z) => effektSchluessel(z.id, z.teil) === eigen);
+    const ziel = zeilen.findIndex((z) => effektSchluessel(z.id, z.teil) === effektSchluessel(bezug.id, bezug.teil));
+    if (von >= 0 && ziel >= 0 && von < ziel) {
+      const [z] = zeilen.splice(von, 1);
+      zeilen.splice(ziel, 0, z);   // ziel ist nach dem Herausnehmen um eins nach vorne gerückt: direkt hinter dem Bezug
+      effektNummernAnwenden(zeilen, eigen);
+    }
+    return true;
+  }
+
+  /**
+   * Auswahl «Start» (4.12.0) für Einblenden (Text) und Ausblenden: Beim Klicken | Mit vorherigem | Nach vorherigem, dazu je animiertem
+   * Objekt der Folie (ausser sich selbst) «Mit «X»», «Nach «X»» und bei Objekten mit Ausblenden «Nach «X» ausgeblendet».
+   * Wert 'start' bzw. 'start:id:teil'. ohne = zusätzlicher erster Wert (Ende ohne Platz).
+   */
+  function startOptionen(node, mitKlick, ohne) {
+    const opts = [];
+    if (ohne) opts.push({ value: 'ohne', label: escapeHtml(ohne) });
+    (mitKlick ? ['klick', 'mit', 'nach'] : ['mit', 'nach']).forEach((v) => opts.push({ value: v, label: escapeHtml(startOptionText(v, null)) }));
+    const gesehen = new Set();
+    effekteDerFolie().forEach((e) => {
+      const id = e.node.id();
+      if (e.node === node || !normBezug({ id: id }) || gesehen.has(id)) return;
+      gesehen.add(id);
+      if (hatEinblenden(e.node) || taOhneKlick(e.node)) {
+        opts.push({ value: escapeHtml('mit:' + id + ':ein'), label: escapeHtml(startOptionText('mit', { id: id, teil: 'ein' })) });
+        opts.push({ value: escapeHtml('nach:' + id + ':ein'), label: escapeHtml(startOptionText('nach', { id: id, teil: 'ein' })) });
+      }
+      if (nodeExit(e.node)) opts.push({ value: escapeHtml('nach:' + id + ':aus'), label: escapeHtml(startOptionText('nach', { id: id, teil: 'aus' })) });
+    });
+    return opts;
+  }
+  /** Wert der Start-Auswahl aus start/bezug; ein Bezug auf ein fehlendes Objekt gilt als «vorheriger». */
+  function startWert(start, bezug) {
+    if (bezug && (start === 'mit' || start === 'nach') && findeAnimKnoten(bezug.id)) return start + ':' + bezug.id + ':' + bezug.teil;
+    return start;
+  }
+  function startAusWert(v) {
+    const teile = String(v || '').split(':');
+    if (teile.length !== 3) return { start: teile[0], bezug: null };
+    return { start: teile[0], bezug: normBezug({ id: teile[1], teil: teile[2] }) };
   }
 
   function wireSlideEffectsPanel() {
@@ -9710,7 +9937,13 @@
         e.preventDefault();
         const node = findeAnimKnoten(btn.dataset.effectId);
         if (!node) return;
-        effektWeg(node);
+        /* 4.12.0: der Ausblende-Eintrag löscht nur das Ausblenden. */
+        if (btn.dataset.fxTeil === 'aus') {
+          node.setAttr('animExit', undefined);
+          updateAnimationBadge(node);
+        } else {
+          effektWeg(node);
+        }
         refreshCanvas();
         scheduleSave();
         refreshPropsPanel();
@@ -9724,10 +9957,11 @@
     const oeffneEffekt = (li) => {
       const node = li && findeAnimKnoten(li.dataset.effectId);
       if (!node) return;
-      SF.activeFxSubtab = 'in';
+      const tab = li.dataset.fxTeil === 'aus' ? 'out' : 'in';   // 4.12.0: Ausblende-Eintrag öffnet den Reiter Ausblenden
+      SF.activeFxSubtab = tab;
       persistEditorUi({});
       selectNode(node);
-      document.getElementById('fxTab_in')?.focus();
+      document.getElementById('fxTab_' + tab)?.focus();
     };
     /* Ein Klick wählt das Objekt auf der Folie, die Liste bleibt stehen und markiert es (Urs 27.11.: «Bei einem Klick schon auf das
        Objekt springen und es im Fenster markieren»). Zweiter Klick auf dieselbe Zeile kurz danach = Doppelklick → Effekt bearbeiten;
@@ -9819,19 +10053,7 @@
     listEl.addEventListener('drop', (e) => {
       e.preventDefault();
       if (!dragLi) return;
-      const gezogen = dragLi.dataset.effectId;
-      effektNummernAusListe(listEl, gezogen).forEach((z) => {
-        const node = findeAnimKnoten(z.id);
-        if (!node) return;
-        if (hatEinblenden(node) || taOhneKlick(node)) {
-          node.setAttr('animOrder', z.nr);
-          exitNachEinblenden(node);
-        } else {
-          const ex = nodeExit(node);
-          if (ex) node.setAttr('animExit', Object.assign({}, ex, { order: z.nr }));
-        }
-        updateAnimationBadge(node);
-      });
+      effektNummernAnwenden(effektZeilenAusListe(listEl), effektSchluessel(dragLi.dataset.effectId, dragLi.dataset.fxTeil === 'aus' ? 'aus' : 'ein'));
       dragLi.classList.remove('dragging');
       dragLi = null;
       refreshCanvas();
@@ -10143,7 +10365,7 @@
     } else if (aktiv === 'text') {
       const ta = normTextAnim(obj.textAnim, obj.animType);
       const vorschau = !!ta && !SF.masterSlideEditing;
-      inhalt = fxPlayOneHtml(vorschau ? 'ta' : 'in', I.textAnim || 'Text-Animation', !!ta) + (vorschau ? taVorschauHtml() : '') + buildTextAnimHtml(ta, obj);
+      inhalt = fxPlayOneHtml(vorschau ? 'ta' : 'in', I.textAnim || 'Text-Animation', !!ta) + (vorschau ? taVorschauHtml() : '') + buildTextAnimHtml(ta, obj, node);
     } else if (aktiv === 'in') {
       const hatEin = (obj.animType || 'none') !== 'none' || (isText && taMitAnfang(normTextAnim(obj.textAnim, obj.animType)));
       inhalt = fxPlayOneHtml('in', I.animIn || 'Einblenden', hatEin) + buildEffectPropsHtml(node, obj, isText);
@@ -11504,6 +11726,35 @@
     on('p_exitOrder_nach', 'click', () => { setzeExit({ order: eigenerEinSchritt(node) + 1 }); refreshPropsPanel(); });
     on('p_exitDuration', 'change', (e) => { setzeExit({ duration: parseInt(e.target.value, 10) || 0 }); fxWahlAbspielen(node, 'out'); });
     on('p_exitAuto', 'change', (e) => setzeExit({ auto: parseInt(e.target.value, 10) || 0 }));
+    /* Start des Ausblendens (4.12.0): klick | mit | nach, mit Bezug «…:id:teil». Ein Bezug mit Kreis wird abgelehnt (bezugWaehlen meldet). */
+    const ausStartSetzen = (wert, basis) => {
+      const { start, bezug } = startAusWert(wert);
+      const ex = nodeExit(node) || basis;
+      if (!ex) return;
+      const neu = Object.assign({}, ex, { start: start });
+      delete neu.bezug;
+      if (start === 'klick') delete neu.verzoegerung;
+      node.setAttr('animExit', normExit(neu) || undefined);
+      if (bezug) bezugWaehlen(node, 'aus', bezug);
+      exitNachEinblenden(node);
+      updateAnimationBadge(node);
+    };
+    on('p_exitStart', 'change', (e) => {
+      ausStartSetzen(e.target.value, null);
+      refreshCanvas(); scheduleSave(); refreshPropsPanel();
+    });
+    on('p_exitVerz', 'change', (e) => setzeExit({ verzoegerung: parseFloat(String(e.target.value).replace(',', '.')) || 0 }));
+    /* Ende der Text-Animation (4.12.0): «Ohne Platz» nimmt das Ausblenden weg, sonst eigener Eintrag (Verblassen-Hülle wie bisher). */
+    on('p_taEndeStart', 'change', (e) => {
+      if (e.target.value === 'ohne') {
+        node.setAttr('animExit', undefined);
+        updateAnimationBadge(node);
+      } else {
+        ausStartSetzen(e.target.value, { type: 'fade', order: eigenerEinSchritt(node) + 1, duration: 0, auto: 0 });
+      }
+      taFertig(false);
+    });
+    on('p_taEndeVerz', 'change', (e) => setzeExit({ verzoegerung: parseFloat(String(e.target.value).replace(',', '.')) || 0 }));
     on('p_animAuto', 'change', (e) => {
       node.setAttr('animAutoAdvance', parseInt(e.target.value, 10) || 0);
       scheduleSave();
@@ -11553,13 +11804,18 @@
     on('p_taStart', 'change', (e) => {
       const alt = nodeTextAnim(node);
       if (!alt) return;
-      if (e.target.value === 'klick') {
+      const { start, bezug } = startAusWert(e.target.value);   // 4.12.0: auch «mit/nach <Objekt>»
+      if (start === 'klick') {
         if (!hatEinblenden(node)) node.setAttr('animOrder', parseInt(node.getAttr('animOrder'), 10) || (hoechsterSchritt(node, 'in') + 1));
         node.setAttr('animType', 'text');
       } else {
         node.setAttr('animType', 'none');
       }
-      setzeTa({ start: e.target.value });
+      const neu = Object.assign({}, alt, { start: start });
+      delete neu.bezug;
+      node.setAttr('textAnim', normTextAnim(neu, node.getAttr('animType')) || undefined);
+      if (bezug) bezugWaehlen(node, 'ein', bezug);
+      taFertig(false);
     });
     on('p_taBetonung', 'change', (e) => {
       const alt = nodeTextAnim(node);

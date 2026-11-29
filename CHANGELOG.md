@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.12.0] - 2026-11-29
+### Fixed
+- **Auto-Weiter zählte ab Folienstart statt ab Ende der Effekte:** Bei Folien ohne Klick-Schritte (nur Texte «Mit/Nach vorherigem») wechselte die Folie nach der Auto-Zeit ab Folienstart, und das Ende eines «Beide»-Textes startete «zum Wechsel», oft mitten im eigenen Anfang (Urs: 3 s gingen nicht, 5 s schon). Jetzt wechselt die Folie die Auto-Zeit nach dem Ende aller Einblendungen ohne Klick (samt Verzögerungen und Ausblenden ohne Klick); auch der erste Klick-Schritt wartet auf die Texte ab Folienstart. Ein Ende «zum Wechsel» beginnt nie vor dem Ende des eigenen Anfangs.
+### Added
+- **Ausblenden als eigener Eintrag in der Reihenfolge:** Jedes Objekt mit Ausblenden (auch das Ende einer Text-Animation) hat im Reiter Effekte › Reihenfolge einen Eintrag «<Name> – Ausblenden», ziehbar wie die übrigen, eigener Löschen-Knopf. Start «Beim Klicken | Mit vorherigem | Nach vorherigem» und Verzögerung im Reiter Ausblenden bzw. im Reiter Text («Ende»). Ohne Klick läuft das Ausblenden an seinem Platz; ohne Platz (Text-Ende «Ohne Platz») bleibt es bei Anzeigedauer bzw. Folienwechsel.
+- **Start mit Bezug:** Das Start-Feld bietet zusätzlich «Mit «X»», «Nach «X»» und «Nach «X» ausgeblendet» für jedes animierte Objekt der Folie. Der Eintrag rückt hinter seinen Bezug; zieht man ihn davor, gilt wieder «vorheriger». Kreise werden abgelehnt, ein gelöschter Bezug gilt als «vorheriger».
+
 ## [4.11.6] - 2026-11-29
 ### Fixed
 - **Text-Animation «Zeile» lief wortweise:** Jedes Wort war ein eigener Teil, das Skript gab ihm nur die Zeilennummer. Bei Wischen, Skalieren, Drehen, Aufploppen, Stampfen und Rollen (Teile als inline-block) lief der Effekt darum je Wort. Jetzt ist eine sichtbare Zeile ein Teil: der Server liefert einen Teil je Absatz bzw. Zeilenumbruch (Rückfall ohne Skript), das Skript teilt ihn nach dem Umbruch in Zeilen, misst erst, wenn der Text sichtbar ist, und nach dem Laden der Schriften neu. Einzeilige Texte sind ein Teil. «Wort» und «Zeichen» unverändert.

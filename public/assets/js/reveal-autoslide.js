@@ -112,12 +112,23 @@
     melden('sf-folienwechsel', { slide: slide, ms: ms });
   }
 
+  /* Ende der Abfolge ohne Klick einer Gruppe (4.12.0): Texte «mit/nach vorherigem» samt Verzögerungen und Ausblenden ohne Klick,
+     gerechnet von textAnimJs (SfTextAnim.ende; Gruppe 0 = Folienstart, sonst data-fragment-index des Klick-Schritts). Ohne Skript 0. */
+  function gruppenEndeMs(slide, gruppe) {
+    const T = global.SfTextAnim;
+    if (!T || typeof T.ende !== 'function') return 0;
+    try { return Math.min(60000, Math.max(0, Math.round(T.ende(slide, gruppe) || 0))); } catch (e) { return 0; }
+  }
+
   /*
    * Nächsten Schritt planen. gezeigt = eben gezeigte Fragmente (null = Folienstart).
    * Ohne Auto-Weiter der Folie wie bisher: nur Schritte mit eigener Zeit (animAutoAdvance) laufen von selbst.
    * Mit Auto-Weiter (autoAdvance > 0, 4.11.2, wie PowerPoint «Nach: n s»): alle Schritte laufen ohne Klick nacheinander —
    * ein Schritt mit eigener Zeit nach dieser Zeit, sonst sobald der vorherige fertig ist; die Folie wechselt autoAdvance
    * nach dem Ende des letzten Schritts. Klick/Pfeil plant neu (überspringt), Pause löscht den Zeitgeber.
+   * 4.12.0: «Ende» schliesst die Abfolge ohne Klick ein (gruppenEndeMs): ab Folienstart die Texte/Ausblenden ohne Klick,
+   * nach einem Schritt die ohne Klick an ihm hängenden. Vorher zählte der Wechsel bei Folien ohne Klick-Schritte ab Folienstart
+   * (3 s Auto-Weiter liefen ab, bevor die Texte fertig waren, und das Ende «zum Wechsel» setzte mitten im Anfang ein).
    */
   function planen(Reveal, gezeigt) {
     clearAutoTimer();
@@ -127,7 +138,7 @@
     const frags = liveFragments(slide);
     const folieMs = slideAutoMs(slide);
     if (!frags.length) {
-      if (folieMs > 0) wechselIn(Reveal, slide, folieMs);
+      if (folieMs > 0) wechselIn(Reveal, slide, gruppenEndeMs(slide, 0) + folieMs);
       return;
     }
     const avail = Reveal.availableFragments && Reveal.availableFragments();
@@ -136,9 +147,11 @@
     let dauer = 0;
     if (gezeigt) {
       gezeigt.forEach(function (f) { eigen = Math.max(eigen, fragmentAutoMs(f)); });
-      dauer = stepDauerMs(gezeigt);
+      const idx = gezeigt[0].getAttribute('data-fragment-index');
+      dauer = Math.max(stepDauerMs(gezeigt), idx != null ? gruppenEndeMs(slide, idx) : 0);
     } else {
       eigen = parseInt(slide.getAttribute('data-sf-first-autoadvance') || '0', 10) || 0;
+      dauer = gruppenEndeMs(slide, 0);
     }
     if (weiter) {
       if (gezeigt === null && frags.some(function (f) { return f.classList.contains('visible'); })) {

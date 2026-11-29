@@ -385,6 +385,8 @@ class SlideRenderer
     /**
      * Ausblende-Effekt eines Objekts, bereinigt; null = keiner.
      * Form im Datenmodell: animExit {type, order, duration, auto} (3.10.0).
+     * 4.12.0: start klick|mit|nach (fehlt = klick, wie bisher), verzoegerung (s) und bezug {id, teil ein|aus} für «mit/nach» ohne Klick.
+     * Gleiche Regeln wie normExit() in editor.js. Ohne Klick ist das Ausblenden kein Fragment, textAnimJs (ordnen/ausStellen) startet es.
      */
     public static function exitOf(array $o): ?array
     {
@@ -396,12 +398,37 @@ class SlideRenderer
         if (!in_array($type, self::EXIT_TYPES, true)) {
             return null;
         }
-        return [
+        $out = [
             'type' => $type,
             'order' => max(1, (int)($e['order'] ?? 1)),
             'duration' => max(0, min(60000, (int)($e['duration'] ?? 0))),
             'auto' => max(0, min(3600000, (int)($e['auto'] ?? 0))),
+            'start' => in_array($e['start'] ?? '', ['mit', 'nach'], true) ? (string)$e['start'] : 'klick',
         ];
+        if ($out['start'] !== 'klick') {
+            $vz = is_numeric($e['verzoegerung'] ?? null) ? round(max(0, min(60, (float)$e['verzoegerung'])) * 10) / 10 : 0;
+            if ($vz > 0) {
+                $out['verzoegerung'] = $vz;
+            }
+            $bezug = self::bezugOf($e['bezug'] ?? null);
+            if ($bezug !== null) {
+                $out['bezug'] = $bezug;
+            }
+        }
+        return $out;
+    }
+
+    /** Bezug eines Starts «mit/nach» (4.12.0): {id, teil ein|aus}; null = vorheriger Eintrag. Gleich wie normBezug() in editor.js. */
+    public static function bezugOf($b): ?array
+    {
+        if (!is_array($b) || !is_scalar($b['id'] ?? null)) {
+            return null;
+        }
+        $id = (string)$b['id'];
+        if ($id === '' || strlen($id) > 64 || !preg_match('/^[A-Za-z0-9_-]+$/', $id)) {
+            return null;
+        }
+        return ['id' => $id, 'teil' => ($b['teil'] ?? '') === 'aus' ? 'aus' : 'ein'];
     }
 
     /** Sammelt die Animations-Einheiten eines Objekts (auch der Kinder einer Gruppe). */
@@ -435,7 +462,8 @@ class SlideRenderer
             }
         }
         $exit = self::exitOf($o);
-        if ($exit !== null) {
+        // Ausblenden ohne Klick (4.12.0) ist kein Schritt: es läuft in der Abfolge (buildSlideFragmentPlan: ausPos/ausGruppe).
+        if ($exit !== null && $exit['start'] === 'klick') {
             $order = $exit['order'];
             $sub = 0;
             // Ausblenden kommt immer nach dem letzten Einblende-Schritt desselben Objekts.
@@ -492,23 +520,32 @@ class SlideRenderer
         /* Abfolge der Text-Animationen (4.7.0): Texte mit Anfang ohne Klick («mit/nach vorherigem») hängen am vorherigen Eintrag
            der Reihenfolge (animOrder, bei Gleichstand Lage im Stapel – wie die Liste im Editor). Steht davor ein Klick-Schritt,
            werden sie Teil seines Fragments (gleicher data-fragment-index, kein eigener Klick); sonst laufen sie ab Folienstart. */
+        /* 4.12.0: das Ausblenden hat einen eigenen Eintrag (Nummer animExit.order, hinter dem Einblenden desselben Objekts).
+           Mit Klick beginnt es eine Gruppe wie ein Klick-Einblenden; ohne Klick («mit/nach vorherigem», Bezug) läuft es in der Abfolge. */
         $eintraege = [];
         $seq = 0;
         $sammeln = function (array $o, string $key) use (&$sammeln, &$eintraege, &$seq): void {
-            if (($o['type'] ?? '') === 'group') {
+            $seq++;
+            $exit = self::exitOf($o);
+            $istGruppe = ($o['type'] ?? '') === 'group';
+            if ($istGruppe) {
                 foreach (array_values($o['children'] ?? []) as $ci => $child) {
                     if (is_array($child)) {
                         $sammeln($child, $key . '.' . $ci);
                     }
                 }
-                return;
+            } else {
+                $ta = self::textAnimOf($o);
+                $taIn = $ta !== null && $ta['effekt'] !== 'keiner' && $ta['wann'] !== 'ende';
+                $kopf = ($o['animType'] ?? 'none') !== 'none';
+                if ($kopf || $taIn) {
+                    $eintraege[] = ['key' => $key, 'order' => max(1, (int)($o['animOrder'] ?? 1)), 'seq' => $seq, 'teil' => 0,
+                        'kopf' => $kopf, 'ta' => $taIn, 'aus' => false];
+                }
             }
-            $seq++;
-            $ta = self::textAnimOf($o);
-            $taIn = $ta !== null && $ta['effekt'] !== 'keiner' && $ta['wann'] !== 'ende';
-            $kopf = ($o['animType'] ?? 'none') !== 'none';
-            if ($kopf || $taIn) {
-                $eintraege[] = ['key' => $key, 'order' => max(1, (int)($o['animOrder'] ?? 1)), 'seq' => $seq, 'kopf' => $kopf, 'ta' => $taIn];
+            if ($exit !== null) {
+                $eintraege[] = ['key' => $key, 'order' => $exit['order'], 'seq' => $seq, 'teil' => 1,
+                    'kopf' => $exit['start'] === 'klick', 'ta' => false, 'aus' => true];
             }
         };
         foreach (array_values($objects) as $objIndex => $o) {
@@ -516,19 +553,31 @@ class SlideRenderer
                 $sammeln($o, (string)$objIndex);
             }
         }
-        usort($eintraege, fn(array $a, array $b): int => [$a['order'], $a['seq']] <=> [$b['order'], $b['seq']]);
+        usort($eintraege, fn(array $a, array $b): int => [$a['order'], $a['seq'], $a['teil']] <=> [$b['order'], $b['seq'], $b['teil']]);
         $taPos = [];
         $taGruppe = [];
         $taStart = [];
+        $ausPos = [];
+        $ausGruppe = [];
+        $pos = 0;
         $gruppe = 0;
         foreach ($eintraege as $e) {
-            if ($e['kopf'] && isset($fragmentIndex[$e['key']])) {
+            if ($e['kopf'] && $e['aus'] && isset($exitIndex[$e['key']])) {
+                $gruppe = (int)$exitIndex[$e['key']];
+            } elseif ($e['kopf'] && !$e['aus'] && isset($fragmentIndex[$e['key']])) {
                 $gruppe = (int)min($fragmentIndex[$e['key']]);
+            }
+            if ($e['aus']) {
+                if (!$e['kopf']) {
+                    $ausPos[$e['key']] = ++$pos;
+                    $ausGruppe[$e['key']] = $gruppe;
+                }
+                continue;
             }
             if (!$e['ta']) {
                 continue;
             }
-            $taPos[$e['key']] = count($taPos) + 1;
+            $taPos[$e['key']] = ++$pos;
             $taGruppe[$e['key']] = $gruppe;
             if (!$e['kopf'] && $gruppe > 0) {
                 $taStart[$e['key']] = $gruppe;
@@ -559,7 +608,9 @@ class SlideRenderer
             'firstUnitAutoMs' => $firstUnitAutoMs,
             'animStepCount' => count($stepMs),
             'wantsGhostPreview' => count($stepMs) >= 2 && $hasManualStep,
-            'hasExit' => $exitIndex !== [],
+            'hasExit' => $exitIndex !== [] || $ausPos !== [],
+            'ausPos' => $ausPos,
+            'ausGruppe' => $ausGruppe,
             'taPos' => $taPos,
             'taGruppe' => $taGruppe,
             'taStart' => $taStart,
@@ -574,6 +625,7 @@ class SlideRenderer
     private static function exitCss(): string
     {
         $base = '.reveal .slides section .fragment.sf-exit';
+        $aus = '.reveal .slides section .sf-exit.sf-aus';
         return '<style>'
             . $base . '{opacity:1;visibility:inherit;transform:none;}'
             . $base . '.visible{opacity:0;visibility:hidden;}'
@@ -585,6 +637,18 @@ class SlideRenderer
             . $base . '.sf-exit-grow.visible{transform:scale(1.3);}'
             . 'html.print-pdf ' . $base . ',html.reveal-print ' . $base
             . '{opacity:1 !important;visibility:inherit !important;transform:none !important;}'
+            /* Ausblenden ohne Klick (4.12.0): kein Fragment, textAnimJs setzt sf-aus-los. Übergang wie reveal.js-Fragmente. */
+            . $aus . '{opacity:1;visibility:inherit;transform:none;transition:all .2s ease;}'
+            . $aus . '.sf-aus-los{opacity:0;visibility:hidden;}'
+            . $aus . '.sf-exit-up.sf-aus-los{transform:translateY(-40px);}'
+            . $aus . '.sf-exit-down.sf-aus-los{transform:translateY(40px);}'
+            . $aus . '.sf-exit-left.sf-aus-los{transform:translateX(-40px);}'
+            . $aus . '.sf-exit-right.sf-aus-los{transform:translateX(40px);}'
+            . $aus . '.sf-exit-shrink.sf-aus-los{transform:scale(0.7);}'
+            . $aus . '.sf-exit-grow.sf-aus-los{transform:scale(1.3);}'
+            . $aus . '.sf-exit-ta.sf-aus-los{opacity:1;visibility:inherit;transform:none;}'
+            . 'html.print-pdf ' . $aus . ',html.reveal-print ' . $aus
+            . '{opacity:1 !important;visibility:inherit !important;transform:none !important;}'
             . '</style>';
     }
 
@@ -592,15 +656,32 @@ class SlideRenderer
      * Legt um ein fertig gerendertes Objekt den Ausblende-Wrapper (äusseres Fragment).
      * $html ist das Objekt mit left/top 0 relativ zum Wrapper.
      */
-    private static function wrapExit(string $html, array $exit, array $plan, string $key, $x, $y, $w, $h, string $extraClass = ''): string
+    private static function wrapExit(string $html, array $exit, array $plan, string $key, $x, $y, $w, $h, string $extraClass = '', string $id = ''): string
     {
-        $order = (int)($plan['exitIndex'][$key] ?? $exit['order']);
         $style = sprintf('position:absolute; left:%dpx; top:%dpx; width:%dpx; height:%dpx;', $x, $y, $w, $h);
         if ($exit['duration'] > 0) {
             $style .= 'transition-duration:' . (int)$exit['duration'] . 'ms !important;';
         }
+        $idAttr = $id !== '' ? ' data-sf-aus="' . h($id) . '"' : '';
+        if ($exit['start'] !== 'klick') {
+            // Ohne Klick (4.12.0): kein Fragment; textAnimJs setzt sf-aus-los zur Zeit aus der Abfolge (ordnen).
+            $bezug = $exit['bezug'] ?? null;
+            return '<div class="sf-exit sf-aus sf-exit-' . h($exit['type']) . $extraClass . '"' . $idAttr
+                . ' data-sf-ta-start="' . h($exit['start']) . '" data-sf-ta-vz="' . (int)round(($exit['verzoegerung'] ?? 0) * 1000) . '"'
+                . ' data-sf-ta-pos="' . (int)($plan['ausPos'][$key] ?? 0) . '" data-sf-ta-gruppe="' . (int)($plan['ausGruppe'][$key] ?? 0) . '"'
+                . ($bezug ? ' data-sf-bezug="' . h($bezug['id']) . '" data-sf-bezug-teil="' . h($bezug['teil']) . '"' : '')
+                . ' style="' . $style . '">' . $html . "</div>\n";
+        }
+        $order = (int)($plan['exitIndex'][$key] ?? $exit['order']);
         return '<div class="fragment sf-exit sf-exit-' . h($exit['type']) . $extraClass . '" data-fragment-index="' . $order . '"'
-            . self::fragmentAutoSlideAttr($plan, $order) . ' style="' . $style . '">' . $html . "</div>\n";
+            . self::fragmentAutoSlideAttr($plan, $order) . $idAttr . ' style="' . $style . '">' . $html . "</div>\n";
+    }
+
+    /** Kennung eines Objekts für Bezüge (4.12.0), nur wenn sie gültig ist. */
+    private static function bezugId(array $o): string
+    {
+        $b = self::bezugOf(['id' => $o['id'] ?? null]);
+        return $b === null ? '' : $b['id'];
     }
 
     private const TRANSITIONS = ['none', 'fade', 'slide', 'convex', 'concave', 'zoom'];
@@ -1018,6 +1099,10 @@ class SlideRenderer
             if ($vz > 0) {
                 $out['verzoegerung'] = $vz;
             }
+            $bezug = $out['start'] === 'klick' ? null : self::bezugOf($t['bezug'] ?? null);
+            if ($bezug !== null) {
+                $out['bezug'] = $bezug;
+            }
         }
         if ($betonung !== 'keine') {
             $out['betonung'] = $betonung;
@@ -1322,6 +1407,24 @@ class SlideRenderer
         };
         $slide['objects'] = $ruhig(is_array($slide['objects'] ?? null) ? $slide['objects'] : []);
         return $slide;
+    }
+
+    /** Hat eine Objektliste (auch Gruppen-Kinder) ein Ausblenden ohne Klick (4.12.0)? */
+    private static function objectsHaveAusOhneKlick(array $objects): bool
+    {
+        foreach ($objects as $o) {
+            if (!is_array($o)) {
+                continue;
+            }
+            $e = self::exitOf($o);
+            if ($e !== null && $e['start'] !== 'klick') {
+                return true;
+            }
+            if (($o['type'] ?? '') === 'group' && self::objectsHaveAusOhneKlick(array_values($o['children'] ?? []))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Hat eine Objektliste (auch Gruppen-Kinder) eine Text-Animation? */
@@ -1672,7 +1775,7 @@ class SlideRenderer
             . $s . '.present .sf-ta-in.sf-ta-auto .sf-ta-u,' . $s . ' .sf-ta-in.fragment.visible .sf-ta-u{' . $ein . '}'
             . $s . ' .fragment.sf-exit.sf-exit-ta.visible{opacity:1;visibility:inherit;transform:none;}'
             . $s . ' .fragment.sf-exit.sf-exit-ta.visible .sf-ta-out .sf-ta-u{' . $aus . '}'
-            . $s . ' .sf-ta.sf-ta-out.sf-ta-gehen .sf-ta-u{' . $aus . '}'
+            . $s . ' .sf-ta.sf-ta-out.sf-ta-gehen .sf-ta-u,' . $s . ' .sf-aus.sf-exit-ta.sf-aus-los .sf-ta-out .sf-ta-u{' . $aus . '}'
             . $s . ' .sf-ta-schreibmaschine .sf-ta-u{animation-timing-function:step-start!important;}'
             . '@keyframes sf-ta-b-pulsieren{0%,30%,100%{transform:scale(1);}15%{transform:scale(1.08);}}'
             . '@keyframes sf-ta-b-wackeln{0%,50%,100%{transform:rotate(0deg);}10%{transform:rotate(-3deg);}20%{transform:rotate(3deg);}'
@@ -1741,14 +1844,35 @@ function beobachten(){if(ro)document.querySelectorAll(".sf-ta[data-sf-ta-zeile]"
 if(!box._sfTaRo){box._sfTaRo=1;ro.observe(box);}});}
 function hoechste(box){var us=box.querySelectorAll(".sf-ta-u"),m=0,i,v;
 for(i=0;i<us.length;i++){v=parseFloat(us[i].style.getPropertyValue("--sf-ta-i"))||0;if(v>m)m=v;}return m;}
-function ordnen(s){var bs=Array.prototype.slice.call(s.querySelectorAll(".sf-ta")),g=null,ps=0,pe=0;
+function tMs(el){var cs=getComputedStyle(el),d=String(cs.transitionDuration||"").split(","),v=String(cs.transitionDelay||"").split(","),m=0,i,x;
+for(i=0;i<d.length;i++){x=(parseFloat(d[i])||0)*(d[i].indexOf("ms")>0?1:1000)+(parseFloat(v[i%v.length])||0)*((v[i%v.length]||"").indexOf("ms")>0?1:1000);if(x>m)m=x;}return m;}
+function ausLaenge(el){if(el.classList.contains("sf-exit-ta")){var b=el.querySelector(".sf-ta-out");return b?laenge(b):0;}return tMs(el);}
+function bezugZeit(s,z,id,teil,g){var k=id+":"+teil,el;if(z[k])return z[k];
+el=s.querySelector(teil==="aus"?'.fragment[data-sf-aus="'+id+'"]':'.fragment[data-sf-ein="'+id+'"]');
+if(el&&live(el)&&el.getAttribute("data-fragment-index")===g)return {s:0,e:teil==="aus"?ausLaenge(el):(el.classList.contains("sf-ta")?laenge(el):tMs(el))};
+return null;}
+function ordnen(s){var bs=Array.prototype.slice.call(s.querySelectorAll(".sf-ta")),g=null,ps=0,pe=0,z={},ende={};
 bs.forEach(function(box){box.style.setProperty("--sf-ta-n",String(hoechste(box)));});
-bs.filter(function(b){return b.hasAttribute("data-sf-ta-pos");}).sort(function(a,b){
+Array.prototype.slice.call(s.querySelectorAll("[data-sf-ta-pos]")).filter(live).sort(function(a,b){
 return (parseInt(a.getAttribute("data-sf-ta-pos"),10)||0)-(parseInt(b.getAttribute("data-sf-ta-pos"),10)||0);}).forEach(function(box){
-var st=box.getAttribute("data-sf-ta-start"),gr=box.getAttribute("data-sf-ta-gruppe"),vz=parseInt(box.getAttribute("data-sf-ta-vz"),10)||0,t;
-if(gr!==g||st==="klick"){g=gr;ps=0;pe=0;}t=(st==="nach"?pe:(st==="klick"?0:ps))+vz;
-box.style.setProperty("--sf-ta-vz",t+"ms");ps=t;pe=t+laenge(box);
-if(box.classList.contains("sf-ta-bet"))box.style.setProperty("--sf-ta-bd",pe+"ms");});}
+var st=box.getAttribute("data-sf-ta-start"),gr=box.getAttribute("data-sf-ta-gruppe")||"0",vz=parseInt(box.getAttribute("data-sf-ta-vz"),10)||0,t,
+aus=box.classList.contains("sf-aus"),bid=box.getAttribute("data-sf-bezug"),b=null,lg;
+if(gr!==g||st==="klick"){g=gr;ps=0;pe=0;z={};}
+if(bid&&st!=="klick")b=bezugZeit(s,z,bid,box.getAttribute("data-sf-bezug-teil")==="aus"?"aus":"ein",g);
+t=(b?(st==="nach"?b.e:b.s):(st==="nach"?pe:(st==="klick"?0:ps)))+vz;lg=aus?ausLaenge(box):laenge(box);
+ps=t;pe=t+lg;ende[g]=Math.max(ende[g]||0,pe);
+if(aus){box._sfAusT=t;z[box.getAttribute("data-sf-aus")+":aus"]={s:t,e:pe};return;}
+if(box.hasAttribute("data-sf-ein"))z[box.getAttribute("data-sf-ein")+":ein"]={s:t,e:pe};
+box.style.setProperty("--sf-ta-vz",t+"ms");
+if(box.classList.contains("sf-ta-bet"))box.style.setProperty("--sf-ta-bd",pe+"ms");});
+s._sfTaEnde=ende;}
+function ende(s,g){if(!s)return 0;ordnen(s);return (s._sfTaEnde||{})[String(g||0)]||0;}
+function ausWeg(el){if(el._sfAusUhr){clearTimeout(el._sfAusUhr);el._sfAusUhr=0;}el._sfAusLauf=0;el.classList.remove("sf-aus-los");}
+function gruppeAn(s,g){if(g==="0")return true;return Array.prototype.some.call(s.querySelectorAll('.fragment[data-fragment-index="'+g+'"]'),function(f){
+return live(f)&&f.classList.contains("visible");});}
+function ausStellen(s){if(!s)return;s.querySelectorAll(".sf-aus").forEach(function(el){if(!live(el))return;
+if(!gruppeAn(s,el.getAttribute("data-sf-ta-gruppe")||"0")){ausWeg(el);return;}if(el._sfAusLauf)return;el._sfAusLauf=1;
+el._sfAusUhr=setTimeout(function(){el._sfAusUhr=0;el.classList.add("sf-aus-los");},Math.max(0,el._sfAusT||0));});}
 function folie(){var R=window.Reveal;return R&&R.getCurrentSlide?R.getCurrentSlide():null;}
 function cur(){lay(folie()||document);}
 var aktiv=null,wUhren=[],wFolie=null;
@@ -1759,29 +1883,32 @@ function gezeigt(box){for(var e=box;e&&e.tagName!=="SECTION";e=e.parentElement){
 if(e.classList.contains("fragment")&&!e.classList.contains("sf-exit")&&!e.classList.contains("visible"))return false;}return true;}
 function gehen(box){if(gezeigt(box))box.classList.add("sf-ta-gehen");}
 function uhrWeg(box){if(box._sfTaUhr){clearTimeout(box._sfTaUhr);box._sfTaUhr=0;}}
-function stellen(s){if(!s)return;s.querySelectorAll(".sf-ta-out[data-sf-ta-dauer]").forEach(function(box){
-if(!live(box))return;if(!gezeigt(box)){uhrWeg(box);box.classList.remove("sf-ta-gehen");return;}
+function platz(box){return !!box.closest(".sf-exit");}
+function stellen(s){if(!s)return;ausStellen(s);s.querySelectorAll(".sf-ta-out[data-sf-ta-dauer]").forEach(function(box){
+if(!live(box)||platz(box))return;if(!gezeigt(box)){uhrWeg(box);box.classList.remove("sf-ta-gehen");return;}
 if(box._sfTaUhr||box.classList.contains("sf-ta-gehen"))return;
 var w=(parseInt(box.getAttribute("data-sf-ta-dauer"),10)||0)+(box.classList.contains("sf-ta-in")?cssMs(box,"--sf-ta-vz")+laenge(box):0);
 box._sfTaUhr=setTimeout(function(){box._sfTaUhr=0;gehen(box);},w);});}
 function wechselAb(){wUhren.forEach(clearTimeout);wUhren=[];wFolie=null;}
 function wechselIn(ms,s){wechselAb();s=s||folie();if(!s||!(ms>0))return;wFolie=s;
-s.querySelectorAll(".sf-ta-out").forEach(function(box){if(!live(box)||box.classList.contains("sf-ta-gehen"))return;
-wUhren.push(setTimeout(function(){gehen(box);},Math.max(0,ms-laenge(box))));});}
+s.querySelectorAll(".sf-ta-out").forEach(function(box){if(!live(box)||platz(box)||box.classList.contains("sf-ta-gehen"))return;
+var frueh=box.classList.contains("sf-ta-in")?cssMs(box,"--sf-ta-vz")+laenge(box):0;
+wUhren.push(setTimeout(function(){gehen(box);},Math.max(0,frueh,ms-laenge(box))));});}
 function selbst(s){var A=window.SlideForgeRevealAutoSlide;
 if(A&&A.wechsel&&A.wechsel.slide===s){wechselIn(A.wechsel.at-Date.now(),s);return;}
 var fr=Array.prototype.filter.call(s.querySelectorAll(".fragment"),live).length;
 var sg=parseInt(s.getAttribute("data-sg-dauer"),10)||0;if(sg>0&&fr){wechselIn(sg*1000,s);return;}
 if(A||fr)return;var a=parseInt(s.getAttribute("data-sf-slide-autoslide")||s.getAttribute("data-autoslide")||"0",10)||0;
-if(a>0)wechselIn(a,s);}
+if(a>0)wechselIn(a+ende(s,0),s);}
 function zeigen(){var s=folie();if(!s)return;if(s!==aktiv){wechselAb();
-if(aktiv)aktiv.querySelectorAll(".sf-ta-out").forEach(uhrWeg);
+if(aktiv){aktiv.querySelectorAll(".sf-ta-out").forEach(uhrWeg);aktiv.querySelectorAll(".sf-aus").forEach(ausWeg);}
+s.querySelectorAll(".sf-aus").forEach(ausWeg);
 s.querySelectorAll(".sf-ta-out").forEach(function(box){uhrWeg(box);box.classList.remove("sf-ta-gehen");});
 aktiv=s;selbst(s);}stellen(s);}
 function schritt(){cur();stellen(folie());}
 window.addEventListener("sf-folienwechsel",function(e){var d=e.detail||{};if(d.slide&&d.slide===folie())wechselIn(d.ms,d.slide);});
 window.addEventListener("sf-folienwechsel-ab",function(e){var d=e.detail||{};if(!d.slide||d.slide===wFolie)wechselAb();});
-window.SfTextAnim={wechselIn:wechselIn,wechselAb:wechselAb};
+window.SfTextAnim={wechselIn:wechselIn,wechselAb:wechselAb,ende:ende};
 function init(){var R=window.Reveal;if(R&&R.on){R.on("ready",function(){cur();zeigen();});R.on("slidechanged",function(){cur();zeigen();});
 R.on("resize",cur);R.on("fragmentshown",schritt);R.on("fragmenthidden",schritt);}
 beobachten();cur();zeigen();if(document.fonts){if(document.fonts.ready)document.fonts.ready.then(cur);
@@ -1800,7 +1927,8 @@ JS;
             $html .= self::transitionCss($withScript) . "\n";
         }
         foreach ($slidesList as $slide) {
-            if (self::objectsHaveTextAnim($slide['objects'] ?? [])) {
+            // Ausblenden ohne Klick (4.12.0) braucht das Laufzeit-Skript der Text-Animation (Abfolge) auch ohne Text-Animation.
+            if (self::objectsHaveTextAnim($slide['objects'] ?? []) || self::objectsHaveAusOhneKlick($slide['objects'] ?? [])) {
                 $html .= self::textAnimCss() . ($withScript ? '<script>' . self::textAnimJs() . '</script>' : '') . "\n";
                 break;
             }
@@ -1995,7 +2123,8 @@ JS;
             self::renderObjectInner($inner, $publicToken, $plan, $key),
             $exit, $plan, $key,
             $obj['x'] ?? 0, $obj['y'] ?? 0, $obj['w'] ?? 100, $obj['h'] ?? 100,
-            $taOut ? ' sf-exit-ta' : ''
+            $taOut ? ' sf-exit-ta' : '',
+            self::bezugId($obj)
         );
     }
 
@@ -2093,6 +2222,11 @@ JS;
             // Verzögerung — deshalb Attribut weglassen statt 0.
             $fragmentAttr .= self::fragmentAutoSlideAttr($plan, $order);
         }
+        // Bezug «mit/nach <Objekt>» (4.12.0): das Einblende-Element trägt die Kennung.
+        $bid = self::bezugId($obj);
+        if ($bid !== '' && ($animType !== 'none' || $taIn)) {
+            $fragmentAttr .= ' data-sf-ein="' . h($bid) . '"';
+        }
 
         $extraClass = '';
         $content = '';
@@ -2150,6 +2284,9 @@ JS;
                 }
                 if (!empty($ta['dauer'])) {
                     $fragmentAttr .= ' data-sf-ta-dauer="' . (int)round($ta['dauer'] * 1000) . '"';
+                }
+                if ($taIn && isset($ta['bezug'])) {
+                    $fragmentAttr .= ' data-sf-bezug="' . h($ta['bezug']['id']) . '" data-sf-bezug-teil="' . h($ta['bezug']['teil']) . '"';
                 }
                 if ($taIn) {
                     $fragmentAttr .= ' data-sf-ta-start="' . h($ta['start']) . '" data-sf-ta-vz="' . $vzMs . '"'
