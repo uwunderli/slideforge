@@ -851,6 +851,8 @@ return [
     'table.border_width' => 'Spessore del bordo',
     'table.edit_hint' => 'Doppio clic in una cella per scrivere, Tab passa alla successiva.',
     'shape.timeline' => 'Linea del tempo',
+    'shape.kalender' => 'Calendario',
+    'ribbon.group_einbinden' => 'Incorpora',
     'timeline.type' => 'Linea del tempo',
     'timeline.tab' => 'Linea del tempo',
     'timeline.open' => 'Modifica linea del tempo',

@@ -6,6 +6,30 @@
  */
 class SlideRenderer
 {
+    /** Kalender (4.13): Präsentation für das Nachladen im Takt (kalender.php); null = ohne Nachladen (Render-Haken, Export). */
+    private static ?string $kalPraesentation = null;
+    /** Kalender: false = nur Zwischenspeicher (Vorschaubilder sollen nicht auf Quellen warten). */
+    private static bool $kalNetz = true;
+
+    public static function setKalenderPraesentation(?string $id): void
+    {
+        self::$kalPraesentation = $id;
+    }
+
+    /** Hat die Folienliste ein Kalender-Objekt (auch in Gruppen)? */
+    private static function objectsHaveKalender(array $objects): bool
+    {
+        foreach ($objects as $o) {
+            if (!is_array($o)) {
+                continue;
+            }
+            if (($o['type'] ?? '') === 'kalender' || (($o['type'] ?? '') === 'group' && self::objectsHaveKalender(is_array($o['children'] ?? null) ? $o['children'] : []))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** @var array<string, array{mime:string, b64:string}> Eingebettete Medien für HTML-Export (Blob-Hydration) */
     private static array $inlineMedia = [];
     /** Webseiten-Objekt (4.13.0): in Vorschaubildern/Geister-Folie Platzhalter statt iframe; Signage (Render-Haken) nie interaktiv. */
@@ -1945,6 +1969,15 @@ JS;
         if ($withScript && Webseite::inFolien($slidesList)) {
             $html .= '<script>' . Webseite::runtimeJs() . "</script>\n";
         }
+        /* Kalender (4.13): Nachladen im Takt. */
+        if ($withScript && self::$kalPraesentation !== null) {
+            foreach ($slidesList as $slide) {
+                if (self::objectsHaveKalender($slide['objects'] ?? [])) {
+                    $html .= '<script>' . KalenderRenderer::js() . "</script>\n";
+                    break;
+                }
+            }
+        }
         /* Bildfilter (4.9.0) und Ausschnitt am Hintergrund: Regeln je Inhalt (hgRevealRegel). */
         $bfRegeln = [];
         foreach ($slidesList as $slide) {
@@ -2401,6 +2434,9 @@ JS;
             $content = self::$wsPlatzhalter
                 ? Webseite::platzhalter(Webseite::normalize($obj), '')
                 : Webseite::render($obj, (float)$w, (float)$h, self::$wsNieInteraktiv);
+        } elseif ($type === 'kalender') {
+            /* Kalender (4.13): SVG vom Server (KalenderRenderer), gleich wie im Editor; Nachladen im Takt per kalender.php. */
+            $content = KalenderRenderer::html($obj, (float)$w, (float)$h, self::$kalPraesentation, self::$kalNetz);
         } else {
             $fillType = $obj['fillType'] ?? 'solid';
             if ($fillType === 'gradient') {
@@ -2783,12 +2819,15 @@ JS;
         }
         $vorher = self::$wsPlatzhalter;
         self::$wsPlatzhalter = true;
+        $netz = self::$kalNetz;
+        self::$kalNetz = false;   // Kalender in Vorschaubildern nur aus dem Zwischenspeicher
         try {
             foreach (array_values($objects) as $objIndex => $obj) {
                 $html .= self::renderObject($obj, $publicToken, $plan, $objIndex);
             }
         } finally {
             self::$wsPlatzhalter = $vorher;
+            self::$kalNetz = $netz;
         }
         $html .= '</div>';
         return $html;

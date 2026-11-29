@@ -18,6 +18,7 @@ if ($startSlide >= $slideCount) {
     $startSlide = max(0, $slideCount - 1);
 }
 $startSlide = Presentation::normalizePresentStartIndex($slideDisabled, $startSlide);
+SlideRenderer::setKalenderPraesentation((string)$id);   // Kalender laden im Takt nach (kalender.php, Rechte wie asset.php)
 $sections = SlideRenderer::renderSections($slidesData, null);
 $isMain = $mode === 'main';
 $presentLayout = Auth::getPresentLayout($me);

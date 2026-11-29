@@ -928,6 +928,7 @@ return [
     'webseite.grund_zu_viele_weiterleitungen' => 'too many redirects',
     'webseite.grund_http_status' => 'page reports an error',
     'webseite.grund_zu_gross' => 'response too large',
+    'shape.kalender' => 'Calendar',
     'timeline.type' => 'Timeline',
     'timeline.tab' => 'Timeline',
     'timeline.open' => 'Edit timeline',

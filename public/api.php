@@ -103,6 +103,42 @@ switch ($action) {
         json_ok(['slides' => $slides['slides'], 'meta' => $meta, 'permission' => $perm]);
         break;
 
+    case 'kalender_daten':
+        /* Kalender-Objekt (4.13), nur lesend (Leserecht genügt, oben geprüft): Einträge im Zeitraum und das SVG für den Editor.
+           `objekt` = aktuelle, evtl. noch nicht gespeicherte Einstellungen aus dem Editor; sonst das gespeicherte Objekt. Abruf der
+           Quelle nur auf dem Server, mit den harten Grenzen in KalenderQuelle. */
+        $objektId = (string)($body['objektId'] ?? '');
+        $objekt = is_array($body['objekt'] ?? null) ? $body['objekt'] : null;
+        if ($objekt === null) {
+            $objekt = preg_match('/^[A-Za-z0-9_-]{1,64}$/', $objektId) === 1 ? KalenderRenderer::finden(Presentation::getSlides($id), $objektId) : null;
+            if ($objekt === null) {
+                json_fail('Kalender-Objekt nicht gefunden.', 404);
+            }
+        }
+        $kd = KalenderRenderer::daten($objekt, true);
+        $antwort = [
+            'anzahl' => count($kd['eintraege']),
+            'eintraege' => array_map(static fn(array $e): array => [
+                'start' => date('c', (int)$e['start']), 'ende' => date('c', (int)$e['ende']), 'ganztag' => (bool)$e['ganztag'],
+                'titel' => $e['titel'], 'ort' => $e['ort'], 'kategorie' => $e['kategorie'], 'kalender' => $e['kalender'],
+            ], array_slice($kd['eintraege'], 0, 100)),
+            'stand' => $kd['stand'] > 0 ? date('H:i', $kd['stand']) : '',
+            'fehler' => KalenderQuelle::fehlerText($kd['fehler']),
+        ];
+        if (!empty($body['svg'])) {
+            $sw = max(40, min(10000, (int)($body['w'] ?? $objekt['w'] ?? 800)));
+            $sh = max(30, min(10000, (int)($body['h'] ?? $objekt['h'] ?? 400)));
+            $antwort['svg'] = KalenderRenderer::svg($kd['k'], $kd['eintraege'], (float)$sw, (float)$sh, $kd['monat']);
+        }
+        json_ok($antwort);
+        break;
+
+    case 'kalender_of_liste':
+        /* Geteilte OfficeForge-Kalender mit Feldern (4.13, App-Kontext/Systembenutzer, Entscheid Urs 29.11.). */
+        $ol = KalenderQuelle::ofKalender(true);
+        json_ok(['kalender' => $ol['kalender'], 'fehler' => KalenderQuelle::fehlerText($ol['fehler'])]);
+        break;
+
     case 'slide_thumbnails':
         $slidesData = Presentation::getSlides($id);
         $meta = Presentation::getMeta($id) ?? [];

@@ -1024,6 +1024,7 @@ return [
     'webseite.grund_zu_viele_weiterleitungen' => 'zu viele Weiterleitungen',
     'webseite.grund_http_status' => 'Seite meldet einen Fehler',
     'webseite.grund_zu_gross' => 'Antwort zu gross',
+    'shape.kalender' => 'Kalender',
     'timeline.type' => 'Zeitstrahl',
     'timeline.tab' => 'Zeitstrahl',
     'timeline.open' => 'Zeitstrahl bearbeiten',

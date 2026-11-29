@@ -79,6 +79,7 @@
     table: '<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 10h16"/><path d="M4 14.5h16"/><path d="M9.5 10v9"/><path d="M15 10v9"/>',
     /* 4.13.0: Webseite — Pfade aus dem Hub-Sprite (hub-icons.svg #hub-i-globe). */
     webseite: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M8 3.5v3M16 3.5v3M3.5 10h17"/>',   /* Hub-Sprite hub-i-calendar */
     timeline: '<path d="M3 12h16"/><path d="M17 9l3 3-3 3"/><circle cx="7" cy="12" r="1.6"/><circle cx="13" cy="12" r="1.6"/><path d="M7 10V5"/><path d="M13 14v5"/>',
     rect: '<rect x="5" y="6" width="14" height="12" rx="1.5"/>',
     triangle: '<path d="M12 5L20 19H4L12 5z"/>',

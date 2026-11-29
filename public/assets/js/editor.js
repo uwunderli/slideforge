@@ -5198,6 +5198,67 @@
     group.findOne('.sf-ws-hit').listening(true);
   }
 
+  /* Kalender (4.13): das Bild zeichnet der Server (api.php kalender_daten → SVG, wie in der Wiedergabe); hier nur Fläche + Bild. */
+  function drawKalender(group) {
+    const w = group.getAttr('kalW') || 1200, h = group.getAttr('kalH') || 600;
+    let flaeche = group.findOne('.kalFlaeche');
+    let bild = group.findOne('.kalBild');
+    let hinweis = group.findOne('.kalHinweis');
+    if (!flaeche) {
+      flaeche = new Konva.Rect({ name: 'kalFlaeche', stroke: 'rgba(255,255,255,0.35)', strokeWidth: 2, dash: [10, 6], fill: 'rgba(0,0,0,0.01)' });
+      bild = new Konva.Image({ name: 'kalBild', listening: false });
+      hinweis = new Konva.Text({ name: 'kalHinweis', fill: 'rgba(255,255,255,0.75)', fontSize: 28, align: 'center', verticalAlign: 'middle', listening: false, text: '' });
+      group.add(flaeche, bild, hinweis);
+    }
+    flaeche.size({ width: w, height: h });
+    hinweis.size({ width: w, height: h });
+    const img = group._kalImg;
+    bild.image(img || null);
+    bild.size({ width: w, height: h });
+    bild.visible(!!img);
+    flaeche.strokeEnabled(!img);
+    hinweis.text(img ? '' : (group._kalStatus && group._kalStatus.laedt === false && group._kalStatus.fehler ? group._kalStatus.fehler : 'Kalender wird geladen …'));
+  }
+
+  function kalStatusZeigen(group) {
+    if (SF.selectedNode === group && window.SfKalender) window.SfKalender.status(document.getElementById('sfKalPanel'), group._kalStatus);
+  }
+
+  /** SVG des Kalenders beim Server holen (Einstellungen aus dem Editor, auch ungespeichert); bei Fehler bleibt das alte Bild. */
+  function kalLaden(group, sofort) {
+    if (!window.SfKalender) return;
+    clearTimeout(group._kalT);
+    group._kalT = setTimeout(async () => {
+      const seq = (group._kalSeq || 0) + 1;
+      group._kalSeq = seq;
+      const alt = group._kalStatus || {};
+      group._kalStatus = Object.assign({}, alt, { laedt: true });
+      kalStatusZeigen(group);
+      try {
+        const w = Math.round(group.getAttr('kalW') || 1200), h = Math.round(group.getAttr('kalH') || 600);
+        const r = await apiSend('kalender_daten', { objektId: group.id(), objekt: window.SfKalender.normalize(group.getAttr('kalData')), svg: 1, w: w, h: h });
+        if (seq !== group._kalSeq) return;
+        group._kalStatus = { laedt: false, stand: r.stand || alt.stand || '', fehler: r.fehler || '', anzahl: r.anzahl };
+        if (r.svg) {
+          const img = new Image();
+          img.onload = () => {
+            if (seq !== group._kalSeq) return;
+            group._kalImg = img;
+            drawKalender(group);
+            if (group.getLayer()) refreshCanvas();
+          };
+          img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(r.svg);
+        }
+      } catch (e) {
+        if (seq !== group._kalSeq) return;
+        group._kalStatus = { laedt: false, stand: alt.stand || '', fehler: (e && e.message) || 'Fehler', anzahl: alt.anzahl };
+      }
+      drawKalender(group);
+      if (group.getLayer()) refreshCanvas();
+      kalStatusZeigen(group);
+    }, sofort ? 0 : 400);
+  }
+
   function createNode(obj) {
     const common = {
       id: obj.id,
@@ -5384,6 +5445,16 @@
       drawWebseite(group);
       return group;
     }
+    if (obj.type === 'kalender') {
+      const group = new Konva.Group(Object.assign({}, common, { x: obj.x || 0, y: obj.y || 0 }));
+      group.setAttr('objType', 'kalender');
+      group.setAttr('kalData', window.SfKalender ? window.SfKalender.normalize(obj) : {});
+      group.setAttr('kalW', Math.max(40, obj.w || 1200));
+      group.setAttr('kalH', Math.max(30, obj.h || 600));
+      drawKalender(group);
+      kalLaden(group, true);
+      return group;
+    }
     if (obj.type === 'group') {
       const group = new Konva.Group(Object.assign({}, common, {
         x: obj.x || 0, y: obj.y || 0,
@@ -5498,6 +5569,14 @@
         tabelle[k] = tableAttr(node, k);
       });
       return tabelle;
+    }
+    if (type === 'kalender') {
+      const daten = JSON.parse(JSON.stringify(window.SfKalender ? window.SfKalender.normalize(node.getAttr('kalData')) : (node.getAttr('kalData') || {})));
+      return Object.assign(base, {
+        x: Math.round(node.x()), y: Math.round(node.y()),
+        w: Math.round((node.getAttr('kalW') || 1200) * (node.scaleX() || 1)),
+        h: Math.round((node.getAttr('kalH') || 600) * (node.scaleY() || 1)),
+      }, daten);
     }
     if (type === 'timeline') {
       const daten = JSON.parse(JSON.stringify(window.SfTimeline.normalize(node.getAttr('tlData'))));
@@ -5647,6 +5726,12 @@
       node.setAttr('wsH', Math.max(40, (node.getAttr('wsH') || 560) * node.scaleY()));
       node.scaleX(1); node.scaleY(1);
       drawWebseite(node);
+    } else if (type === 'kalender') {
+      node.setAttr('kalW', Math.max(40, (node.getAttr('kalW') || 1200) * node.scaleX()));
+      node.setAttr('kalH', Math.max(30, (node.getAttr('kalH') || 600) * node.scaleY()));
+      node.scaleX(1); node.scaleY(1);
+      drawKalender(node);
+      kalLaden(node);
     } else if (type === 'shape') {
       const newW = Math.max(10, (node.getAttr('baseW') || 100) * node.scaleX());
       const newH = Math.max(10, (node.getAttr('baseH') || 100) * node.scaleY());
@@ -5706,6 +5791,12 @@
       child.setAttr('wsH', Math.max(40, (child.getAttr('wsH') || 560) * sy));
       child.scaleX(1); child.scaleY(1);
       drawWebseite(child);
+    } else if (type === 'kalender') {
+      child.setAttr('kalW', Math.max(40, (child.getAttr('kalW') || 1200) * sx));
+      child.setAttr('kalH', Math.max(30, (child.getAttr('kalH') || 600) * sy));
+      child.scaleX(1); child.scaleY(1);
+      drawKalender(child);
+      kalLaden(child);
     } else if (type === 'objectGroup') {
       child.getChildren().forEach((grand) => {
         grand.x(grand.x() * sx);
@@ -6674,6 +6765,7 @@
     text: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg>',
     table: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 10h16"/><path d="M4 14.5h16"/><path d="M9.5 10v9"/><path d="M15 10v9"/></svg>',
     rect: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg>',
+    kalender: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M8 3.5v3M16 3.5v3M3.5 10h17"/></svg>',
     timeline: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h16"/><path d="M17 9l3 3-3 3"/><circle cx="7" cy="12" r="1.6"/><circle cx="13" cy="12" r="1.6"/><path d="M7 10V5"/><path d="M13 14v5"/></svg>',
     ellipse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="8" ry="6"/></svg>',
     webseite: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>',
@@ -6877,6 +6969,7 @@
       table: I.typeTable,
       timeline: I.typeTimeline,
       webseite: wsText('type', 'Webseite'),
+      kalender: I.typeKalender || 'Kalender',
     }[obj.type] || obj.type);
   }
 
@@ -8983,9 +9076,10 @@
     if (!host) return;
     const n = SF.selectedNode;
     const istText = !!(n && SF.selectedNodes.length === 1 && n.getAttr('objType') === 'text');
+    const istKalender = !!(n && SF.selectedNodes.length === 1 && n.getAttr('objType') === 'kalender');   // 4.13: Farben im Unterreiter Format
     ['ribbonObjectFillGroup', 'ribbonObjectStrokeGroup'].forEach((id) => {
       const g = host.querySelector('#' + id);
-      if (g) g.classList.toggle('sf-fuer-text-aus', istText);
+      if (g) g.classList.toggle('sf-fuer-text-aus', istText || istKalender);
     });
     let hinweis = host.querySelector('.sf-format-text-hinweis');
     if (istText && !hinweis) {
@@ -9362,6 +9456,11 @@
 
     if (obj.type === 'webseite') {
       return webseitePropsHtml(obj);
+    }
+
+    if (obj.type === 'kalender') {
+      /* Kalender (4.13): Unterreiter Quelle | Darstellung | Format zeichnet sf-kalender.js (wirePropsPanel). */
+      return '<div class="props-kal" id="sfKalPanel"></div>';
     }
 
     if (obj.type === 'timeline') {
@@ -11231,6 +11330,10 @@
     } else if (type === 'webseite') {
       node.setAttr('wsW', Math.max(40, w));
       drawWebseite(node);
+    } else if (type === 'kalender') {
+      node.setAttr('kalW', Math.max(40, w));
+      drawKalender(node);
+      kalLaden(node);
     } else { node.width(w); }
     if (node.getAttr('fillType') === 'gradient') applyShapeGradientVisual(node);
   }
@@ -11250,6 +11353,10 @@
     } else if (type === 'webseite') {
       node.setAttr('wsH', Math.max(40, h));
       drawWebseite(node);
+    } else if (type === 'kalender') {
+      node.setAttr('kalH', Math.max(30, h));
+      drawKalender(node);
+      kalLaden(node);
     } else { node.height(h); }
     if (node.getAttr('fillType') === 'gradient') applyShapeGradientVisual(node);
   }
@@ -11352,6 +11459,7 @@
     flaeche: ['fillType', 'fill', 'gradColor1', 'gradColor2', 'gradAngle', 'gradAlpha1', 'gradAlpha2', 'gradStops'],
     kontur: ['stroke', 'strokeWidth'],
     bild: ['bildFilter', 'bildStil'],
+    kalender: ['kalFormat'],
   };
   /** Felder, die ein Objekt dieser Art trägt (für die Schnittmenge zwischen Quelle und Ziel). */
   function formatFelderFuer(type) {
@@ -11360,6 +11468,7 @@
     if (type === 'text') return basis.concat(['animPerLine', 'textAnim'], f.text);
     if (type === 'rect' || type === 'ellipse' || type === 'shape') return basis.concat(f.flaeche, f.kontur);
     if (type === 'image') return basis.concat(f.bild, f.kontur);
+    if (type === 'kalender') return basis.concat(f.kalender);
     return basis;   // Tabelle, Zeitstrahl, Video, Ton, Gruppe: Deckkraft und Animationen
   }
   /** Werte der genannten Felder aus dem Objekt (tiefe Kopie). Fehlende Effekte als null, damit sie beim Ziel wegfallen. */
@@ -11434,6 +11543,10 @@
       const s = w.stroke && w.stroke !== 'transparent' ? w.stroke : undefined;
       node.stroke(s);
       node.strokeWidth(s ? (w.strokeWidth || 0) : 0);
+    }
+    if (type === 'kalender' && hat('kalFormat') && w.kalFormat && window.SfKalender) {
+      node.setAttr('kalData', window.SfKalender.normalize(Object.assign({}, node.getAttr('kalData'), { kalFormat: w.kalFormat })));
+      kalLaden(node);
     }
     if (type === 'image' && (hat('bildFilter') || hat('bildStil'))) {
       if (hat('bildFilter')) node.setAttr('bildFilter', normBildFilter(w.bildFilter) || undefined);
@@ -11635,6 +11748,26 @@
       });
       bindIconPicker('p_bracketStyle', 'bracketStyle');
       bindIconPicker('p_bubbleStyle', 'bubbleStyle');
+    } else if (type === 'kalender') {
+      if (window.SfKalender) {
+        window.SfKalender.panel(document.getElementById('sfKalPanel'), node.getAttr('kalData'), {
+          status: node._kalStatus,
+          fonts: FONT_OPTIONS,
+          fontAttach: (sel) => {
+            if (!sel || !window.SfFontSelect) return;
+            window.SfFontSelect.attach(sel, { families: FONT_OPTIONS, hub: Array.isArray(boot.fontHubFamilies) ? boot.fontHubFamilies : [], user: boot.fontRecentUser || '' });
+          },
+          toggleRow: toggleRow,
+          apply: (k) => {
+            pushHistory();
+            node.setAttr('kalData', k);
+            kalLaden(node);
+            scheduleSave();
+          },
+          aktualisieren: () => kalLaden(node, true),
+          ofListe: () => apiSend('kalender_of_liste', {}),
+        });
+      }
     } else if (type === 'timeline') {
       on('tlOpenTabBtn', 'click', () => openTimelineTab(node));
     } else if (type === 'webseite') {
@@ -12134,6 +12267,13 @@
         id, type: 'webseite', rotation: 0, opacity: 1,
         x: Math.round((SF.meta.width - ww) / 2), y: Math.round((SF.meta.height - wh) / 2), w: ww, h: wh,
       }, normWebseite({}));
+    } else if (type === 'kalender') {
+      /* Kalender (4.13): Tabelle über gut die halbe Folie; Quelle wird im Reiter Format › Quelle eingetragen. */
+      const kw = Math.round(SF.meta.width * 0.6), kh = Math.round(SF.meta.height * 0.6);
+      obj = Object.assign({
+        id, type: 'kalender', rotation: 0, opacity: 1,
+        x: Math.round((SF.meta.width - kw) / 2), y: Math.round((SF.meta.height - kh) / 2), w: kw, h: kh,
+      }, window.SfKalender.create((SF.brandColors || []).map((c) => c && c.hex)));
     } else if (type === 'ellipse') {
       obj = { id, type: 'ellipse', x: centerX, y: centerY, w: 200, h: 200, fillType: 'solid', fill: '#3a6c8d', stroke: 'transparent', strokeWidth: 0, rotation: 0, opacity: 1 };
     } else if (type === 'rect') {
@@ -12148,7 +12288,7 @@
       obj = { id, type: 'rect', x: centerX, y: centerY, w: 240, h: 140, fillType: 'solid', fill: '#87b42b', stroke: 'transparent', strokeWidth: 0, rotation: 0, opacity: 1 };
     }
     insertNode(createNode(obj));
-    if (type === 'webseite') setSideTab('format');
+    if (type === 'webseite' || type === 'kalender') setSideTab('format');
   }
 
   function addTextPreset(templateId) {
@@ -13859,6 +13999,7 @@
     SFS.register('undo', () => { undo(); return true; });
     SFS.register('tool:timeline', () => { if (!SF.canEdit) return 'native'; addShape('timeline'); return true; });
     SFS.register('tool:webseite', () => { if (!SF.canEdit) return 'native'; addShape('webseite'); return true; });
+    SFS.register('tool:kalender', () => { if (!SF.canEdit || !window.SfKalender) return 'native'; addShape('kalender'); return true; });
     SFS.register('redo', () => { redo(); return true; });
     /* Im Filmstreifen und im Raster beziehen sich Kopieren/Ausschneiden/Einfügen/Duplizieren auf ganze Folien. */
     SFS.register('copy', () => {

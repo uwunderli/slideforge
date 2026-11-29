@@ -258,6 +258,7 @@ $bootstrap = [
             }
             return $o;
         })(),
+        'typeKalender' => t('shape.kalender'),
         'tl' => (static function (): array {
             $o = [];
             foreach (['tab', 'open', 'open_hint', 'events', 'label', 'label_hint', 'sub', 'title', 'text', 'category', 'side', 'side_auto', 'side_top', 'side_bottom',
@@ -1479,6 +1480,7 @@ window.SF_BOOTSTRAP = <?= json_encode($bootstrap, JSON_UNESCAPED_UNICODE) ?>;
 <script src="assets/js/sf-markup.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/sf-richedit.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/sf-timeline.js?v=<?= ASSET_VERSION ?>"></script>
+<script src="assets/js/sf-kalender.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/editor.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/sf-keytips-side.js?v=<?= ASSET_VERSION ?>"></script>
 <?php $ffStatus = Workspace::status($id, (string)$me['id']); if ($ffStatus !== null): ?>

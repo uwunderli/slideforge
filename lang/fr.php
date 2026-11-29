@@ -858,6 +858,8 @@ return [
     'table.border_width' => 'Épaisseur de la bordure',
     'table.edit_hint' => 'Double-cliquez dans une cellule pour écrire, Tab passe à la suivante.',
     'shape.timeline' => 'Frise chronologique',
+    'shape.kalender' => 'Calendrier',
+    'ribbon.group_einbinden' => 'Intégrer',
     'timeline.type' => 'Frise chronologique',
     'timeline.tab' => 'Frise chronologique',
     'timeline.open' => 'Modifier la frise',

@@ -81,9 +81,10 @@ function ribbon_default_layout(): array
                         ['id' => 'media:mediathek', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                         ['id' => 'media:fromurl', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                     ]],
-                    /* 4.13.0: lebende Inhalte (Webseite; Kalender folgt). */
+                    /* 4.13.0: lebende Inhalte (Webseite, Kalender). */
                     ['id' => 'g_einbinden', 'labelKey' => 'ribbon.group_einbinden', 'items' => [
                         ['id' => 'tool:webseite', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
+                        ['id' => 'tool:kalender', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                     ]],
                     /* Nur im Folien-Set-Editor sichtbar (visibleWhen layoutSetMode). */
                     ['id' => 'g_layout_elements', 'labelKey' => 'editor.tab_elements', 'items' => [

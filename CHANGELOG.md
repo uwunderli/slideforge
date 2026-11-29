@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.14.0] - 2026-11-29
+### Added
+- **Kalender-Objekt** (`kalender`, Einfügen › Gruppe «Einbinden» › «Kalender», Befehl `tool:kalender`, Kürzel einstellbar; Plan `_berichte/slideforge/plan-import-plugins-kalender-webseite-2026-11-29.md`, Häppchen 1 und 2). Felder `quelle {art ical|of, url, kalender[]}`, `darstellung` tabelle|liste|monat, `spalten [{feld, titel}]` (datum, zeit, ende, titel, ort, beschreibung, kategorie, kalender, `f:<OF-Feld>`; höchstens 8), `zeitraum {art heute|woche|tage|monat|naechster_monat, tage}`, `maxEintraege`, `filter {kategorie, stichwort}`, `kalFormat` (Datums-/Zeitformat, Schrift, Kopfzeile, Zeilen abwechselnd/Linien, Heute, Wochenende, Kategorie-Farben, Rahmen, Leertext), `takt` (Minuten, Vorgabe 5, mindestens 1). Normalisierung gleich in `KalenderRenderer::normalize` und `sf-kalender.js`.
+- **iCal**: `src/KalenderQuelle.php` holt über `AussenAbruf::laden` (10 s, 5 MB, ≤ 3 Weiterleitungen) nur `text/calendar`/`text/plain` mit `BEGIN:VCALENDAR`; eigener Parser (Zeilenfaltung, Parameter, TZID/UTC/DATE, Windows-Zonennamen, DURATION, RRULE DAILY/WEEKLY/MONTHLY/YEARLY mit INTERVAL/COUNT/UNTIL/BYDAY inkl. Ordnungszahl/BYMONTHDAY/BYMONTH, EXDATE, RECURRENCE-ID, abgesagte Termine weg). Zwischenspeicher je Quelle 5 min in `data/cache/kalender`, bei Fehler gilt der letzte Stand.
+- **OfficeForge-Kalender** (Entscheid Urs 29.11.: über den Systembenutzer): AppCall im App-Kontext an OF `/hooks/calendar-events.php` (`action=calendars` und Termine mit `fields`); Mehrfachwahl der geteilten Kalender, Feldzuordnung je Spalte aus Kernfeldern und `fieldSchema`, Kalenderfarbe als Kategorie-Farbe. Gleicher Zwischenspeicher.
+- **Darstellung** serverseitig als SVG (`src/KalenderRenderer.php`): Tabelle, Agenda (Datumsköpfe) und Monatsansicht (Mo–So, «+n weitere»). Editor zeigt dasselbe SVG als Bild (api.php `kalender_daten`, Leserecht), Knopf «Aktualisieren», Hinweis «Stand HH:MM»; `kalender_of_liste` für die OF-Kalender.
+- **Wiedergabe** (Präsentation, Zuschauer-Ansicht/Abspielen, Vorschau): SVG inline, Nachladen im Takt per `public/kalender.php` (Rechte wie asset.php); bei Fehler bleibt der alte Stand. Vorschaubilder nur aus dem Zwischenspeicher.
+- Format übertragen nimmt `kalFormat` mit. PPTX/ODP: Kalender wird weggelassen.
+
 ## [4.13.2] - 2026-11-29
 ### Security
 - **Controller Befund 1 (4.13.0 Webseite):** Host der Adresse streng geprüft (keine Zugangsdaten, kein «\\»/«%», nur a–z 0–9 . -), damit PHP und Browser denselben Host lesen; das Laufzeit-Skript vergleicht mit allen eigenen Hosts und dem serverseitig gelesenen Host und nimmt allow-same-origin sonst weg; die Editor-Vorschau bekommt nie allow-same-origin.

@@ -20,6 +20,7 @@ if (!$alsGeraet && !Presentation::canView($id, $me['id'])) {
 
 $meta = Presentation::getMeta($id);
 $slidesData = Storage::read(Presentation::dir($id) . '/slides.json', ['slides' => []]);
+SlideRenderer::setKalenderPraesentation((string)$id);   // Kalender laden im Takt nach (kalender.php, Rechte wie asset.php)
 $sections = SlideRenderer::renderSections($slidesData, null);
 $screenIndex = isset($_GET['screen']) ? max(0, (int)$_GET['screen']) : 0;
 // Folien als JSON: Anzeige-Gerät (nächste Präsentation ohne Neuladen, `player.php?json=1` hat das Ticket eingelöst) und Mitlaufen

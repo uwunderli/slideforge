@@ -851,6 +851,8 @@ return [
     'table.border_width' => 'Grossezza dal rom',
     'table.edit_hint' => 'Clicca dubel en ina cella per scriver, Tab va a la proxima.',
     'shape.timeline' => 'Lingia dal temp',
+    'shape.kalender' => 'Chalender',
+    'ribbon.group_einbinden' => 'Integrar',
     'timeline.type' => 'Lingia dal temp',
     'timeline.tab' => 'Lingia dal temp',
     'timeline.open' => 'Modifitgar la lingia dal temp',

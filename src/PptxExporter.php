@@ -450,6 +450,9 @@ class PptxExporter
         $shapesXml = '';
         $shapeId = 2;
         foreach ($slide['objects'] ?? [] as $obj) {
+            if (($obj['type'] ?? '') === 'kalender') {
+                continue;   // Kalender (4.13): lebendes Objekt, im Export weggelassen (kein SVG→PNG-Weg auf dem Server)
+            }
             $shapesXml .= self::objectXml($obj, $shapeId, $presentationId, $mediaIndex, $mediaFiles, $rels, $relId);
             $shapeId++;
         }

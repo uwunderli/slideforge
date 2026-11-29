@@ -33,6 +33,7 @@ if ($taMode) {
         ? [SlideRenderer::textAnimVorschauFolie($slidesList[$startSlide], $taObj)] : [];
     $startSlide = 0;
 }
+SlideRenderer::setKalenderPraesentation((string)$id);   // Kalender laden im Takt nach (kalender.php, Rechte wie asset.php)
 $sections = SlideRenderer::renderSections($slidesData);
 ?>
 <!DOCTYPE html>
