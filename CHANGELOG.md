@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.18.0] - 2026-11-29
+### Added
+- **Video bearbeiten** (Urs 29.11.: «Zoomen und verschieben wie bei den Bildern. In- & Out-Marker setzen. Geschwindigkeit anpassen.» und «Kann man da auch Farbfilter darauf schmeissen, wie bei den Bildern?») — ohne Neuberechnung des Videos, wirkt auf der Bühne (Standbild), in Präsentation/Presenter/Zuschauer, Export-HTML und im Render-Haken (SignForge):
+  - **Ausschnitt/Zoom/Verschieben** wie beim Hintergrund-Ausschnitt: Feld `ausschnitt {x, y, zoom}` am Video-Objekt, Rahmen in der Vorschau unter Medien › Bild, Zoom-Schieber, «Mitte», «Auf der Folie verschieben» (Ziehen, Mausrad, Pfeile, Esc/Enter).
+  - **Farbfilter**: dieselben Bildfilter (`bildFilter`: Schnellfilter, Helligkeit, Kontrast, Sättigung, Unschärfe, Überlagerung) mit denselben Reglern, Filter kopieren/einfügen und «Format übertragen».
+  - **In/Out**: Felder `vIn`/`vOut` (Sekunden), Zeitleiste mit Vorschau-Video in den Video-Eigenschaften (Reiter Format), Anzeige und Eingabe mm:ss,f, «In hier»/«Out hier»/«Zurücksetzen». Wiedergabe startet bei In, hält bei Out an bzw. springt mit «Wiederholen» zurück zu In. Standbild = Bild bei In.
+  - **Tempo** `vTempo` 0,25–2 (Stufen 0,25/0,5/0,75/1/1,25/1,5/2 und frei), über playbackRate; der Ton bleibt an (Tonhöhe vom Browser korrigiert).
+  - **Menüband**: Einfügen › Video mit «Ausschnitt bearbeiten», «In hier», «Out hier» (aktiv bei markiertem Video, Kürzel im Dialog «Ribbon anpassen» einstellbar, ohne Vorgabe).
+
 ## [4.17.3] - 2026-11-29
 ### Fixed
 - **Rahmen und Bilder mit breitem Rand greifen und skalieren** (Urs 29.11., Folie 2 nach PPTX-Import: Rechteck über die ganze Folie, Fläche «Keine», Kontur 30 px): Beim Ziehen an einem Griff setzte das Einrasten bei jedem Mausschritt die Aussenkante der Kontur als neue Objektkante — das Objekt wuchs je Schritt um die Konturbreite und wanderte nach links/oben, das Seitenverhältnis verbog sich. Jetzt rechnen Einrasten und Transformer mit der Objektkante ohne Kontur (`ignoreStroke`), die Griffe sitzen auf der Kante, die Kontur behält beim Ziehen ihre Breite (Grösse wird laufend eingebacken, auch gedreht und bei Mehrfachauswahl). Rastet eine Kante am Eckgriff ein, folgt die andere im Seitenverhältnis.

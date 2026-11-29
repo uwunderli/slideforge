@@ -77,6 +77,12 @@ function ribbon_default_layout(): array
                         ['id' => 'media:audio', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                         ['id' => 'media:video', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                     ]],
+                    /* 4.18.0: Video bearbeiten (aktiv bei markiertem Video). */
+                    ['id' => 'g_video', 'labelKey' => 'ribbon.group_video', 'items' => [
+                        ['id' => 'video_ausschnitt', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
+                        ['id' => 'video_in', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
+                        ['id' => 'video_out', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
+                    ]],
                     ['id' => 'g_media_online', 'labelKey' => 'ribbon.group_media_online', 'items' => [
                         ['id' => 'media:mediathek', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                         ['id' => 'media:fromurl', 'gridSpan' => ['cols' => 2, 'rows' => 2]],

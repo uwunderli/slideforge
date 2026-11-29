@@ -8034,6 +8034,31 @@ body.hub-split-resizing {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 .sf-ha-leiste-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Video bearbeiten (4.18.0): Zeitleiste In/Out und Tempo in den Video-Eigenschaften; editor.js vzHtml/wireVideoZeit. */
+.sf-vz { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sf-vz-vorschau { border: 1px solid var(--border); border-radius: var(--radius-sm); background: #000; overflow: hidden; }
+.sf-vz-video { display: block; width: 100%; max-height: 140px; object-fit: contain; }
+.sf-vz-leiste { position: relative; height: 22px; }
+.sf-vz-bereich {
+  position: absolute;
+  top: 7px;
+  height: 8px;
+  left: 0;
+  width: 100%;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent, #3a6c8d) 45%, transparent);
+  pointer-events: none;
+}
+.sf-vz-pos { position: relative; width: 100%; height: 22px; margin: 0; background: transparent; accent-color: var(--accent, #3a6c8d); }
+.sf-vz-pos:focus-visible { outline: 2px solid var(--focus-ring, var(--accent, #3a6c8d)); outline-offset: 2px; }
+.sf-vz-zeile { display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.sf-vz-jetzt { color: var(--text); }
+.sf-vz-felder { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.sf-vz-felder input { font-variant-numeric: tabular-nums; }
+.sf-vz-felder input.is-invalid,
+.sf-vz input[type=number].is-invalid { border-color: var(--danger); }
+.sf-vz-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; }
+.sf-vz-tempi { flex-wrap: wrap; }
 .props-media-edit .sf-ts-grid { margin: 0; gap: 4px; }
 /* 4.9.4 (Urs 29.11. «Ein wenig gross»): Kacheln im Reiter Medien kompakter, Vorschaubildchen 40 px hoch. */
 .props-media-edit .sf-ts-grid .sf-ts-tile { min-height: 0; padding: 3px 3px 2px; gap: 1px; }

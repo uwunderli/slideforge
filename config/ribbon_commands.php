@@ -86,6 +86,10 @@ function ribbon_command_catalog(): array
         ['id' => 'media:image', 'kind' => 'media', 'category' => 'insert', 'labelKey' => 'shape.image', 'icon' => 'media_image', 'mediaAction' => 'image', 'visibleWhen' => ['canEdit']],
         ['id' => 'media:audio', 'kind' => 'media', 'category' => 'insert', 'labelKey' => 'shape.audio', 'icon' => 'media_audio', 'mediaAction' => 'audio', 'visibleWhen' => ['canEdit']],
         ['id' => 'media:video', 'kind' => 'media', 'category' => 'insert', 'labelKey' => 'shape.video', 'icon' => 'media_video', 'mediaAction' => 'video', 'visibleWhen' => ['canEdit']],
+        // 4.18.0 (Urs 29.11.): Video bearbeiten — aktiv, wenn genau ein Video markiert ist; ohne Vorgabe-Kürzel (im Dialog einstellbar).
+        ['id' => 'video_ausschnitt', 'kind' => 'command', 'category' => 'insert', 'labelKey' => 'video.ausschnitt', 'icon' => 'video_ausschnitt', 'visibleWhen' => ['canEdit'], 'disabled' => true, 'gridSpan' => ['cols' => 2, 'rows' => 2]],
+        ['id' => 'video_in', 'kind' => 'command', 'category' => 'insert', 'labelKey' => 'video.in_here', 'icon' => 'video_in', 'visibleWhen' => ['canEdit'], 'disabled' => true, 'gridSpan' => ['cols' => 2, 'rows' => 2]],
+        ['id' => 'video_out', 'kind' => 'command', 'category' => 'insert', 'labelKey' => 'video.out_here', 'icon' => 'video_out', 'visibleWhen' => ['canEdit'], 'disabled' => true, 'gridSpan' => ['cols' => 2, 'rows' => 2]],
         /* 4.2: Medien-Bibliothek (MediaForge über HubMedia.choose); ersetzt den eigenen Pixabay-Dialog.
            4.11.7: Icons und Cliparts (media:iconify/media:openclipart) entfernt, Stock geht über die Medien-Bibliothek. */
         ['id' => 'media:mediathek', 'kind' => 'media', 'category' => 'insert', 'labelKey' => 'mediathek.title', 'icon' => 'mediathek', 'mediaAction' => 'mediathek', 'visibleWhen' => ['canEdit']],

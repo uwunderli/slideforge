@@ -1989,6 +1989,15 @@ JS;
                 }
             }
         }
+        /* Video bearbeiten (4.18.0): In/Out/Tempo (ohne Skript: runtimeJs des Render-Hakens). */
+        if ($withScript) {
+            foreach ($slidesList as $slide) {
+                if (self::objectsHaveVideoZeit(array_values((array)($slide['objects'] ?? [])))) {
+                    $html .= '<script>' . self::videoJs() . "</script>\n";
+                    break;
+                }
+            }
+        }
         /* Kalender (4.13): Nachladen im Takt. */
         if ($withScript && self::$kalPraesentation !== null) {
             foreach ($slidesList as $slide) {
@@ -2443,12 +2452,22 @@ JS;
                 $srcAttr = ' src="' . h($src) . '"';
             }
             $poster = self::videoPoster($obj['poster'] ?? null, $publicToken);
+            /* Video bearbeiten (4.18.0): Ausschnitt/Zoom (`ausschnitt`, Formel ausschnittOf im Objektrahmen), Bildfilter
+               (`bildFilter`, CSS-Filter wie beim Bild, Überlagerung als Fläche darüber), In/Out/Tempo (`vIn`/`vOut`/`vTempo`,
+               data-v-* → videoJs). Ohne Neuberechnung des Videos. */
+            $va = $type === 'video' ? self::ausschnittOf($obj['ausschnitt'] ?? null) : null;
+            $vf = $type === 'video' ? self::bildFilterOf($obj['bildFilter'] ?? null) : null;
             if ($type === 'video' && self::$miniatur) {
-                $innerStyle .= 'overflow:hidden;';
-                $content = self::videoStandbildHtml($poster);
+                $innerStyle .= 'overflow:hidden;position:relative;';
+                $content = self::videoStandbildHtml($poster, $va, $vf);
             } elseif ($type === 'video') {
-                $innerStyle .= 'overflow:hidden;';
-                $content = '<video' . $srcAttr . ($poster !== '' ? ' poster="' . h($poster) . '"' : '') . ' playsinline' . $extraAttrs . ' style="width:100%; height:100%; object-fit:cover; display:block;"></video>';
+                $innerStyle .= 'overflow:hidden;position:relative;';
+                $vz = self::videoZeitOf($obj);
+                $zeitAttr = ($vz['in'] > 0 ? ' data-v-in="' . self::num($vz['in']) . '"' : '')
+                    . ($vz['out'] !== null ? ' data-v-out="' . self::num($vz['out']) . '"' : '')
+                    . ($vz['tempo'] !== 1.0 ? ' data-v-tempo="' . self::num($vz['tempo']) . '"' : '');
+                $content = '<video' . $srcAttr . ($poster !== '' ? ' poster="' . h($poster) . '"' : '') . ' playsinline' . $extraAttrs . $zeitAttr
+                    . ' style="' . h(self::videoBildCss($va, $vf)) . '"></video>' . self::videoUeberHtml($vf);
             } else {
                 $content = '<audio' . $srcAttr . $extraAttrs . ' style="width:100%; height:100%; display:block;"></audio>';
             }
@@ -2882,11 +2901,110 @@ JS;
         return self::safeUrl(self::assetUrl($poster, $publicToken));
     }
 
-    /** Video in Vorschaubildern: Standbild, sonst graue Fläche mit Video-Symbol (Strichstil wie die Hub-Symbole). */
-    private static function videoStandbildHtml(string $poster): string
+    /**
+     * Video bearbeiten (4.18.0, Urs 29.11.: «Zoomen und verschieben wie bei den Bildern. In- & Out-Marker setzen.
+     * Geschwindigkeit anpassen.»): Zeitfelder eines Video-Objekts. editor.js normVideoZeit gleich.
+     *   vIn   Sekunden ab Anfang (0–86400, auf ms gerundet), 0 = Anfang (Feld entfällt)
+     *   vOut  Sekunden, nur wenn > vIn + 0,04, sonst null = bis zum Ende
+     *   vTempo 0,25–2 (auf 0,01 gerundet), 1 = normal (Feld entfällt); Wiedergabe über playbackRate, Tonhöhe vom Browser korrigiert
+     * @return array{in: float, out: ?float, tempo: float}
+     */
+    public static function videoZeitOf(array $obj): array
+    {
+        $zahl = static function ($v): ?float {
+            if (!(is_int($v) || is_float($v) || (is_string($v) && is_numeric(trim($v))))) {
+                return null;
+            }
+            $n = (float)$v;
+            return is_finite($n) ? $n : null;
+        };
+        $in = $zahl($obj['vIn'] ?? null);
+        $in = $in === null ? 0.0 : round(max(0.0, min(86400.0, $in)), 3);
+        $out = $zahl($obj['vOut'] ?? null);
+        $out = $out === null ? null : round(min(86400.0, $out), 3);
+        if ($out !== null && $out <= $in + 0.04) {
+            $out = null;
+        }
+        $tempo = $zahl($obj['vTempo'] ?? null);
+        $tempo = $tempo === null ? 1.0 : round(max(0.25, min(2.0, $tempo)), 2);
+        return ['in' => $in, 'out' => $out, 'tempo' => $tempo];
+    }
+
+    /** Stil des Videos bzw. seines Standbilds im Objektrahmen: cover, Ausschnitt (Fokuspunkt/Zoom), Bildfilter. */
+    private static function videoBildCss(?array $a, ?array $f): string
+    {
+        $css = 'width:100%; height:100%; object-fit:cover; display:block;' . self::ausschnittCss($a, 'object-position');
+        if ($f !== null) {
+            /* Unschärfe in Folienpixeln: vor der Skalierung durch den Zoom teilen (wie hgUnschaerfe). */
+            $css .= 'filter:' . self::bildFilterCss($f, self::hgUnschaerfe($f, $a)) . ';';
+        }
+        return $css;
+    }
+
+    /** Überlagerung des Bildfilters als Fläche über dem Video (Video ist deckend, keine Maske nötig); Klicks gehen durch. */
+    private static function videoUeberHtml(?array $f): string
+    {
+        $ue = $f !== null ? self::bildFilterUeber($f) : null;
+        return $ue === null ? '' : '<div style="position:absolute;inset:0;pointer-events:none;background:' . h($ue) . ';"></div>';
+    }
+
+    /**
+     * Laufzeit In/Out/Tempo (4.18.0) für <video data-v-in|data-v-out|data-v-tempo>: Start bei In, bei Out anhalten bzw. mit
+     * der Schleifen-Option (loop) zurück zu In, Tempo über playbackRate (preservesPitch). Angehalten vor In (z. B. sfResetMedia
+     * beim Folienwechsel setzt 0) → zurück auf In, damit das Bild bei In stehen bleibt. Hört am Dokument (Capture) auf die
+     * Medien-Ereignisse, wirkt so auch mit Hydrierung (data-sf-media-ref), Presenter-Befehlen und im Render-Haken.
+     */
+    public static function videoJs(): string
+    {
+        return <<<'JS'
+(function(){if(window.__sfVideoZeit)return;window.__sfVideoZeit=1;
+function z(v,n){var x=parseFloat(v.getAttribute(n));return isFinite(x)?x:null;}
+function ist(v){return!!(v&&v.tagName==="VIDEO"&&(v.hasAttribute("data-v-in")||v.hasAttribute("data-v-out")||v.hasAttribute("data-v-tempo")));}
+function werte(v){var b=z(v,"data-v-out");return{a:Math.max(0,z(v,"data-v-in")||0),b:b,t:Math.min(2,Math.max(0.25,z(v,"data-v-tempo")||1))};}
+function stellen(v,t){try{v.currentTime=t;}catch(e){}}
+function tempo(v,w){if("preservesPitch" in v)v.preservesPitch=true;if(v.defaultPlaybackRate!==w.t)v.defaultPlaybackRate=w.t;if(v.playbackRate!==w.t)v.playbackRate=w.t;}
+function pruefen(v){var w=werte(v),c=v.currentTime;
+if(w.b!==null&&c>=w.b-0.01){if(v.loop){stellen(v,w.a);if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}}
+else{if(!v.paused)v.pause();if(c>w.b+0.05)stellen(v,w.b);}return;}
+if(!v.paused&&c<w.a-0.05)stellen(v,w.a);}
+function lauf(v){if(!v.requestVideoFrameCallback)return;var k=(v.__sfVz||0)+1;v.__sfVz=k;
+var f=function(){if(v.__sfVz!==k||v.paused||v.ended)return;pruefen(v);v.requestVideoFrameCallback(f);};v.requestVideoFrameCallback(f);}
+function bereit(v){var w=werte(v);tempo(v,w);if(v.currentTime<w.a-0.05||(w.b!==null&&v.currentTime>w.b))stellen(v,w.a);}
+document.addEventListener("loadedmetadata",function(e){if(ist(e.target))bereit(e.target);},true);
+document.addEventListener("play",function(e){var v=e.target;if(!ist(v))return;var w=werte(v),c=v.currentTime;tempo(v,w);
+if(c<w.a-0.05||(w.b!==null&&c>=w.b-0.01))stellen(v,w.a);lauf(v);},true);
+document.addEventListener("timeupdate",function(e){if(ist(e.target))pruefen(e.target);},true);
+document.addEventListener("seeked",function(e){var v=e.target;if(!ist(v)||!v.paused)return;var w=werte(v);if(v.currentTime<w.a-0.05)stellen(v,w.a);},true);
+function alle(){var l=document.querySelectorAll("video[data-v-in],video[data-v-out],video[data-v-tempo]");for(var i=0;i<l.length;i++){if(l[i].readyState>=1)bereit(l[i]);}}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",alle);else alle();})();
+JS;
+    }
+
+    /** Ob ein Video-Objekt (auch in Gruppen) In/Out/Tempo trägt. */
+    private static function objectsHaveVideoZeit(array $objects): bool
+    {
+        foreach ($objects as $o) {
+            if (!is_array($o)) {
+                continue;
+            }
+            if (($o['type'] ?? '') === 'group' && self::objectsHaveVideoZeit(array_values((array)($o['children'] ?? [])))) {
+                return true;
+            }
+            if (($o['type'] ?? '') === 'video') {
+                $vz = self::videoZeitOf($o);
+                if ($vz['in'] > 0 || $vz['out'] !== null || $vz['tempo'] !== 1.0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Video in Vorschaubildern: Standbild (mit Ausschnitt und Bildfilter, 4.18.0), sonst graue Fläche mit Video-Symbol (Strichstil wie die Hub-Symbole). */
+    private static function videoStandbildHtml(string $poster, ?array $a = null, ?array $f = null): string
     {
         if ($poster !== '') {
-            return '<img src="' . h($poster) . '" alt="" style="width:100%; height:100%; object-fit:cover; display:block;">';
+            return '<img src="' . h($poster) . '" alt="" style="' . h(self::videoBildCss($a, $f)) . '">' . self::videoUeberHtml($f);
         }
         return '<div style="width:100%; height:100%; background:#3a3f47; display:flex; align-items:center; justify-content:center;">'
             . '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:40%; height:40%;" fill="none" stroke="#c8ccd2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'

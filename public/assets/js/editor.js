@@ -1074,6 +1074,15 @@
         case 'format_painter':
           formatPinselKlick(e);
           break;
+        case 'video_ausschnitt':
+          videoAusschnittBefehl();
+          break;
+        case 'video_in':
+          vzHier(SF.selectedNode, 'in');
+          break;
+        case 'video_out':
+          vzHier(SF.selectedNode, 'out');
+          break;
         case 'apply_transition_selected':
           applyTransitionSelectedFromRibbon();
           break;
@@ -3634,9 +3643,12 @@
      «Neu speichern» in die Präsentation. Für neue und bestehende Videos ohne Standbild, einmal je Video und Sitzung;
      schlägt es fehl (Format, Zeitüberschreitung), bleibt das Symbol. */
   SF.standbilder = new Map();
-  function videoStandbild(src) {
+  function videoStandbild(src, zeit) {
     if (!src) return Promise.resolve(null);
-    if (SF.standbilder.has(src)) return SF.standbilder.get(src);
+    /* 4.18.0: Standbild = Bild bei In (zeit > 0), sonst wie bisher nach 1 s bzw. 1/10 der Länge. */
+    const bei = Number(zeit) > 0 ? Number(zeit) : 0;
+    const schluessel = bei ? src + '@' + bei : src;
+    if (SF.standbilder.has(schluessel)) return SF.standbilder.get(schluessel);
     const versuch = new Promise((ok) => {
       const v = document.createElement('video');
       let fertig = false;
@@ -3652,7 +3664,8 @@
       v.addEventListener('error', () => ende(null), { once: true });
       v.addEventListener('loadeddata', () => {
         const d = v.duration;
-        try { v.currentTime = (isFinite(d) && d > 0) ? Math.min(1, d / 10) : 0.1; } catch (e) { ende(null); }
+        const ziel = bei ? (isFinite(d) && d > 0 ? Math.min(bei, Math.max(0, d - 0.05)) : bei) : ((isFinite(d) && d > 0) ? Math.min(1, d / 10) : 0.1);
+        try { v.currentTime = ziel; } catch (e) { ende(null); }
       }, { once: true });
       v.addEventListener('seeked', () => {
         try {
@@ -3680,15 +3693,20 @@
       const json = await res.json().catch(() => ({ ok: false }));
       return json.ok && json.url ? json.url : null;
     }).catch((e) => { console.error(e); return null; });
-    SF.standbilder.set(src, versuch);
+    SF.standbilder.set(schluessel, versuch);
     return versuch;
   }
 
-  function standbildFuerKnoten(node) {
+  /** neu = true (4.18.0, In geändert): vorhandenes Standbild ersetzen; das alte bleibt sichtbar, bis das neue da ist. */
+  function standbildFuerKnoten(node, neu) {
     const src = node.getAttr('src');
-    videoStandbild(src).then((url) => {
-      if (!url || node.getAttr('src') !== src || node.getAttr('poster') || !node.getLayer()) return;
+    const vIn = normVideoZeit({ vIn: node.getAttr('vIn') }).vIn;
+    videoStandbild(src, vIn).then((url) => {
+      if (!url || node.getAttr('src') !== src || !node.getLayer()) return;
+      if (neu ? normVideoZeit({ vIn: node.getAttr('vIn') }).vIn !== vIn : node.getAttr('poster')) return;
+      if (node.getAttr('poster') === url) return;
       node.setAttr('poster', url);
+      vidBildLaden(node);
       scheduleSave();
     });
   }
@@ -4632,11 +4650,149 @@
     el.style.transformOrigin = a && a.zoom !== 100 ? pos : '';
   }
 
-  /** Gezeigte Bildgrösse in Folienpixeln (Formel s = max(W/w, H/h) · zoom/100); w/h = Eigenmasse. */
-  function ausschnittMasse(w, h, a) {
-    const W = (SF.meta && SF.meta.width) || 1920, H = (SF.meta && SF.meta.height) || 1080;
+  /** Gezeigte Bildgrösse in Folienpixeln (Formel s = max(W/w, H/h) · zoom/100); w/h = Eigenmasse.
+      rahmen (4.18.0, Video-Objekt): {W, H} des Objektrahmens statt der Folie. */
+  function ausschnittMasse(w, h, a, rahmen) {
+    const W = rahmen ? rahmen.W : ((SF.meta && SF.meta.width) || 1920), H = rahmen ? rahmen.H : ((SF.meta && SF.meta.height) || 1080);
     const s = Math.max(W / w, H / h) * ((a ? a.zoom : 100) / 100);
     return { W: W, H: H, s: s, dw: w * s, dh: h * s };
+  }
+
+  /* ---------- Video bearbeiten (4.18.0) ----------
+     Urs 29.11.: «Zoomen und verschieben wie bei den Bildern. In- & Out-Marker setzen. Geschwindigkeit anpassen.» und «Kann man
+     da auch Farbfilter darauf schmeissen, wie bei den Bildern?». Felder am Video-Objekt, ohne Neuberechnung des Videos:
+     `ausschnitt {x, y, zoom}` (normAusschnitt, Formel SlideRenderer::ausschnittOf mit dem Objektrahmen statt der Folie),
+     `bildFilter` (normBildFilter), `vIn`/`vOut`/`vTempo` (normVideoZeit = SlideRenderer::videoZeitOf). Bühne: Standbild
+     (`poster`, Bild bei In) mit Ausschnitt und Filter; Präsentation/Export/Render-Haken: SlideRenderer (CSS + videoJs). */
+  const VZ_TEMPI = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
+
+  function normVideoZeit(o) {
+    const zahl = (v) => {
+      if (!(typeof v === 'number' || (typeof v === 'string' && v.trim() !== ''))) return null;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : null;
+    };
+    let vIn = zahl(o && o.vIn);
+    vIn = vIn === null ? 0 : Math.round(Math.max(0, Math.min(86400, vIn)) * 1000) / 1000;
+    let vOut = zahl(o && o.vOut);
+    vOut = vOut === null ? null : Math.round(Math.min(86400, vOut) * 1000) / 1000;
+    if (vOut !== null && vOut <= vIn + 0.04) vOut = null;
+    let vTempo = zahl(o && o.vTempo);
+    vTempo = vTempo === null ? 1 : Math.round(Math.max(0.25, Math.min(2, vTempo)) * 100) / 100;
+    return { vIn: vIn, vOut: vOut, vTempo: vTempo };
+  }
+
+  /** Zeit als mm:ss,f (Zehntel; ab einer Stunde h:mm:ss,f). */
+  function vzText(t) {
+    const z = Math.max(0, Math.round((Number(t) || 0) * 10));
+    const f = z % 10, sek = Math.floor(z / 10) % 60, min = Math.floor(z / 600) % 60, std = Math.floor(z / 36000);
+    const zw = (n) => (n < 10 ? '0' : '') + n;
+    return (std ? std + ':' + zw(min) : zw(min)) + ':' + zw(sek) + ',' + f;
+  }
+
+  /** Eingabe lesen: «1:23,4», «1:23.4», «83,4», «1:02:03» → Sekunden; leer/ungültig → null. */
+  function vzLesen(text) {
+    const t = String(text || '').trim().replace(',', '.');
+    if (!t) return null;
+    if (!/^\d+(:\d{1,2}){0,2}(\.\d+)?$/.test(t)) return null;
+    const teile = t.split(':');
+    let sek = 0;
+    teile.forEach((teil) => { sek = sek * 60 + Number(teil); });
+    return Number.isFinite(sek) ? sek : null;
+  }
+
+  /** Rahmen des Video-Objekts in Folienpixeln (Gruppe skaliert, baseW/baseH). */
+  function vidRahmen(node) {
+    return {
+      W: Math.max(1, (node.getAttr('baseW') || 400) * Math.abs(node.scaleX() || 1)),
+      H: Math.max(1, (node.getAttr('baseH') || 260) * Math.abs(node.scaleY() || 1)),
+    };
+  }
+
+  /* Standbild auf der Bühne: geladenes Bild (poster) je Gruppe, dazu die gefilterte Kopie (Leinwand, nur bei Änderung). */
+  const VID_BILD = new WeakMap();   // Konva.Group → { url, img, leinwand, schluessel }
+
+  function vidBildLaden(group) {
+    const url = group.getAttr('poster') || '';
+    const alt = VID_BILD.get(group);
+    if (alt && alt.url === url) return;
+    if (!url) { VID_BILD.delete(group); vidBildBeschriftung(group); return; }
+    const e = { url: url, img: null, leinwand: null, schluessel: '' };
+    VID_BILD.set(group, e);
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      if (VID_BILD.get(group) !== e) return;
+      e.img = img;
+      vidBildBeschriftung(group);
+      if (group.getLayer()) group.getLayer().batchDraw();
+      if (SF.activeSideTab === 'media' && SF.activeMediaSubtab === 'bild' && SF.selectedNode === group) renderBildBearbeiten();
+    };
+    img.src = url;
+  }
+
+  function vidBildBeschriftung(group) {
+    const e = VID_BILD.get(group);
+    const label = group.findOne('.sf-vid-label');
+    if (label) label.visible(!(e && e.img));
+  }
+
+  /** sceneFunc des Standbilds: cover im Objektrahmen mit Ausschnitt, Bildfilter (gefilterte Kopie), Überlagerung darüber. */
+  function vidBildSzene(ctx, shape) {
+    const group = shape.getParent();
+    if (!group) return;
+    const e = VID_BILD.get(group);
+    if (!e || e.url !== (group.getAttr('poster') || '')) { vidBildLaden(group); return; }
+    if (!e.img) return;
+    const bw = group.getAttr('baseW') || 400, bh = group.getAttr('baseH') || 260;
+    const sx = Math.abs(group.scaleX() || 1), sy = Math.abs(group.scaleY() || 1);
+    const R = vidRahmen(group);
+    const nw = e.img.naturalWidth || 1, nh = e.img.naturalHeight || 1;
+    const a = normAusschnitt(group.getAttr('ausschnitt'));
+    const g = ausschnittMasse(nw, nh, a, R);
+    const links = (R.W - g.dw) * (a ? a.x : 50) / 100, oben = (R.H - g.dh) * (a ? a.y : 50) / 100;
+    const f = normBildFilter(group.getAttr('bildFilter'));
+    let quelle = e.img;
+    if (f) {
+      const schluessel = JSON.stringify(f) + '|' + Math.round(g.dw);
+      if (e.schluessel !== schluessel) {
+        const mass = Math.min(1, 1600 / Math.max(nw, nh));
+        const c = e.leinwand || document.createElement('canvas');
+        c.width = Math.max(1, Math.round(nw * mass));
+        c.height = Math.max(1, Math.round(nh * mass));
+        const cx = c.getContext('2d');
+        cx.clearRect(0, 0, c.width, c.height);
+        /* Unschärfe in Folienpixeln → Pixel der Leinwand (gezeigt dw breit). */
+        const blurPx = f.unschaerfe > 0 ? f.unschaerfe * c.width / g.dw : 0;
+        if (bfCtxFilter()) {
+          cx.filter = bildFilterCss(f, (Math.round(blurPx * 100) / 100) + 'px');
+          cx.drawImage(e.img, 0, 0, c.width, c.height);
+          cx.filter = 'none';
+        } else {
+          cx.drawImage(e.img, 0, 0, c.width, c.height);
+          try {
+            const data = cx.getImageData(0, 0, c.width, c.height);
+            bfPixel(data, bfOps(f));
+            cx.putImageData(data, 0, 0);
+          } catch (err) { /* fremde Herkunft: ungefiltert */ }
+        }
+        e.leinwand = c;
+        e.schluessel = schluessel;
+      }
+      quelle = e.leinwand;
+    }
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, bw, bh);
+    ctx.clip();
+    /* In Gruppenkoordinaten (baseW × baseH, danach mit scaleX/scaleY gestreckt): Masse durch den Massstab teilen. */
+    ctx.drawImage(quelle, links / sx, oben / sy, g.dw / sx, g.dh / sy);
+    const ue = bfUeber(f);
+    if (ue) {
+      ctx.setAttr('fillStyle', ue);
+      ctx.fillRect(0, 0, bw, bh);
+    }
+    ctx.restore();
   }
 
   function bfOps(f) {
@@ -5623,11 +5779,22 @@
       const rect = new Konva.Rect({ width: w, height: h, fill: '#0c0e12', stroke: '#3a6c8d', strokeWidth: 1 });
       const label = new Konva.Text({
         width: w, height: h, text: I.typeVideo || 'Video', align: 'center', verticalAlign: 'middle',
-        fill: '#8b92a3', fontSize: 22, fontFamily: 'Open Sans',
+        fill: '#8b92a3', fontSize: 22, fontFamily: 'Open Sans', name: 'sf-vid-label',
       });
+      /* 4.18.0: Standbild mit Ausschnitt und Bildfilter (vidBildSzene). */
+      const bild = new Konva.Shape({ width: w, height: h, listening: false, name: 'sf-vid-bild', sceneFunc: vidBildSzene });
       group.add(rect);
+      group.add(bild);
       group.add(label);
       group.setAttr('objType', 'video');
+      const va = normAusschnitt(obj.ausschnitt);
+      if (va) group.setAttr('ausschnitt', va);
+      const vf = normBildFilter(obj.bildFilter);
+      if (vf) group.setAttr('bildFilter', vf);
+      const vz = normVideoZeit(obj);
+      if (vz.vIn) group.setAttr('vIn', vz.vIn);
+      if (vz.vOut !== null) group.setAttr('vOut', vz.vOut);
+      if (vz.vTempo !== 1) group.setAttr('vTempo', vz.vTempo);
       group.setAttr('src', obj.src || '');
       group.setAttr('baseW', w);
       group.setAttr('baseH', h);
@@ -5942,6 +6109,14 @@
       };
       if (node.getAttr('mediaRef')) videoData.mediaRef = node.getAttr('mediaRef');
       if (node.getAttr('poster')) videoData.poster = node.getAttr('poster');
+      const va = normAusschnitt(node.getAttr('ausschnitt'));
+      if (va) videoData.ausschnitt = va;
+      const vf = normBildFilter(node.getAttr('bildFilter'));
+      if (vf) videoData.bildFilter = vf;
+      const vz = normVideoZeit({ vIn: node.getAttr('vIn'), vOut: node.getAttr('vOut'), vTempo: node.getAttr('vTempo') });
+      if (vz.vIn) videoData.vIn = vz.vIn;
+      if (vz.vOut !== null) videoData.vOut = vz.vOut;
+      if (vz.vTempo !== 1) videoData.vTempo = vz.vTempo;
       return Object.assign(base, videoData);
     }
     if (type === 'audio') {
@@ -7499,7 +7674,7 @@
       SF.mediaPanelOpen = true;
       document.getElementById('propsMediaAccordion')?.classList.add('open');
       /* 4.9.3: noch nie gewählt → «Bild», wenn ein Bild markiert ist, sonst «Hintergrund». */
-      const einBild = SF.selectedNodes.length === 1 && SF.selectedNode && SF.selectedNode.getAttr('objType') === 'image';
+      const einBild = SF.selectedNodes.length === 1 && SF.selectedNode && ['image', 'video'].includes(SF.selectedNode.getAttr('objType'));
       setMediaSubtab(SF.activeMediaSubtab || (einBild ? 'bild' : 'hintergrund'), { persist: false });
     }
     if (next === 'spell' && window.SlideForgeSpellcheck?.ensureOpen) {
@@ -7555,6 +7730,10 @@
     if (SF.selectedNodes.length === 1 && SF.selectedNode && SF.selectedNode.getAttr('objType') === 'image') {
       return { art: 'bild', node: SF.selectedNode };
     }
+    /* 4.18.0: markiertes Video — Ausschnitt und dieselben Bildfilter (Vorschau über das Standbild). */
+    if (SF.selectedNodes.length === 1 && SF.selectedNode && SF.selectedNode.getAttr('objType') === 'video') {
+      return { art: 'video', node: SF.selectedNode };
+    }
     return null;
   }
 
@@ -7574,11 +7753,19 @@
   }
 
   function bfZielFilter(ziel) {
-    return normBildFilter(ziel.art === 'bild' ? ziel.node.getAttr('bildFilter') : SF.currentBackground.bildFilter);
+    return normBildFilter(ziel.node ? ziel.node.getAttr('bildFilter') : SF.currentBackground.bildFilter);
   }
 
   /** Bildquelle für Vorschau und Kacheln: dieselbe URL wie die Bühne (schon geladen, aus dem Zwischenspeicher). */
   function bfQuelle(ziel) {
+    if (ziel.art === 'video') {
+      /* Standbild (poster) als Vorschau; Breite = Objektrahmen. */
+      const e = VID_BILD.get(ziel.node);
+      return {
+        src: (e && e.img && e.img.src) || ziel.node.getAttr('poster') || '',
+        name: bfDateiname(ziel.node.getAttr('src') || ''), breite: vidRahmen(ziel.node).W,
+      };
+    }
     if (ziel.art === 'bild') {
       const img = BF_ORIG.get(ziel.node);
       const roh = ziel.node.getAttr('src') || '';
@@ -7652,6 +7839,7 @@
       if (m && img.naturalWidth) m.textContent = img.naturalWidth + ' × ' + img.naturalHeight + ' px';
       bfVorschauAktualisieren(panel, ziel);
       if (ziel.art === 'hg') hgRahmenAktualisieren();
+      if (ziel.art === 'video') hgRahmenAktualisieren(vidZugriff(ziel.node));
     };
     if (img.complete && img.naturalWidth) fertig();
     else img.addEventListener('load', fertig, { once: true });
@@ -7748,10 +7936,13 @@
     const q = bfQuelle(ziel);
     const titel = ziel.art === 'bild'
       ? (I.bf_target_image || 'Markiertes Bild')
-      : (I.bf_target_bg_n || 'Hintergrund der Folie {n}').replace('{n}', String((SF.currentIndex || 0) + 1));
+      : (ziel.art === 'video' ? (I.bf_target_video || 'Markiertes Video')
+        : (I.bf_target_bg_n || 'Hintergrund der Folie {n}').replace('{n}', String((SF.currentIndex || 0) + 1)));
+    const vid = ziel.art === 'video';
     let html = '<div class="props-hint sf-bf-ziel">' + escapeHtml(titel) + '</div>'
-      + bfVorschauHtml(q, ziel.art === 'hg')
+      + (vid && !q.src ? '<div class="props-empty" role="status">' + escapeHtml(I.vid_no_still || 'Standbild wird erstellt …') + '</div>' : bfVorschauHtml(q, ziel.art !== 'bild'))
       + (ziel.art === 'hg' ? hgAusschnittHtml(aus) : '')
+      + (vid ? hgAusschnittHtml(aus, vidZugriff(ziel.node)) : '')
       + '<div class="options-subtitle" id="bf_schnell_titel">' + escapeHtml(I.bf_quick || 'Schnellfilter') + '</div>'
       + '<div class="sf-ts-grid sf-bf-grid" id="bf_schnell" role="radiogroup" aria-labelledby="bf_schnell_titel">'
       + Object.keys(BF_SCHNELL).map((k) => bfKachelHtml(k, k === f.schnellfilter, q.src, aus)).join('') + '</div>'
@@ -7766,9 +7957,9 @@
       + '<div class="sf-arrow-sliders">' + bfRegler('bf_deck', I.bf_overlay_opacity || 'Deckkraft', 0, 100, f.ueberlagerung.deckkraft, '%') + '</div>'
       + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm sf-bf-reset" id="bf_reset"' + aus + '>' + escapeHtml(I.bf_reset || 'Zurücksetzen') + '</button>'
       + (SF.canEdit ? propsTransferRowHtml('bf_copy', 'bf_paste', I.bf_copy || 'Filter kopieren', I.bf_paste || 'Filter einfügen', !!SF.bildFilterClipboard, ['files', 'inbox']) : '')
-      + '<p class="props-video-note">' + escapeHtml(I.bf_note || '') + '</p>';
+      + (vid ? '' : '<p class="props-video-note">' + escapeHtml(I.bf_note || '') + '</p>');
     if (ziel.art === 'bild') html += bildStilHtml(ziel.node, aus);
-    html += neuSpeichernHtml(ziel);
+    if (!vid) html += neuSpeichernHtml(ziel);   // Video: ohne Neuberechnung (4.18.0)
     panel.innerHTML = html;
     bfVorschauVerdrahten(panel, ziel);
     if (!SF.canEdit) {
@@ -7821,13 +8012,14 @@
       if (!c) return;
       const neu = () => (c.f ? JSON.parse(JSON.stringify(c.f)) : null);
       if (ziel.art === 'hg' && hgAuswahlIds()) { hgAufAuswahl({ felder: { bildFilter: neu() } }); return; }
-      if (ziel.art === 'hg') bildFilterSetzen(ziel, neu());
+      if (ziel.art === 'hg' || ziel.art === 'video') bildFilterSetzen(ziel, neu());
       else SF.selectedNodes.filter((n) => n && n.getAttr('objType') === 'image').forEach((n) => bildFilterSetzen({ art: 'bild', node: n }, neu()));
       renderBildBearbeiten();
     });
     if (ziel.art === 'bild') wireBildStil(panel, ziel);
     if (ziel.art === 'hg') wireHgAusschnitt(panel);
-    wireNeuSpeichern(panel, ziel);
+    if (vid) wireHgAusschnitt(panel, vidZugriff(ziel.node));
+    else wireNeuSpeichern(panel, ziel);
   }
 
   /* «Neu speichern» (4.9.3, Urs 29.11.: «so kann man dann das Bild mehrfach wieder verwenden»): rechnet das Bild mit allen
@@ -8067,7 +8259,10 @@
   /** Filter setzen (live auf der Bühne) und über die normale Speicherkette sichern; Rückgängig über pushHistory beim Speichern. */
   function bildFilterSetzen(ziel, f) {
     const norm = normBildFilter(f);
-    if (ziel.art === 'bild') {
+    if (ziel.art === 'video') {
+      ziel.node.setAttr('bildFilter', norm || undefined);
+      if (ziel.node.getLayer()) ziel.node.getLayer().batchDraw();
+    } else if (ziel.art === 'bild') {
       if (norm) ziel.node.setAttr('bildFilter', norm);
       else ziel.node.setAttr('bildFilter', undefined);
       bildFilterPlanen(ziel.node);
@@ -8099,7 +8294,39 @@
     return hgAusschnitt(SF.currentBackground) || Object.assign({}, HA_VORGABE);
   }
 
-  function hgAusschnittHtml(aus) {
+  /** Zugriff auf einen Ausschnitt (4.18.0): Hintergrund der Folie oder Video-Objekt (Rahmen = Objektrahmen statt Folie). */
+  function hgZugriff() {
+    return { art: 'hg', jetzt: hgAusschnittJetzt, setzen: hgAusschnittSetzen, rahmen: null, panel: 'propsMediaBgPanel' };
+  }
+
+  function vidZugriff(node) {
+    return {
+      art: 'video', node: node, rahmen: vidRahmen(node), panel: 'propsMediaEditPanel',
+      jetzt: () => normAusschnitt(node.getAttr('ausschnitt')) || Object.assign({}, HA_VORGABE),
+      setzen: (a) => vidAusschnittSetzen(node, a),
+    };
+  }
+
+  /** Ausschnitt eines Video-Objekts setzen (live auf der Bühne), über die normale Speicherkette sichern. */
+  function vidAusschnittSetzen(node, a) {
+    const norm = normAusschnitt(a);
+    if (JSON.stringify(norm) === JSON.stringify(normAusschnitt(node.getAttr('ausschnitt')))) { hgRahmenAktualisieren(vidZugriff(node)); return; }
+    node.setAttr('ausschnitt', norm || undefined);
+    if (node.getLayer()) node.getLayer().batchDraw();
+    scheduleSave();
+    hgRahmenAktualisieren(vidZugriff(node));
+  }
+
+  function hgAusschnittHtml(aus, zg) {
+    if (zg && zg.art === 'video') {
+      const va = zg.jetzt();
+      return '<div class="options-subtitle">' + escapeHtml(I.ha_title || 'Ausschnitt') + '</div>'
+        + '<div class="sf-arrow-sliders">' + bfRegler('ha_zoom', I.ha_zoom || 'Zoom', 100, 400, va.zoom, '%') + '</div>'
+        + '<div class="props-transfer-row sf-ha-knoepfe">'
+        + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="ha_mitte"' + aus + '>' + escapeHtml(I.ha_center || 'Mitte') + '</button>'
+        + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="ha_buehne"' + aus + '>' + escapeHtml(I.ha_on_stage || 'Auf der Folie verschieben') + '</button>'
+        + '</div>';
+    }
     const a = hgAusschnittJetzt();
     const mehrere = SF.canEdit && hgAuswahlIds();
     return '<div class="options-subtitle">' + escapeHtml(I.ha_title || 'Ausschnitt') + '</div>'
@@ -8115,12 +8342,12 @@
   }
 
   /** Lage des Bilds in der Vorschau (contain) und des Rahmens, in Pixeln der Vorschau. */
-  function hgRahmenGeometrie(img, a) {
+  function hgRahmenGeometrie(img, a, rahmen) {
     const nw = img.naturalWidth, nh = img.naturalHeight;
     if (!nw || !nh || !img.clientWidth || !img.clientHeight) return null;
     const k = Math.min(img.clientWidth / nw, img.clientHeight / nh);
     const bw = nw * k, bh = nh * k;
-    const g = ausschnittMasse(nw, nh, a);
+    const g = ausschnittMasse(nw, nh, a, rahmen);
     const fw = Math.min(bw, g.W / g.s * k), fh = Math.min(bh, g.H / g.s * k);
     return {
       ox: img.offsetLeft + (img.clientWidth - bw) / 2, oy: img.offsetTop + (img.clientHeight - bh) / 2,
@@ -8128,12 +8355,13 @@
     };
   }
 
-  function hgRahmenAktualisieren() {
-    const r = document.querySelector('#propsMediaBgPanel .sf-ha-rahmen');
+  function hgRahmenAktualisieren(zg) {
+    zg = zg || hgZugriff();
+    const r = document.querySelector('#' + zg.panel + ' .sf-ha-rahmen');
     if (!r) return;
     const img = r.parentElement.querySelector('.sf-bf-vs-bild');
-    const a = hgAusschnittJetzt();
-    const geo = img ? hgRahmenGeometrie(img, a) : null;
+    const a = zg.jetzt();
+    const geo = img ? hgRahmenGeometrie(img, a, zg.rahmen) : null;
     if (!geo) { r.hidden = true; return; }
     r.hidden = false;
     r.style.left = (geo.ox + (geo.bw - geo.fw) * a.x / 100) + 'px';
@@ -8148,7 +8376,8 @@
     }
   }
 
-  function wireHgAusschnitt(panel) {
+  function wireHgAusschnitt(panel, zg) {
+    zg = zg || hgZugriff();
     const r = panel.querySelector('.sf-ha-rahmen');
     const huelle = r ? r.parentElement : null;
     const img = huelle ? huelle.querySelector('.sf-bf-vs-bild') : null;
@@ -8156,8 +8385,8 @@
       let zug = null;
       huelle.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
-        const a = hgAusschnittJetzt();
-        const geo = hgRahmenGeometrie(img, a);
+        const a = zg.jetzt();
+        const geo = hgRahmenGeometrie(img, a, zg.rahmen);
         if (!geo) return;
         e.preventDefault();
         const box = huelle.getBoundingClientRect();
@@ -8167,7 +8396,7 @@
           const px = e.clientX - box.left - geo.ox - geo.fw / 2, py = e.clientY - box.top - geo.oy - geo.fh / 2;
           if (geo.bw - geo.fw > 0.5) x = px / (geo.bw - geo.fw) * 100;
           if (geo.bh - geo.fh > 0.5) y = py / (geo.bh - geo.fh) * 100;
-          hgAusschnittSetzen({ x: x, y: y, zoom: a.zoom });
+          zg.setzen({ x: x, y: y, zoom: a.zoom });
           x = Math.max(0, Math.min(100, x)); y = Math.max(0, Math.min(100, y));
         }
         zug = { id: e.pointerId, cx: e.clientX, cy: e.clientY, x: x, y: y, zoom: a.zoom, geo: geo };
@@ -8179,34 +8408,34 @@
         const g = zug.geo;
         const x = g.bw - g.fw > 0.5 ? zug.x + (e.clientX - zug.cx) / (g.bw - g.fw) * 100 : zug.x;
         const y = g.bh - g.fh > 0.5 ? zug.y + (e.clientY - zug.cy) / (g.bh - g.fh) * 100 : zug.y;
-        hgAusschnittSetzen({ x: x, y: y, zoom: zug.zoom });
+        zg.setzen({ x: x, y: y, zoom: zug.zoom });
       });
       const ende = (e) => { if (zug && e.pointerId === zug.id) zug = null; };
       huelle.addEventListener('pointerup', ende);
       huelle.addEventListener('pointercancel', ende);
       r.addEventListener('keydown', (e) => {
         const d = e.shiftKey ? 10 : 1;
-        const a = hgAusschnittJetzt();
+        const a = zg.jetzt();
         if (e.key === 'ArrowLeft') a.x -= d;
         else if (e.key === 'ArrowRight') a.x += d;
         else if (e.key === 'ArrowUp') a.y -= d;
         else if (e.key === 'ArrowDown') a.y += d;
         else return;
         e.preventDefault();
-        hgAusschnittSetzen(a);
+        zg.setzen(a);
       });
-      if (window.ResizeObserver) new ResizeObserver(() => hgRahmenAktualisieren()).observe(img);
+      if (window.ResizeObserver) new ResizeObserver(() => hgRahmenAktualisieren(zg)).observe(img);
     }
     document.getElementById('ha_zoom')?.addEventListener('input', (e) => {
-      const a = hgAusschnittJetzt();
+      const a = zg.jetzt();
       a.zoom = parseInt(e.target.value, 10) || 100;
-      hgAusschnittSetzen(a);
+      zg.setzen(a);
     });
     document.getElementById('ha_mitte')?.addEventListener('click', () => {
-      const a = hgAusschnittJetzt();
-      hgAusschnittSetzen({ x: 50, y: 50, zoom: a.zoom });
+      const a = zg.jetzt();
+      zg.setzen({ x: 50, y: 50, zoom: a.zoom });
     });
-    document.getElementById('ha_buehne')?.addEventListener('click', () => hgModusStarten());
+    document.getElementById('ha_buehne')?.addEventListener('click', () => hgModusStarten(zg));
     document.getElementById('ha_alle')?.addEventListener('click', () => {
       const bg = SF.currentBackground || {};
       hgAufAuswahl({ felder: { bildFilter: normBildFilter(bg.bildFilter), ausschnitt: hgAusschnitt(bg) } });
@@ -8214,7 +8443,7 @@
     /* 4.14.1 (Urs 29.11.): Position (Ausschnitt x/y/Zoom) kopieren und auf einer anderen Folie einfügen, wie Filter kopieren.
        Mehrere Folien ausgewählt: auf alle (ein Rückgängig-Schritt); sonst auf den Hintergrund der aktuellen Folie. */
     document.getElementById('ha_copy')?.addEventListener('click', () => {
-      SF.hgAusschnittClipboard = { a: Object.assign({}, hgAusschnittJetzt()) };
+      SF.hgAusschnittClipboard = { a: Object.assign({}, zg.jetzt()) };
       setSaveStatus(I.propsCopied || 'Kopiert');
       renderBildBearbeiten();
     });
@@ -8222,7 +8451,7 @@
       const c = SF.hgAusschnittClipboard;
       if (!c) return;
       if (hgAuswahlIds()) { hgAufAuswahl({ felder: { ausschnitt: normAusschnitt(c.a) } }); return; }
-      hgAusschnittSetzen(Object.assign({}, c.a));
+      zg.setzen(Object.assign({}, c.a));
     });
   }
 
@@ -8265,21 +8494,28 @@
     return bfBildLaden(bg.value).then((img) => merken(img.naturalWidth, img.naturalHeight)).catch(() => null);
   }
 
-  const haModus = { flaeche: null, leiste: null, zug: null, masse: null };
+  const haModus = { flaeche: null, leiste: null, zug: null, masse: null, zg: null };
 
-  async function hgModusStarten() {
+  /** zg (4.18.0): Ausschnitt-Zugriff (hgZugriff/vidZugriff); ohne = Hintergrund der Folie. */
+  async function hgModusStarten(zg) {
     if (!SF.canEdit || haModus.flaeche || play.el || SF.editorViewMode === 'grid') return;
+    zg = (zg && zg.jetzt) ? zg : hgZugriff();
     const bg = SF.currentBackground;
-    if (!bg || (bg.type !== 'image' && bg.type !== 'video') || !bg.value) return;
+    if (zg.art === 'hg' && (!bg || (bg.type !== 'image' && bg.type !== 'video') || !bg.value)) return;
+    const vidMasse = zg.art === 'video' ? (VID_BILD.get(zg.node) || {}).img : null;
+    if (zg.art === 'video' && !vidMasse) return;   // ohne Standbild keine Masse
     const wrap = document.getElementById('stageWrap');
     const host = document.getElementById('canvasArea');
     if (!wrap || !host) return;
-    deselect();
+    if (zg.art === 'hg') deselect();
+    haModus.zg = zg;
     const flaeche = document.createElement('div');
     flaeche.className = 'sf-ha-flaeche';
     flaeche.tabIndex = 0;
     flaeche.setAttribute('role', 'application');
-    flaeche.setAttribute('aria-label', I.ha_stage_aria || 'Hintergrund verschieben: ziehen oder Pfeiltasten, Mausrad zoomt, Esc oder Enter beendet');
+    flaeche.setAttribute('aria-label', zg.art === 'video'
+      ? (I.vid_stage_aria || 'Video-Ausschnitt verschieben: ziehen oder Pfeiltasten, Mausrad zoomt, Esc oder Enter beendet')
+      : (I.ha_stage_aria || 'Hintergrund verschieben: ziehen oder Pfeiltasten, Mausrad zoomt, Esc oder Enter beendet'));
     const leiste = document.createElement('div');
     leiste.className = 'sf-ha-leiste';
     leiste.innerHTML = '<span class="sf-ha-leiste-text">' + escapeHtml(I.ha_stage_hint || 'Ziehen verschiebt, Mausrad zoomt') + '</span>'
@@ -8290,17 +8526,18 @@
     haModus.flaeche = flaeche;
     haModus.leiste = leiste;
     haModus.masse = null;
-    hgMasse(bg).then((m) => { if (haModus.flaeche === flaeche) haModus.masse = m; });
+    if (vidMasse) haModus.masse = { w: vidMasse.naturalWidth, h: vidMasse.naturalHeight };
+    else hgMasse(bg).then((m) => { if (haModus.flaeche === flaeche) haModus.masse = m; });
     leiste.addEventListener('click', (e) => {
       const b = e.target.closest('[data-ha]');
       if (!b) return;
       if (b.dataset.ha === 'fertig') hgModusBeenden();
-      else { const a = hgAusschnittJetzt(); hgAusschnittSetzen({ x: 50, y: 50, zoom: a.zoom }); flaeche.focus({ preventScroll: true }); }
+      else { const a = haModus.zg.jetzt(); haModus.zg.setzen({ x: 50, y: 50, zoom: a.zoom }); flaeche.focus({ preventScroll: true }); }
     });
     flaeche.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
-      const a = hgAusschnittJetzt();
+      const a = haModus.zg.jetzt();
       haModus.zug = { id: e.pointerId, cx: e.clientX, cy: e.clientY, a: a };
       try { flaeche.setPointerCapture(e.pointerId); } catch (err) { /* ohne Capture weiter */ }
       flaeche.classList.add('is-ziehen');
@@ -8311,9 +8548,9 @@
       if (!z || e.pointerId !== z.id || !haModus.masse) return;
       /* Bild folgt dem Zeiger: Versatz in Folienpixeln durch den Überstand (gezeigt − Folie) ergibt die Prozent. */
       const zoom = SF.currentZoom || 1;
-      const g = ausschnittMasse(haModus.masse.w, haModus.masse.h, z.a);
+      const g = ausschnittMasse(haModus.masse.w, haModus.masse.h, z.a, haModus.zg.rahmen);
       const ux = g.dw - g.W, uy = g.dh - g.H;
-      hgAusschnittSetzen({
+      haModus.zg.setzen({
         x: ux > 0.5 ? z.a.x - (e.clientX - z.cx) / zoom / ux * 100 : z.a.x,
         y: uy > 0.5 ? z.a.y - (e.clientY - z.cy) / zoom / uy * 100 : z.a.y,
         zoom: z.a.zoom,
@@ -8327,9 +8564,9 @@
     flaeche.addEventListener('pointercancel', ende);
     flaeche.addEventListener('wheel', (e) => {
       e.preventDefault();
-      const a = hgAusschnittJetzt();
+      const a = haModus.zg.jetzt();
       a.zoom += e.deltaY < 0 ? 10 : -10;
-      hgAusschnittSetzen(a);
+      haModus.zg.setzen(a);
     }, { passive: false });
     document.addEventListener('keydown', hgModusTaste, true);
     document.addEventListener('pointerdown', hgModusDraussen, true);
@@ -8344,14 +8581,14 @@
       return;   // Eingabe/Leertaste auf den Knöpfen der Leiste
     }
     const d = e.shiftKey ? 10 : 1;
-    const a = hgAusschnittJetzt();
+    const a = haModus.zg.jetzt();
     if (e.key === 'Escape' || e.key === 'Enter') { hgModusBeenden(); }
-    else if (e.key === 'ArrowLeft') { a.x += d; hgAusschnittSetzen(a); }
-    else if (e.key === 'ArrowRight') { a.x -= d; hgAusschnittSetzen(a); }
-    else if (e.key === 'ArrowUp') { a.y += d; hgAusschnittSetzen(a); }
-    else if (e.key === 'ArrowDown') { a.y -= d; hgAusschnittSetzen(a); }
-    else if (e.key === '+' || e.key === '=') { a.zoom += 10; hgAusschnittSetzen(a); }
-    else if (e.key === '-') { a.zoom -= 10; hgAusschnittSetzen(a); }
+    else if (e.key === 'ArrowLeft') { a.x += d; haModus.zg.setzen(a); }
+    else if (e.key === 'ArrowRight') { a.x -= d; haModus.zg.setzen(a); }
+    else if (e.key === 'ArrowUp') { a.y += d; haModus.zg.setzen(a); }
+    else if (e.key === 'ArrowDown') { a.y -= d; haModus.zg.setzen(a); }
+    else if (e.key === '+' || e.key === '=') { a.zoom += 10; haModus.zg.setzen(a); }
+    else if (e.key === '-') { a.zoom -= 10; haModus.zg.setzen(a); }
     else if (e.key === 'Tab') return;
     else if (e.ctrlKey || e.metaKey) return;   // Ctrl+Z, Ctrl+S … bleiben
     else return;
@@ -8374,6 +8611,7 @@
     haModus.flaeche = null;
     haModus.leiste = null;
     haModus.zug = null;
+    haModus.zg = null;
   }
 
   /* ---------- Hintergrund auf mehrere Folien (Urs 29.11. «Mehrfachzuweisung ermöglichen») ----------
@@ -8748,7 +8986,20 @@
     setRibbonCommandsDisabled('cut', !hasAny);
     setRibbonCommandsDisabled('group', !hasMultiTopLevel);
     setRibbonCommandsDisabled('ungroup', !canUngroup);
+    /* 4.18.0: Video-Befehle nur bei genau einem markierten Video. */
+    const einVideo = count === 1 && SF.canEdit && !!SF.selectedNode && SF.selectedNode.getAttr('objType') === 'video';
+    ['video_ausschnitt', 'video_in', 'video_out'].forEach((k) => setRibbonCommandsDisabled(k, !einVideo));
     syncRibbonStartTab();
+  }
+
+  /** «Ausschnitt bearbeiten» (4.18.0): Medien › Bild zeigen und den Ausschnitt direkt auf der Folie verschieben. */
+  function videoAusschnittBefehl() {
+    const node = SF.selectedNode;
+    if (!SF.canEdit || SF.selectedNodes.length !== 1 || !node || node.getAttr('objType') !== 'video') return false;
+    setSideTab('media');
+    setMediaSubtab('bild');
+    hgModusStarten(vidZugriff(node));
+    return true;
   }
 
   function textTemplatePreviewCss(t, scale) {
@@ -9928,9 +10179,221 @@
       html += '<label style="display:flex; align-items:center; gap:8px; margin-top:10px;"><input type="checkbox" id="p_hideControls" style="width:auto;" ' + (obj.hideControls ? 'checked' : '') + '> ' + I.hideControls + '</label>';
       html += '<label style="display:flex; align-items:center; gap:8px; margin-top:8px;"><input type="checkbox" id="p_loop" style="width:auto;" ' + (obj.loop ? 'checked' : '') + '> ' + I.loop + '</label>';
       html += '<div class="props-video-note">' + I.playTriggerHint + '</div>';
+      if (!isAudio) html += vzHtml(obj);
     }
 
     return html;
+  }
+
+  /* ---------- Zeitleiste In/Out und Tempo (4.18.0) ----------
+     Vorschau-Video (stumm) mit Positionsschieber, Bereich In–Out, Felder In/Out (mm:ss,f, tippbar), «In hier»/«Out hier»/
+     «Zurücksetzen», Tempo als Stufen + frei. Felder vIn/vOut/vTempo (normVideoZeit); Standbild = Bild bei In. */
+  const VID_POS = new WeakMap();   // Video-Knoten → zuletzt gezeigte Position der Zeitleiste (für die Befehle «In hier»/«Out hier»)
+  const VZ_PAUSE_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M9 5v14M15 5v14"/></svg>';
+
+  function vzTempoText(t) {
+    return String(t).replace('.', ',') + '×';
+  }
+
+  function vzHtml(obj) {
+    const vz = normVideoZeit(obj);
+    const aus = SF.canEdit ? '' : ' disabled';
+    const tempoKnopf = (t) => {
+      const on = Math.abs(t - vz.vTempo) < 0.001;
+      return '<button type="button" class="format-toggle-btn' + (on ? ' active' : '') + '" role="radio" data-vz-tempo="' + t
+        + '" aria-checked="' + (on ? 'true' : 'false') + '" tabindex="' + (on ? '0' : '-1') + '"' + aus + '>' + escapeHtml(vzTempoText(t)) + '</button>';
+    };
+    const knopf = (id, label) => '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="' + id + '"' + aus + '>' + escapeHtml(label) + '</button>';
+    return '<div class="options-subtitle" id="vz_titel">' + escapeHtml(I.vz_title || 'Zeitleiste') + '</div>'
+      + '<div class="sf-vz" role="group" aria-labelledby="vz_titel">'
+      + '<div class="sf-vz-vorschau"><video class="sf-vz-video" id="vz_video" src="' + escapeHtml(obj.src || '') + '"'
+      + (obj.poster ? ' poster="' + escapeHtml(obj.poster) + '"' : '') + ' preload="metadata" muted playsinline aria-hidden="true"></video></div>'
+      + '<div class="sf-vz-leiste"><div class="sf-vz-bereich" id="vz_bereich" aria-hidden="true"></div>'
+      + '<input type="range" class="sf-vz-pos" id="vz_pos" min="0" max="0" step="0.01" value="0" aria-label="' + escapeHtml(I.vz_position || 'Position') + '"></div>'
+      + '<div class="sf-vz-zeile">'
+      + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm sf-vz-play" id="vz_play" aria-pressed="false" aria-label="' + escapeHtml(I.vz_play || 'Abspielen') + '" title="' + escapeHtml(I.vz_play || 'Abspielen') + '">' + hubSpriteIcon('play') + '</button>'
+      + '<span class="sf-vz-jetzt" id="vz_jetzt">' + vzText(vz.vIn) + '</span><span class="sf-vz-dauer" id="vz_dauer"></span></div>'
+      + '<div class="sf-vz-felder">'
+      + '<div><label for="vz_in">' + escapeHtml(I.vz_in || 'In') + '</label><input type="text" id="vz_in" inputmode="decimal" autocomplete="off" spellcheck="false" value="' + escapeHtml(vzText(vz.vIn)) + '"' + aus + '></div>'
+      + '<div><label for="vz_out">' + escapeHtml(I.vz_out || 'Out') + '</label><input type="text" id="vz_out" inputmode="decimal" autocomplete="off" spellcheck="false" value="' + escapeHtml(vz.vOut === null ? '' : vzText(vz.vOut)) + '"' + aus + '></div>'
+      + '</div>'
+      + '<div class="props-transfer-row sf-vz-knoepfe">' + knopf('vz_in_hier', I.vz_in_here || 'In hier') + knopf('vz_out_hier', I.vz_out_here || 'Out hier')
+      + knopf('vz_reset', I.vz_reset || 'Zurücksetzen') + '</div>'
+      + '<div class="options-subtitle" id="vz_tempo_titel">' + escapeHtml(I.vz_tempo || 'Tempo') + '</div>'
+      + '<div class="format-toggle-group sf-vz-tempi" id="vz_tempi" role="radiogroup" aria-labelledby="vz_tempo_titel">' + VZ_TEMPI.map(tempoKnopf).join('') + '</div>'
+      + '<div><label for="vz_tempo">' + escapeHtml(I.vz_tempo_free || 'Tempo frei') + '</label><input type="number" id="vz_tempo" min="0.25" max="2" step="0.05" value="' + vz.vTempo + '" data-hub-step' + aus + '></div>'
+      + '</div>';
+  }
+
+  /** Werte der Zeitfelder setzen (undefined = Feld entfällt), Bühne/Speichern; In geändert → neues Standbild (verzögert). */
+  function vzSetzen(node, neu) {
+    const alt = normVideoZeit({ vIn: node.getAttr('vIn'), vOut: node.getAttr('vOut'), vTempo: node.getAttr('vTempo') });
+    const vz = normVideoZeit(Object.assign({}, alt, neu));
+    node.setAttr('vIn', vz.vIn || undefined);
+    node.setAttr('vOut', vz.vOut === null ? undefined : vz.vOut);
+    node.setAttr('vTempo', vz.vTempo === 1 ? undefined : vz.vTempo);
+    scheduleSave();
+    if (vz.vIn !== alt.vIn && SF.canEdit) {
+      clearTimeout(node.__sfVzUhr);
+      node.__sfVzUhr = setTimeout(() => standbildFuerKnoten(node, true), 600);
+    }
+    return vz;
+  }
+
+  /** Befehle «In hier»/«Out hier» (Menüband/Kürzel und Knöpfe): Position der Zeitleiste des markierten Videos. */
+  function vzHier(node, teil) {
+    if (!SF.canEdit || !node || node.getAttr('objType') !== 'video') return false;
+    const v = document.getElementById('vz_video');
+    const t = v && v.dataset.sfVzNode === String(node._id) ? v.currentTime : VID_POS.get(node);
+    if (!Number.isFinite(t)) {
+      /* Zeitleiste noch nicht offen: Reiter Format zeigen, Position dort wählen. */
+      setSideTab('format');
+      setSaveStatus(I.vz_pick_position || 'Position in der Zeitleiste wählen', true);
+      return true;
+    }
+    const w = normVideoZeit({ vIn: node.getAttr('vIn'), vOut: node.getAttr('vOut') });
+    if (teil === 'in') {
+      vzSetzen(node, { vIn: t, vOut: (w.vOut !== null && t >= w.vOut - 0.04) ? null : w.vOut });
+    } else {
+      if (t <= w.vIn + 0.04) { setSaveStatus(I.vz_out_before_in || 'Out muss nach In liegen', true); return true; }
+      vzSetzen(node, { vOut: t });
+    }
+    if (typeof SF.vzZeichnen === 'function') SF.vzZeichnen();
+    return true;
+  }
+
+  function wireVideoZeit(node) {
+    const v = document.getElementById('vz_video');
+    if (!v) return;
+    v.dataset.sfVzNode = String(node._id);
+    const pos = document.getElementById('vz_pos');
+    const jetzt = document.getElementById('vz_jetzt');
+    const dauer = document.getElementById('vz_dauer');
+    const bereich = document.getElementById('vz_bereich');
+    const inF = document.getElementById('vz_in');
+    const outF = document.getElementById('vz_out');
+    const playBtn = document.getElementById('vz_play');
+    const tempoF = document.getElementById('vz_tempo');
+    let D = 0;
+    const werte = () => normVideoZeit({ vIn: node.getAttr('vIn'), vOut: node.getAttr('vOut'), vTempo: node.getAttr('vTempo') });
+    if ('preservesPitch' in v) v.preservesPitch = true;
+    /* Filter wie auf der Folie auch in der Vorschau (ohne Ausschnitt, damit In/Out am ganzen Bild gewählt wird). */
+    const f = normBildFilter(node.getAttr('bildFilter'));
+    if (f) v.style.filter = bildFilterCss(f, '0px').replace(/\s*blur\([^)]*\)/, '') || 'none';
+    const zeichnen = () => {
+      const w = werte();
+      const ende = w.vOut === null ? D : w.vOut;
+      if (D > 0) {
+        bereich.style.left = (w.vIn / D * 100) + '%';
+        bereich.style.width = (Math.max(0, ende - w.vIn) / D * 100) + '%';
+      }
+      if (document.activeElement !== inF) { inF.value = vzText(w.vIn); inF.classList.remove('is-invalid'); inF.removeAttribute('aria-invalid'); }
+      if (document.activeElement !== outF) { outF.value = w.vOut === null ? '' : vzText(w.vOut); outF.classList.remove('is-invalid'); outF.removeAttribute('aria-invalid'); }
+      outF.placeholder = D > 0 ? vzText(D) : '';
+      if (document.activeElement !== tempoF) tempoF.value = String(w.vTempo);
+      document.querySelectorAll('#vz_tempi [data-vz-tempo]').forEach((b) => {
+        const on = Math.abs(Number(b.dataset.vzTempo) - w.vTempo) < 0.001;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+        b.tabIndex = on ? 0 : -1;
+      });
+      v.playbackRate = w.vTempo;
+    };
+    SF.vzZeichnen = () => { if (document.getElementById('vz_video') === v) zeichnen(); };
+    const stelle = (t) => {
+      const z = Math.max(0, D > 0 ? Math.min(D, t) : t);
+      try { v.currentTime = z; } catch (e) { /* Metadaten fehlen noch */ }
+      pos.value = String(z);
+      jetzt.textContent = vzText(z);
+      VID_POS.set(node, z);
+    };
+    v.addEventListener('loadedmetadata', () => {
+      D = Number.isFinite(v.duration) ? v.duration : 0;
+      pos.max = String(D);
+      dauer.textContent = D > 0 ? ' / ' + vzText(D) : '';
+      stelle(VID_POS.has(node) ? VID_POS.get(node) : werte().vIn);
+      zeichnen();
+    });
+    v.addEventListener('error', () => { dauer.textContent = ' · ' + (I.vz_load_failed || 'Video nicht lesbar'); });
+    v.addEventListener('timeupdate', () => {
+      const w = werte();
+      if (!v.paused && w.vOut !== null && v.currentTime >= w.vOut) {
+        if (node.getAttr('loop')) v.currentTime = w.vIn;
+        else v.pause();
+      }
+      pos.value = String(v.currentTime);
+      jetzt.textContent = vzText(v.currentTime);
+      VID_POS.set(node, v.currentTime);
+    });
+    const knopfStand = () => {
+      const laeuft = !v.paused;
+      playBtn.setAttribute('aria-pressed', laeuft ? 'true' : 'false');
+      const label = laeuft ? (I.vz_pause || 'Anhalten') : (I.vz_play || 'Abspielen');
+      playBtn.setAttribute('aria-label', label);
+      playBtn.title = label;
+      playBtn.innerHTML = laeuft ? VZ_PAUSE_SVG : hubSpriteIcon('play');
+    };
+    v.addEventListener('play', knopfStand);
+    v.addEventListener('pause', knopfStand);
+    playBtn.addEventListener('click', () => {
+      if (!v.paused) { v.pause(); return; }
+      const w = werte();
+      if (v.currentTime < w.vIn - 0.05 || (w.vOut !== null && v.currentTime >= w.vOut - 0.02)) stelle(w.vIn);
+      v.playbackRate = w.vTempo;
+      const p = v.play();
+      if (p && p.catch) p.catch(() => {});
+    });
+    pos.addEventListener('input', () => stelle(Number(pos.value) || 0));
+    if (!SF.canEdit) return;
+    const feldFehler = (el, fehler) => {
+      el.classList.toggle('is-invalid', fehler);
+      if (fehler) el.setAttribute('aria-invalid', 'true');
+      else el.removeAttribute('aria-invalid');
+    };
+    inF.addEventListener('change', () => {
+      const roh = inF.value.trim();
+      const t = roh === '' ? 0 : vzLesen(roh);
+      if (t === null || (D > 0 && t >= D)) { feldFehler(inF, true); return; }
+      feldFehler(inF, false);
+      const w = werte();
+      vzSetzen(node, { vIn: t, vOut: (w.vOut !== null && t >= w.vOut - 0.04) ? null : w.vOut });
+      stelle(t);
+      inF.blur();
+      zeichnen();
+    });
+    outF.addEventListener('change', () => {
+      const roh = outF.value.trim();
+      if (roh === '') { feldFehler(outF, false); vzSetzen(node, { vOut: null }); zeichnen(); return; }
+      const t = vzLesen(roh);
+      if (t === null || t <= werte().vIn + 0.04) { feldFehler(outF, true); return; }
+      feldFehler(outF, false);
+      vzSetzen(node, { vOut: D > 0 && t >= D ? null : t });
+      stelle(t);
+      outF.blur();
+      zeichnen();
+    });
+    [inF, outF].forEach((el) => el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); el.dispatchEvent(new Event('change')); }
+    }));
+    document.getElementById('vz_in_hier')?.addEventListener('click', () => vzHier(node, 'in'));
+    document.getElementById('vz_out_hier')?.addEventListener('click', () => vzHier(node, 'out'));
+    document.getElementById('vz_reset')?.addEventListener('click', () => {
+      vzSetzen(node, { vIn: 0, vOut: null });
+      stelle(0);
+      zeichnen();
+    });
+    const tempoSetzen = (t) => {
+      const w = vzSetzen(node, { vTempo: t });
+      v.playbackRate = w.vTempo;
+      zeichnen();
+    };
+    bfOptionsGruppe(document.getElementById('vz_tempi'), 'data-vz-tempo', (t) => tempoSetzen(Number(t)));
+    tempoF.addEventListener('change', () => {
+      const t = Number(String(tempoF.value).replace(',', '.'));
+      if (!Number.isFinite(t) || t < 0.25 || t > 2) { feldFehler(tempoF, true); return; }
+      feldFehler(tempoF, false);
+      tempoSetzen(t);
+    });
   }
 
   function syncRibbonObjectShapes(node) {
@@ -11924,6 +12387,7 @@
     if (type === 'text') return basis.concat(['animPerLine', 'textAnim'], f.text);
     if (type === 'rect' || type === 'ellipse' || type === 'shape') return basis.concat(f.flaeche, f.kontur);
     if (type === 'image') return basis.concat(f.bild, f.kontur);
+    if (type === 'video') return basis.concat(['bildFilter']);   // 4.18.0
     if (type === 'kalender') return basis.concat(f.kalender);
     if (type === 'datenfeld') return basis.concat(f.datenfeld);
     return basis;   // Tabelle, Zeitstrahl, Video, Ton, Gruppe: Deckkraft und Animationen
@@ -12014,6 +12478,7 @@
       if (hat('bildStil')) node.setAttr('bildStil', normBildStil(w.bildStil) || undefined);
       bildFilterPlanen(node);
     }
+    if (type === 'video' && hat('bildFilter')) node.setAttr('bildFilter', normBildFilter(w.bildFilter) || undefined);   // 4.18.0
     updateAnimationBadge(node);
   }
 
@@ -12477,6 +12942,7 @@
         node.setAttr('loop', e.target.checked);
         scheduleSave();
       });
+      if (type === 'video') wireVideoZeit(node);
     }
 
     // ---- Tab "Position" ----
@@ -13693,7 +14159,7 @@
         node.setAttr('src', json.url);
         node.setAttr('mediaRef', src.mediaRef || '');
         if (kind === 'image') loadImageAsync(node, json.url);
-        if (kind === 'video') { node.setAttr('poster', ''); standbildFuerKnoten(node); }
+        if (kind === 'video') { node.setAttr('poster', ''); node.setAttr('vIn', undefined); node.setAttr('vOut', undefined); vidBildLaden(node); standbildFuerKnoten(node); }   // 4.18.0: neues Video → In/Out zurück
         refreshCanvas();
         refreshPropsPanel();
         scheduleSave();
@@ -14543,6 +15009,14 @@
       return fn() ? true : 'native';
     };
     SFS.register('format_painter', formatKey(() => formatAufnehmen()));
+    /* 4.18.0: Video bearbeiten (ohne Vorgabe-Kürzel; in Feldern und ohne markiertes Video bleibt die Taste beim Browser). */
+    const videoKey = (fn) => (e) => {
+      if (!SF.canEdit || inField(e) || SF.inlineEdit || slideShortcutContext() || SF.editorViewMode === 'grid') return 'native';
+      return fn() ? true : 'native';
+    };
+    SFS.register('video_ausschnitt', videoKey(() => videoAusschnittBefehl()));
+    SFS.register('video_in', videoKey(() => vzHier(SF.selectedNode, 'in')));
+    SFS.register('video_out', videoKey(() => vzHier(SF.selectedNode, 'out')));
     SFS.register('format_paste', formatKey(() => {
       if (!SF.formatClipboard) { setSaveStatus(I.formatNothing || 'Kein Format kopiert', true); return true; }
       return formatEinfuegen(SF.selectedNodes.length ? SF.selectedNodes.slice() : (SF.selectedNode ? [SF.selectedNode] : [])) || true;
