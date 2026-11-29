@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.14.1] - 2026-11-29
+### Added
+- Medien › Hintergrund › Ausschnitt: «Position kopieren» / «Position einfügen» (x/y/Zoom). Einfügen auf die aktuelle Folie oder, bei mehreren markierten Folien, auf alle (ein Rückgängig-Schritt). Urs 29.11.
+
 ## [4.14.0] - 2026-11-29
 ### Added
 - **Kalender-Objekt** (`kalender`, Einfügen › Gruppe «Einbinden» › «Kalender», Befehl `tool:kalender`, Kürzel einstellbar; Plan `_berichte/slideforge/plan-import-plugins-kalender-webseite-2026-11-29.md`, Häppchen 1 und 2). Felder `quelle {art ical|of, url, kalender[]}`, `darstellung` tabelle|liste|monat, `spalten [{feld, titel}]` (datum, zeit, ende, titel, ort, beschreibung, kategorie, kalender, `f:<OF-Feld>`; höchstens 8), `zeitraum {art heute|woche|tage|monat|naechster_monat, tage}`, `maxEintraege`, `filter {kategorie, stichwort}`, `kalFormat` (Datums-/Zeitformat, Schrift, Kopfzeile, Zeilen abwechselnd/Linien, Heute, Wochenende, Kategorie-Farben, Rahmen, Leertext), `takt` (Minuten, Vorgabe 5, mindestens 1). Normalisierung gleich in `KalenderRenderer::normalize` und `sf-kalender.js`.

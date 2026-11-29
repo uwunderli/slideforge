@@ -1362,6 +1362,8 @@ return [
     'media_edit.ha_title' => 'Cadrage',
     'media_edit.ha_zoom' => 'Zoom',
     'media_edit.ha_center' => 'Centre',
+    'media_edit.ha_copy' => 'Copier la position',
+    'media_edit.ha_paste' => 'Coller la position',
     'media_edit.ha_on_stage' => 'Déplacer sur la diapositive',
     'media_edit.ha_apply_selected' => 'Appliquer à toutes les diapositives sélectionnées',
     'media_edit.ha_note' => 'Faites glisser le cadre dans l\'aperçu. Un double-clic sur un endroit vide de la diapositive permet de déplacer directement sur la diapositive.',

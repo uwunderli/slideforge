@@ -1484,6 +1484,8 @@ return [
     'media_edit.ha_title' => 'Crop',
     'media_edit.ha_zoom' => 'Zoom',
     'media_edit.ha_center' => 'Centre',
+    'media_edit.ha_copy' => 'Copy position',
+    'media_edit.ha_paste' => 'Paste position',
     'media_edit.ha_on_stage' => 'Move on the slide',
     'media_edit.ha_apply_selected' => 'Apply to all selected slides',
     'media_edit.ha_note' => 'Drag the frame in the preview. Double-click an empty spot on the slide to move it directly on the slide.',

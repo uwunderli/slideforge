@@ -1354,6 +1354,8 @@ return [
     'media_edit.ha_title' => 'Extract',
     'media_edit.ha_zoom' => 'Zoom',
     'media_edit.ha_center' => 'Mez',
+    'media_edit.ha_copy' => 'Copiar la posiziun',
+    'media_edit.ha_paste' => 'Encollar la posiziun',
     'media_edit.ha_on_stage' => 'Spustar sin la folia',
     'media_edit.ha_apply_selected' => 'Applitgar a tut las folias tschernidas',
     'media_edit.ha_note' => 'Trair il rom en la prevista. Clic dubel sin in lieu vid da la folia spustescha directamain sin la folia.',

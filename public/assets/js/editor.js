@@ -7684,6 +7684,7 @@
       + '</div>'
       + (mehrere ? '<button type="button" class="hub-btn hub-btn--sm sf-ha-alle" id="ha_alle">'
         + escapeHtml(I.ha_apply_selected || 'Auf alle ausgewählten Folien anwenden') + '</button>' : '')
+      + (SF.canEdit ? propsTransferRowHtml('ha_copy', 'ha_paste', I.ha_copy || 'Position kopieren', I.ha_paste || 'Position einfügen', !!SF.hgAusschnittClipboard, ['files', 'inbox']) : '')
       + '<p class="props-video-note">' + escapeHtml(I.ha_note || 'Rahmen in der Vorschau ziehen. Doppelklick auf eine leere Stelle der Folie verschiebt direkt auf der Folie.') + '</p>';
   }
 
@@ -7783,6 +7784,19 @@
     document.getElementById('ha_alle')?.addEventListener('click', () => {
       const bg = SF.currentBackground || {};
       hgAufAuswahl({ felder: { bildFilter: normBildFilter(bg.bildFilter), ausschnitt: hgAusschnitt(bg) } });
+    });
+    /* 4.14.1 (Urs 29.11.): Position (Ausschnitt x/y/Zoom) kopieren und auf einer anderen Folie einfügen, wie Filter kopieren.
+       Mehrere Folien ausgewählt: auf alle (ein Rückgängig-Schritt); sonst auf den Hintergrund der aktuellen Folie. */
+    document.getElementById('ha_copy')?.addEventListener('click', () => {
+      SF.hgAusschnittClipboard = { a: Object.assign({}, hgAusschnittJetzt()) };
+      setSaveStatus(I.propsCopied || 'Kopiert');
+      renderBildBearbeiten();
+    });
+    document.getElementById('ha_paste')?.addEventListener('click', () => {
+      const c = SF.hgAusschnittClipboard;
+      if (!c) return;
+      if (hgAuswahlIds()) { hgAufAuswahl({ felder: { ausschnitt: normAusschnitt(c.a) } }); return; }
+      hgAusschnittSetzen(Object.assign({}, c.a));
     });
   }
 

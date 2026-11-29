@@ -1615,6 +1615,8 @@ return [
     'media_edit.ha_title' => 'Ausschnitt',
     'media_edit.ha_zoom' => 'Zoom',
     'media_edit.ha_center' => 'Mitte',
+    'media_edit.ha_copy' => 'Position kopieren',
+    'media_edit.ha_paste' => 'Position einfügen',
     'media_edit.ha_on_stage' => 'Auf der Folie verschieben',
     'media_edit.ha_apply_selected' => 'Auf alle ausgewählten Folien anwenden',
     'media_edit.ha_note' => 'Rahmen in der Vorschau ziehen. Doppelklick auf eine leere Stelle der Folie verschiebt direkt auf der Folie.',

@@ -1354,6 +1354,8 @@ return [
     'media_edit.ha_title' => 'Ritaglio',
     'media_edit.ha_zoom' => 'Zoom',
     'media_edit.ha_center' => 'Centro',
+    'media_edit.ha_copy' => 'Copia posizione',
+    'media_edit.ha_paste' => 'Incolla posizione',
     'media_edit.ha_on_stage' => 'Sposta sulla diapositiva',
     'media_edit.ha_apply_selected' => 'Applica a tutte le diapositive selezionate',
     'media_edit.ha_note' => 'Trascina la cornice nell\'anteprima. Un doppio clic su un punto vuoto della diapositiva sposta direttamente sulla diapositiva.',
