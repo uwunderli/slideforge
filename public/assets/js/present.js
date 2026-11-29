@@ -8,6 +8,8 @@
     ? crypto.randomUUID()
     : ('sf-' + Date.now() + '-' + Math.random().toString(36).slice(2));
   let isPresentLeader = true;
+  let presentAutoEnabled = false;
+  let presentAutoWanted = false;   // 4.11.3: Automatik ist gewollt (Start fertig bzw. von Hand navigiert)
   let applyingRemote = false;
   let multipleControllers = false;
   let globalLeaderKind = null;
@@ -1536,7 +1538,10 @@
     } catch (e) { /* ignore */ }
     // 4.11.2: Automatik (Schritte mit «Automatisch starten nach», Auto-Weiter der Folie) gleich ab Start, nicht erst nach
     // dem ersten Klick — sonst blieb Folie 1 stehen. Nur wer führt, sonst liefen zwei Steuerungen gegeneinander.
-    if (isPresentLeader) enablePresentAutoAdvance();
+    // 4.11.3 (Controller A1): erst nach bestätigtem Claim freigeben; ohne Broadcast-Recht gibt es nur diese Ansicht.
+    presentAutoWanted = true;
+    if (!P.canBroadcast) enablePresentAutoAdvance();
+    else claimPresentLeader().then(() => syncAutoWithLeader());
     scheduleRemotePoll();
   }
 
@@ -2117,6 +2122,7 @@
   }
 
   function updateLeaderUI() {
+    syncAutoWithLeader();
     const status = document.getElementById('presentControlStatus');
     const dot = document.getElementById('presentControlDot');
     if (!P.canBroadcast) {
@@ -2210,13 +2216,30 @@
     claimPresentLeader().then((ok) => { if (ok) fn(); });
   }
 
-  let presentAutoEnabled = false;
   function enablePresentAutoAdvance() {
+    presentAutoWanted = true;
     if (presentAutoEnabled) return;
     presentAutoEnabled = true;
     try {
       mainFrame.contentWindow?.postMessage({ type: 'sf-present-enable-auto' }, '*');
     } catch (e) { /* ignore */ }
+  }
+
+  function disablePresentAutoAdvance() {
+    if (!presentAutoEnabled) return;
+    presentAutoEnabled = false;
+    try {
+      mainFrame.contentWindow?.postMessage({ type: 'sf-present-disable-auto' }, '*');
+    } catch (e) { /* ignore */ }
+  }
+
+  /** 4.11.3 (Controller A1): Automatik folgt der Führung — wer sie verliert, blättert nicht mehr selbst; wer sie (wieder) hat, ja. */
+  function syncAutoWithLeader() {
+    if (!P.canBroadcast) return;
+    let gesperrt = true;
+    try { gesperrt = presentBootLocked; } catch (e) { return; }   // vor der Initialisierung (TDZ): nichts tun
+    if (!isPresentLeader) disablePresentAutoAdvance();
+    else if (presentAutoWanted && !gesperrt) enablePresentAutoAdvance();
   }
 
   function presentUserNavigate(fn) {

@@ -218,6 +218,11 @@
       if (e.data.type === 'sf-present-enable-auto') {
         enableAutoAdvance();
       }
+      if (e.data.type === 'sf-present-disable-auto') {
+        // 4.11.3 (Controller A1): Führung verloren — nicht mehr selbst blättern
+        allowAutoAdvance = false;
+        clearAutoTimer();
+      }
     });
   }
 

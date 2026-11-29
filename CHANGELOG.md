@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.11.3] - 2026-11-29
+### Fixed
+- **Controller A1:** Auto-Weiter folgt der Führung: Verliert eine Referenten-Ansicht die Führung, blättert sie nicht mehr selbst (`sf-present-disable-auto`); die Freigabe beim Start erst nach bestätigtem Claim.
+
 ## [4.11.2] - 2026-11-29
 ### Fixed
 - **Referenten-Ansicht ohne Hintergrund** (Urs 29.11. «Wo sind die Bilder geblieben?»): Mit der Geister-Folie (Vorgabe an) war `.slide-background` im Live-Rahmen ganz ausgeblendet (`present_frame.php`); den Hintergrund zeigte nur die Geister-Folie, und die nur auf Folien mit mindestens zwei Schritten samt Klick, gedimmt. Folien wie Folie 1 (ein Schritt) waren schwarz. Jetzt zeichnet reveal.js den Hintergrund immer (auch Bildfilter/Ausschnitt), die Geister-Folie nur noch die Objekte.
