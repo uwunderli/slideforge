@@ -5122,6 +5122,10 @@
     let u = String(v == null ? '' : v);
     u = (window.HubUrl && typeof window.HubUrl.normalize === 'function') ? window.HubUrl.normalize(u) : u.replace(/\s+/g, '');
     if (u.length > 2048 || !/^https?:\/\/[^\/?#\s"'<>`]+/i.test(u) || /[\x00-\x20\x7f"'<>`]/.test(u)) return '';
+    /* 4.13.2 (Controller Befund 1): gleiche strenge Host-Regel wie Webseite::hostAus */
+    const m = /^https?:\/\/([^\/?#]*)/i.exec(u);
+    const aut = m ? m[1].toLowerCase() : '';
+    if (!aut || /[@\\%]/.test(aut) || !/^(\[[0-9a-f:.]+\]|[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(?::\d{1,5})?$/.test(aut)) return '';
     return u;
   }
   function wsZahl(v, min, max, vorgabe) {
@@ -9210,7 +9214,7 @@
   /** sandbox wie Webseite::sandboxWert; gleicher Host wie SlideForge → ohne allow-same-origin. */
   function wsSandbox(d) {
     const t = ['allow-scripts'];
-    if (wsHost(d.url) !== location.hostname) t.push('allow-same-origin');
+    /* 4.13.2 (Controller Befund 1): die Vorschau im Editor bekommt nie allow-same-origin (nicht bedienbar, kein Bedarf). */
     if (d.sandbox.formulare) t.push('allow-forms');
     if (d.sandbox.popups) t.push('allow-popups', 'allow-popups-to-escape-sandbox');
     return t.join(' ');

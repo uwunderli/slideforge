@@ -23,7 +23,8 @@ final class Webseite
     public static function normalize(array $obj): array
     {
         $url = HubUrl::normalize((string)($obj['url'] ?? ''));
-        if (strlen($url) > 2048 || preg_match('#^https?://[^/?\#\s"\'<>`]+#i', $url) !== 1 || preg_match('/[\x00-\x20\x7f"\'<>`]/', $url) === 1) {
+        if (strlen($url) > 2048 || preg_match('#^https?://[^/?\#\s"\'<>`]+#i', $url) !== 1 || preg_match('/[\x00-\x20\x7f"\'<>`]/', $url) === 1
+            || self::hostAus($url) === '') {
             $url = '';
         }
         $a = is_array($obj['ausschnitt'] ?? null) ? $obj['ausschnitt'] : [];
@@ -40,6 +41,26 @@ final class Webseite
             'interaktiv' => !empty($obj['interaktiv']),
             'sandbox' => ['formulare' => !empty($sb['formulare']), 'popups' => !empty($sb['popups'])],
         ];
+    }
+
+    /**
+     * 4.13.2 (Controller Befund 1): Host streng aus der Adresse — die Autorität (zwischen «://» und / ? #) darf weder Zugangsdaten
+     * («@») noch «\» oder «%» enthalten, der Host nur a–z 0–9 . - (bzw. [IPv6]), Port nur Ziffern. So lesen PHP und Browser
+     * denselben Host. '' = ungültig. Gleiche Regel im Editor (wsUrlRichtig).
+     */
+    public static function hostAus(string $url): string
+    {
+        if (preg_match('#^https?://([^/?\#]*)#i', $url, $m) !== 1) {
+            return '';
+        }
+        $aut = strtolower($m[1]);
+        if ($aut === '' || strpbrk($aut, '@\\%') !== false) {
+            return '';
+        }
+        if (preg_match('/^(\[[0-9a-f:.]+\]|[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(?::\d{1,5})?$/', $aut, $h) !== 1) {
+            return '';
+        }
+        return trim($h[1], '[]');
     }
 
     /** Hosts von SlideForge und Hub (klein, ohne Port): eine Seite dort bekommt nie `allow-same-origin`. @return list<string> */
@@ -82,8 +103,8 @@ final class Webseite
 
     public static function istEigenerHost(string $url): bool
     {
-        $host = strtolower(trim((string)parse_url($url, PHP_URL_HOST), '[]'));
-        return $host !== '' && in_array($host, self::eigeneHosts(), true);
+        $host = self::hostAus($url);
+        return $host === '' || in_array($host, self::eigeneHosts(), true);   // unklarer Host: wie eigener behandeln (kein allow-same-origin)
     }
 
     /** sandbox-Rechte des iframes */
@@ -121,7 +142,8 @@ final class Webseite
         );
         $host = (string)parse_url($ws['url'], PHP_URL_HOST);
         return '<div class="sf-ws" style="position:relative;width:100%;height:100%;overflow:hidden;">'
-            . '<iframe class="sf-ws-frame" data-sf-ws-src="' . h($ws['url']) . '" data-sf-ws-takt="' . ($ws['takt'] * 60) . '"'
+            . '<iframe class="sf-ws-frame" data-sf-ws-src="' . h($ws['url']) . '" data-sf-ws-host="' . h(self::hostAus($ws['url'])) . '" data-sf-ws-eigen="'
+            . h(implode(' ', self::eigeneHosts())) . '" data-sf-ws-takt="' . ($ws['takt'] * 60) . '"'
             . ' sandbox="' . h(self::sandboxWert($ws)) . '" referrerpolicy="no-referrer" loading="lazy" title="' . h($host) . '"'
             . ($interaktiv ? '' : ' tabindex="-1" aria-hidden="true"')
             . ' style="' . $style . '"></iframe></div>';
@@ -254,7 +276,8 @@ function aktuell(){var R=window.Reveal;try{return R&&R.getCurrentSlide?R.getCurr
 function start(f,sofort){if(f.getAttribute("src")){if(sofort)f.removeAttribute("loading");return;}
 var u=f.getAttribute("data-sf-ws-src"),a;if(!u)return;try{a=new URL(u,location.href);}catch(e){return;}
 if(a.protocol!=="https:"&&a.protocol!=="http:")return;
-if(a.hostname===location.hostname){f.setAttribute("sandbox",(f.getAttribute("sandbox")||"").split(/\s+/).filter(function(t){return t&&t!=="allow-same-origin";}).join(" "));}
+var eig=(f.getAttribute("data-sf-ws-eigen")||"").split(/\s+/),hn=a.hostname.replace(/^\[|\]$/g,"");
+if(hn===location.hostname||eig.indexOf(hn)>=0||hn!==(f.getAttribute("data-sf-ws-host")||"")){f.setAttribute("sandbox",(f.getAttribute("sandbox")||"").split(/\s+/).filter(function(t){return t&&t!=="allow-same-origin";}).join(" "));}
 if(sofort)f.removeAttribute("loading");else f.setAttribute("loading","lazy");
 f.setAttribute("src",a.href);
 var takt=parseInt(f.getAttribute("data-sf-ws-takt")||"0",10);

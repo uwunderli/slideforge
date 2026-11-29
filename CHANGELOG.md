@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.13.2] - 2026-11-29
+### Security
+- **Controller Befund 1 (4.13.0 Webseite):** Host der Adresse streng geprüft (keine Zugangsdaten, kein «\\»/«%», nur a–z 0–9 . -), damit PHP und Browser denselben Host lesen; das Laufzeit-Skript vergleicht mit allen eigenen Hosts und dem serverseitig gelesenen Host und nimmt allow-same-origin sonst weg; die Editor-Vorschau bekommt nie allow-same-origin.
+
 ## [4.13.1] - 2026-11-29
 ### Changed
 - Reiter Text: «Animieren» (Beide/Anfang/Ende) und «Schreibstil» (Zeichen/Wort/Zeile) als Kacheln mit Symbol und Namen statt Auswahllisten (Urs 29.11.).
