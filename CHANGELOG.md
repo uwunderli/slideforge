@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.4.1] - 2026-11-29
+### Fixed
+- **«Zuletzt geöffnet» ohne gelöschte Dateien** (Urs 29.11.): Die Startseite fragt FileForge gleichzeitig (höchstens 4 auf einmal, zusammen höchstens 3 s), ob die Dateien der Liste noch da sind; was FileForge eindeutig nicht mehr kennt (gelöscht, verschoben, kein Zugriff mehr), verschwindet aus der Liste. Bestätigte Einträge gelten 5 Minuten als vorhanden. Bei Zeitüberschreitung oder Fehler bleibt die Liste, wie sie ist; meldet FileForge bei drei und mehr Einträgen alle als weg, wird nichts entfernt (Zugangsstörung, Eintrag ins Hub-Log). Ein Klick auf einen Eintrag, dessen Datei es nicht mehr gibt, entfernt ihn und meldet «Die Datei gibt es in FileForge nicht mehr …».
+
+### Changed
+- **«Speichern unter …»** (Urs 29.11.): Der bisherige Befehl «Als Kopie» (Menüband Start › Datei) heisst jetzt «Speichern unter …» (en «Save as …», fr «Enregistrer sous …», it «Salva con nome …») und hat das Vorgabe-Kürzel Ctrl+Shift+S (im Anpassen-Dialog änderbar). Er speichert die aktuelle Präsentation als neue Datei in einem frei gewählten Ordner; die Arbeitskopie gehört danach zur neuen Datei. Vorgabename ist der bisherige Name; gibt es ihn im Ordner schon, kommt eine verständliche Meldung. Die Hinweise bei «inzwischen geändert»/«nur lesen» verweisen auf «Speichern unter …».
+
 ## [4.4.0] - 2026-11-29
 ### Neu
 - **Bild in die Medienverwaltung speichern** (Urs 29.11.): Bei einem Bild der Präsentation (z. B. aus einem PPTX-Import) gibt es «In Medienverwaltung speichern» — in der Medienliste der Präsentation (Seitenleiste Medien › Übersicht) und in den Eigenschaften eines markierten Bildes. Ein kleiner Dialog fragt Sammlung (nur die, in die man nach ACL ablegen darf; letzte Wahl je Person gemerkt) und Namen (vorbelegt mit dem Dateinamen). SlideForge legt das Bild als die Person über den AppCall-Haken von MediaForge ab (`ablegen`, Herkunft = Präsentationstitel und Pfad zum Öffnen) und setzt danach bei allen Bildern und Bild-Hintergründen mit dieser Datei `mediaRef` = `mf:<id>`; die Verwendung meldet das nächste Speichern wie bisher. Bilder, die schon aus der Medienverwaltung stammen, zeigen nur den Hinweis «Liegt schon in der Medienverwaltung.». Braucht MediaForge 1.2.0.

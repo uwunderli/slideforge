@@ -196,6 +196,89 @@ final class HubApp
     }
 
     /**
+     * Mehrere signierte GETs an dieselbe App gleichzeitig (curl_multi), höchstens `$parallel` auf einmal und alle zusammen
+     * höchstens `$budgetMs`. Server-Adresse aus dem Zwischenspeicher wie `download()` (ein `call()` an dieselbe App muss vorher
+     * gelaufen sein). Was in der Zeit nicht fertig wird, fehlt in der Antwort; ein Transportfehler hat `status` 0.
+     *
+     * @param array<string,string> $paths Schlüssel → Pfad
+     * @return array<string,array{status:int,json:?array<string,mixed>}>
+     */
+    public static function getMany(string $target, array $paths, string $person, int $budgetMs = 3000, int $parallel = 4): array
+    {
+        if ($paths === [] || !self::ready() || preg_match('/^[a-z0-9_-]{1,64}$/', $target) !== 1
+            || preg_match('/^[A-Za-z0-9._@:+-]{1,128}\z/', $person) !== 1 || !function_exists('curl_multi_init')) {
+            return [];
+        }
+        $cache = DATA_PATH . '/.app-call-origin-' . $target . '.json';
+        $d = is_file($cache) && !is_link($cache) ? json_decode((string)@file_get_contents($cache), true) : null;
+        $origin = is_array($d) && !empty($d['allowed']) ? (string)($d['origin'] ?? '') : '';
+        if (preg_match('#^(https?)://([^\s/:]+)(:\d+)?(/[^\s]*)?$#i', $origin, $m) !== 1) {
+            return [];
+        }
+        $host = strtolower($m[2]);
+        if (strtolower($m[1]) === 'http' && !($host === 'localhost' || preg_match('/^127\./', $host) === 1 || !str_contains($host, '.'))) {
+            return [];
+        }
+        $ctx = self::context();
+        $deadline = hrtime(true) + $budgetMs * 1000000;
+        $mh = curl_multi_init();
+        $queue = $paths;
+        $running = [];
+        $out = [];
+        do {
+            while ($queue !== [] && count($running) < max(1, $parallel)) {
+                $key = (string)array_key_first($queue);
+                $path = (string)$queue[$key];
+                unset($queue[$key]);
+                if ($path === '' || $path[0] !== '/' || str_contains($path, '..') || preg_match('/[\s\x00-\x1f#]/', $path) === 1) {
+                    continue;
+                }
+                $path .= (str_contains($path, '?') ? '&' : '?') . '_ap=' . rawurlencode($person);
+                $sig = AppKeyClient::headers($ctx['dataDir'], $ctx['selfId'], $target, 'GET', $path, '');
+                $left = (int)(($deadline - hrtime(true)) / 1000000);
+                if ($sig === [] || $left < 100) {
+                    continue;
+                }
+                $h = ['Accept: application/json'];
+                foreach ($sig as $k => $v) {
+                    $h[] = $k . ': ' . $v;
+                }
+                $ch = curl_init(rtrim($origin, '/') . $path);
+                curl_setopt_array($ch, [CURLOPT_HTTPGET => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h,
+                    CURLOPT_TIMEOUT_MS => $left, CURLOPT_CONNECTTIMEOUT_MS => min(1500, $left), CURLOPT_FOLLOWLOCATION => false]);
+                curl_multi_add_handle($mh, $ch);
+                $running[$key] = $ch;
+            }
+            if ($running === []) {
+                break;
+            }
+            curl_multi_exec($mh, $active);
+            if ($active) {
+                curl_multi_select($mh, 0.1);
+            }
+            while (($info = curl_multi_info_read($mh)) !== false) {
+                $ch = $info['handle'];
+                $key = array_search($ch, $running, true);
+                if ($key === false) {
+                    continue;
+                }
+                $status = $info['result'] === CURLE_OK ? (int)curl_getinfo($ch, CURLINFO_HTTP_CODE) : 0;
+                $j = $status > 0 ? json_decode((string)curl_multi_getcontent($ch), true) : null;
+                $out[(string)$key] = ['status' => $status, 'json' => is_array($j) ? $j : null];
+                curl_multi_remove_handle($mh, $ch);
+                curl_close($ch);
+                unset($running[$key]);
+            }
+        } while (hrtime(true) < $deadline);
+        foreach ($running as $ch) {
+            curl_multi_remove_handle($mh, $ch);
+            curl_close($ch);
+        }
+        curl_multi_close($mh);
+        return $out;
+    }
+
+    /**
      * Aufgabe im Task Manager des Hubs melden (`api/tasks.php?op=report`, signiert mit dem App-Schlüssel, Ziel `hub`).
      *
      * @param array<string,mixed> $body

@@ -6,7 +6,8 @@ declare(strict_types=1);
  *
  *   GET  ?action=home                                  → {recent:[…], forme:[…], templateDir:{ref,label}|null}
  *   GET  ?action=templates                             → {items:[{name, ref}]}  .cfs im Vorlagen-Ordner der Person
- *   POST {action:open, ref|share}                      → {ok, id}
+ *   POST {action:open, ref|share}                      → {ok, id}; error gone = Datei weg, aus «Zuletzt geöffnet» entfernt
+ *   home: «Zuletzt geöffnet» ohne Dateien, die FileForge eindeutig nicht mehr kennt (gleichzeitig geprüft, ≤ 3 s, 4.4.1)
  *   POST {action:create, dir, name, template?}         → {ok, id}           neue .cfs im Ordner (dir = ff-Verweis eines Ordners)
  *   POST {action:save, id}                             → {ok, saved, error?} error: changed | read_only | need_copy | …
  *   POST {action:save_copy, id, dir, name}             → {ok, name}
@@ -31,10 +32,12 @@ if (!Auth::isLoggedIn() || ($me = Auth::currentUser()) === null) {
 }
 $person = (string)$me['id'];
 $messages = [
-    'changed' => 'Die Datei wurde inzwischen in FileForge geändert. Speichere deine Fassung als Kopie.',
-    'read_only' => 'Du darfst diese Datei nur lesen. Speichere deine Fassung als Kopie.',
+    'changed' => 'Die Datei wurde inzwischen in FileForge geändert. Speichere deine Fassung mit «Speichern unter …».',
+    'read_only' => 'Du darfst diese Datei nur lesen. Speichere deine Fassung mit «Speichern unter …».',
     'no_access' => 'Kein Zugriff auf diese Datei oder diesen Ordner.',
+    'gone' => 'Die Datei gibt es in FileForge nicht mehr (gelöscht, verschoben oder kein Zugriff mehr). Sie ist aus «Zuletzt geöffnet» entfernt.',
     'need_copy' => 'Wähle einen Ordner für die neue Datei.',
+    'exists' => 'Im Ordner gibt es schon eine Datei mit diesem Namen. Wähle einen anderen Namen.',
     'resting' => 'Die Freigabe ruht.',
     'quota' => 'Der Speicherplatz in der Ablage ist voll.',
     'too_large' => 'Die Datei ist zu gross.',
@@ -72,8 +75,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
     if (($_GET['action'] ?? '') !== 'home') {
         $fail('bad_request', 400);
     }
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();   // nur lesen; die FileForge-Aufrufe sollen keine anderen Anfragen der Person aufhalten
+    }
     $forme = FfFile::forMe($person, ['cfs', 'pptx', 'odp']);
-    $out(['ok' => true, 'recent' => Workspace::recent($person), 'forme' => $forme, 'templateDir' => $templateDir()]);
+    $out(['ok' => true, 'recent' => Workspace::recentChecked($person, 3000), 'forme' => $forme, 'templateDir' => $templateDir()]);
 }
 
 $body = json_decode((string)file_get_contents('php://input', false, null, 0, 65536), true);
@@ -111,6 +117,9 @@ $meldeMedien = static function (string $id, string $schluessel = '', string $tit
 switch ($action) {
     case 'open':
         $r = Workspace::open($person, $s('ref'), $s('share'));
+        if (!$r['ok'] && $r['error'] === 'gone') {
+            Workspace::forgetRecent($person, $s('ref'), $s('share'));
+        }
         $r['ok'] ? $out(['ok' => true, 'id' => $r['id'], 'readOnly' => !empty($r['readOnly'])]) : $fail($r['error']);
 
     case 'create':

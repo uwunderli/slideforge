@@ -1576,7 +1576,7 @@ return [
     'ribbon.group_edit' => 'Modifica',
     'ff.group' => 'File',
     'ff.save' => 'Salva',
-    'ff.save_copy' => 'Come copia',
+    'ff.save_copy' => 'Salva con nome …',
     'ff.save_template' => 'Come modello',
     'ribbon.show_on_device' => 'Mostra sul dispositivo',
     'ribbon.props_selection' => 'Selezione',

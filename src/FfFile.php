@@ -44,6 +44,39 @@ final class FfFile
             'ref' => (string)($j['ref'] ?? ''), 'share' => (string)($j['share'] ?? '')];
     }
 
+    /**
+     * Gibt es diese Dateien für die Person noch? Gleichzeitig (HubApp::getMany), zusammen höchstens `$budgetMs`.
+     * `gone` nur bei eindeutiger Antwort von FileForge (stat: canRead=false = gelöscht/verschoben/kein Zugriff, oder bad_ref);
+     * Zeitüberschreitung, Fehler oder fehlende Antwort = `unknown`. Ein `call()` an FileForge muss vorher gelaufen sein.
+     *
+     * @param array<int,array{ref:string,share:string}> $items
+     * @return array<int,'ok'|'gone'|'unknown'>
+     */
+    public static function existsMany(string $person, array $items, int $budgetMs = 3000): array
+    {
+        $paths = [];
+        $out = [];
+        foreach ($items as $k => $it) {
+            $ref = (string)($it['ref'] ?? '');
+            $share = (string)($it['share'] ?? '');
+            if (($ref !== '' && self::parseRef($ref) === null) || ($share !== '' && !self::validShare($share)) || ($ref === '') === ($share === '')) {
+                $out[$k] = 'gone';
+                continue;
+            }
+            $out[$k] = 'unknown';
+            $paths[$k] = '/hooks/app-file.php?action=stat&' . self::target($ref, $share);
+        }
+        foreach (HubApp::getMany('fileforge', $paths, $person, $budgetMs, 4) as $k => $r) {
+            $j = is_array($r['json']) ? $r['json'] : [];
+            if ($r['status'] === 200 && !empty($j['ok'])) {
+                $out[$k] = !empty($j['canRead']) ? 'ok' : 'gone';
+            } elseif ($r['status'] === 400 && ($j['error'] ?? '') === 'bad_ref') {
+                $out[$k] = 'gone';
+            }
+        }
+        return $out;
+    }
+
     /** Datei in `$dest` laden. @return array{ok:bool,error:string,oid:string,name:string,size:int} */
     public static function read(string $person, string $ref, string $share, string $dest): array
     {

@@ -1,6 +1,6 @@
 /**
  * FolienSchmiede als Editor für FileForge-Dateien (27.11.2026).
- *   SfFf.editor({ id, csrf, status })   Speichern im Editor: Menüband, Ctrl+S, alle 30 s, beim Schliessen; 409 → «Als Kopie speichern»
+ *   SfFf.editor({ id, csrf, status })   Speichern im Editor: Menüband, Ctrl+S, alle 30 s, beim Schliessen; 409 → «Speichern unter …»
  *   SfFf.present({ id, csrf })          Presenter: Gruppe «Geräte» (Registrieren per QR/Code, Geräte inkl. «Web» wählen und senden)
  *   SfFf.home({ csrf })                 Startseite: Zuletzt geöffnet, Für mich freigegeben, Neu / Öffnen / Übernehmen, Vorlagen-Ordner
  *   [data-sf-ff-field]                  Dateifeld in Formularen (FfFile::fieldHtml), bindet sich selbst
@@ -509,7 +509,7 @@
           blocked = j.error;
           idle();
           if (manual || j.error !== 'need_copy') {
-            confirmAsk('Nicht gespeichert', (j.message || '') + ' Jetzt als Kopie speichern?', 'Als Kopie speichern').then(function (yes) { if (yes) saveCopy(); });
+            confirmAsk('Nicht gespeichert', (j.message || '') + ' Jetzt «Speichern unter …»?', 'Speichern unter …').then(function (yes) { if (yes) saveCopy(); });
           }
         } else {
           idle();
@@ -520,10 +520,10 @@
     }
     function saveCopy() {
       var dir;
-      choose(['dir'], [], st.source === 'local' ? 'Speicherort in FileForge wählen' : 'Ordner für die Kopie wählen').then(function (r) {
+      choose(['dir'], [], st.source === 'local' ? 'Speicherort in FileForge wählen' : 'Speichern unter: Ordner wählen').then(function (r) {
         if (!r || !r.ref) return null;
         dir = r.ref;
-        return ask(st.source === 'local' ? 'Name der Datei' : 'Name der Kopie', stem(st.name) + (st.source === 'local' ? '' : ' (Kopie)'));
+        return ask('Name der Datei', stem(st.name));
       }).then(function (name) {
         if (!dir || name == null || String(name).trim() === '') return;
         show('Speichert …', 'busy');
@@ -608,6 +608,7 @@
         if (j.ok) { location.href = 'editor.php?id=' + encodeURIComponent(j.id); return; }
         if (global.HubPageBusy && global.HubPageBusy.hide) global.HubPageBusy.hide();
         toast('error', j.message || 'Nicht geöffnet.');
+        if (j.error === 'gone') reload();   // 4.4.1: Eintrag ist serverseitig schon aus «Zuletzt geöffnet» entfernt
       });
     }
     function row(it, kind) {

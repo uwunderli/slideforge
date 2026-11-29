@@ -1555,7 +1555,7 @@ return [
     'ribbon.group_edit' => 'Modifitgar',
     'ff.group' => 'Datoteca',
     'ff.save' => 'Memorisar',
-    'ff.save_copy' => 'Sco copia',
+    'ff.save_copy' => 'Memorisar sco …',
     'ff.save_template' => 'Sco model',
     'ribbon.show_on_device' => 'Mussar sin l\'apparat',
     'ribbon.props_selection' => 'Selecziun',

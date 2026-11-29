@@ -14,6 +14,7 @@ final class Workspace
 {
     public const OWNER = 'ff';
     private const RECENT_MAX = 20;
+    private const RECENT_RECHECK = 300;   // s: so lange gilt ein bestätigter Eintrag als vorhanden (4.4.1)
     private const RECHECK_SECONDS = 300;
     public const IMPORT_EXT = ['pptx', 'ppt', 'odp'];
 
@@ -137,7 +138,7 @@ final class Workspace
             return ['ok' => false, 'error' => $st['error'] !== '' ? $st['error'] : 'unreachable'];
         }
         if (empty($st['canRead'])) {
-            return ['ok' => false, 'error' => 'no_access'];
+            return ['ok' => false, 'error' => 'gone'];   // FileForge: gelöscht, verschoben oder kein Zugriff mehr (4.4.1)
         }
         $name = (string)$st['name'];
         $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
@@ -490,7 +491,7 @@ final class Workspace
             return;
         }
         Storage::update(self::recentPath($person), static function ($list) use ($ref, $share, $name) {
-            $out = [['ref' => $ref, 'share' => $share, 'name' => $name, 'at' => time()]];
+            $out = [['ref' => $ref, 'share' => $share, 'name' => $name, 'at' => time(), 'seen' => time()]];
             foreach (is_array($list) ? $list : [] as $it) {
                 if (is_array($it) && ((string)($it['ref'] ?? '') !== $ref || (string)($it['share'] ?? '') !== $share) && count($out) < self::RECENT_MAX) {
                     $out[] = $it;
@@ -505,6 +506,72 @@ final class Workspace
     {
         $list = Storage::read(self::recentPath($person), []);
         return array_values(array_filter(is_array($list) ? $list : [], 'is_array'));
+    }
+
+    /**
+     * «Zuletzt geöffnet» ohne Dateien, die es in FileForge nicht mehr gibt (4.4.1). Geprüft wird nur, was seit RECENT_RECHECK
+     * nicht bestätigt ist, gleichzeitig und zusammen höchstens `$budgetMs` (FfFile::existsMany). Entfernt wird nur bei
+     * eindeutigem «gibt es nicht»; meldet FileForge bei drei und mehr geprüften Einträgen alle als weg, gilt das als
+     * Zugangsstörung und es wird nichts entfernt. Zeitüberschreitung oder Fehler: Liste bleibt.
+     *
+     * @return list<array{ref:string,share:string,name:string,at:int}>
+     */
+    public static function recentChecked(string $person, int $budgetMs = 3000): array
+    {
+        $list = self::recent($person);
+        $now = time();
+        $check = [];
+        foreach ($list as $i => $it) {
+            if ($now - (int)($it['seen'] ?? 0) >= self::RECENT_RECHECK) {
+                $check[$i] = ['ref' => (string)($it['ref'] ?? ''), 'share' => (string)($it['share'] ?? '')];
+            }
+        }
+        if ($check === []) {
+            return $list;
+        }
+        $res = FfFile::existsMany($person, $check, $budgetMs);
+        $gone = [];
+        $seen = [];
+        foreach ($res as $i => $v) {
+            $k = $check[$i]['ref'] . "\n" . $check[$i]['share'];
+            if ($v === 'gone') {
+                $gone[$k] = true;
+            } elseif ($v === 'ok') {
+                $seen[$k] = true;
+            }
+        }
+        if (count($check) >= 3 && count($gone) === count($check)) {
+            $n = count($check);
+            register_shutdown_function(static function () use ($n): void {   // ins Hub-Log erst nach der Antwort
+                if (function_exists('fastcgi_finish_request')) {
+                    fastcgi_finish_request();
+                }
+                HubApp::log('recent_check_doubtful', ['count' => $n], 'warning');
+            });
+            $gone = [];
+        }
+        if ($gone === [] && $seen === []) {
+            return $list;
+        }
+        $kept = [];
+        Storage::update(self::recentPath($person), static function ($cur) use ($gone, $seen, $now, &$kept) {
+            $kept = [];
+            foreach (is_array($cur) ? $cur : [] as $it) {
+                if (!is_array($it)) {
+                    continue;
+                }
+                $k = (string)($it['ref'] ?? '') . "\n" . (string)($it['share'] ?? '');
+                if (isset($gone[$k])) {
+                    continue;
+                }
+                if (isset($seen[$k])) {
+                    $it['seen'] = $now;
+                }
+                $kept[] = $it;
+            }
+            return $kept;
+        }, []);
+        return $kept;
     }
 
     public static function forgetRecent(string $person, string $ref, string $share): void

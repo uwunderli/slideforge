@@ -342,7 +342,7 @@ return [
     'ribbon.group_edit' => 'Bearbeiten',
     'ff.group' => 'Datei',
     'ff.save' => 'Speichern',
-    'ff.save_copy' => 'Als Kopie',
+    'ff.save_copy' => 'Speichern unter …',
     'ff.save_template' => 'Als Vorlage',
     'ribbon.show_on_device' => 'Auf Gerät zeigen',
     'ribbon.group_undo' => 'Rückgängig',
