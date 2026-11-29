@@ -125,6 +125,151 @@ final class MfMedium
         });
     }
 
+    /**
+     * 4.4.0 (Urs 29.11.): Bild aus der Präsentation in die Medienverwaltung ablegen. Zuerst die Sammlungen, in die die Person ablegen
+     * darf (`ziele`, MediaForge entscheidet nach ACL), dann `ablegen` mit dem Inhalt. Fehler: mf_missing | no_access | too_large |
+     * mf_config | unreachable | bad_request; `meldung` = Satz von MediaForge (`fehler`), sonst leer.
+     *
+     * @return array{ok:bool,error:string,meldung:string,ziele:list<array{id:string,name:string,pfad:string}>}
+     */
+    public static function ziele(string $person): array
+    {
+        $r = HubApp::call('mediaforge', 'POST', self::HAKEN, ['action' => 'ziele'], $person, 15);
+        $j = is_array($r['json']) ? $r['json'] : [];
+        if (empty($r['ok']) || empty($j['ok']) || !is_array($j['ziele'] ?? null)) {
+            return ['ok' => false, 'error' => self::fehlerVon($r, $j), 'meldung' => self::meldungVon($j), 'ziele' => []];
+        }
+        $ziele = [];
+        foreach ($j['ziele'] as $z) {
+            $zid = is_array($z) ? (string)($z['id'] ?? '') : '';
+            if ($zid === '' || strlen($zid) > 128 || preg_match('/[\x00-\x1f\x7f]/', $zid) === 1) {
+                continue;
+            }
+            $ziele[] = ['id' => $zid, 'name' => mb_substr((string)($z['name'] ?? $zid), 0, 200), 'pfad' => mb_substr((string)($z['pfad'] ?? ''), 0, 300)];
+        }
+        return ['ok' => true, 'error' => '', 'meldung' => '', 'ziele' => array_slice($ziele, 0, 500)];
+    }
+
+    /**
+     * Datei `$datei` (aus assets/, vom Aufrufer geprüft) als die Person in die Sammlung legen. Herkunft = Präsentationstitel und, wenn sie
+     * aus FileForge geöffnet ist, der Pfad zum Öffnen.
+     *
+     * @return array{ok:bool,error:string,meldung:string,ref:string}
+     */
+    public static function ablegen(string $person, string $datei, string $mime, string $sammlung, string $name, string $titel, string $schluessel): array
+    {
+        $fail = static fn(string $e, string $m = ''): array => ['ok' => false, 'error' => $e, 'meldung' => $m, 'ref' => ''];
+        $inhalt = @file_get_contents($datei);
+        if ($inhalt === false || $sammlung === '' || $name === '') {
+            return $fail('bad_request');
+        }
+        $herkunft = ['titel' => trim($titel) !== '' ? mb_substr(trim($titel), 0, 200) : 'Präsentation'];
+        $url = $schluessel !== '' ? self::oeffnenUrl($schluessel) : '';
+        if ($url !== '') {
+            $herkunft['url'] = $url;
+        }
+        $r = HubApp::call('mediaforge', 'POST', self::HAKEN, ['action' => 'ablegen', 'sammlung' => $sammlung, 'name' => $name,
+            'mime' => $mime, 'inhalt' => base64_encode($inhalt), 'herkunft' => $herkunft], $person, 120);
+        unset($inhalt);
+        $j = is_array($r['json']) ? $r['json'] : [];
+        $ref = (string)($j['ref'] ?? '');
+        if (empty($r['ok']) || empty($j['ok']) || !self::validRef($ref)) {
+            $e = self::fehlerVon($r, $j);
+            if ($e === 'unreachable') {
+                HubApp::log('mediathek.ablegen_fehler', ['fehler' => (string)($j['error'] ?? $r['error']), 'status' => (int)$r['status']], 'warning');
+            }
+            return $fail($e, self::meldungVon($j));
+        }
+        return ['ok' => true, 'error' => '', 'meldung' => '', 'ref' => $ref];
+    }
+
+    /**
+     * Nach dem Ablegen: Bild-Objekte (auch in Gruppen) und Bild-Hintergründe, die `$datei` zeigen und noch keinen `mf:`-Verweis haben,
+     * bekommen `mediaRef` = `$ref` (Verwendung wird beim nächsten Speichern gemeldet). @return array<int,mixed> Folien
+     */
+    public static function verweisSetzen(string $id, string $datei, string $ref): array
+    {
+        $passt = static fn(mixed $src): bool => is_string($src) && Presentation::assetFilenameFromUrl($src) === $datei;
+        $setze = static function (array $obj) use (&$setze, $passt, $ref): array {
+            $typ = (string)($obj['type'] ?? '');
+            if ($typ === 'image' && $passt($obj['src'] ?? null) && !self::validRef((string)($obj['mediaRef'] ?? ''))) {
+                $obj['mediaRef'] = $ref;
+            } elseif ($typ === 'group' && is_array($obj['children'] ?? null)) {
+                $obj['children'] = array_map(static fn($c) => is_array($c) ? $setze($c) : $c, $obj['children']);
+            }
+            return $obj;
+        };
+        Storage::update(Presentation::dir($id) . '/slides.json', static function ($data) use ($setze, $passt, $ref) {
+            foreach (($data['slides'] ?? []) as $i => $folie) {
+                $bg = is_array($folie['background'] ?? null) ? $folie['background'] : [];
+                if (($bg['type'] ?? '') === 'image' && $passt($bg['value'] ?? null) && !self::validRef((string)($bg['mediaRef'] ?? ''))) {
+                    $data['slides'][$i]['background']['mediaRef'] = $ref;
+                }
+                if (is_array($folie['objects'] ?? null)) {
+                    $data['slides'][$i]['objects'] = array_map(static fn($o) => is_array($o) ? $setze($o) : $o, $folie['objects']);
+                }
+            }
+            return $data;
+        }, ['slides' => []]);
+        return Presentation::getSlides($id)['slides'] ?? [];
+    }
+
+    /** Dateiname in assets/ → `mf:`-Verweis, wenn ein Objekt oder Hintergrund mit dieser Datei schon aus der Medienverwaltung stammt. @return array<string,string> */
+    public static function assetRefs(string $id): array
+    {
+        $out = [];
+        $merke = static function (mixed $src, mixed $ref) use (&$out): void {
+            $fn = is_string($src) ? Presentation::assetFilenameFromUrl($src) : null;
+            if ($fn !== null && is_string($ref) && self::validRef($ref)) {
+                $out[$fn] = $ref;
+            }
+        };
+        $walk = static function (array $obj) use (&$walk, $merke): void {
+            $merke($obj['src'] ?? null, $obj['mediaRef'] ?? null);
+            foreach (is_array($obj['children'] ?? null) ? $obj['children'] : [] as $c) {
+                if (is_array($c)) {
+                    $walk($c);
+                }
+            }
+        };
+        foreach (Presentation::getSlides($id)['slides'] ?? [] as $folie) {
+            $bg = is_array($folie['background'] ?? null) ? $folie['background'] : [];
+            $merke($bg['value'] ?? null, $bg['mediaRef'] ?? null);
+            foreach (is_array($folie['objects'] ?? null) ? $folie['objects'] : [] as $o) {
+                if (is_array($o)) {
+                    $walk($o);
+                }
+            }
+        }
+        return $out;
+    }
+
+    /** @param array<string,mixed> $r @param array<string,mixed> $j */
+    private static function fehlerVon(array $r, array $j): string
+    {
+        if (!isset($j['error']) && self::fehlt($r)) {   // Antwort von MediaForge selbst (z. B. 404 not_found) zählt nicht als «fehlt»
+            return 'mf_missing';
+        }
+        $e = (string)($j['error'] ?? $r['error'] ?? '');
+        if (in_array($e, ['forbidden', 'person_required', 'not_found', 'no_access', 'sammlung_ohne_recht'], true) || (int)($r['status'] ?? 0) === 403) {
+            return 'no_access';
+        }
+        if ($e === 'too_large' || (int)($r['status'] ?? 0) === 413) {
+            return 'too_large';
+        }
+        if (in_array($e, ['sammlung_waehlen', 'kein_speicherort', 'kein_systemzugriff'], true) || (int)($r['status'] ?? 0) === 409) {
+            return 'mf_config';   // MediaForge 1.2.0: Sammlung ohne Speicherort o. Ä., Text in `fehler`
+        }
+        return $e === 'bad_request' ? 'bad_request' : 'unreachable';
+    }
+
+    /** Verständlicher Satz von MediaForge (`fehler`), höchstens 300 Zeichen ohne Steuerzeichen. @param array<string,mixed> $j */
+    private static function meldungVon(array $j): string
+    {
+        $m = is_string($j['fehler'] ?? null) ? trim((string)preg_replace('/[\x00-\x1f\x7f]+/', ' ', (string)$j['fehler'])) : '';
+        return mb_substr($m, 0, 300);
+    }
+
     /** MediaForge auf diesem Hub nicht installiert bzw. für SlideForge nicht erreichbar (kein AppCall-Ziel). @param array<string,mixed> $r */
     private static function fehlt(array $r): bool
     {

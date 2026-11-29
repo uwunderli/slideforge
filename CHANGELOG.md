@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.4.0] - 2026-11-29
+### Neu
+- **Bild in die Medienverwaltung speichern** (Urs 29.11.): Bei einem Bild der Präsentation (z. B. aus einem PPTX-Import) gibt es «In Medienverwaltung speichern» — in der Medienliste der Präsentation (Seitenleiste Medien › Übersicht) und in den Eigenschaften eines markierten Bildes. Ein kleiner Dialog fragt Sammlung (nur die, in die man nach ACL ablegen darf; letzte Wahl je Person gemerkt) und Namen (vorbelegt mit dem Dateinamen). SlideForge legt das Bild als die Person über den AppCall-Haken von MediaForge ab (`ablegen`, Herkunft = Präsentationstitel und Pfad zum Öffnen) und setzt danach bei allen Bildern und Bild-Hintergründen mit dieser Datei `mediaRef` = `mf:<id>`; die Verwendung meldet das nächste Speichern wie bisher. Bilder, die schon aus der Medienverwaltung stammen, zeigen nur den Hinweis «Liegt schon in der Medienverwaltung.». Braucht MediaForge 1.2.0.
+
 ## [4.3.1] - 2026-11-29
 ### Fixed
 - **PPTX-Import: Hintergrundbilder** (Urs 29.11.): Hintergrund aus Layout bzw. Master, wenn die Folie keinen eigenen hat; Formen mit Bildfüllung (z. B. Canva-Bildrahmen) werden als Bild übernommen; Bilder und Formen in `mc:AlternateContent` (Canva) werden gelesen; SVG-, JPE- und JFIF-Bilder werden nicht mehr verworfen.

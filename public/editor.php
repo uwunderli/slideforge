@@ -631,6 +631,24 @@ $bootstrap = [
             'cleanupNone' => t('media_lib.cleanup_none'),
         ],
     ],
+    /* 4.4.0: Bild der Präsentation in die Medienverwaltung (MediaForge) speichern, api.php mf_ziele/mf_ablegen. */
+    'mfSave' => [
+        'enabled' => $canEdit,
+        'i18n' => [
+            'button' => t('mf_save.button'),
+            'already' => t('mf_save.already'),
+            'title' => t('mf_save.title'),
+            'collection' => t('mf_save.collection'),
+            'name' => t('mf_save.name'),
+            'save' => t('mf_save.save'),
+            'cancel' => t('mf_save.cancel'),
+            'loading' => t('mf_save.loading'),
+            'saving' => t('mf_save.saving'),
+            'done' => t('mf_save.done'),
+            'noTargets' => t('mf_save.no_targets'),
+            'nameEmpty' => t('mf_save.name_empty'),
+        ],
+    ],
     'ribbon' => $canEdit ? [
         'layout' => RibbonLayout::layoutForClient($ribbonUserLayout, $ribbonContext),
         'defaultLayout' => RibbonLayout::defaultForClient($ribbonContext),

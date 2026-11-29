@@ -518,7 +518,7 @@
     'add_slide', 'duplicate_slide', 'delete_slide', 'reorder_slides',
     'apply_slide_template', 'apply_layout_from_set', 'import_slide_to_layout_set',
     'clip_paste_slides', 'find_replace', 'notes_outline_style', 'insert_presentation_file',
-    'restore_slides',
+    'restore_slides', 'mf_ablegen',
   ];
   /* Verlauf der Folien-Aktionen (siehe deckBegin/deckStep). */
   SF.deckUndo = [];
@@ -7352,6 +7352,13 @@
       html += '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="replaceAssetBtn" style="width:100%;">' + I.replaceImage + '</button>';
       html += '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="removeBgBtn" style="width:100%; margin-top:8px;">' + I.removeBackground + '</button>';
       html += '<div class="props-video-note" style="margin-top:8px;">' + I.removeBackgroundHint + '</div>';
+      /* 4.4.0: in die Medienverwaltung speichern; stammt das Bild schon daraus (mediaRef mf:…), nur der Hinweis. */
+      const mfI = boot.mfSave?.enabled ? boot.mfSave.i18n : null;
+      if (mfI && filename) {
+        html += /^mf:/.test(String(obj.mediaRef || ''))
+          ? '<div class="props-video-note" style="margin-top:8px;">' + escapeHtml(mfI.already) + '</div>'
+          : '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="saveToMfBtn" style="width:100%; margin-top:8px;">' + escapeHtml(mfI.button) + '</button>';
+      }
       return html;
     }
 
@@ -9172,6 +9179,8 @@
       if (replaceBtn) replaceBtn.addEventListener('click', () => {
         pickObjectMedia('image', node);
       });
+      const saveToMfBtn = document.getElementById('saveToMfBtn');
+      if (saveToMfBtn) saveToMfBtn.addEventListener('click', () => saveAssetToMf(assetFilenameFromSrc(node.getAttr('src'))));
       const removeBgBtn = document.getElementById('removeBgBtn');
       if (removeBgBtn) removeBgBtn.addEventListener('click', async () => {
         const filename = assetFilenameFromSrc(node.getAttr('src'));
@@ -10187,6 +10196,96 @@
     return { mediaRef: r.ref, kind, name: r.name || '', mime };
   }
 
+  /* 4.4.0 (Urs 29.11.): Bild der Präsentation (z. B. aus einem PPTX-Import) in die Medienverwaltung speichern. Die Sammlungen, in die
+     die Person ablegen darf, liefert MediaForge (api.php mf_ziele); nach dem Ablegen tragen die Bilder `mediaRef` = mf:<id>, die
+     Verwendung meldet das nächste Speichern. Dialog: Hub-Schwebedialog, Felder wie Lab (hub-admin-field in .sf-dev, sf-ff.css). */
+  function mfSaveMsg(el, text, kind) {
+    if (!el) return;
+    if (!text) { el.hidden = true; el.className = 'sf-dev__msg'; el.innerHTML = ''; return; }
+    el.hidden = false;
+    if (kind === 'busy') { el.className = 'sf-dev__msg sf-dev__msg--busy'; el.setAttribute('role', 'status'); el.textContent = text; return; }
+    el.className = 'sf-dev__msg hub-status hub-status--' + (kind === 'error' ? 'error' : 'info');
+    el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+    el.innerHTML = '<span class="hub-status__icon" aria-hidden="true">' + (kind === 'error' ? '!' : 'i') + '</span>' +
+      '<div class="hub-status__body"><span>' + escapeHtml(text) + '</span></div>';
+  }
+
+  async function saveAssetToMf(filename) {
+    const I = boot.mfSave?.i18n;
+    if (!I || !SF.canEdit || !filename || !window.HubFloatDialog) return;
+    setSaveStatus(I.loading);
+    let res;
+    try {
+      res = await api('mf_ziele');
+    } catch (e) {
+      setSaveStatus(e.message, true);
+      if (window.CfStatus) CfStatus.show('error', e.message);
+      return;
+    }
+    setSaveStatus('');
+    const ziele = Array.isArray(res.ziele) ? res.ziele : [];
+    if (!ziele.length) {
+      setSaveStatus(I.noTargets, true);
+      if (window.CfStatus) CfStatus.show('error', I.noTargets);
+      return;
+    }
+    const zuletzt = ziele.some((z) => z.id === res.zuletzt) ? res.zuletzt : ziele[0].id;
+    const options = ziele.map((z) => '<option value="' + escapeHtml(z.id) + '"' + (z.id === zuletzt ? ' selected' : '') +
+      (z.pfad ? ' title="' + escapeHtml(z.pfad) + '"' : '') + '>' + escapeHtml(z.pfad || z.name) + '</option>').join('');
+    const html = '<form class="sf-dev sf-mf-save" novalidate><div class="sf-dev__stack">' +
+      '<label class="hub-admin-field"><span>' + escapeHtml(I.collection) + '</span><select name="sammlung">' + options + '</select></label>' +
+      '<label class="hub-admin-field"><span>' + escapeHtml(I.name) + '</span><input type="text" name="name" maxlength="200" autocomplete="off" value="' +
+      escapeHtml(filename) + '"></label>' +
+      '<div class="sf-dev__msg" hidden></div></div></form>' +
+      '<div class="hub-dialog-actions" data-hub-dialog-footer>' +
+      '<button type="button" class="hub-btn hub-btn--ghost sf-mf-save__cancel">' + escapeHtml(I.cancel) + '</button>' +
+      '<button type="button" class="hub-btn hub-btn--primary sf-mf-save__ok" data-hub-primary>' + escapeHtml(I.save) + '</button></div>';
+    HubFloatDialog.open(I.title, html, { id: 'sfMfSave', width: 380, bind: (body, dlg) => {
+      const host = dlg || body;
+      const form = body.querySelector('form');
+      const nameIn = form.elements.name;
+      const msg = form.querySelector('.sf-dev__msg');
+      const okBtn = host.querySelector('.sf-mf-save__ok');
+      const cancelBtn = host.querySelector('.sf-mf-save__cancel');
+      let busy = false;
+      async function speichern() {
+        if (busy) return;
+        const name = String(nameIn.value).trim();
+        if (!name) {
+          nameIn.setAttribute('aria-invalid', 'true');
+          mfSaveMsg(msg, I.nameEmpty, 'error');
+          nameIn.focus();
+          return;
+        }
+        nameIn.removeAttribute('aria-invalid');
+        busy = true;
+        if (okBtn) okBtn.disabled = true;
+        mfSaveMsg(msg, I.saving, 'busy');
+        try {
+          const r = await api('mf_ablegen', { filename, sammlung: form.elements.sammlung.value, name });
+          if (Array.isArray(r.slides) && r.slides.length) {
+            SF.slides = r.slides;
+            loadSlideIntoStage(Math.min(SF.currentIndex, SF.slides.length - 1));
+          }
+          HubFloatDialog.close('sfMfSave');
+          setSaveStatus(I.done);
+          if (window.CfStatus) CfStatus.show('ok', I.done);
+          if (typeof SF.refreshMediaLibrary === 'function') SF.refreshMediaLibrary();
+        } catch (e) {
+          mfSaveMsg(msg, e.message, 'error');
+          busy = false;
+          if (okBtn) okBtn.disabled = false;
+        }
+      }
+      form.addEventListener('submit', (e) => { e.preventDefault(); speichern(); });
+      nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); speichern(); } });
+      if (okBtn) okBtn.addEventListener('click', speichern);
+      if (cancelBtn) cancelBtn.addEventListener('click', () => HubFloatDialog.close('sfMfSave'));
+      nameIn.focus();
+      nameIn.select();
+    } });
+  }
+
   /** Menüband «Medien-Bibliothek»: Bild, Video oder Clipart wählen und als Objekt einfügen. */
   async function pickLibraryMedia() {
     replaceTargetNode = null;
@@ -10377,6 +10476,12 @@
         const bgBtn = (SF.canEdit && (item.kind === 'image' || item.kind === 'video'))
           ? '<button type="button" class="media-library-bg-btn hub-btn hub-btn--ghost hub-btn--sm">' + escapeHtml(cfg.useBackground || 'Als Hintergrund') + '</button>'
           : '';
+        const mfI = boot.mfSave?.enabled ? boot.mfSave.i18n : null;
+        const mfBtn = (mfI && item.kind === 'image')
+          ? (/^mf:/.test(String(item.mediaRef || ''))
+            ? '<span class="media-library-mf-note">' + escapeHtml(mfI.already) + '</span>'
+            : '<button type="button" class="media-library-mf-btn hub-btn hub-btn--ghost hub-btn--sm" data-file="' + escapeHtml(item.filename) + '">' + escapeHtml(mfI.button) + '</button>')
+          : '';
         const insertable = SF.canEdit ? ' is-insertable' : '';
         return '<div class="media-library-item' + (unused ? ' is-unused' : '') + insertable + '" data-url="' + escapeHtml(item.url) + '" data-kind="' + escapeHtml(item.kind) + '"' + (SF.canEdit ? ' role="button" tabindex="0"' : '') + '>' +
           thumb +
@@ -10385,7 +10490,7 @@
             '<div class="media-library-details">' + escapeHtml(kindLabel(item.kind)) + ' · ' + formatBytes(item.size) + '</div>' +
             usageHtml +
             // Aktionen in eigener Zeile unter dem Text (3.3.7): «Löschen» lag neben dem Namen und überdeckte ihn in der schmalen Leiste.
-            ((bgBtn || deleteBtn) ? '<div class="media-library-actions">' + bgBtn + deleteBtn + '</div>' : '') +
+            ((bgBtn || deleteBtn || mfBtn) ? '<div class="media-library-actions">' + bgBtn + mfBtn + deleteBtn + '</div>' : '') +
           '</div>' +
         '</div>';
       }).join('');
@@ -10393,12 +10498,12 @@
       listEl.querySelectorAll('.media-library-item.is-insertable').forEach((row) => {
         const activate = () => insertMediaAsset(row.dataset.url, row.dataset.kind);
         row.addEventListener('click', (e) => {
-          if (e.target.closest('.media-library-delete, .media-library-slide-link, .media-library-bg-btn')) return;
+          if (e.target.closest('.media-library-delete, .media-library-slide-link, .media-library-bg-btn, .media-library-mf-btn')) return;
           activate();
         });
         row.addEventListener('keydown', (e) => {
           if (e.key !== 'Enter' && e.key !== ' ') return;
-          if (e.target.closest('.media-library-delete, .media-library-slide-link, .media-library-bg-btn')) return;
+          if (e.target.closest('.media-library-delete, .media-library-slide-link, .media-library-bg-btn, .media-library-mf-btn')) return;
           e.preventDefault();
           activate();
         });
@@ -10410,6 +10515,13 @@
           const row = btn.closest('.media-library-item');
           if (!row) return;
           setMediaBackground(row.dataset.url, row.dataset.kind);
+        });
+      });
+
+      listEl.querySelectorAll('.media-library-mf-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          saveAssetToMf(btn.dataset.file || '');
         });
       });
 
@@ -10438,6 +10550,7 @@
       requestAnimationFrame(updatePropsSidebarOverflow);
     }
 
+    SF.refreshMediaLibrary = () => refreshMediaLibrary();
     async function refreshMediaLibrary() {
       statusEl.textContent = cfg.loading;
       try {

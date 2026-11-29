@@ -9910,6 +9910,12 @@ body:has(.editor-layout) > .editor-layout {
   min-width: 0;
   max-width: 100%;
 }
+/* 4.4.0: Bild stammt schon aus der Medienverwaltung — leiser Hinweis statt Knopf. */
+.media-library-mf-note {
+  align-self: center;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
 .media-library-slide-link {
   background: none;
   border: none;

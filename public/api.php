@@ -37,6 +37,22 @@ function sf_match_excerpt(string $text, string $suche, bool $beachteGross, int $
     return ($von > 0 ? '…' : '') . $aus . ($von + $laenge < mb_strlen($text) ? '…' : '');
 }
 
+/** 4.4.0: Fehler beim Speichern in die Medienverwaltung als verständlicher Satz. */
+function sf_mf_fehler(string $code, string $meldung = ''): string
+{
+    if ($meldung !== '' && in_array($code, ['mf_config', 'unreachable', 'no_access'], true)) {
+        return $meldung;   // Satz von MediaForge (z. B. «Diese Sammlung hat keinen Speicherort.»)
+    }
+    return match ($code) {
+        'mf_missing' => t('mf_save.error_missing'),
+        'no_access' => t('mf_save.error_access'),
+        'too_large' => t('mf_save.error_too_large'),
+        'mf_config' => t('mf_save.error_config'),
+        'bad_request' => t('mf_save.error_request'),
+        default => t('mf_save.error_unreachable'),
+    };
+}
+
 if (!Auth::isLoggedIn()) {
     json_fail('Nicht angemeldet.', 401);
 }
@@ -63,7 +79,7 @@ if (!$perm) {
 $canEdit = in_array($perm, ['owner', 'edit'], true);
 
 // Alle verändernden Aktionen brauchen Edit-Recht + gültiges CSRF-Token
-$mutating = ['save_slide', 'save_slide_label', 'add_slide', 'delete_slide', 'restore_slides', 'duplicate_slide', 'reorder_slides', 'apply_slide_template', 'apply_layout_from_set', 'apply_transition_slides', 'apply_transition_all', 'notes_outline_to_path', 'notes_outline_style', 'clip_copy_slides', 'clip_paste_slides', 'insert_presentation_file', 'find_replace', 'import_slide_to_layout_set', 'save_layout_set_settings', 'save_logos_zones_accordion', 'set_display_options', 'save_meta', 'delete_media_asset', 'cleanup_unused_media', 'remove_image_background'];
+$mutating = ['save_slide', 'save_slide_label', 'add_slide', 'delete_slide', 'restore_slides', 'duplicate_slide', 'reorder_slides', 'apply_slide_template', 'apply_layout_from_set', 'apply_transition_slides', 'apply_transition_all', 'notes_outline_to_path', 'notes_outline_style', 'clip_copy_slides', 'clip_paste_slides', 'insert_presentation_file', 'find_replace', 'import_slide_to_layout_set', 'save_layout_set_settings', 'save_logos_zones_accordion', 'set_display_options', 'save_meta', 'delete_media_asset', 'cleanup_unused_media', 'remove_image_background', 'mf_ziele', 'mf_ablegen'];
 if (in_array($action, $mutating, true)) {
     if (!$canEdit) {
         json_fail('Keine Bearbeitungsrechte.', 403);
@@ -774,6 +790,60 @@ switch ($action) {
             'url' => $result['url'],
             'filename' => $result['filename'],
         ]);
+        break;
+
+    /* 4.4.0 (Urs 29.11.): Bild der Präsentation in die Medienverwaltung (MediaForge) speichern. Recht Bearbeiten + CSRF oben ($mutating);
+       in welche Sammlung die Person ablegen darf, entscheidet MediaForge nach ACL (AppCall als die Person). */
+    case 'mf_ziele':
+        $r = MfMedium::ziele((string)$me['id']);
+        if (!$r['ok']) {
+            json_fail(sf_mf_fehler($r['error'], $r['meldung']), $r['error'] === 'no_access' ? 403 : 502);
+        }
+        json_ok(['ziele' => $r['ziele'], 'zuletzt' => (string)($me['sf_mf_ziel'] ?? '')]);
+        break;
+
+    case 'mf_ablegen':
+        $filename = (string)($body['filename'] ?? '');
+        $sammlung = trim((string)($body['sammlung'] ?? ''));
+        $name = trim((string)preg_replace('/[\x00-\x1f\x7f]+/', ' ', (string)($body['name'] ?? '')));
+        if (preg_match('/^[a-zA-Z0-9._-]{1,128}$/', $filename) !== 1 || $filename !== basename($filename) || $filename[0] === '.'
+            || $sammlung === '' || strlen($sammlung) > 128) {
+            json_fail(t('mf_save.error_request'), 400);
+        }
+        $name = mb_substr($name !== '' ? $name : $filename, 0, 200);
+        $assetsDir = realpath(Presentation::dir($id) . '/assets');
+        $pfad = $assetsDir !== false ? realpath($assetsDir . '/' . $filename) : false;
+        if ($pfad === false || !str_starts_with($pfad, $assetsDir . '/') || !is_file($pfad) || is_link($assetsDir . '/' . $filename)) {
+            json_fail(t('mf_save.error_not_found'), 404);
+        }
+        if (isset(MfMedium::assetRefs($id)[$filename])) {
+            json_fail(t('mf_save.already'), 400);
+        }
+        if ((int)filesize($pfad) > MAX_IMAGE_SIZE) {
+            json_fail(str_replace('{mb}', (string)round(MAX_IMAGE_SIZE / 1024 / 1024), t('mf_save.error_too_large_local')), 400);
+        }
+        $bildTypen = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp', 'svg' => 'image/svg+xml'];
+        $mime = $bildTypen[strtolower(pathinfo($filename, PATHINFO_EXTENSION))] ?? '';
+        if ($mime === '') {
+            json_fail(t('mf_save.error_type'), 400);
+        }
+        $w = Workspace::forPresentation($id);
+        $schluessel = $w !== null && (string)($w['ref'] ?? '') !== '' ? (string)$w['ref'] : '';
+        $r = MfMedium::ablegen((string)$me['id'], $pfad, $mime, $sammlung, $name, (string)(Presentation::getMeta($id)['title'] ?? ''), $schluessel);
+        if (!$r['ok']) {
+            json_fail(sf_mf_fehler($r['error'], $r['meldung']), in_array($r['error'], ['no_access', 'too_large', 'bad_request', 'mf_config'], true) ? 400 : 502);
+        }
+        $person = (string)$me['id'];
+        Storage::update(USERS_FILE, static function ($users) use ($person, $sammlung) {
+            foreach ($users as &$u) {
+                if ((string)($u['id'] ?? '') === $person) {
+                    $u['sf_mf_ziel'] = $sammlung;   // letzte Wahl je Person
+                }
+            }
+            unset($u);
+            return $users;
+        }, []);
+        json_ok(['ref' => $r['ref'], 'slides' => MfMedium::verweisSetzen($id, $filename, $r['ref'])]);
         break;
 
     default:

@@ -1911,6 +1911,7 @@ class Presentation
         if (!is_dir($assetsDir)) {
             return [];
         }
+        $mfRefs = MfMedium::assetRefs($id);   // 4.4.0: schon aus der Medienverwaltung → kein «In Medienverwaltung speichern»
         foreach (glob($assetsDir . '/*') ?: [] as $path) {
             if (!is_file($path)) {
                 continue;
@@ -1935,6 +1936,7 @@ class Presentation
                 'url' => 'asset.php?id=' . urlencode($id) . '&file=' . urlencode($name),
                 'kind' => $kind,
                 'usedOn' => $usedOn,
+                'mediaRef' => $mfRefs[$name] ?? '',
             ];
         }
         usort($items, function (array $a, array $b): int {
