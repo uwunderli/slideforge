@@ -39,6 +39,8 @@
     activeFormatSubtab: (boot.editorUi && boot.editorUi.formatSubtab) || 'text',
     /* Effekte-Untertab bei gewähltem Objekt (3.12.5): in | out | order, serverseitig in editor_ui.fxSubtab */
     activeFxSubtab: ['in', 'out', 'text', 'order'].indexOf(boot.editorUi && boot.editorUi.fxSubtab) !== -1 ? boot.editorUi.fxSubtab : 'in',
+    /* «Beim Wählen abspielen» (4.7.1): null = Vorgabe (an, bei «Bewegung reduzieren» aus), serverseitig editor_ui.fxAutoPlay */
+    fxAutoPlayWahl: boot.editorUi && typeof boot.editorUi.fxAutoPlay === 'boolean' ? boot.editorUi.fxAutoPlay : null,
     layersPanelOpen: true,
     objectPanelOpen: boot.editorUi && typeof boot.editorUi.objectOpen === 'boolean'
       ? !!boot.editorUi.objectOpen
@@ -103,6 +105,7 @@
             posSubtab: SF.activePosSubtab,
             formatSubtab: SF.activeFormatSubtab,
             fxSubtab: SF.activeFxSubtab,
+            fxAutoPlay: SF.fxAutoPlayWahl,
             objectOpen: SF.objectPanelOpen !== false,
             notesHeight: SF.notesHeight,
             splits: SF.splits,
@@ -8237,7 +8240,14 @@
     panel.querySelectorAll('[data-fx-play-one]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        playEffectOnStage(node, btn.dataset.fxPlayOne);
+        if (btn.dataset.fxPlayOne === 'ta') taVorschauNochmals();
+        else playEffectOnStage(node, btn.dataset.fxPlayOne);
+      });
+    });
+    panel.querySelectorAll('[data-fx-auto-play]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        SF.fxAutoPlayWahl = !!cb.checked;
+        persistEditorUi({});
       });
     });
   }
@@ -8400,7 +8410,12 @@
   const PLAY_SHIFT = 40;      // wie die Richtungseffekte im Renderer (translate 40px)
   const PLAY_DEFAULT_MS = 600;
   function playEffectOnStage(node, teil) {
-    if (!node || !SF.layer || typeof Konva === 'undefined' || node._sfPlaying) return;
+    if (!node || !SF.layer || typeof Konva === 'undefined') return;
+    /* 4.7.1: läuft schon eine Vorführung (schnelle Wahl nacheinander), diese sofort beenden und neu beginnen. */
+    if (node._sfPlaying) {
+      if (typeof node._sfPlayStop !== 'function') return;
+      node._sfPlayStop();
+    }
     /* Text-Animation (4.5.0): die Bühne zeichnet Text als Ganzes; gezeigt wird über Abspielen (gleiches Rendering wie die Wiedergabe). */
     const ta = nodeTextAnim(node);
     if (ta && (teil === 'out' ? ta.wann !== 'anfang' && !!nodeExit(node) : taMitAnfang(ta))) {
@@ -8451,17 +8466,23 @@
     removeAnimationBadge(node);
     node.setAttrs(from);
     SF.layer.batchDraw();
+    let tween = null;
+    let nachUhr = 0;
     const restore = () => {
+      clearTimeout(nachUhr);
+      if (tween) { tween.destroy(); tween = null; }
+      node._sfPlayStop = null;
       node.setAttrs(base);
       node._sfPlaying = false;
       if (hadTransformer && SF.transformer) SF.transformer.visible(true);
       updateAnimationBadge(node);
       refreshCanvas();
     };
-    const tween = new Konva.Tween(Object.assign({ node, duration: dur, easing: Konva.Easings.EaseInOut }, to, {
+    node._sfPlayStop = restore;
+    tween = new Konva.Tween(Object.assign({ node, duration: dur, easing: Konva.Easings.EaseInOut }, to, {
       onFinish: () => {
         /* Ende kurz stehen lassen, dann zurück in den Bearbeitungsstand. */
-        setTimeout(() => { tween.destroy(); restore(); }, 400);
+        nachUhr = setTimeout(restore, 400);
       },
     }));
     tween.play();
@@ -8487,7 +8508,8 @@
       }
     } else if (aktiv === 'text') {
       const ta = normTextAnim(obj.textAnim, obj.animType);
-      inhalt = fxPlayOneHtml('in', I.textAnim || 'Text-Animation', !!ta) + buildTextAnimHtml(ta, obj);
+      const vorschau = !!ta && !SF.masterSlideEditing;
+      inhalt = fxPlayOneHtml(vorschau ? 'ta' : 'in', I.textAnim || 'Text-Animation', !!ta) + (vorschau ? taVorschauHtml() : '') + buildTextAnimHtml(ta, obj);
     } else if (aktiv === 'in') {
       const hatEin = (obj.animType || 'none') !== 'none' || (isText && taMitAnfang(normTextAnim(obj.textAnim, obj.animType)));
       inhalt = fxPlayOneHtml('in', I.animIn || 'Einblenden', hatEin) + buildEffectPropsHtml(node, obj, isText);
@@ -8505,6 +8527,7 @@
     }
     wireFxTabs(panel);
     wirePlayBar(panel, einzeln ? node : null);
+    taVorschauVerbinden(panel, einzeln ? node : null);
   }
 
   /* Untertabs im Effekte-Reiter (3.12.5, Urs 27.11.: «drei Tabs … Einblenden, ausblenden und Reihenfolge? Je mit einem Icon»):
@@ -8562,15 +8585,117 @@
     });
   }
 
-  /** Kleines ▶ oben im Tab: zeigt diesen Effekt einmal auf der Bühne (3.11.0). */
+  /** Kopfzeile im Tab: Häkchen «Beim Wählen abspielen» (4.7.1) und kleines ▶ (3.11.0): zeigt diesen Effekt einmal auf der Bühne,
+      im Reiter Text (teil 'ta') in der Vorschau darunter. */
   function fxPlayOneHtml(teil, titel, abspielbar) {
-    if (!abspielbar) return '';
-    const tip = (I.animPlayOne || 'Diesen Effekt einmal auf der Bühne zeigen') + ' (' + titel + ')';
-    return '<div class="props-fx-tabhead">'
-      + '<button type="button" class="hub-icon-btn props-fx-play" data-fx-play-one="' + teil + '" title="' + escapeHtml(tip)
-      + '" aria-label="' + escapeHtml(tip) + '"><span aria-hidden="true">▶</span></button>'
-      + '</div>';
+    const auto = '<label class="props-check-row props-fx-auto"><input type="checkbox" data-fx-auto-play style="width:auto;"'
+      + (fxAutoPlayAn() ? ' checked' : '') + '> ' + escapeHtml(I.fxAutoPlay || 'Beim Wählen abspielen') + '</label>';
+    let knopf = '';
+    if (abspielbar) {
+      const tip = teil === 'ta'
+        ? (I.taPreviewPlay || 'Vorschau nochmals abspielen')
+        : (I.animPlayOne || 'Diesen Effekt einmal auf der Bühne zeigen') + ' (' + titel + ')';
+      knopf = '<button type="button" class="hub-icon-btn props-fx-play" data-fx-play-one="' + teil + '" title="' + escapeHtml(tip)
+        + '" aria-label="' + escapeHtml(tip) + '"><span aria-hidden="true">▶</span></button>';
+    }
+    return '<div class="props-fx-tabhead">' + auto + knopf + '</div>';
   }
+
+  /* ---- Gleich abspielen beim Wählen (4.7.1, Urs 29.11.: «wenn ich einen Effekt anwähle, der gleich mal abspielt») ----
+     Einblenden/Ausblenden: der gewählte Effekt läuft einmal auf der Bühne (wie ▶). Text: kleine Vorschau oben im Reiter
+     (iframe preview.php?ta=<Objekt>, gleicher Renderer wie die Wiedergabe, Rechte wie Abspielen); vor dem Laden wird gespeichert
+     (SFEditor.flush wie beim Abspielen), darum zeigt sie den aktuellen Stand. Schnelle Wahl nacheinander: nur die letzte (250 ms). */
+  const FX_WAHL_MS = 250;
+  function fxAutoPlayAn() {
+    if (SF.fxAutoPlayWahl === true || SF.fxAutoPlayWahl === false) return SF.fxAutoPlayWahl;
+    try { return !window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; }
+  }
+
+  let fxWahlUhr = null;
+  function fxWahlAbspielen(node, teil) {
+    if (!fxAutoPlayAn()) return;
+    clearTimeout(fxWahlUhr);
+    fxWahlUhr = setTimeout(() => {
+      fxWahlUhr = null;
+      if (!node || typeof node.getLayer !== 'function' || !node.getLayer()) return;   // inzwischen gelöscht
+      /* Text-Animation am Objekt: die Bühne kann sie nicht zeigen, ▶ öffnete dafür Abspielen; beim Wählen nicht. */
+      const ta = nodeTextAnim(node);
+      if (ta && (teil === 'out' ? ta.wann !== 'anfang' && !!nodeExit(node) : taMitAnfang(ta))) return;
+      playEffectOnStage(node, teil);
+    }, FX_WAHL_MS);
+  }
+
+  const taVor = { frame: null, box: null, node: null, uhr: null, auto: false, lauf: 0 };
+
+  function taVorschauHtml() {
+    const w = Math.max(1, parseInt(SF.meta && SF.meta.width, 10) || 1920);
+    const h = Math.max(1, parseInt(SF.meta && SF.meta.height, 10) || 1080);
+    const titel = I.taPreview || 'Vorschau der Text-Animation';
+    return '<div class="props-fx-tav is-loading" style="aspect-ratio:' + w + ' / ' + h + ';" role="img" aria-label="' + escapeHtml(titel) + '">'
+      + '<iframe class="props-fx-tav-frame" title="' + escapeHtml(titel) + '" tabindex="-1" aria-hidden="true"></iframe></div>';
+  }
+
+  /* Nach jedem Aufbau des Reiters: neue Vorschau laden (ruhig), ausser eine Wahl steht an — die lädt gleich mit Abspielen. */
+  function taVorschauVerbinden(panel, node) {
+    const frame = node ? panel.querySelector('.props-fx-tav-frame') : null;
+    taVor.frame = frame;
+    taVor.box = frame ? frame.parentElement : null;
+    taVor.node = frame ? node : null;
+    if (!frame) return;
+    frame.addEventListener('load', () => {
+      let ok = false;
+      try { ok = !!(frame.contentWindow && frame.contentWindow.sfTaVorschau); } catch (e) { ok = false; }
+      if (!ok && frame.getAttribute('src') && frame.parentElement) {
+        frame.parentElement.classList.remove('is-loading');
+        frame.parentElement.classList.add('is-error');
+        frame.parentElement.setAttribute('title', I.animPlayError || 'Folie konnte nicht geladen werden.');
+      }
+    });
+    if (taVor.uhr) return;
+    taVorschauLaden();
+  }
+
+  /* Wahl im Reiter Text: Vorschau entprellt neu laden, mit Abspielen, wenn «Beim Wählen abspielen» an ist. */
+  function taVorschauWahl() {
+    if (fxAutoPlayAn()) taVor.auto = true;
+    clearTimeout(taVor.uhr);
+    taVor.uhr = setTimeout(() => {
+      taVor.uhr = null;
+      taVorschauLaden();
+    }, FX_WAHL_MS);
+  }
+
+  async function taVorschauLaden() {
+    const frame = taVor.frame;
+    const node = taVor.node;
+    if (!frame || !node || !document.contains(frame)) return;
+    const lauf = ++taVor.lauf;
+    try {
+      if (SF.canEdit && window.SFEditor) await window.SFEditor.flush();
+    } catch (e) { /* Speichern meldet selbst */ }
+    if (lauf !== taVor.lauf || taVor.frame !== frame || !document.contains(frame)) return;
+    const auto = taVor.auto;
+    taVor.auto = false;
+    if (taVor.box) { taVor.box.classList.add('is-loading'); taVor.box.classList.remove('is-error'); taVor.box.removeAttribute('title'); }
+    frame.src = 'preview.php?id=' + encodeURIComponent(SF.id) + '&slide=' + SF.currentIndex + '&ta=' + encodeURIComponent(node.id())
+      + (auto ? '&auto=1' : '') + '&_=' + Date.now();
+  }
+
+  /* ▶ im Reiter Text: geladene Vorschau von vorn abspielen, sonst neu laden mit Abspielen. */
+  function taVorschauNochmals() {
+    let w = null;
+    try { w = taVor.frame && taVor.frame.contentWindow && taVor.frame.contentWindow.sfTaVorschau; } catch (e) { w = null; }
+    if (w && !taVor.uhr && taVor.box && !taVor.box.classList.contains('is-loading')) { w.abspielen(); return; }
+    taVor.auto = true;
+    clearTimeout(taVor.uhr);
+    taVor.uhr = null;
+    taVorschauLaden();
+  }
+
+  window.addEventListener('message', (e) => {
+    if (!taVor.frame || e.origin !== window.location.origin || e.source !== taVor.frame.contentWindow) return;
+    if ((e.data || {}).type === 'sf-ta-vorschau-bereit' && taVor.box) taVor.box.classList.remove('is-loading');
+  });
 
   /* ---------- Reiter «Zeitstrahl» (3.12.48) ----------
      Der Reiter ist nur sichtbar, solange genau ein Zeitstrahl markiert ist (Urs 27.11.). Eingaben ändern das Modell
@@ -9527,6 +9652,7 @@
       exitNachEinblenden(node);
       updateAnimationBadge(node);
       refreshCanvas(); scheduleSave(); refreshPropsPanel();
+      fxWahlAbspielen(node, 'in');
     });
     const setzeEinSchritt = (nr) => {
       node.setAttr('animOrder', Math.max(1, nr));
@@ -9558,27 +9684,30 @@
       exitNachEinblenden(node);
       updateAnimationBadge(node);
       refreshCanvas(); scheduleSave(); refreshPropsPanel();
+      fxWahlAbspielen(node, 'out');
     });
     on('p_exitOrder', 'change', (e) => { setzeExit({ order: Math.max(1, parseInt(e.target.value, 10) || 1) }); refreshPropsPanel(); });
     on('p_exitOrder_mit', 'click', () => { setzeExit({ order: naechsterEinSchritt(node) }); refreshPropsPanel(); });
     on('p_exitOrder_nach', 'click', () => { setzeExit({ order: eigenerEinSchritt(node) + 1 }); refreshPropsPanel(); });
-    on('p_exitDuration', 'change', (e) => setzeExit({ duration: parseInt(e.target.value, 10) || 0 }));
+    on('p_exitDuration', 'change', (e) => { setzeExit({ duration: parseInt(e.target.value, 10) || 0 }); fxWahlAbspielen(node, 'out'); });
     on('p_exitAuto', 'change', (e) => setzeExit({ auto: parseInt(e.target.value, 10) || 0 }));
     on('p_animAuto', 'change', (e) => {
       node.setAttr('animAutoAdvance', parseInt(e.target.value, 10) || 0);
       scheduleSave();
     });
     /* Text-Animation (4.5.0) */
-    const taFertig = () => {
+    /* spielen (4.7.1): Vorschau im Reiter Text gleich abspielen (vor refreshPropsPanel, damit der Neuaufbau nicht ruhig lädt). */
+    const taFertig = (spielen) => {
       taFolgen(node);
       updateAnimationBadge(node);
+      if (spielen) taVorschauWahl();
       refreshCanvas(); scheduleSave(); refreshPropsPanel();
     };
-    const setzeTa = (teil) => {
+    const setzeTa = (teil, spielen) => {
       const alt = nodeTextAnim(node);
       if (!alt) return;
       node.setAttr('textAnim', normTextAnim(Object.assign({}, alt, teil), node.getAttr('animType')) || undefined);
-      taFertig();
+      taFertig(spielen);
     };
     bindValueIconPicker('p_textAnim', (value) => {
       const alt = nodeTextAnim(node);
@@ -9592,19 +9721,20 @@
         node.setAttr('textAnim', normTextAnim(Object.assign({}, basis, altEffekt ? {} : { einheit: undefined }, { effekt: value }), node.getAttr('animType')));
         node.setAttr('animPerLine', undefined);
       }
-      taFertig();
+      taFertig(true);
     });
-    on('p_taWann', 'change', (e) => setzeTa({ wann: e.target.value }));
-    on('p_taEinheit', 'change', (e) => setzeTa({ einheit: e.target.value }));
-    on('p_taRichtung', 'change', (e) => setzeTa({ richtung: e.target.value }));
+    on('p_taWann', 'change', (e) => setzeTa({ wann: e.target.value }, true));
+    on('p_taEinheit', 'change', (e) => setzeTa({ einheit: e.target.value }, true));
+    on('p_taRichtung', 'change', (e) => setzeTa({ richtung: e.target.value }, true));
     on('p_taDauer', 'change', (e) => setzeTa({ dauer: parseFloat(String(e.target.value).replace(',', '.')) || 0 }));
     on('p_taVerz', 'change', (e) => setzeTa({ verzoegerung: parseFloat(String(e.target.value).replace(',', '.')) || 0 }));
-    on('p_taUmkehren', 'change', (e) => setzeTa({ umkehren: !!e.target.checked }));
+    on('p_taUmkehren', 'change', (e) => setzeTa({ umkehren: !!e.target.checked }, true));
     on('p_taTempo', 'change', (e) => {
       const alt = nodeTextAnim(node);
       if (!alt) return;
       node.setAttr('textAnim', normTextAnim(Object.assign({}, alt, { tempo: parseInt(e.target.value, 10) || 5 }), node.getAttr('animType')));
       scheduleSave();
+      taVorschauWahl();
     });
     /* Start (4.7.0) ersetzt «Bei Klicken einblenden»: Klick = animType 'text' (eigener Schritt), sonst ohne Klick am bisherigen Platz. */
     on('p_taStart', 'change', (e) => {
@@ -9623,7 +9753,7 @@
       const wert = e.target.value === 'keine' ? undefined : e.target.value;
       node.setAttr('textAnim', normTextAnim(Object.assign({ effekt: 'keiner' }, alt || {}, { betonung: wert }), node.getAttr('animType')) || undefined);
       if (wert) node.setAttr('animPerLine', undefined);
-      taFertig();
+      taFertig(true);
     });
 
     on('p_animPerLine', 'change', (e) => {
@@ -9633,6 +9763,7 @@
     on('p_animDuration', 'change', (e) => {
       node.setAttr('animDuration', parseInt(e.target.value, 10) || 0);
       scheduleSave();
+      fxWahlAbspielen(node, 'in');
     });
 
     wirePropsTransferButtons(node);

@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.7.1] - 2026-11-29
+### Added
+- **Effekt gleich abspielen beim Wählen** (Urs 29.11.: «Kannst du das so machen, dass wenn ich einen Effekt anwähle, der gleich mal abspielt?»): Einblenden und Ausblenden führen den gewählten Effekt (auch nach Änderung der Dauer) sofort einmal auf der Bühne vor, wie ▶. Schnelle Wahl nacheinander: nur die letzte (250 ms), eine laufende Vorführung bricht ab.
+- **Vorschau im Reiter «Text»**: kleine Vorschau oben im Reiter (Seitenverhältnis der Folie, `preview.php?ta=<Objekt>`): nur diese Folie, ruhig, nur die Text-Animation dieses Objekts — Anfang, rund 1,5 s stehen (Betonung läuft), dann Ende bei Beide/Ende; Startart, Verzögerung und Anzeigedauer zählen dort nicht. Spielt beim Wählen von Effekt, Betonung, Animieren, Schreibstil, Richtung, Geschwindigkeit und «umkehren»; ▶ spielt erneut. Vor dem Laden wird gespeichert (wie beim Abspielen), darum zeigt sie den aktuellen Stand. Rechte wie Abspielen.
+- **Häkchen «Beim Wählen abspielen»** in der Kopfzeile der Reiter Einblenden/Ausblenden/Text, je Person gemerkt (`editor_ui.fxAutoPlay`); Vorgabe an, bei «Bewegung reduzieren» aus.
+
 ## [4.7.0] - 2026-11-29
 ### Added
 - **Text-Animation: neue Effekte** (Urs 29.11.): Unschärfe, Aufploppen, Hüpfen, Stampfen, Rollen, Wischen, Zusammenführen und Flackern, je mit Zeichen/Wort/Zeile, Geschwindigkeit, Animieren (Beide/Anfang/Ende) und Anzeigedauer wie die bestehenden. Richtung nur bei Aufstieg, Verschiebung, Rollen und Wischen.

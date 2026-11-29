@@ -731,6 +731,41 @@ class SlideRenderer
         return $out;
     }
 
+    /**
+     * Vorschau einer Text-Animation im Effekte-Reiter (4.7.1, preview.php?ta=…): die Folie ruhig, nur das Objekt $objId mit
+     * seiner Text-Animation. Anfang ohne Klick und ohne Verzögerung, keine Anzeigedauer (das Ende stösst die Vorschau selbst an),
+     * kein Übergang, kein automatischer Wechsel; alle anderen Effekte (Einblenden, Ausblenden, Text) der Folie entfallen.
+     */
+    public static function textAnimVorschauFolie(array $slide, string $objId): array
+    {
+        $slide['transition'] = 'none';
+        unset($slide['autoAdvance'], $slide['presentDisabled']);
+        $ruhig = function (array $objs) use (&$ruhig, $objId): array {
+            foreach ($objs as $k => $o) {
+                if (!is_array($o)) {
+                    continue;
+                }
+                $ta = ($o['id'] ?? null) === $objId ? self::textAnimOf($o) : null;
+                unset($o['animExit'], $o['animOrder'], $o['animDuration'], $o['animAutoAdvance'], $o['animPerLine'], $o['textAnim']);
+                $o['animType'] = 'none';
+                if ($ta !== null) {
+                    unset($ta['dauer'], $ta['verzoegerung']);
+                    if ($ta['wann'] !== 'ende') {
+                        $ta['start'] = 'mit';
+                    }
+                    $o['textAnim'] = $ta;
+                }
+                if (($o['type'] ?? '') === 'group' && is_array($o['children'] ?? null)) {
+                    $o['children'] = $ruhig($o['children']);
+                }
+                $objs[$k] = $o;
+            }
+            return $objs;
+        };
+        $slide['objects'] = $ruhig(is_array($slide['objects'] ?? null) ? $slide['objects'] : []);
+        return $slide;
+    }
+
     /** Hat eine Objektliste (auch Gruppen-Kinder) eine Text-Animation? */
     private static function objectsHaveTextAnim(array $objects): bool
     {

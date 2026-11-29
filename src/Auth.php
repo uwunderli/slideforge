@@ -663,6 +663,8 @@ class Auth
             'formatSubtab' => 'text',
             /* Effekte-Reiter: zuletzt benutzter Untertab bei gewähltem Objekt (3.12.5): in | out | order */
             'fxSubtab' => 'in',
+            /* «Beim Wählen abspielen» im Effekte-Reiter (4.7.1): null = Vorgabe (an, bei «Bewegung reduzieren» aus; entscheidet der Browser). */
+            'fxAutoPlay' => null,
             'objectOpen' => true,
             'notesHeight' => 140,
             /* Spaltenbreiten der Editor-Trenner (HubSplit, Schlüssel ohne «split:»), Pixel. */
@@ -718,6 +720,7 @@ class Auth
             'posSubtab' => $posSubtab,
             'formatSubtab' => $formatSubtab,
             'fxSubtab' => $fxSubtab,
+            'fxAutoPlay' => is_bool($ui['fxAutoPlay'] ?? null) ? $ui['fxAutoPlay'] : null,
             'objectOpen' => array_key_exists('objectOpen', $ui)
                 ? (bool)$ui['objectOpen']
                 : $defaults['objectOpen'],

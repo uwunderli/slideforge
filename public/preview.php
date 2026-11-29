@@ -21,6 +21,18 @@ if (isset($_GET['slide'])) {
    Der Editor steuert von aussen (gleiche Herkunft) über window.sfPlay. go=prev: Start im Endzustand, dann einen Schritt zurück. */
 $playMode = ($_GET['play'] ?? '') === '1' && isset($_GET['slide']);
 $playGoPrev = $playMode && ($_GET['go'] ?? '') === 'prev';
+/* Vorschau einer Text-Animation im Effekte-Reiter (4.7.1, Urs 29.11.: «wenn ich einen Effekt anwähle, der gleich mal abspielt»):
+   nur diese Folie, ruhig, nur die Text-Animation des Objekts ta (SlideRenderer::textAnimVorschauFolie). Der Editor speichert vorher
+   (SFEditor.flush), darum zeigt die Vorschau den aktuellen Stand. auto=1: gleich abspielen, sonst ruhig bis window.sfTaVorschau.abspielen(). */
+$taObj = (string)($_GET['ta'] ?? '');
+$taMode = !$playMode && isset($_GET['slide']) && preg_match('/^[A-Za-z0-9_-]{1,64}$/', $taObj) === 1;
+$taAuto = $taMode && ($_GET['auto'] ?? '') === '1';
+if ($taMode) {
+    $slidesList = array_values($slidesData['slides'] ?? []);
+    $slidesData['slides'] = isset($slidesList[$startSlide]) && is_array($slidesList[$startSlide])
+        ? [SlideRenderer::textAnimVorschauFolie($slidesList[$startSlide], $taObj)] : [];
+    $startSlide = 0;
+}
 $sections = SlideRenderer::renderSections($slidesData);
 ?>
 <!DOCTYPE html>
@@ -33,21 +45,43 @@ $sections = SlideRenderer::renderSections($slidesData);
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/black.css">
 <style>html,body{margin:0;height:100%;background:#000;}</style>
+<?php if ($taMode): ?>
+<style>
+html.sf-tav-ruhe .sf-ta-u{animation:none!important;opacity:1!important;}
+html.sf-tav-ruhe .sf-ta-bw{animation:none!important;}
+html.sf-tav-laden .reveal .slides{visibility:hidden;}
+</style>
+<?php else: ?>
 <?= Exporter::mediaStatusMarkup() ?>
+<?php endif; ?>
 </head>
 <body>
+<?php if ($taMode): ?>
+<script>document.documentElement.classList.add('sf-tav-laden'<?= $taAuto ? '' : ", 'sf-tav-ruhe'" ?>);</script>
+<?php endif; ?>
 <div class="reveal">
   <div class="slides">
     <?= $sections ?>
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<?php if (!$taMode): ?>
 <script src="assets/js/reveal-autoslide.js?v=<?= ASSET_VERSION ?>"></script>
+<?php endif; ?>
 <script>
   Reveal.initialize({
     width: <?= (int)$meta['width'] ?>,
     height: <?= (int)$meta['height'] ?>,
-<?php if ($playMode): ?>
+<?php if ($taMode): ?>
+    hash: false,
+    controls: false,
+    progress: false,
+    keyboard: false,
+    touch: false,
+    overview: false,
+    loop: false,
+    minScale: 0.01,
+<?php elseif ($playMode): ?>
     hash: false,
     controls: false,
     progress: false,
@@ -64,10 +98,51 @@ $sections = SlideRenderer::renderSections($slidesData);
     margin: 0
   });
 
+<?php if ($taMode): ?>
+  /* Text-Vorschau (4.7.1): Anfang, ~1,5 s stehen (Betonung läuft), dann Ende (bei «Beide»/«Ende»). Neu abspielen: die Textbox
+     wird durch eine Kopie ersetzt, das startet die CSS-Animationen von vorn (Zeilennummern bleiben als Inline-Stil erhalten).
+     Medien spielen hier nicht ab. Wer darf: wie Abspielen (canView oben). */
+  (function () {
+    var PAUSE = 1500;
+    var uhr = 0;
+    function ms(el, n) { var v = parseFloat(getComputedStyle(el).getPropertyValue(n)); return isFinite(v) ? v : 0; }
+    function laenge(box) {
+      if (!box.querySelector('.sf-ta-u') || !box.classList.contains('sf-ta-in')) return 0;
+      return (parseFloat(box.style.getPropertyValue('--sf-ta-n')) || 0) * ms(box, '--sf-ta-step') + ms(box, '--sf-ta-dur');
+    }
+    function abspielen() {
+      clearTimeout(uhr);
+      document.documentElement.classList.remove('sf-tav-ruhe');
+      var alt = document.querySelector('.reveal .slides section .sf-ta');
+      if (!alt) return;
+      var box = alt.cloneNode(true);
+      box.classList.remove('sf-ta-gehen');
+      alt.parentNode.replaceChild(box, alt);
+      if (box.classList.contains('sf-ta-out')) {
+        uhr = setTimeout(function () { box.classList.add('sf-ta-gehen'); }, laenge(box) + (box.classList.contains('sf-ta-in') ? PAUSE : 800));
+      }
+    }
+    window.sfTaVorschau = { abspielen: abspielen };
+    function bereit() {
+      document.documentElement.classList.remove('sf-tav-laden');
+      if (<?= $taAuto ? 'true' : 'false' ?>) abspielen();
+      try { window.parent.postMessage({ type: 'sf-ta-vorschau-bereit' }, window.location.origin); } catch (e) {}
+    }
+    /* Erst nach Reveal, Seite und Schriften (Umbruch der Zeilen; textAnimJs nummeriert beim Laden). */
+    var geladen = new Promise(function (ok) {
+      if (document.readyState === 'complete') ok(); else window.addEventListener('load', function () { ok(); });
+    });
+    var revealBereit = new Promise(function (ok) { Reveal.on('ready', function () { Reveal.slide(0, 0); ok(); }); });
+    Promise.all([geladen, revealBereit, document.fonts && document.fonts.ready ? document.fonts.ready : null])
+      .then(function () { setTimeout(bereit, 30); });
+  })();
+<?php else: ?>
   // Medien: Ladehinweis, automatische Wiedergabe nach Verzögerung.
 <?= Exporter::mediaRuntimeJs(false) ?>
 <?= Exporter::mediaSlideBootJs(false) ?>
-<?php if ($playMode): ?>
+<?php endif; ?>
+<?php if ($taMode): ?>
+<?php elseif ($playMode): ?>
   /* Abspielen (3.11.0/3.12.3): Schritt 0 = Folie vor dem ersten Klick. Weiter/zurück über Schritte und Folien;
      am Ende der letzten Folie bleibt sie stehen. Jeder Schrittwechsel geht als Nachricht an den Editor (Anzeige «Schritt x von y»,
      Mitlaufen). Tasten und Klicks hier gehen ebenfalls an den Editor, damit nur eine Stelle steuert. */

@@ -11651,8 +11651,44 @@ select.sf-fsel-native { display: none !important; }
 }
 .props-fx-tabhead {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin-bottom: 4px;
+}
+/* «Beim Wählen abspielen» (4.7.1) */
+.props-fx-tabhead .props-fx-auto {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+/* Vorschau der Text-Animation oben im Reiter Text (4.7.1); Seitenverhältnis der Folie als Inline-Stil. */
+.props-fx-tav {
+  position: relative;
+  width: 100%;
+  margin-bottom: 10px;
+  background: #000;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.props-fx-tav-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  pointer-events: none;
+  transition: opacity .15s ease;
+}
+.props-fx-tav.is-loading .props-fx-tav-frame {
+  opacity: .45;
+}
+.props-fx-tav.is-error {
+  border-color: var(--danger);
 }
 .props-fx-play {
   flex: 0 0 auto;
