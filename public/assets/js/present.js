@@ -2238,7 +2238,9 @@
     if (!P.canBroadcast) return;
     let gesperrt = true;
     try { gesperrt = presentBootLocked; } catch (e) { return; }   // vor der Initialisierung (TDZ): nichts tun
-    if (!isPresentLeader) disablePresentAutoAdvance();
+    // 4.11.4 (Controller A2): führt die Fernbedienung, steuert diese Ansicht weiter die Folien — dann nicht abschalten
+    const steuert = isPresentLeader || remoteDrivesPresentation();
+    if (!steuert) disablePresentAutoAdvance();
     else if (presentAutoWanted && !gesperrt) enablePresentAutoAdvance();
   }
 

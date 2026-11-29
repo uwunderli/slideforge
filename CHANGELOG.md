@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.11.4] - 2026-11-29
+### Fixed
+- **Controller A2:** Führt die Fernbedienung, schaltet die Referenten-Ansicht Auto-Weiter nicht mehr bei jeder Abfrage ab.
+
 ## [4.11.3] - 2026-11-29
 ### Fixed
 - **Controller A1:** Auto-Weiter folgt der Führung: Verliert eine Referenten-Ansicht die Führung, blättert sie nicht mehr selbst (`sf-present-disable-auto`); die Freigabe beim Start erst nach bestätigtem Claim.
