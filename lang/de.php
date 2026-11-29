@@ -1026,6 +1026,7 @@ return [
     'webseite.grund_zu_gross' => 'Antwort zu gross',
     'shape.kalender' => 'Kalender',
     'shape.datenfeld' => 'Datenfeld',
+    'shape.dyntext' => 'Dynamisches Textfeld',
     'timeline.type' => 'Zeitstrahl',
     'timeline.tab' => 'Zeitstrahl',
     'timeline.open' => 'Zeitstrahl bearbeiten',

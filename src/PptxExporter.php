@@ -453,6 +453,7 @@ class PptxExporter
             if (in_array($obj['type'] ?? '', ['kalender', 'datenfeld'], true)) {
                 continue;   // Kalender (4.13), Datenfeld (4.15.0): lebendes Objekt, im Export weggelassen (kein SVG→PNG-Weg auf dem Server)
             }
+            $obj = DynText::mitStand($obj);   // 4.17.0: Marken des Dynamischen Textfelds als Text (Stand beim Export)
             $shapesXml .= self::objectXml($obj, $shapeId, $presentationId, $mediaIndex, $mediaFiles, $rels, $relId);
             $shapeId++;
         }

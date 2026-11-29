@@ -1485,7 +1485,9 @@ window.SF_BOOTSTRAP = <?= json_encode($bootstrap, JSON_UNESCAPED_UNICODE) ?>;
 <script src="assets/js/sf-richedit.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/sf-timeline.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/sf-kalender.js?v=<?= ASSET_VERSION ?>"></script>
+<script src="assets/js/sf-zeitwort.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/sf-datenfeld.js?v=<?= ASSET_VERSION ?>"></script>
+<script src="assets/js/sf-dyntext.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/editor.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/sf-keytips-side.js?v=<?= ASSET_VERSION ?>"></script>
 <?php $ffStatus = Workspace::status($id, (string)$me['id']); if ($ffStatus !== null): ?>

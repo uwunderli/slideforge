@@ -1523,6 +1523,15 @@
     return (st.italic ? 'italic ' : '') + (st.sc ? 'small-caps ' : '') + (st.bold ? 'bold ' : '') + px + 'px ' + familyCss;
   }
 
+  /** Blöcke des Texts ohne Leerzeilen; Dynamisches Textfeld (4.17.0): Marken je Lauf durch den Wert ersetzt (SfDynText.vorschau). */
+  function sfRichBlocks(node) {
+    const blocks = window.SfMarkup.parse(node.text() || '').filter((b) => b.type !== 'blank');
+    if (node.getAttr('dyn') && window.SfDynText) {
+      blocks.forEach((b) => b.runs.forEach((r) => { r.text = window.SfDynText.vorschau(r.text); }));
+    }
+    return blocks;
+  }
+
   function sfRichLayout(node) {
     const ctx = sfRichMeasureCtx();
     const hasLs = 'letterSpacing' in ctx;
@@ -1552,7 +1561,7 @@
       return ctx.measureText(txt).width + ls * Array.from(txt).length;
     }
 
-    const blocks = window.SfMarkup.parse(node.text() || '').filter((b) => b.type !== 'blank');
+    const blocks = sfRichBlocks(node);
     const lines = [];
     let y = 0;
     blocks.forEach((b) => {
@@ -1674,7 +1683,7 @@
 
   /** Klartext für Text in Kurve: Auszeichnung weg, Zeilen mit Leerschlag verbunden (gleich wie SlideRenderer::textKurveText). */
   function sfKurveText(node) {
-    const blocks = window.SfMarkup.parse(node.text() || '').filter((b) => b.type !== 'blank');
+    const blocks = sfRichBlocks(node);
     const t = blocks.map((b) => b.runs.map((r) => r.text).join('').trim()).filter((s) => s !== '').join(' ');
     return node.getAttr('uppercase') ? t.toUpperCase() : t;
   }
@@ -1794,9 +1803,11 @@
       this._sfLayout = null;
     }
     _sfGetLayout() {
-      if (!this._sfLayout || this._sfLayoutEpoch !== sfFontEpoch) {
+      const dynStand = this.getAttr('dyn') && window.SfDynText ? window.SfDynText.stand() : '';
+      if (!this._sfLayout || this._sfLayoutEpoch !== sfFontEpoch || this._sfDynStand !== dynStand) {
         this._sfLayout = sfRichLayout(this);
         this._sfLayoutEpoch = sfFontEpoch;
+        this._sfDynStand = dynStand;
       }
       return this._sfLayout;
     }
@@ -5397,6 +5408,11 @@
       node.setAttr('textAnim', normTextAnim(obj.textAnim, obj.animType) || undefined);
       node.setAttr('textStil', normTextStil(obj.textStil) || undefined);
       node.setAttr('textForm', normTextForm(obj.textForm) || undefined);
+      /* Dynamisches Textfeld (4.17.0): Marken im Text, Takt für Termin-Marken (Minuten). */
+      if (obj.dyn) {
+        node.setAttr('dyn', true);
+        node.setAttr('dynTakt', Math.max(1, Math.min(1440, parseInt(obj.dynTakt, 10) || 5)));
+      }
       return node;
     }
     if (obj.type === 'ellipse') {
@@ -5654,6 +5670,10 @@
       });
       const setRole = node.getAttr('setRole') || node.getAttr('logosRole');
       if (setRole) textObj.setRole = setRole;
+      if (node.getAttr('dyn')) {
+        textObj.dyn = true;
+        textObj.dynTakt = node.getAttr('dynTakt') || 5;
+      }
       return textObj;
     }
     if (type === 'table') {
@@ -6606,6 +6626,23 @@
      per transform auf die Bühne skaliert (so bleiben [size=NN]-Angaben im Feld in Folien-px). Enter und
      Einfügen laufen über das Zeilenmodell (SfRichEdit), damit beim Speichern SfMarkup.fromHtml() sauberes
      HTML liest. Esc verwirft, Klick daneben/Verlassen speichert. Ohne sf-markup.js/sf-richedit.js: Rohtext. */
+  /** Marke einfügen (4.17.0): beim Bearbeiten an der Schreibmarke, sonst am Ende des Texts (mit Leerschlag). */
+  function dynMarkeEinfuegen(node, marke) {
+    if (!SF.canEdit) return;
+    const ie = SF.inlineEdit;
+    if (ie && ie.node === node && ie.insertMarke && ie.insertMarke(marke)) return;
+    pushHistory();
+    const t = String(node.text() || '');
+    node.text(t === '' ? marke : t + (/\s$/.test(t) ? '' : ' ') + marke);
+    refreshCanvas();
+    scheduleSave();
+  }
+  /* Bühne: Dynamische Textfelder jede Minute neu zeichnen (Mitternacht, {zeit}); SfRichText merkt den Stand selbst. */
+  setInterval(() => {
+    if (!SF.layer || !window.SfDynText) return;
+    if (SF.layer.find((n) => n.getAttr && n.getAttr('dyn')).length) SF.layer.batchDraw();
+  }, 20000);
+
   function editTextInline(node) {
     if (!window.SfMarkup || !window.SfRichEdit) { editTextInlineRaw(node); return; }
     if (SF.inlineEdit) SF.inlineEdit.finish(true);
@@ -6617,7 +6654,9 @@
     el.setAttribute('role', 'textbox');
     el.setAttribute('aria-multiline', 'true');
     el.setAttribute('aria-label', I.text || 'Text');
-    el.innerHTML = window.SfMarkup.toHtml(node.text());
+    /* Dynamisches Textfeld (4.17.0): Marken als Chips; SfRichEdit.render liest die Option am Feld. */
+    if (node.getAttr('dyn') && window.SfDynText) el.__sfMarkupOpts = { marken: window.SfDynText.chipHtml };
+    el.innerHTML = window.SfMarkup.toHtml(node.text(), el.__sfMarkupOpts);
     applySpellcheckAttrs(el);
     document.body.appendChild(el);
 
@@ -6679,6 +6718,20 @@
         if (key === 'color' && v && String(v).toLowerCase() === String(node.fill() || '').toLowerCase()) v = null;
         if (key === 'size' && v && Math.round(v) === Math.round(node.fontSize())) v = null;
         return applyToSelection((lines, a, b) => R.setValue(lines, a, b, key, v, !!toggleSame));
+      },
+      /** Marke (Dynamisches Textfeld, 4.17.0) an der Schreibmarke einfügen; ersetzt eine Markierung. */
+      insertMarke(txt) {
+        let cur = R.readSelection(el, base());
+        if (!cur && saved) cur = { lines: window.SfMarkup.readLines(el, { base: base() }), a: saved.a, b: saved.b };
+        if (!cur) return false;
+        const props = R.propsAt(cur.lines, cur.a);
+        const d = R.deleteRange(cur.lines, cur.a, cur.b);
+        const res = R.insertText(d.lines, d.pos, txt, props);
+        el.focus();
+        R.render(el, res.lines, res.pos, res.pos, true);
+        saved = { a: res.pos, b: res.pos };
+        dirty = true;
+        return true;
       },
     };
     SF.inlineEdit = ie;
@@ -6803,8 +6856,8 @@
      Menüband «Zeichen»/«Farben» (die Format-Knöpfe des Reiters «Text» sind seit 4.8.0 weg). Bei den Knöpfen verhindert
      mousedown den Fokuswechsel, damit Fokus und Markierung im Feld bleiben; Felder (Grösse, Farbe)
      bekommen den Fokus, die Markierung merkt sich das Feld (saved). */
-  const INLINE_EDIT_BTN_SEL = '#rb_bold, #rb_italic, #rb_underline, #rb_strikethrough, #rb_uppercase, #rb_smallcaps, #rb_mark_clear';
-  const INLINE_EDIT_ZONE_SEL = INLINE_EDIT_BTN_SEL + ', #ribbonStartZeichen, #ribbonStartColors';
+  const INLINE_EDIT_BTN_SEL = '#rb_bold, #rb_italic, #rb_underline, #rb_strikethrough, #rb_uppercase, #rb_smallcaps, #rb_mark_clear, #sfDynPanel [data-dyn-marke]';
+  const INLINE_EDIT_ZONE_SEL = INLINE_EDIT_BTN_SEL + ', #ribbonStartZeichen, #ribbonStartColors, #sfDynPanel';   // 4.17.0: Marken-Knöpfe/Versatz
   function inlineEditKeepZone(t) {
     return !!(t && t.closest && t.closest(INLINE_EDIT_ZONE_SEL));
   }
@@ -9640,8 +9693,9 @@
     }
     const obj = nodeToObject(node);
     if (obj.type === 'text') {
-      group.hidden = true;
-      panel.innerHTML = '';
+      /* Dynamisches Textfeld (4.17.0): Marken-Knöpfe zeichnet sf-dyntext.js (wirePropsPanel). */
+      group.hidden = !(obj.dyn && window.SfDynText);
+      panel.innerHTML = group.hidden ? '' : '<div class="props-dyn" id="sfDynPanel"></div>';
       return;
     }
     const html = buildRibbonShapesPropsHtml(node, obj);
@@ -11065,9 +11119,9 @@
       renderTextStilPanel(textPanel, node, obj);
       renderTextTemplatesPanel(templatesPanel, obj);
       syncFormatSubtabs(node);
+      syncRibbonObjectShapes(node);   // 4.17.0: Dynamisches Textfeld zeigt hier seine Marken-Knöpfe, sonst ausgeblendet
       wirePropsPanel(node, obj);
       syncRibbonObjectColor();
-      syncRibbonObjectShapes(null);
       syncRibbonObjectDelete();
       return;
     }
@@ -11845,6 +11899,18 @@
 
     if (type === 'text') {
       wireTextStilPanel(node);
+      if (node.getAttr('dyn') && window.SfDynText) {
+        window.SfDynText.panel(document.getElementById('sfDynPanel'), {
+          takt: node.getAttr('dynTakt') || 5,
+          fieldNumber: fieldNumber,
+          einfuegen: (marke) => dynMarkeEinfuegen(node, marke),
+          taktSetzen: (min) => {
+            pushHistory();
+            node.setAttr('dynTakt', min);
+            scheduleSave();
+          },
+        });
+      }
 
       const refreshSetBtn = document.getElementById('refreshSetPlaceholderBtn');
       if (refreshSetBtn) {
@@ -12422,6 +12488,9 @@
     let obj;
     if (type === 'text') {
       obj = { id, type: 'text', x: centerX, y: centerY, w: 599, h: 70, text: 'Neuer Text', fontFamily: 'Open Sans', fontSize: 65, fontWeight: 'normal', color: '#ffffff', align: 'left', rotation: 0, opacity: 1 };
+    } else if (type === 'dyntext') {
+      /* Dynamisches Textfeld (4.17.0): Textobjekt mit Marken; Knöpfe im Reiter Format. */
+      obj = { id, type: 'text', dyn: true, dynTakt: 5, x: centerX - 200, y: centerY, w: 900, h: 70, text: '{datum}', fontFamily: 'Open Sans', fontSize: 56, fontWeight: 'normal', color: '#ffffff', align: 'left', rotation: 0, opacity: 1 };
     } else if (type === 'markdown-text') {
       const label = I.textFieldDefault || 'Textfeld';
       obj = { id, type: 'text', x: centerX, y: centerY, w: 599, h: 70, text: label, fontFamily: 'Open Sans', fontSize: 65, fontWeight: 'normal', color: '#ffffff', align: 'left', rotation: 0, opacity: 1 };
@@ -12476,7 +12545,7 @@
       obj = { id, type: 'rect', x: centerX, y: centerY, w: 240, h: 140, fillType: 'solid', fill: '#87b42b', stroke: 'transparent', strokeWidth: 0, rotation: 0, opacity: 1 };
     }
     insertNode(createNode(obj));
-    if (type === 'webseite' || type === 'kalender' || type === 'datenfeld') setSideTab('format');
+    if (type === 'webseite' || type === 'kalender' || type === 'datenfeld' || type === 'dyntext') setSideTab('format');
   }
 
   function addTextPreset(templateId) {
@@ -14189,6 +14258,7 @@
     SFS.register('tool:webseite', () => { if (!SF.canEdit) return 'native'; addShape('webseite'); return true; });
     SFS.register('tool:kalender', () => { if (!SF.canEdit || !window.SfKalender) return 'native'; addShape('kalender'); return true; });
     SFS.register('tool:datenfeld', () => { if (!SF.canEdit || !window.SfDatenfeld) return 'native'; addShape('datenfeld'); return true; });
+    SFS.register('tool:dyntext', () => { if (!SF.canEdit || !window.SfDynText) return 'native'; addShape('dyntext'); return true; });
     SFS.register('redo', () => { redo(); return true; });
     /* Im Filmstreifen und im Raster beziehen sich Kopieren/Ausschneiden/Einfügen/Duplizieren auf ganze Folien. */
     SFS.register('copy', () => {

@@ -168,6 +168,7 @@ class OdpExporter
             if (in_array($obj['type'] ?? '', ['kalender', 'datenfeld'], true)) {
                 continue;   // Kalender (4.13), Datenfeld (4.15.0): lebendes Objekt, im Export weggelassen
             }
+            $obj = DynText::mitStand($obj);   // 4.17.0: Marken des Dynamischen Textfelds als Text (Stand beim Export)
             [$shapeXml, $shapeStyle] = self::renderObject($obj, $presentationId, $styleId, $mediaFiles);
             $shapesXml .= $shapeXml;
             $stylesXml .= $shapeStyle;

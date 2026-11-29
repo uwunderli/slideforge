@@ -183,7 +183,13 @@
         var acc = 0, t, last = null;
         while ((t = walker.nextNode())) {
             var len = t.nodeValue.length;
-            if (p.ch <= acc + len) return { node: t, offset: p.ch - acc };
+            if (p.ch <= acc + len) {
+                /* Chip (4.17.0, contenteditable=false): Schreibmarke davor bzw. dahinter, nie im Chip. */
+                var chip = t.parentNode && t.parentNode !== row && t.parentNode.getAttribute && t.parentNode.getAttribute('contenteditable') === 'false' ? t.parentNode : null;
+                if (chip && p.ch === acc) return { node: chip.parentNode, offset: Array.prototype.indexOf.call(chip.parentNode.childNodes, chip) };
+                if (chip) return { node: chip.parentNode, offset: Array.prototype.indexOf.call(chip.parentNode.childNodes, chip) + 1 };
+                return { node: t, offset: p.ch - acc };
+            }
             acc += len;
             last = t;
         }
@@ -206,7 +212,7 @@
     /** Feld neu aus den Zeilen zeichnen und die Markierung setzen (nur wenn setSel). */
     function render(el, lines, a, b, setSel) {
         if (!lines.length) lines = [{ kind: 'p', level: 0, color: null, runs: [] }];
-        el.innerHTML = M.linesToHtml(lines);
+        el.innerHTML = M.linesToHtml(lines, el.__sfMarkupOpts);   // 4.17.0: Chips im Dynamischen Textfeld
         if (!setSel) return;
         var sel = el.ownerDocument.getSelection();
         if (!sel) return;

@@ -1978,6 +1978,15 @@ JS;
                 }
             }
         }
+        /* Dynamisches Textfeld (4.17.0): Marken jede Sekunde nachrechnen, Termin über SF_DATENFELD_URL (ohne Skript: runtimeJs des Render-Hakens). */
+        if ($withScript) {
+            foreach ($slidesList as $slide) {
+                if (DynText::inObjekten($slide['objects'] ?? [])) {
+                    $html .= '<script>' . DynText::runtimeJs() . "</script>\n";
+                    break;
+                }
+            }
+        }
         /* Kalender (4.13): Nachladen im Takt. */
         if ($withScript && self::$kalPraesentation !== null) {
             foreach ($slidesList as $slide) {
@@ -2240,7 +2249,8 @@ JS;
         $taIn = $taTeile && $ta['wann'] !== 'ende';
         $taOut = $taTeile && $ta['wann'] !== 'anfang';
         if ($type === 'text' && !empty($obj['animPerLine']) && $animType !== 'none' && $ta === null && self::textFormOf($obj) === null) {
-            return self::renderTextPerLine($obj, $outerStyle, $animType, $plan, $objIndex);
+            $zeilenHtml = self::renderTextPerLine($obj, $outerStyle, $animType, $plan, $objIndex);
+            return DynText::ist($obj) ? DynText::html($zeilenHtml, $obj, true) : $zeilenHtml;   // 4.17.0: Marken des Dynamischen Textfelds
         }
         // «mit/nach vorherigem» hinter einem Klick-Schritt (4.7.0): wird Teil dieses Fragments, ohne eigenen Klick.
         if ($taIn && isset($plan['taStart'][$objIndex])) {
@@ -2309,8 +2319,13 @@ JS;
             $tsEbenen = self::textStilEbenen(self::textStilOf($obj), $color);
             $innerStyle .= self::textStilCss($tsEbenen, $tsForm === null);
             $content = $tsForm !== null
-                ? self::textKurveSvg($obj, $tsEbenen, $tsForm, (float)$fontSize, $lineHeight, $color)
+                ? self::textKurveSvg(DynText::ist($obj) ? DynText::mitStand($obj) : $obj, $tsEbenen, $tsForm, (float)$fontSize, $lineHeight, $color)
                 : Markdown::render($obj['text'] ?? '', false);
+            /* Dynamisches Textfeld (4.17.0): Marken als <span data-sf-dyn> (DynText::runtimeJs rechnet nach); im Bogen und bei
+               Text-Animation mit Teilen nur der Stand beim Darstellen (die Teile/das SVG würden sonst zerfallen). */
+            if (DynText::ist($obj) && $tsForm === null) {
+                $content = DynText::html($content, $obj, !$taTeile);
+            }
             $extraClass = ' sf-text';
             if ($ta !== null) {
                 $tm = self::textAnimTiming($ta);

@@ -1,0 +1,177 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Dynamisches Textfeld (SlideForge 4.17.0, Urs 29.11.): ein normales Textobjekt (`type: 'text'`) mit `dyn: true`, in dessen Text
+ * (Feld `text`, gleiche Auszeichnung wie jedes Textobjekt) Marken stehen. Gespeichert wird die Marke als reiner Text, z. B.
+ * «Gottesdienst {wann:+0} um {termin.zeit}»; der Editor zeigt sie beim Bearbeiten als Chip.
+ *
+ * Marken (Versatz N in Tagen, 0–999), gleiche Rechnung wie public/assets/js/sf-zeitwort.js (SfZeitwort) — wer hier ändert, ändert dort mit:
+ *   {heute} {heute-1} {heute+1}         Kurzdatum TT.MM.JJJJ
+ *   {datum[:lang|kurz|mittel][±N]}      «Sonntag, 29. November 2026» | «29.11.2026» | «So, 29.11.»
+ *   {wochentag[:kurz][±N]}              «Sonntag» | «So»
+ *   {wann:±N}                           Heute/Morgen/Übermorgen, 3–6 Tage Wochentag, sonst «Do 4.12.»
+ *   {zeit} {jahr[±N]} {kw[±N]}          HH:MM | Jahr | ISO-Kalenderwoche
+ *   {termin.wann|zeit|ende|titel|ort|datum}  Termin des SignForge-Eintrags (Vertrag SF_DATENFELD_URL?objekt=<id> → {termin})
+ * Wörter: Einstellungen › Allgemein (Datenfeld::woerter, Config `datenfeld_woerter`). Zone: Datenfeld::zone().
+ *
+ * Präsentation/Signage: SlideRenderer setzt jede Marke als <span class="sf-dyn" data-sf-dyn="<Marke>"> mit dem Stand beim Darstellen;
+ * runtimeJs() rechnet im Gerät jede Sekunde nach (Mitternacht ohne Neuladen) und holt Termine im Takt `dynTakt` (Minuten).
+ * Export (PPTX/ODP): Marken als Text, Stand beim Export; Termin-Marken leer.
+ */
+final class DynText
+{
+    public const MARKE = '/\{(?:termin\.(wann|zeit|ende|titel|ort|datum)|(heute|wochentag|datum|wann|zeit|jahr|kw)(?::(lang|kurz|mittel))?(?::?([+-]\d{1,3}))?)\}/';
+    private const MONATE = [1 => 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+    private const OID_RE = '/^[A-Za-z0-9_-]{1,64}$/';
+
+    public static function ist(array $obj): bool
+    {
+        return ($obj['type'] ?? '') === 'text' && !empty($obj['dyn']);
+    }
+
+    /** Takt für Termin-Marken in Minuten (1–1440, Vorgabe 5 wie Datenfeld). */
+    public static function takt(array $obj): int
+    {
+        $t = is_numeric($obj['dynTakt'] ?? null) ? (int)$obj['dynTakt'] : 5;
+        return max(1, min(1440, $t));
+    }
+
+    /** Hat die Objektliste ein Dynamisches Textfeld (auch in Gruppen)? */
+    public static function inObjekten(array $objekte, int $tiefe = 0): bool
+    {
+        if ($tiefe > 8) {
+            return false;
+        }
+        foreach ($objekte as $o) {
+            if (!is_array($o)) {
+                continue;
+            }
+            if (self::ist($o) || (($o['type'] ?? '') === 'group' && self::inObjekten(is_array($o['children'] ?? null) ? $o['children'] : [], $tiefe + 1))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static function jetzt(): DateTimeImmutable
+    {
+        return new DateTimeImmutable('now', Datenfeld::zone());
+    }
+
+    /** @param array<int,string|null> $m Treffer von MARKE; Termin-Marken ohne Termin → ''. */
+    public static function wert(array $m, ?DateTimeImmutable $jetzt = null, ?array $w = null): string
+    {
+        if (($m[1] ?? '') !== '') {
+            return '';   // Termin kennt nur der Gastgeber (SignForge), das Gerät füllt ihn
+        }
+        $w ??= Datenfeld::woerter();
+        $jetzt ??= self::jetzt();
+        $name = (string)($m[2] ?? '');
+        $fmt = (string)($m[3] ?? '');
+        $n = isset($m[4]) && $m[4] !== '' ? (int)$m[4] : 0;
+        $t = $n === 0 ? $jetzt : $jetzt->modify(($n > 0 ? '+' : '') . $n . ' days');
+        $wd = (int)$t->format('N') - 1;   // 0 = Montag
+        $kurzDatum = $w['kurz'][$wd] . ' ' . $t->format('j') . '.' . $t->format('n') . '.';
+        return match ($name) {
+            'heute' => self::datum($t, $fmt !== '' ? $fmt : 'kurz', $w),
+            'datum' => self::datum($t, $fmt !== '' ? $fmt : 'lang', $w),
+            'wochentag' => $fmt === 'kurz' ? $w['kurz'][$wd] : $w['tage'][$wd],
+            'wann' => match (true) {
+                $n === 0 => $w['heute'],
+                $n === 1 => $w['morgen'],
+                $n === 2 => $w['uebermorgen'],
+                $n >= 3 && $n <= 6 => $w['tage'][$wd],
+                default => $kurzDatum,
+            },
+            'zeit' => $jetzt->format('H:i'),
+            'jahr' => $t->format('Y'),
+            'kw' => (string)(int)$t->format('W'),
+            default => (string)($m[0] ?? ''),
+        };
+    }
+
+    private static function datum(DateTimeImmutable $t, string $fmt, array $w): string
+    {
+        $wd = (int)$t->format('N') - 1;
+        return match ($fmt) {
+            'kurz' => $t->format('d.m.Y'),
+            'mittel' => $w['kurz'][$wd] . ', ' . $t->format('d.m.'),
+            default => $w['tage'][$wd] . ', ' . $t->format('j') . '. ' . self::MONATE[(int)$t->format('n')] . ' ' . $t->format('Y'),
+        };
+    }
+
+    /**
+     * Marken im fertigen HTML eines Textobjekts ersetzen, nur in Text zwischen Tags (nie in Attributen).
+     * $live: <span class="sf-dyn" data-sf-dyn="…"> für die Laufzeit (Termin-Marken mit Objekt-ID und Takt); sonst nur der Text
+     * (Text in Kurve als SVG, Text-Animation mit Teilen: Stand beim Darstellen).
+     */
+    public static function html(string $html, array $obj, bool $live): string
+    {
+        $oid = (string)($obj['id'] ?? '');
+        $oid = preg_match(self::OID_RE, $oid) === 1 ? $oid : '';
+        $takt = self::takt($obj);
+        $w = Datenfeld::woerter();
+        $jetzt = self::jetzt();
+        $teile = preg_split('/(<[^>]*>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if (!is_array($teile)) {
+            return $html;
+        }
+        foreach ($teile as $i => $t) {
+            if ($t === '' || $t[0] === '<' || !str_contains($t, '{')) {
+                continue;
+            }
+            $teile[$i] = (string)preg_replace_callback(self::MARKE, static function (array $m) use ($live, $oid, $takt, $w, $jetzt): string {
+                $v = h(self::wert($m, $jetzt, $w));
+                if (!$live) {
+                    return $v;
+                }
+                $attr = ' data-sf-dyn="' . h(substr($m[0], 1, -1)) . '"';
+                if (($m[1] ?? '') !== '' && $oid !== '') {
+                    $attr .= ' data-sf-dyn-id="' . h($oid) . '" data-sf-dyn-takt="' . $takt . '"';
+                }
+                return '<span class="sf-dyn"' . $attr . '>' . $v . '</span>';
+            }, $t);
+        }
+        return implode('', $teile);
+    }
+
+    /**
+     * Marken als Text in der Auszeichnung, Stand jetzt (Export PPTX/ODP, Text im Bogen); Zeichen der Auszeichnung im Wert fallen weg.
+     * Gruppen werden durchlaufen.
+     */
+    public static function mitStand(array $obj, int $tiefe = 0): array
+    {
+        if (self::ist($obj) && is_string($obj['text'] ?? null)) {
+            $w = Datenfeld::woerter();
+            $jetzt = self::jetzt();
+            $obj['text'] = (string)preg_replace_callback(self::MARKE, static fn(array $m): string => str_replace(['*', '~', '+', '[', ']', '`'], '', self::wert($m, $jetzt, $w)), $obj['text']);
+        } elseif (($obj['type'] ?? '') === 'group' && is_array($obj['children'] ?? null) && $tiefe < 8) {
+            $obj['children'] = array_map(static fn($c) => is_array($c) ? self::mitStand($c, $tiefe + 1) : $c, $obj['children']);
+        }
+        return $obj;
+    }
+
+    /**
+     * Laufzeit (ohne Inline-Handler, mit Nonce einsetzbar): rechnet jede Sekunde alle [data-sf-dyn] nach (Zone und Wörter beim
+     * Darstellen eingesetzt). Termin-Marken: nur wenn die Gastgeber-Seite `window.SF_DATENFELD_URL` setzt; GET <URL>[?|&]objekt=<id>
+     * beim Erscheinen (0–3 s gestreut) und im Takt (Minuten), erwartet {termin:{titel, beginn, ende, ort, ganztag}|null, fehler}
+     * wie das Datenfeld «termin»; termin:null ohne fehler → leer, bei fehler bleibt der alte Stand.
+     */
+    public static function runtimeJs(): string
+    {
+        $k = json_encode(['tz' => Datenfeld::zone()->getName(), 'w' => Datenfeld::woerter()], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        return Datenfeld::zeitwortJs() . "\n" . '(function(){if(window.__sfDyn)return;window.__sfDyn=1;var Z=window.SfZeitwort;if(!Z)return;var K=' . ($k ?: '{}') . ';' . <<<'JS'
+var W=Z.woerter(K.w),T={},L={};
+function lade(id){var b=window.SF_DATENFELD_URL;if(typeof b!=="string"||!b)return;
+fetch(b+(b.indexOf("?")===-1?"?":"&")+"objekt="+encodeURIComponent(id),{credentials:"same-origin",cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){
+if(!j)return;if((j.termin&&typeof j.termin==="object")||(j.termin===null&&!j.fehler))T[id]=j.termin;}).catch(function(){});}
+function takt(){var jetzt=new Date(),url=typeof window.SF_DATENFELD_URL==="string"&&window.SF_DATENFELD_URL;
+Array.prototype.forEach.call(document.querySelectorAll("[data-sf-dyn]"),function(el){var k=el.getAttribute("data-sf-dyn")||"",id=el.getAttribute("data-sf-dyn-id")||"";
+if(k.indexOf("termin.")===0){if(!id)return;if(url&&!L[id]){L[id]=1;var m=Math.max(1,parseInt(el.getAttribute("data-sf-dyn-takt"),10)||5);
+setTimeout(function(){lade(id);},Math.random()*3000);setInterval(function(){lade(id);},m*60000);}}
+var v=Z.ersetzen("{"+k+"}",{tz:K.tz,w:W,jetzt:jetzt,termin:T[id]});if(el.textContent!==v)el.textContent=v;});}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",takt);else takt();setInterval(takt,1000);})();
+JS;
+    }
+}

@@ -930,6 +930,7 @@ return [
     'webseite.grund_zu_gross' => 'response too large',
     'shape.kalender' => 'Calendar',
     'shape.datenfeld' => 'Data field',
+    'shape.dyntext' => 'Dynamic text box',
     'timeline.type' => 'Timeline',
     'timeline.tab' => 'Timeline',
     'timeline.open' => 'Edit timeline',

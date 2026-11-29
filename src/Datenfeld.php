@@ -200,7 +200,7 @@ final class Datenfeld
 
     /* ------------------------------------------------------------------ Zeit */
 
-    private static function zone(): DateTimeZone
+    public static function zone(): DateTimeZone
     {
         return new DateTimeZone(date_default_timezone_get() ?: 'Europe/Zurich');
     }
@@ -643,6 +643,20 @@ final class Datenfeld
     }
 
     /**
+     * Gemeinsame Zeit-/Wort-Rechnung (4.17.0, public/assets/js/sf-zeitwort.js → window.SfZeitwort) für Datenfeld und Dynamisches
+     * Textfeld; Editor lädt dieselbe Datei. Eine Kopie im Speicher je Anfrage.
+     */
+    public static function zeitwortJs(): string
+    {
+        static $js = null;
+        if ($js === null) {
+            $js = (string)@file_get_contents(BASE_PATH . '/public/assets/js/sf-zeitwort.js');
+            $js = str_replace('</', '<\\/', $js);
+        }
+        return $js;
+    }
+
+    /**
      * Laufzeit (ohne Inline-Handler, mit Nonce einsetzbar): Uhr/Datum jede Sekunde aus der Uhr des Geräts in der Zone des Servers.
      * Termine/Geburtstage/Wetter nur, wenn die Gastgeber-Seite `window.SF_DATENFELD_URL` (String) setzt: GET <URL>[?|&]objekt=<Objekt-ID>
      * beim Erscheinen und dann im Takt (Minuten); erwartet {zeilen:[Text…], fehler:bool}. Ersetzt nur bei geändertem Text (kein Flackern),
@@ -655,33 +669,16 @@ final class Datenfeld
      */
     public static function runtimeJs(): string
     {
-        return <<<'JS'
-(function(){if(window.__sfDf)return;window.__sfDf=1;
-var WK=["So","Mo","Di","Mi","Do","Fr","Sa"],WL=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"],
-MO=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
-function zwei(n){return(n<10?"0":"")+n;}
-function teile(tz,d0){var d=d0||new Date(),p={y:d.getFullYear(),m:d.getMonth()+1,t:d.getDate(),h:d.getHours(),mi:d.getMinutes(),s:d.getSeconds()};
-try{if(tz)new Intl.DateTimeFormat("de-CH",{timeZone:tz,year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric",second:"numeric",hourCycle:"h23"}).formatToParts(d).forEach(function(x){
-var v=parseInt(x.value,10);if(x.type==="year")p.y=v;else if(x.type==="month")p.m=v;else if(x.type==="day")p.t=v;else if(x.type==="hour")p.h=v%24;else if(x.type==="minute")p.mi=v;else if(x.type==="second")p.s=v;});}catch(e){}
-p.w=new Date(Date.UTC(p.y,p.m-1,p.t)).getUTCDay();return p;}
+        return self::zeitwortJs() . "\n" . <<<'JS'
+(function(){if(window.__sfDf)return;window.__sfDf=1;var Z=window.SfZeitwort;if(!Z)return;
 function setze(el,z){var k=z.join("\n");if(el.__sfDfK===k)return;el.__sfDfK=k;var st="white-space:pre-wrap;overflow-wrap:anywhere;";
 while(el.firstChild)el.removeChild(el.firstChild);z.forEach(function(t){var d=document.createElement("div");d.className="sf-df-z";d.setAttribute("style",st);d.textContent=String(t);el.appendChild(d);});}
-function uhr(el){var p=teile(el.getAttribute("data-sf-df-tz")),q=el.getAttribute("data-sf-df");
-if(q==="uhr"){setze(el,[zwei(p.h)+":"+zwei(p.mi)+(el.getAttribute("data-sf-df-sek")==="1"?":"+zwei(p.s):"")]);return;}
-var f=el.getAttribute("data-sf-df-fmt");setze(el,[f==="kurz"?zwei(p.t)+"."+zwei(p.m)+"."+p.y:f==="wochentag"?WK[p.w]+", "+zwei(p.t)+"."+zwei(p.m)+".":WL[p.w]+", "+p.t+". "+MO[p.m-1]+" "+p.y]);}
-var WS={jetzt:"Jetzt",heute:"Heute",morgen:"Morgen",uebermorgen:"Übermorgen",tage:["Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"],kurz:["Mo","Di","Mi","Do","Fr","Sa","So"]};
-function woerter(el){if(el.__sfDfW)return el.__sfDfW;var w={},r={};try{w=JSON.parse(el.getAttribute("data-sf-df-woerter")||"{}")||{};}catch(e){}
-Object.keys(WS).forEach(function(k){var s=WS[k];r[k]=Array.isArray(s)?s.map(function(x,i){var v=Array.isArray(w[k])?w[k][i]:"";return typeof v==="string"&&v.trim()?v.trim():x;}):(typeof w[k]==="string"&&w[k].trim()?w[k].trim():s);});
-el.__sfDfW=r;return r;}
-function tagNr(p){return Math.round(Date.UTC(p.y,p.m-1,p.t)/864e5);}
-function termin(el){var t=el.__sfDfT;if(!t||typeof t!=="object"){setze(el,[]);return;}
-var b=new Date(String(t.beginn||"")),e=t.ende?new Date(String(t.ende)):null;if(isNaN(b.getTime())){setze(el,[]);return;}if(e&&isNaN(e.getTime()))e=null;
-var tz=el.getAttribute("data-sf-df-tz"),w=woerter(el),jetzt=new Date(),pn=teile(tz,jetzt),pb=teile(tz,b),pe=e?teile(tz,e):null,ga=t.ganztag===true,
-heute=tagNr(pn),tb=tagNr(pb),diff=tb-heute,wd=(pb.w+6)%7,kd=w.kurz[wd]+" "+pb.t+"."+pb.m+".",wann="";
-if(ga){var te=pe?tagNr(pe):tb;if(pe&&te>tb&&pe.h===0&&pe.mi===0)te--;if(tb<=heute&&heute<=te)diff=0;}
-else if(e&&jetzt>=b&&jetzt<e)wann=w.jetzt;
-if(!wann)wann=diff===0?w.heute:diff===1?w.morgen:diff===2?w.uebermorgen:(diff>=3&&diff<=6)?w.tage[wd]:kd;
-var v={wann:wann,zeit:ga?"":zwei(pb.h)+":"+zwei(pb.mi),ende:ga||!pe?"":zwei(pe.h)+":"+zwei(pe.mi),titel:String(t.titel||"").slice(0,300),ort:String(t.ort||"").slice(0,300),datum:kd};
+function uhr(el){var p=Z.teile(el.getAttribute("data-sf-df-tz")),q=el.getAttribute("data-sf-df");
+if(q==="uhr"){setze(el,[Z.zwei(p.h)+":"+Z.zwei(p.mi)+(el.getAttribute("data-sf-df-sek")==="1"?":"+Z.zwei(p.s):"")]);return;}
+setze(el,[Z.datumText(p,el.getAttribute("data-sf-df-fmt")||"lang")]);}
+function woerter(el){if(el.__sfDfW)return el.__sfDfW;var w={};try{w=JSON.parse(el.getAttribute("data-sf-df-woerter")||"{}")||{};}catch(e){}
+el.__sfDfW=Z.woerter(w);return el.__sfDfW;}
+function termin(el){var v=Z.termin(el.__sfDfT,el.getAttribute("data-sf-df-tz"),woerter(el),new Date());if(!v){setze(el,[]);return;}
 var z=String(el.getAttribute("data-sf-df-vorlage")||"").replace(/\{(wann|zeit|ende|titel|ort|datum)\}/g,function(m,k){return v[k];}).split("\n").map(function(x){return x.replace(/[ \t]{2,}/g," ").trim();}).filter(function(x){return x!=="";});
 setze(el,z.slice(0,60));}
 function lade(el){var b=window.SF_DATENFELD_URL,id=el.getAttribute("data-sf-df-id");if(typeof b!=="string"||!b||!id)return;

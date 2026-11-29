@@ -81,6 +81,7 @@
     webseite: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
     calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M8 3.5v3M16 3.5v3M3.5 10h17"/>',   /* Hub-Sprite hub-i-calendar */
     datenfeld: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M6.5 12.5h3l1.5-3.5 2.5 7 1.5-3.5h2.5"/>',   /* 4.15.0: Datenfeld (Rahmen mit Puls) */
+    dyntext: '<path d="M4 6h10M9 6v12"/><rect x="14" y="12" width="7" height="7" rx="1.5"/><path d="M14 14.5h7M16.5 11v2M18.5 11v2"/>',   /* 4.17.0: Dynamisches Textfeld (T mit Kalenderblatt) */
     timeline: '<path d="M3 12h16"/><path d="M17 9l3 3-3 3"/><circle cx="7" cy="12" r="1.6"/><circle cx="13" cy="12" r="1.6"/><path d="M7 10V5"/><path d="M13 14v5"/>',
     rect: '<rect x="5" y="6" width="14" height="12" rx="1.5"/>',
     triangle: '<path d="M12 5L20 19H4L12 5z"/>',

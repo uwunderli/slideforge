@@ -853,6 +853,7 @@ return [
     'shape.timeline' => 'Lingia dal temp',
     'shape.kalender' => 'Chalender',
     'shape.datenfeld' => 'Champ da datas',
+    'shape.dyntext' => 'Champ da text dinamic',
     'ribbon.group_einbinden' => 'Integrar',
     'timeline.type' => 'Lingia dal temp',
     'timeline.tab' => 'Lingia dal temp',

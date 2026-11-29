@@ -860,6 +860,7 @@ return [
     'shape.timeline' => 'Frise chronologique',
     'shape.kalender' => 'Calendrier',
     'shape.datenfeld' => 'Champ de données',
+    'shape.dyntext' => 'Zone de texte dynamique',
     'ribbon.group_einbinden' => 'Intégrer',
     'timeline.type' => 'Frise chronologique',
     'timeline.tab' => 'Frise chronologique',

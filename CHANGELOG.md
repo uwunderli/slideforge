@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.17.0] - 2026-11-29
+### Added
+- **Dynamisches Textfeld** (Einfügen › Einbinden, Befehl `tool:dyntext`, Kürzel im Dialog «Ribbon anpassen»; Urs 29.11.): normales Textobjekt (`type: 'text'`, `dyn: true`, `dynTakt` Minuten) mit gleichem Editor und gleicher Formatierung, in dessen Text Marken stehen. Gespeichert als reiner Text im Feld `text`.
+- Marken (Versatz N in Tagen): `{heute}` `{heute-1}` `{heute+1}` (TT.MM.JJJJ), `{datum[:lang|kurz|mittel][±N]}`, `{wochentag[:kurz][±N]}`, `{wann:±N}` (Heute/Morgen/Übermorgen, 3–6 Tage Wochentag, sonst «Do 4.12.»), `{zeit}`, `{jahr[±N]}`, `{kw[±N]}` (ISO), `{termin.wann|zeit|ende|titel|ort|datum}` (Termin des SignForge-Eintrags über den bestehenden Vertrag `SF_DATENFELD_URL?objekt=<id>` → `{termin}`; ohne Gastgeber leer). Wörter aus Einstellungen › Allgemein (`datenfeld_woerter`).
+- Reiter Format: Knöpfe fügen Marken an der Schreibmarke ein (sonst ans Ende), Feld «Versatz (Tage)», Mouseover mit Beispielwert, Feld «Termin neu laden alle … Minuten». Beim Bearbeiten Marken als Chips (`contenteditable=false`), auf der Bühne der Wert (jede Minute neu; Termin = Beispieltermin).
+- Präsentation/Zuschauer/Signage: `<span class="sf-dyn" data-sf-dyn>` mit Stand beim Darstellen, `DynText::runtimeJs` rechnet jede Sekunde nach (Zone des Servers, Mitternacht ohne Neuladen) und holt Termine im Takt. Text im Bogen und Text-Animation mit Teilen: Stand beim Darstellen. PPTX/ODP: Marken als Text (Stand beim Export, Termin leer).
+### Changed
+- Gemeinsame Zeit-/Wort-Rechnung `public/assets/js/sf-zeitwort.js` (`SfZeitwort`) für Datenfeld-Laufzeit, Datenfeld im Editor und Dynamisches Textfeld (vorher zwei Kopien in `Datenfeld::runtimeJs` und `sf-datenfeld.js`). `SfMarkup.toHtml/linesToHtml(…, opts)` mit `opts.marken`; `SfRichEdit` setzt die Schreibmarke nie in einen Chip.
+
 ## [4.16.1] - 2026-11-29
 ### Fixed
 ### Security

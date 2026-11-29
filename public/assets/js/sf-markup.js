@@ -11,7 +11,7 @@
  *
  *   SfMarkup.parse(text)    → [{type:'p'|'h'|'li'|'blank', level, scale, color, runs:[Lauf]}]
  *                              Lauf = {text, b, i, u, s, code, color, mark, upper, sc, size, href}
- *   SfMarkup.toHtml(text)   → HTML zum Bearbeiten (escaped), eine <div> je Zeile
+ *   SfMarkup.toHtml(text, opts) → HTML zum Bearbeiten (escaped), eine <div> je Zeile (opts.marken: Chips, 4.17.0)
  *   SfMarkup.fromHtml(el)   → Auszeichnung aus einem DOM-Element (oder HTML-Text) zurück
  *   SfMarkup.plainText(text)→ reiner Text ohne Zeichen (Zeilen mit \n)
  *
@@ -236,8 +236,9 @@
     }
 
     /* ---------- toHtml: zum Bearbeiten ---------- */
-    function runToHtml(r) {
-        var h = esc(r.text);
+    /* opts.marken (4.17.0, Dynamisches Textfeld): Funktion Text → escaptes HTML, z. B. mit Chips für Marken (SfDynText.chipHtml). */
+    function runToHtml(r, opts) {
+        var h = opts && typeof opts.marken === 'function' ? opts.marken(r.text) : esc(r.text);
         if (r.b) h = '<b>' + h + '</b>';
         if (r.i) h = '<i>' + h + '</i>';
         if (r.u) h = '<u>' + h + '</u>';
@@ -252,9 +253,9 @@
         return h;
     }
     /** Blöcke (wie parse() sie liefert) als HTML zum Bearbeiten: je Zeile ein <div>. */
-    function blocksToHtml(blocks) {
+    function blocksToHtml(blocks, opts) {
         return blocks.map(function (b) {
-            var inner = b.runs.map(runToHtml).join('');
+            var inner = b.runs.map(function (r) { return runToHtml(r, opts); }).join('');
             if (b.type === 'blank') return '<div><br></div>';
             if (b.type === 'h') {
                 return '<div data-sf-h="' + b.level + '" style="font-size:' + b.scale + 'em;font-weight:700">' + (inner || '<br>') + '</div>';
@@ -266,8 +267,8 @@
             return '<div>' + (inner || '<br>') + '</div>';
         }).join('');
     }
-    function toHtml(text) {
-        return blocksToHtml(parse(text));
+    function toHtml(text, opts) {
+        return blocksToHtml(parse(text), opts);
     }
 
     /* ---------- fromHtml: zurück in die Auszeichnung ---------- */
@@ -461,12 +462,12 @@
     }
 
     /** Zeilen aus readLines() als HTML zum Bearbeiten (gleiches Muster wie toHtml). */
-    function linesToHtml(lines) {
+    function linesToHtml(lines, opts) {
         return blocksToHtml(lines.map(function (ln) {
             var runs = ln.runs.filter(function (r) { return r.text !== ''; });
             var type = ln.kind === 'h' ? 'h' : (ln.kind === 'li' ? 'li' : (runs.length ? 'p' : 'blank'));
             return { type: type, level: ln.level || 0, scale: HEADING_SCALE[ln.level] || 1, color: ln.color || null, runs: runs };
-        }));
+        }), opts);
     }
 
     function fromHtml(el, opts) {

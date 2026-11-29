@@ -11978,6 +11978,17 @@ select.sf-fsel-native { display: none !important; }
 }
 .sf-inline-rich code { font-family: ui-monospace, Menlo, Consolas, monospace; background: rgba(127, 127, 127, 0.2); }
 .sf-inline-rich a { color: inherit; text-decoration: underline; }
+/* Dynamisches Textfeld (4.17.0): Marken beim Bearbeiten als Chip; Text und Grösse wie der Lauf, Rahmen in --accent (hell/dunkel). */
+.sf-inline-rich .sf-dyn-chip {
+    display: inline;
+    padding: 0 0.15em;
+    border-radius: 0.25em;
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+    outline: 1px solid color-mix(in srgb, var(--accent) 70%, transparent);
+    cursor: default;
+    user-select: all;
+}
+.sf-dyn-knoepfe { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
 
 /* Schrift-Stile (4.8.0): Kacheln im Unterreiter «Effekte», Vorschau «Ag» in der Textfarbe der Oberfläche.
    4.9.2 (Urs 29.11.): 4 je Zeile wie die Effekt-Kacheln; die Spaltenregel des Text-Panels (flex column) nimmt .sf-ts-grid aus. */

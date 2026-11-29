@@ -12,7 +12,7 @@
  *   SfDatenfeld.lokal(df)                → Zeilen für Uhr/Datum und die Beispiel-Vorschau der Quelle «termin» (sonst null)
  *
  * Quelle «termin» (4.16.0, «Termin dieses Eintrags»): Den Termin liefert auf dem Bildschirm SignForge (Gastgeber); hier nur Vorlage und
- * Beispiel (morgen 19:30 «BibleStudy»). terminZeilen() rechnet GLEICH wie termin() in Datenfeld::runtimeJs — wer hier ändert, ändert dort mit.
+ * Beispiel (morgen 19:30 «BibleStudy»). terminZeilen() nimmt seit 4.17.0 SfZeitwort.termin() (sf-zeitwort.js), dieselbe Rechnung wie Datenfeld::runtimeJs.
  *   SfDatenfeld.panel(host, d, ctx)      → Eigenschaften zeichnen und verdrahten (d = {df, dfFormat})
  *   SfDatenfeld.status(host, status)     → nur die Statuszeile erneuern
  */
@@ -23,12 +23,7 @@
   var TERMIN_VORLAGE = '{wann} {zeit} · {titel}';
   var PLATZHALTER = [['wann', 'Jetzt, Heute, Morgen, Übermorgen, Wochentag oder Kurzdatum'], ['zeit', 'Beginn HH:MM (ganztägig leer)'],
     ['ende', 'Ende HH:MM (ganztägig leer)'], ['titel', 'Titel des Termins'], ['ort', 'Ort des Termins'], ['datum', 'Kurzdatum, z. B. «Do 4.12.»']];
-  var WOERTER_STANDARD = { jetzt: 'Jetzt', heute: 'Heute', morgen: 'Morgen', uebermorgen: 'Übermorgen',
-    tage: ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], kurz: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] };
   var MIT_DATEN = ['termine', 'geburtstage', 'wetter'];
-  var WK = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-  var WL = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
-  var MO = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
   var FORMAT_STANDARD = { schrift: 'Open Sans', groesse: 48, farbe: '#ffffff', fett: false, kursiv: false, ausrichtung: 'links', vertikal: 'oben', zeilenabstand: 120 };
   var SUBTABS = [['quelle', 'Quelle'], ['format', 'Format']];
   var subtab = 'quelle';
@@ -119,34 +114,16 @@
 
   /* ------------------------------------------------------------ Uhr/Datum im Browser (wie Datenfeld::runtimeJs) */
 
-  function zwei(n) { return (n < 10 ? '0' : '') + n; }
+  /* 4.17.0: Rechnung aus der gemeinsamen Datei sf-zeitwort.js (SfZeitwort), gleich wie Datenfeld::runtimeJs und das Dynamische Textfeld. */
+  var Z = window.SfZeitwort;
   /** Wörter aus den Einstellungen (editor.php → SF_BOOTSTRAP.dfWoerter), sonst Vorgabe. */
   function woerter() {
-    var w = (window.SF_BOOTSTRAP && window.SF_BOOTSTRAP.dfWoerter) || {}, r = {};
-    Object.keys(WOERTER_STANDARD).forEach(function (k) {
-      var s = WOERTER_STANDARD[k];
-      r[k] = Array.isArray(s) ? s.map(function (x, i) { var v = Array.isArray(w[k]) ? w[k][i] : ''; return typeof v === 'string' && v.trim() ? v.trim() : x; })
-        : (typeof w[k] === 'string' && w[k].trim() ? w[k].trim() : s);
-    });
-    return r;
+    return Z.woerter(window.SF_BOOTSTRAP && window.SF_BOOTSTRAP.dfWoerter);
   }
-  function tagNr(d) { return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); }
   /** Zeilen aus Termin {titel, beginn, ende, ort, ganztag} + Vorlage (Ortszeit des Browsers; auf dem Bildschirm: Zone des Servers). */
   function terminZeilen(t, vorlage, w, jetzt) {
-    if (!t || typeof t !== 'object') return [];
-    var b = new Date(String(t.beginn || '')), e = t.ende ? new Date(String(t.ende)) : null;
-    if (isNaN(b.getTime())) return [];
-    if (e && isNaN(e.getTime())) e = null;
-    var ga = t.ganztag === true, heute = tagNr(jetzt), tb = tagNr(b), diff = tb - heute, wd = (b.getDay() + 6) % 7;
-    var kd = w.kurz[wd] + ' ' + b.getDate() + '.' + (b.getMonth() + 1) + '.', wann = '';
-    if (ga) {
-      var te = e ? tagNr(e) : tb;
-      if (e && te > tb && e.getHours() === 0 && e.getMinutes() === 0) te--;
-      if (tb <= heute && heute <= te) diff = 0;
-    } else if (e && jetzt >= b && jetzt < e) wann = w.jetzt;
-    if (!wann) wann = diff === 0 ? w.heute : diff === 1 ? w.morgen : diff === 2 ? w.uebermorgen : (diff >= 3 && diff <= 6) ? w.tage[wd] : kd;
-    var v = { wann: wann, zeit: ga ? '' : zwei(b.getHours()) + ':' + zwei(b.getMinutes()), ende: ga || !e ? '' : zwei(e.getHours()) + ':' + zwei(e.getMinutes()),
-      titel: String(t.titel || '').slice(0, 300), ort: String(t.ort || '').slice(0, 300), datum: kd };
+    var v = Z.termin(t, '', w, jetzt);
+    if (!v) return [];
     return String(vorlage || '').replace(/\{(wann|zeit|ende|titel|ort|datum)\}/g, function (m, k) { return v[k]; }).split('\n')
       .map(function (x) { return x.replace(/[ \t]{2,}/g, ' ').trim(); }).filter(function (x) { return x !== ''; }).slice(0, 60);
   }
@@ -158,13 +135,11 @@
   }
 
   function lokal(df) {
-    var d = normalize(df), t = new Date();
+    var d = normalize(df), t = new Date(), p = Z.teile('', t);
     if (d.quelle === 'termin') return terminZeilen(beispielTermin(), d.termin.vorlage, woerter(), t);
-    if (d.quelle === 'uhr') return [zwei(t.getHours()) + ':' + zwei(t.getMinutes()) + (d.uhr.sekunden ? ':' + zwei(t.getSeconds()) : '')];
+    if (d.quelle === 'uhr') return [Z.zwei(p.h) + ':' + Z.zwei(p.mi) + (d.uhr.sekunden ? ':' + Z.zwei(p.s) : '')];
     if (d.quelle !== 'datum') return null;
-    if (d.datum.format === 'kurz') return [zwei(t.getDate()) + '.' + zwei(t.getMonth() + 1) + '.' + t.getFullYear()];
-    if (d.datum.format === 'wochentag') return [WK[t.getDay()] + ', ' + zwei(t.getDate()) + '.' + zwei(t.getMonth() + 1) + '.'];
-    return [WL[t.getDay()] + ', ' + t.getDate() + '. ' + MO[t.getMonth()] + ' ' + t.getFullYear()];
+    return [Z.datumText(p, d.datum.format)];
   }
 
   /* ------------------------------------------------------------ Bausteine (wie sf-kalender.js) */
@@ -477,6 +452,7 @@
     formatNormalize: formatNormalize,
     create: create,
     lokal: lokal,
+    beispielTermin: beispielTermin,   // 4.17.0: auch für die Vorschau des Dynamischen Textfelds
     panel: panel,
     status: status,
   };

@@ -853,6 +853,7 @@ return [
     'shape.timeline' => 'Linea del tempo',
     'shape.kalender' => 'Calendario',
     'shape.datenfeld' => 'Campo dati',
+    'shape.dyntext' => 'Casella di testo dinamica',
     'ribbon.group_einbinden' => 'Incorpora',
     'timeline.type' => 'Linea del tempo',
     'timeline.tab' => 'Linea del tempo',
