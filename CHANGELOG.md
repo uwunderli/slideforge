@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.9.3] - 2026-11-29
+### Added
+- **Medien: Unterreiter «Bild» | «Hintergrund» | «Übersicht»** (Urs 29.11.). «Bild» wirkt nur aufs markierte Bild, «Hintergrund» immer aufs Hintergrundbild der aktuellen Folie (gleiche Filter, Überlagerung, Zurücksetzen, Filter kopieren/einfügen; ohne Hintergrundbild Hinweis + Knopf zum Hintergrund-Dialog). Gemerkt in `editor_ui.mediaSubtab` (bild|hintergrund|overview, alt `edit` → bild; noch nie gewählt → Bild bei markiertem Bild, sonst Hintergrund).
+- **Vorschau** des bearbeiteten Bildes oben im Panel (contain auf Karo, höchstens 180 px, Dateiname und Masse), Filter/Überlagerung/Bild-Stil live.
+- **Schnellfilter als Kacheln** (4 je Zeile, kleine Vorschau des Bildes mit dem Filter, Optionsgruppe mit Pfeiltasten) statt Auswahlliste.
+- **Bild-Stil** `bildStil {art: schatten|kontur|leuchten, …}` an Bild-Objekten (Kacheln mit Form-Symbol): wirkt entlang der Form (SVG, PNG mit Transparenz; JPG ums Rechteck). Bühne und HTML mit derselben CSS-Kette aus drop-shadow (Kontur = gestapelte drop-shadow, Formel in SlideRenderer::bildStilCss). Stil kopieren/einfügen (eigene Ablage). PPTX: Schatten → a:outerShdw, Leuchten → a:glow, Kontur entfällt.
+- **«Neu speichern»**: rechnet das Bild mit allen Einstellungen im Browser (Originalgrösse, SVG gerastert ≥ 2×, ≤ 4096 px) und legt es über upload.php als neue Datei «<alt>-bearbeitet.png|jpg» in die Präsentation; danach «Auf der Folie verwenden» (Quelle ersetzen, Filter/Stil zurück). Fremde Bilder (tainted) → Meldung.
+### Changed
+- Überlagerung des Bildfilters liegt bei gesetztem Bild-Stil nur auf den Bildpixeln (nicht über Kontur/Schatten).
+
 ## [4.9.2] - 2026-11-29
 ### Fixed
 - **Controller S1:** «Zuletzt geöffnet» entfernt einen Eintrag nicht mehr beim ersten «weg» von FileForge (stat canRead=false kommt auch bei einer Zugangsstörung). Er wird mit `wegSeit` vorgemerkt, in der Liste ausgegraut mit «nicht erreichbar» gezeigt und erst entfernt, wenn eine Prüfung frühestens 10 min später wieder «weg» meldet; «ok» dazwischen hebt die Marke auf. Gilt auch für `open` → gone (Meldung bleibt, Eintrag nur vorgemerkt). Ungültige Verweise fallen sofort; die Regel «drei und mehr alle weg → nichts tun» bleibt.

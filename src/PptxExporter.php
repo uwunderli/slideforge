@@ -239,6 +239,27 @@ class PptxExporter
         return ['', $fill, ''];
     }
 
+    /**
+     * Bild-Stil (4.9.3) für PowerPoint, nur was sich einfach abbilden lässt: Schatten als a:outerShdw, Leuchten als a:glow
+     * (PowerPoint folgt dabei wie das HTML der Bildform). Kontur entfällt (a:ln läge ums Rechteck, nicht um die Form).
+     */
+    private static function bildStilXml(array $obj): string
+    {
+        $bs = SlideRenderer::bildStilOf($obj['bildStil'] ?? null);
+        if ($bs === null) {
+            return '';
+        }
+        if ($bs['art'] === 'schatten') {
+            return '<a:effectLst><a:outerShdw blurRad="' . self::px($bs['unschaerfe'] * 2) . '" dist="' . self::px($bs['abstand']) . '" dir="'
+                . ((int)round(fmod($bs['richtung'] + 360, 360) * 60000)) . '" algn="ctr" rotWithShape="0">'
+                . self::clrXml($bs['farbe'], $bs['deckkraft'] / 100) . '</a:outerShdw></a:effectLst>';
+        }
+        if ($bs['art'] === 'leuchten') {
+            return '<a:effectLst><a:glow rad="' . self::px($bs['staerke']) . '">' . self::clrXml($bs['farbe'], $bs['deckkraft'] / 100) . '</a:glow></a:effectLst>';
+        }
+        return '';
+    }
+
     /** Fläche hinter dem Text (Schrift-Stil «Hintergrund», 4.8.0) als Füllung des Textfelds; Rundung und Innenabstand entfallen. */
     private static function textFlaecheXml(array $obj): string
     {
@@ -303,7 +324,7 @@ class PptxExporter
                 $mediaIndex++;
                 return '<p:pic><p:nvPicPr><p:cNvPr id="' . $shapeId . '" name="' . $name . '"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>' .
                     '<p:blipFill><a:blip r:embed="' . $rId . '"><a:alphaModFix amt="' . $opacity . '"/></a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill>' .
-                    '<p:spPr>' . $xfrm . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>';
+                    '<p:spPr>' . $xfrm . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' . self::bildStilXml($obj) . '</p:spPr></p:pic>';
             }
         }
 

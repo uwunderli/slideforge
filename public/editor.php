@@ -330,6 +330,32 @@ $bootstrap = [
         'bf_copy' => t('media_edit.copy'),
         'bf_paste' => t('media_edit.paste'),
         'bf_note' => t('media_edit.note'),
+        /* 4.9.3: Unterreiter Bild | Hintergrund, Vorschau, Bild-Stil */
+        'bf_hint_bild' => t('media_edit.hint_bild'),
+        'bf_hint_bg' => t('media_edit.hint_bg'),
+        'bf_bg_open' => t('media_edit.bg_open'),
+        'bf_target_bg_n' => t('media_edit.target_bg_n'),
+        'bs_title' => t('media_edit.style'),
+        'bs_keiner' => t('media_edit.s_keiner'),
+        'bs_schatten' => t('media_edit.s_schatten'),
+        'bs_kontur' => t('media_edit.s_kontur'),
+        'bs_leuchten' => t('media_edit.s_leuchten'),
+        'bs_f_farbe' => t('media_edit.s_farbe'),
+        'bs_f_abstand' => t('media_edit.s_abstand'),
+        'bs_f_richtung' => t('media_edit.s_richtung'),
+        'bs_f_unschaerfe' => t('media_edit.s_unschaerfe'),
+        'bs_f_deckkraft' => t('media_edit.s_deckkraft'),
+        'bs_f_staerke' => t('media_edit.s_staerke'),
+        'bs_copy' => t('media_edit.style_copy'),
+        'bs_paste' => t('media_edit.style_paste'),
+        'bs_note' => t('media_edit.style_note'),
+        'bf_save_new' => t('media_edit.save_new'),
+        'bf_saving' => t('media_edit.saving'),
+        'bf_saved' => t('media_edit.saved'),
+        'bf_use' => t('media_edit.use'),
+        'bf_tainted' => t('media_edit.tainted'),
+        'bf_save_failed' => t('media_edit.save_failed'),
+        'bf_save_note' => t('media_edit.save_note'),
         'playTrigger' => t('props.play_trigger'),
         'playDelay' => t('props.play_delay'),
         'hideControls' => t('props.hide_controls'),
@@ -1177,12 +1203,17 @@ $sfGripSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentCol
             <h2 class="props-side-panel-title"><?= h(t('props.side_tab_media')) ?></h2>
           </header>
           <div class="props-pos-subtabs" id="propsMediaSubtabs" role="tablist" aria-label="<?= h(t('props.side_tab_media')) ?>">
+            <?php /* 4.9.3 (Urs 29.11.): Bild | Hintergrund | Übersicht; der Editor setzt den aktiven Unterreiter beim Öffnen. */ ?>
+            <button type="button" class="props-pos-subtab" role="tab" id="mediaSubtabEdit" data-media-subtab="bild" aria-selected="false" aria-controls="propsMediaSubEdit" tabindex="-1"><?= h(t('media_edit.sub_bild')) ?></button>
+            <button type="button" class="props-pos-subtab" role="tab" id="mediaSubtabBg" data-media-subtab="hintergrund" aria-selected="false" aria-controls="propsMediaSubBg" tabindex="-1"><?= h(t('media_edit.sub_bg')) ?></button>
             <button type="button" class="props-pos-subtab active" role="tab" id="mediaSubtabOverview" data-media-subtab="overview" aria-selected="true" aria-controls="propsMediaSubOverview"><?= h(t('media_lib.sub_overview')) ?></button>
-            <button type="button" class="props-pos-subtab" role="tab" id="mediaSubtabEdit" data-media-subtab="edit" aria-selected="false" aria-controls="propsMediaSubEdit" tabindex="-1"><?= h(t('media_edit.sub_edit')) ?></button>
           </div>
           <div class="props-side-panel-body">
-            <div class="props-media-subpanel" id="propsMediaSubEdit" data-media-panel="edit" role="tabpanel" aria-labelledby="mediaSubtabEdit" hidden>
+            <div class="props-media-subpanel" id="propsMediaSubEdit" data-media-panel="bild" role="tabpanel" aria-labelledby="mediaSubtabEdit" hidden>
               <div class="props-media-edit" id="propsMediaEditPanel"></div>
+            </div>
+            <div class="props-media-subpanel" id="propsMediaSubBg" data-media-panel="hintergrund" role="tabpanel" aria-labelledby="mediaSubtabBg" hidden>
+              <div class="props-media-edit" id="propsMediaBgPanel"></div>
             </div>
             <div class="props-media-subpanel is-active" id="propsMediaSubOverview" data-media-panel="overview" role="tabpanel" aria-labelledby="mediaSubtabOverview">
             <div class="props-media-section" id="propsMediaPanel">

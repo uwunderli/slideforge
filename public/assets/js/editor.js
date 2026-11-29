@@ -40,8 +40,8 @@
     activeFormatSubtab: ['stil', 'templates', 'format'].indexOf(boot.editorUi && boot.editorUi.formatSubtab) !== -1 ? boot.editorUi.formatSubtab : 'stil',
     /* Effekte-Untertab bei gewähltem Objekt (3.12.5): in | out | order, serverseitig in editor_ui.fxSubtab */
     activeFxSubtab: ['in', 'out', 'text', 'order'].indexOf(boot.editorUi && boot.editorUi.fxSubtab) !== -1 ? boot.editorUi.fxSubtab : 'in',
-    /* Medien-Reiter (4.9.0): overview | edit (Bildfilter), serverseitig in editor_ui.mediaSubtab */
-    activeMediaSubtab: (boot.editorUi && boot.editorUi.mediaSubtab === 'edit') ? 'edit' : 'overview',
+    /* Medien-Reiter (4.9.0; 4.9.3): overview | bild | hintergrund (Bildfilter), serverseitig in editor_ui.mediaSubtab */
+    activeMediaSubtab: (function (v) { return v === 'edit' ? 'bild' : (['bild', 'hintergrund', 'overview'].indexOf(v) >= 0 ? v : ''); })(boot.editorUi && boot.editorUi.mediaSubtab),
     /* «Beim Wählen abspielen» (4.7.1): null = Vorgabe (an, bei «Bewegung reduzieren» aus), serverseitig editor_ui.fxAutoPlay */
     fxAutoPlayWahl: boot.editorUi && typeof boot.editorUi.fxAutoPlay === 'boolean' ? boot.editorUi.fxAutoPlay : null,
     layersPanelOpen: true,
@@ -3352,6 +3352,8 @@
       if (bgLayer) bgLayer.style.background = 'none';
     }
     refreshCanvas();
+    /* 4.9.3: Reiter Medien › Hintergrund folgt dem Hintergrund der Folie (nicht während der eigenen Schieber). */
+    if (SF.activeMediaSubtab === 'hintergrund' && !SF.bfHgSetzen) renderBildBearbeiten();
   }
 
   function bgFilterEbenen(bgLayer, bg, bf) {
@@ -4515,7 +4517,7 @@
   /** Geladenes Bild an den Knoten: Original merken, mit Filter die gefilterte Kopie zeigen. */
   function bildSetzen(node, img) {
     BF_ORIG.set(node, img);
-    if (normBildFilter(node.getAttr('bildFilter'))) bildFilterZeichnen(node);
+    if (normBildFilter(node.getAttr('bildFilter')) || normBildStil(node.getAttr('bildStil'))) bildFilterZeichnen(node);
     else node.image(img);
     if (SF.layer) SF.layer.batchDraw();
   }
@@ -4528,8 +4530,10 @@
       return;
     }
     const f = normBildFilter(node.getAttr('bildFilter'));
+    const st = normBildStil(node.getAttr('bildStil'));
     if (!f) {
       if (node.image() !== orig) node.image(orig);
+      bildStilZeichnen(node, orig, st);
       if (SF.layer) SF.layer.batchDraw();
       return;
     }
@@ -4564,10 +4568,14 @@
     }
     const ue = bfUeber(f);
     if (ue) {
+      /* 4.9.3: mit Bild-Stil nur auf den Bildpixeln (source-atop), damit die Überlagerung nicht über Kontur/Schatten liegt. */
+      if (st) ctx.globalCompositeOperation = 'source-atop';
       ctx.fillStyle = ue;
       ctx.fillRect(0, 0, cw, ch);
+      ctx.globalCompositeOperation = 'source-over';
     }
     node.image(c);
+    bildStilZeichnen(node, c, st);
     if (SF.layer) SF.layer.batchDraw();
   }
 
@@ -4586,7 +4594,118 @@
   /** Nach Grössenänderung: Unschärfe hängt am Massstab Leinwand/Rahmen. */
   function bildFilterNachGroesse(node) {
     const f = normBildFilter(node.getAttr('bildFilter'));
-    if (f && f.unschaerfe > 0) bildFilterPlanen(node);
+    if ((f && f.unschaerfe > 0) || normBildStil(node.getAttr('bildStil'))) bildFilterPlanen(node);
+  }
+
+  // ---------- Bild-Stil (4.9.3) ----------
+  /* Feld `bildStil {art, …}` nur an Bild-Objekten (Urs 29.11.: «bei SVG-Bildern auch Konturen wie bei der Schrift»).
+     Gleiche Regeln und dieselbe CSS-Kette wie SlideRenderer::bildStilOf/bildStilCss (Formel dort beschrieben):
+     schatten/leuchten = drop-shadow, kontur = gestapelte drop-shadow (Ausweitung ±staerke). Die Bühne zeichnet das Bild
+     (gefilterte Kopie bzw. Original) mit ctx.filter = Kette auf eine um den Rand bsRand grössere Leinwand, stanzt das Bild selbst
+     wieder aus (destination-out) und malt diese Ebene im sceneFunc des Konva.Image unter dem Bild. Ohne ctx.filter kein Stil auf
+     der Bühne (HTML zeigt ihn trotzdem). */
+  const BS_ARTEN = {
+    schatten: { farbe: '#000000', abstand: 10, richtung: 45, unschaerfe: 10, deckkraft: 60 },
+    kontur: { farbe: '#ffffff', staerke: 6 },
+    leuchten: { farbe: '#ffd400', staerke: 16, deckkraft: 80 },
+  };
+  const BS_BEREICH = { abstand: [0, 100], richtung: [0, 360], unschaerfe: [0, 50], deckkraft: [0, 100], staerke: [1, 40] };
+  const BS_EBENE = new WeakMap();   // Konva.Image → { c: Leinwand, fx, fy: Rand als Anteil der Bildbreite/-höhe }
+
+  /** Bild-Stil bereinigt (gleiche Regeln wie SlideRenderer::bildStilOf); null = keiner. */
+  function normBildStil(s) {
+    if (!s || typeof s !== 'object' || Array.isArray(s) || typeof s.art !== 'string'
+      || !Object.prototype.hasOwnProperty.call(BS_ARTEN, s.art)) return null;
+    const out = { art: s.art };
+    Object.keys(BS_ARTEN[s.art]).forEach((k) => {
+      const vorgabe = BS_ARTEN[s.art][k];
+      const v = s[k];
+      if (typeof vorgabe === 'string') {
+        const f = typeof v === 'string' ? v.trim().toLowerCase() : '';
+        out[k] = /^#[0-9a-f]{6}$/.test(f) ? f : vorgabe;
+      } else {
+        const b = BS_BEREICH[k];
+        const n = (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) ? Number(v) : NaN;
+        out[k] = Number.isFinite(n) ? Math.max(b[0], Math.min(b[1], Math.round(n))) : vorgabe;
+      }
+    });
+    return out;
+  }
+
+  function bsZahl(v) {
+    const r = Math.round(v * 100) / 100;
+    return (r === 0 || Object.is(r, -0)) ? '0' : String(r);
+  }
+
+  /** Ausdehnung über den Rahmen hinaus in Folienpixeln (wie SlideRenderer::bildStilRand). */
+  function bsRand(s) {
+    if (s.art === 'schatten') return s.abstand + 3 * s.unschaerfe + 2;
+    if (s.art === 'leuchten') return 3 * s.staerke + 2;
+    return s.staerke + 2;
+  }
+
+  /** CSS-Kette für `filter`; kx/ky/kb = Massstab Folienpixel → Leinwandpixel (HTML: 1). */
+  function bildStilCss(s, kx, ky, kb) {
+    kx = kx || 1; ky = ky || 1; kb = kb || 1;
+    const ds = (x, y, b, farbe) => 'drop-shadow(' + bsZahl(x) + 'px ' + bsZahl(y) + 'px ' + bsZahl(b) + 'px ' + farbe + ')';
+    if (s.art === 'schatten') {
+      const r = s.richtung * Math.PI / 180;
+      return ds(s.abstand * Math.cos(r) * kx, s.abstand * Math.sin(r) * ky, s.unschaerfe * kb, gradRgba(s.farbe, s.deckkraft));
+    }
+    if (s.art === 'leuchten') {
+      const c = gradRgba(s.farbe, s.deckkraft);
+      return ds(0, 0, s.staerke * 0.5 * kb, c) + ' ' + ds(0, 0, s.staerke * kb, c);
+    }
+    const st = s.staerke;
+    const n = Math.max(0, Math.min(5, Math.ceil(Math.log2(Math.max(1, st)))));
+    const schritte = [];
+    for (let i = 1; i <= n; i++) schritte.push(st / Math.pow(2, i));
+    schritte.push(n > 0 ? st / Math.pow(2, n) : st);
+    schritte.push(-st);
+    return schritte.map((d) => ds(d * kx, 0, 0, s.farbe)).concat(schritte.map((d) => ds(0, d * ky, 0, s.farbe))).join(' ');
+  }
+
+  /** Stil-Ebene zu Quelle `quelle` (Bild oder gefilterte Leinwand) zeichnen bzw. entfernen; sceneFunc einmal setzen. */
+  function bildStilZeichnen(node, quelle, st) {
+    if (!st || !bfCtxFilter()) {
+      BS_EBENE.delete(node);
+      return;
+    }
+    const w = Math.max(1, node.width() * Math.abs(node.scaleX() || 1));
+    const h = Math.max(1, node.height() * Math.abs(node.scaleY() || 1));
+    let cw = quelle.naturalWidth || quelle.width || w;
+    let ch = quelle.naturalHeight || quelle.height || h;
+    const mass = Math.min(1, 2560 / Math.max(cw, ch));
+    cw = Math.max(1, Math.round(cw * mass));
+    ch = Math.max(1, Math.round(ch * mass));
+    const kx = cw / w, ky = ch / h;
+    const rand = bsRand(st);
+    const px = Math.ceil(rand * kx), py = Math.ceil(rand * ky);
+    const alt = BS_EBENE.get(node);
+    const c = (alt && alt.c) || document.createElement('canvas');
+    c.width = cw + 2 * px;
+    c.height = ch + 2 * py;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.filter = bildStilCss(st, kx, ky, Math.sqrt(kx * ky));
+    ctx.drawImage(quelle, px, py, cw, ch);
+    ctx.filter = 'none';
+    /* Nur die Wirkung behalten: das Bild darüber zeichnet Konva selbst (mit Rahmen). */
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.drawImage(quelle, px, py, cw, ch);
+    ctx.globalCompositeOperation = 'source-over';
+    BS_EBENE.set(node, { c: c, fx: px / cw, fy: py / ch });
+    if (node.getAttr('sceneFunc') !== bsSzene) node.sceneFunc(bsSzene);
+  }
+
+  /** sceneFunc der Bild-Knoten mit Stil: Ebene unter dem Bild, dann die normale Konva-Zeichnung (Bild + Rahmen). */
+  function bsSzene(ctx, shape) {
+    const e = BS_EBENE.get(shape);
+    if (e && normBildStil(shape.getAttr('bildStil'))) {
+      const bw = shape.width(), bh = shape.height();
+      ctx.drawImage(e.c, -e.fx * bw, -e.fy * bh, bw * (1 + 2 * e.fx), bh * (1 + 2 * e.fy));
+    }
+    Konva.Image.prototype._sceneFunc.call(shape, ctx);
   }
 
   /* Verlaufsfarbe mit Deckkraft (0–100) als rgba; gleiche Rechnung in SlideRenderer::gradStop (3.12.23). */
@@ -4978,6 +5097,8 @@
       if (obj.mediaRef) node.setAttr('mediaRef', obj.mediaRef);
       const bf = normBildFilter(obj.bildFilter);
       if (bf) node.setAttr('bildFilter', bf);
+      const bs = normBildStil(obj.bildStil);
+      if (bs) node.setAttr('bildStil', bs);
       if (!obj.deferImageLoad) loadImageAsync(node, obj.src, obj.iconColor);
       return node;
     }
@@ -5215,6 +5336,8 @@
       if (mediaRef) data.mediaRef = mediaRef;
       const bf = normBildFilter(node.getAttr('bildFilter'));
       if (bf) data.bildFilter = bf;
+      const bs = normBildStil(node.getAttr('bildStil'));
+      if (bs) data.bildStil = bs;
       return Object.assign(base, data);
     }
     if (type === 'video') {
@@ -6641,7 +6764,9 @@
     if (next === 'media') {
       SF.mediaPanelOpen = true;
       document.getElementById('propsMediaAccordion')?.classList.add('open');
-      setMediaSubtab(SF.activeMediaSubtab, { persist: false });
+      /* 4.9.3: noch nie gewählt → «Bild», wenn ein Bild markiert ist, sonst «Hintergrund». */
+      const einBild = SF.selectedNodes.length === 1 && SF.selectedNode && SF.selectedNode.getAttr('objType') === 'image';
+      setMediaSubtab(SF.activeMediaSubtab || (einBild ? 'bild' : 'hintergrund'), { persist: false });
     }
     if (next === 'spell' && window.SlideForgeSpellcheck?.ensureOpen) {
       window.SlideForgeSpellcheck.ensureOpen();
@@ -6653,11 +6778,18 @@
     requestAnimationFrame(updateTemplatesPickerLayout);
   }
 
-  /* Unterreiter im Reiter Medien (4.9.0, Urs 29.11.: «Hier einen Tab für die Medienbearbeitung?»): Übersicht | Bearbeiten,
-     gleiche Klassen wie Position. Gemerkt in editor_ui.mediaSubtab: wer zuletzt bearbeitet hat, landet beim Markieren eines
-     Bildes wieder in «Bearbeiten». */
+  /* Unterreiter im Reiter Medien (4.9.0, Urs 29.11.: «Hier einen Tab für die Medienbearbeitung?»), gleiche Klassen wie Position.
+     4.9.3 (Urs 29.11.: «Können wir noch einen Tab "Hintergrund" machen, mit den gleichen Einstellungsmöglichkeiten?»):
+     Übersicht | Bild (nur das markierte Bild) | Hintergrund (immer das Hintergrundbild der aktuellen Folie, unabhängig von der
+     Markierung). Gemerkt in editor_ui.mediaSubtab (overview|bild|hintergrund; alter Wert edit → bild, siehe Auth.php). */
+  const MEDIA_SUBTABS = ['bild', 'hintergrund', 'overview'];   // Reihenfolge der Knöpfe (Urs 29.11.: Übersicht ganz rechts)
+  function normMediaSubtab(v) {
+    if (v === 'edit') return 'bild';
+    return MEDIA_SUBTABS.indexOf(v) >= 0 ? v : 'overview';
+  }
+
   function setMediaSubtab(subId, opts) {
-    const next = subId === 'edit' ? 'edit' : 'overview';
+    const next = normMediaSubtab(subId);
     const changed = next !== SF.activeMediaSubtab;
     SF.activeMediaSubtab = next;
     if (changed && (!opts || opts.persist !== false)) persistEditorUi({});
@@ -6680,17 +6812,24 @@
     requestAnimationFrame(updatePropsSidebarOverflow);
   }
 
-  /** Ziel von «Bearbeiten»: markiertes Bild; ohne Markierung das Hintergrundbild der Folie; sonst null. */
+  /** Ziel des aktiven Unterreiters: «Bild» = genau ein markiertes Bild, «Hintergrund» = Hintergrundbild der Folie; sonst null. */
   function bildBearbeitenZiel() {
+    if (SF.activeMediaSubtab === 'hintergrund') {
+      const bg = SF.currentBackground;
+      return (bg && bg.type === 'image' && bg.value) ? { art: 'hg' } : null;
+    }
     if (SF.selectedNodes.length === 1 && SF.selectedNode && SF.selectedNode.getAttr('objType') === 'image') {
       return { art: 'bild', node: SF.selectedNode };
     }
-    const bg = SF.currentBackground;
-    if (!SF.selectedNodes.length && bg && bg.type === 'image' && bg.value) return { art: 'hg' };
     return null;
   }
 
   const BF_LEER = { helligkeit: 0, kontrast: 0, saettigung: 0, unschaerfe: 0, ueberlagerung: { farbe: '#000000', deckkraft: 0 }, schnellfilter: 'keiner' };
+  const BS_ART_LISTE = ['keiner'].concat(Object.keys(BS_ARTEN));
+  const BS_EINHEIT = { abstand: 'px', unschaerfe: 'px', staerke: 'px', richtung: '°', deckkraft: '%' };
+  /* Kleines Form-Symbol (Stern) für die Stil-Kacheln, statt «Ag» der Schrift-Stile; feste Klassen, keine Nutzerwerte. */
+  const BS_FORM_SVG = '<svg class="sf-bs-form" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
+    + '<path d="M12 2.5l2.8 6.1 6.7.7-5 4.5 1.4 6.6L12 17l-5.9 3.4 1.4-6.6-5-4.5 6.7-.7z"/></svg>';
 
   function bfRegler(id, label, min, max, wert, einheit) {
     return '<label class="sf-arrow-slider sf-bf-regler" for="' + id + '">'
@@ -6700,31 +6839,180 @@
       + '</label>';
   }
 
+  function bfZielFilter(ziel) {
+    return normBildFilter(ziel.art === 'bild' ? ziel.node.getAttr('bildFilter') : SF.currentBackground.bildFilter);
+  }
+
+  /** Bildquelle für Vorschau und Kacheln: dieselbe URL wie die Bühne (schon geladen, aus dem Zwischenspeicher). */
+  function bfQuelle(ziel) {
+    if (ziel.art === 'bild') {
+      const img = BF_ORIG.get(ziel.node);
+      const roh = ziel.node.getAttr('src') || '';
+      return { src: (img && img.src) || roh, name: bfDateiname(roh), breite: Math.max(1, ziel.node.width() * Math.abs(ziel.node.scaleX() || 1)) };
+    }
+    const v = SF.currentBackground.value || '';
+    return { src: v, name: bfDateiname(v), breite: Math.max(1, (SF.meta && SF.meta.width) || 1920) };
+  }
+
+  function bfDateiname(url) {
+    /* asset.php?id=…&file=<name>: der Name steht im Parameter file. */
+    try {
+      const datei = new URL(String(url || ''), location.href).searchParams.get('file');
+      if (datei) return datei;
+    } catch (e) { /* weiter mit dem Pfad */ }
+    const pfad = String(url || '').split(/[?#]/)[0];
+    const teil = pfad.slice(pfad.lastIndexOf('/') + 1);
+    try { return decodeURIComponent(teil); } catch (e) { return teil; }
+  }
+
+  /** Vorschau oben im Panel (4.9.3, Urs 29.11. «Zeig noch das Bild an, das gerade bearbeitet wird»): Breite des Panels,
+      höchstens 180 px hoch, contain auf Karo; Filter, Überlagerung und Bild-Stil live mit derselben CSS-Kette wie die Bühne. */
+  function bfVorschauHtml(q) {
+    return '<div class="sf-bf-vs">'
+      + '<div class="sf-bf-vs-flaeche"><div class="sf-bf-vs-huelle">'
+      + '<img class="sf-bf-vs-bild" src="' + escapeHtml(q.src) + '" alt="" decoding="async">'
+      + '<div class="sf-bf-vs-ueber" hidden></div>'
+      + '</div></div>'
+      + '<div class="sf-bf-vs-info"><span class="sf-bf-vs-name" title="' + escapeHtml(q.name) + '">' + escapeHtml(q.name) + '</span>'
+      + '<span class="sf-bf-vs-masse"></span></div></div>';
+  }
+
+  function bfVorschauAktualisieren(panel, ziel) {
+    const box = panel.querySelector('.sf-bf-vs');
+    if (!box) return;
+    const img = box.querySelector('.sf-bf-vs-bild');
+    const huelle = box.querySelector('.sf-bf-vs-huelle');
+    const ueber = box.querySelector('.sf-bf-vs-ueber');
+    const f = bfZielFilter(ziel);
+    const st = ziel.art === 'bild' ? normBildStil(ziel.node.getAttr('bildStil')) : null;
+    const q = bfQuelle(ziel);
+    const nw = img.naturalWidth, nh = img.naturalHeight;
+    /* Massstab Folienpixel → Vorschau: gezeigte Bildbreite (contain) durch die Breite auf der Folie. */
+    let k = 0.15;
+    if (nw && nh && img.clientWidth && img.clientHeight) {
+      k = (nw * Math.min(img.clientWidth / nw, img.clientHeight / nh)) / q.breite;
+    }
+    img.style.filter = f ? bildFilterCss(f, (Math.round(f.unschaerfe * k * 100) / 100) + 'px') : 'none';
+    const farbe = f ? bfUeber(f) : null;
+    ueber.hidden = !farbe;
+    if (farbe) {
+      ueber.style.background = farbe;
+      const maske = 'url("' + String(q.src).replace(/["\\\n\r]/g, '') + '") center / contain no-repeat';
+      ueber.style.webkitMask = maske;
+      ueber.style.mask = maske;
+    }
+    huelle.style.filter = st ? bildStilCss(st, k, k, k) : 'none';
+  }
+
+  function bfVorschauVerdrahten(panel, ziel) {
+    const img = panel.querySelector('.sf-bf-vs-bild');
+    if (!img) return;
+    const fertig = () => {
+      const m = panel.querySelector('.sf-bf-vs-masse');
+      if (m && img.naturalWidth) m.textContent = img.naturalWidth + ' × ' + img.naturalHeight + ' px';
+      bfVorschauAktualisieren(panel, ziel);
+    };
+    if (img.complete && img.naturalWidth) fertig();
+    else img.addEventListener('load', fertig, { once: true });
+  }
+
+  /** Kachel des Schnellfilters: dasselbe Bild verkleinert, nur mit diesem Schnellfilter (CSS filter). */
+  function bfKachelHtml(k, aktiv, src, aus) {
+    const name = I['bf_q_' + k] || k;
+    const css = bildFilterCss(Object.assign({}, BF_LEER, { schnellfilter: k }));
+    return '<button type="button" class="format-toggle-btn sf-ts-tile sf-bf-tile' + (aktiv ? ' active' : '') + '" role="radio" data-bf-q="' + escapeHtml(k)
+      + '" aria-checked="' + (aktiv ? 'true' : 'false') + '" tabindex="' + (aktiv ? '0' : '-1') + '" title="' + escapeHtml(name) + '"' + aus + '>'
+      + '<span class="sf-bf-mini" aria-hidden="true"><img src="' + escapeHtml(src) + '" alt="" decoding="async" style="filter:' + escapeHtml(css) + '"></span>'
+      + '<span class="sf-ts-name">' + escapeHtml(name) + '</span></button>';
+  }
+
+  function bsKachelHtml(art, aktiv, aus) {
+    const name = I['bs_' + art] || art;
+    return '<button type="button" class="format-toggle-btn sf-ts-tile sf-bs-tile' + (aktiv ? ' active' : '') + '" role="radio" data-bs-art="' + escapeHtml(art)
+      + '" aria-checked="' + (aktiv ? 'true' : 'false') + '" tabindex="' + (aktiv ? '0' : '-1') + '" title="' + escapeHtml(name) + '"' + aus + '>'
+      + '<span class="sf-bs-symbol sf-bs-symbol--' + escapeHtml(art) + '">' + BS_FORM_SVG + '</span>'
+      + '<span class="sf-ts-name">' + escapeHtml(name) + '</span></button>';
+  }
+
+  /** Kachelraster als Optionsgruppe: Klick wählt, Pfeile (links/rechts ±1, hoch/runter ±4 Spalten), Pos1/Ende. */
+  function bfOptionsGruppe(grid, attr, waehlen) {
+    if (!grid) return;
+    const knoepfe = () => [...grid.querySelectorAll('[' + attr + ']')];
+    const setzen = (btn, perTaste) => {
+      knoepfe().forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+        b.tabIndex = on ? 0 : -1;
+      });
+      if (perTaste) btn.focus();
+      waehlen(btn.getAttribute(attr), perTaste);
+    };
+    grid.addEventListener('click', (e) => {
+      const b = e.target.closest('[' + attr + ']');
+      if (b && !b.disabled) setzen(b, false);
+    });
+    grid.addEventListener('keydown', (e) => {
+      const l = knoepfe();
+      const i = l.indexOf(document.activeElement);
+      if (i < 0) return;
+      let j = -1;
+      if (e.key === 'ArrowRight') j = Math.min(l.length - 1, i + 1);
+      else if (e.key === 'ArrowLeft') j = Math.max(0, i - 1);
+      else if (e.key === 'ArrowDown') j = Math.min(l.length - 1, i + 4);
+      else if (e.key === 'ArrowUp') j = Math.max(0, i - 4);
+      else if (e.key === 'Home') j = 0;
+      else if (e.key === 'End') j = l.length - 1;
+      if (j < 0) return;
+      e.preventDefault();
+      if (j !== i) setzen(l[j], true);
+    });
+  }
+
   function renderBildBearbeiten() {
-    const panel = document.getElementById('propsMediaEditPanel');
-    if (!panel || SF.activeSideTab !== 'media' || SF.activeMediaSubtab !== 'edit') return;
+    const sub = SF.activeMediaSubtab;
+    if (SF.activeSideTab !== 'media' || (sub !== 'bild' && sub !== 'hintergrund')) return;
+    const panel = document.getElementById(sub === 'hintergrund' ? 'propsMediaBgPanel' : 'propsMediaEditPanel');
+    if (!panel) return;
+    /* Gleiche IDs in beiden Unterreitern: den verborgenen leeren. */
+    const anderes = document.getElementById(sub === 'hintergrund' ? 'propsMediaEditPanel' : 'propsMediaBgPanel');
+    if (anderes) anderes.innerHTML = '';
     const ziel = bildBearbeitenZiel();
     if (!ziel) {
-      panel.innerHTML = '<div class="props-empty">' + escapeHtml(I.bf_hint || 'Bild oder Folie mit Hintergrundbild wählen') + '</div>';
-      /* 4.9.2: mehrere Bilder markiert und ein Filter kopiert: nur «Filter einfügen» (auf alle markierten Bilder). */
+      if (sub === 'hintergrund') {
+        panel.innerHTML = '<div class="props-empty">' + escapeHtml(I.bf_hint_bg || 'Diese Folie hat kein Hintergrundbild.') + '</div>'
+          + (SF.canEdit ? '<button type="button" class="hub-btn hub-btn--sm sf-bf-hg-waehlen" id="bf_hg_waehlen">' + escapeHtml(I.bf_bg_open || 'Hintergrundbild wählen …') + '</button>' : '');
+        document.getElementById('bf_hg_waehlen')?.addEventListener('click', () => openSlideBgMediaModal('image'));
+        return;
+      }
+      panel.innerHTML = '<div class="props-empty">' + escapeHtml(I.bf_hint_bild || 'Bild auf der Folie markieren') + '</div>';
+      /* 4.9.2: mehrere Bilder markiert und Filter bzw. Stil kopiert: nur «einfügen» (auf alle markierten Bilder). */
       const bilder = SF.selectedNodes.filter((n) => n && n.getAttr('objType') === 'image');
-      if (SF.canEdit && SF.bildFilterClipboard && bilder.length > 1 && bilder.length === SF.selectedNodes.length) {
-        panel.insertAdjacentHTML('beforeend', '<div class="props-transfer-row props-fx-row"><button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="bf_paste">'
-          + hubSpriteIcon('inbox') + '<span>' + escapeHtml(I.bf_paste || 'Filter einfügen') + '</span></button></div>');
+      if (SF.canEdit && bilder.length > 1 && bilder.length === SF.selectedNodes.length && (SF.bildFilterClipboard || SF.bildStilClipboard)) {
+        const knopf = (id, label) => '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="' + id + '">'
+          + hubSpriteIcon('inbox') + '<span>' + escapeHtml(label) + '</span></button>';
+        panel.insertAdjacentHTML('beforeend', '<div class="props-transfer-row props-fx-row">'
+          + (SF.bildFilterClipboard ? knopf('bf_paste', I.bf_paste || 'Filter einfügen') : '')
+          + (SF.bildStilClipboard ? knopf('bs_paste', I.bs_paste || 'Stil einfügen') : '') + '</div>');
         document.getElementById('bf_paste')?.addEventListener('click', () => {
           const c = SF.bildFilterClipboard;
           bilder.forEach((n) => bildFilterSetzen({ art: 'bild', node: n }, c && c.f ? JSON.parse(JSON.stringify(c.f)) : null));
         });
+        document.getElementById('bs_paste')?.addEventListener('click', () => bildStilSetzen(bilder, SF.bildStilClipboard.s));
       }
       return;
     }
-    const roh = ziel.art === 'bild' ? ziel.node.getAttr('bildFilter') : SF.currentBackground.bildFilter;
-    const f = normBildFilter(roh) || JSON.parse(JSON.stringify(BF_LEER));
+    const f = bfZielFilter(ziel) || JSON.parse(JSON.stringify(BF_LEER));
     const aus = SF.canEdit ? '' : ' disabled';
-    const schnell = Object.keys(BF_SCHNELL).map((k) => '<option value="' + k + '"' + (k === f.schnellfilter ? ' selected' : '') + '>'
-      + escapeHtml(I['bf_q_' + k] || k) + '</option>').join('');
-    panel.innerHTML = '<div class="props-hint sf-bf-ziel">' + escapeHtml(ziel.art === 'bild' ? (I.bf_target_image || 'Markiertes Bild') : (I.bf_target_bg || 'Hintergrundbild der Folie')) + '</div>'
-      + '<div class="sf-bf-feld"><label for="bf_schnell">' + escapeHtml(I.bf_quick || 'Schnellfilter') + '</label><select id="bf_schnell"' + aus + '>' + schnell + '</select></div>'
+    const q = bfQuelle(ziel);
+    const titel = ziel.art === 'bild'
+      ? (I.bf_target_image || 'Markiertes Bild')
+      : (I.bf_target_bg_n || 'Hintergrund der Folie {n}').replace('{n}', String((SF.currentIndex || 0) + 1));
+    let html = '<div class="props-hint sf-bf-ziel">' + escapeHtml(titel) + '</div>'
+      + bfVorschauHtml(q)
+      + '<div class="options-subtitle" id="bf_schnell_titel">' + escapeHtml(I.bf_quick || 'Schnellfilter') + '</div>'
+      + '<div class="sf-ts-grid sf-bf-grid" id="bf_schnell" role="radiogroup" aria-labelledby="bf_schnell_titel">'
+      + Object.keys(BF_SCHNELL).map((k) => bfKachelHtml(k, k === f.schnellfilter, q.src, aus)).join('') + '</div>'
       + '<div class="sf-arrow-sliders sf-bf-regler-liste">'
       + bfRegler('bf_hell', I.bf_brightness || 'Helligkeit', -100, 100, f.helligkeit, '')
       + bfRegler('bf_kontr', I.bf_contrast || 'Kontrast', -100, 100, f.kontrast, '')
@@ -6737,24 +7025,32 @@
       + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm sf-bf-reset" id="bf_reset"' + aus + '>' + escapeHtml(I.bf_reset || 'Zurücksetzen') + '</button>'
       + (SF.canEdit ? propsTransferRowHtml('bf_copy', 'bf_paste', I.bf_copy || 'Filter kopieren', I.bf_paste || 'Filter einfügen', !!SF.bildFilterClipboard, ['files', 'inbox']) : '')
       + '<p class="props-video-note">' + escapeHtml(I.bf_note || '') + '</p>';
+    if (ziel.art === 'bild') html += bildStilHtml(ziel.node, aus);
+    html += neuSpeichernHtml(ziel);
+    panel.innerHTML = html;
+    bfVorschauVerdrahten(panel, ziel);
     if (!SF.canEdit) {
       panel.querySelectorAll('input').forEach((el) => { el.disabled = true; });
       return;
     }
     const wert = (id) => parseInt(document.getElementById(id)?.value, 10) || 0;
+    let schnell = f.schnellfilter;
     const lesen = () => ({
       helligkeit: wert('bf_hell'),
       kontrast: wert('bf_kontr'),
       saettigung: wert('bf_saett'),
       unschaerfe: wert('bf_unsch'),
       ueberlagerung: { farbe: document.getElementById('bf_farbe')?.value || '#000000', deckkraft: wert('bf_deck') },
-      schnellfilter: document.getElementById('bf_schnell')?.value || 'keiner',
+      schnellfilter: schnell,
     });
-    const anwenden = () => bildFilterSetzen(ziel, lesen());
+    const anwenden = () => {
+      bildFilterSetzen(ziel, lesen());
+      bfVorschauAktualisieren(panel, ziel);
+    };
     ['bf_hell', 'bf_kontr', 'bf_saett', 'bf_unsch', 'bf_deck'].forEach((id) => {
       document.getElementById(id)?.addEventListener('input', anwenden);
     });
-    document.getElementById('bf_schnell')?.addEventListener('change', anwenden);
+    bfOptionsGruppe(document.getElementById('bf_schnell'), 'data-bf-q', (k) => { schnell = k; anwenden(); });
     document.getElementById('bf_farbe')?.addEventListener('input', () => {
       /* Farbe ohne Deckkraft wäre unsichtbar und ginge beim Normalisieren verloren: dann 40 % vorschlagen. */
       const deck = document.getElementById('bf_deck');
@@ -6769,8 +7065,8 @@
       bildFilterSetzen(ziel, null);
       renderBildBearbeiten();
     });
-    /* 4.9.2: Filter kopieren/einfügen wie Animation kopieren; Einfügen auf alle markierten Bilder, ohne Markierung aufs
-       Hintergrundbild. Ein Speichern = ein Rückgängig-Schritt. */
+    /* 4.9.2: Filter kopieren/einfügen wie Animation kopieren. 4.9.3: im Reiter «Bild» auf alle markierten Bilder, im Reiter
+       «Hintergrund» aufs Hintergrundbild. Ein Speichern = ein Rückgängig-Schritt. */
     document.getElementById('bf_copy')?.addEventListener('click', () => {
       SF.bildFilterClipboard = { f: normBildFilter(lesen()) };
       setSaveStatus(I.propsCopied || 'Kopiert');
@@ -6779,12 +7075,232 @@
     document.getElementById('bf_paste')?.addEventListener('click', () => {
       const c = SF.bildFilterClipboard;
       if (!c) return;
-      const f = () => (c.f ? JSON.parse(JSON.stringify(c.f)) : null);
-      const bilder = SF.selectedNodes.filter((n) => n && n.getAttr('objType') === 'image');
-      if (bilder.length) bilder.forEach((n) => bildFilterSetzen({ art: 'bild', node: n }, f()));
-      else if (ziel.art === 'hg') bildFilterSetzen(ziel, f());
+      const neu = () => (c.f ? JSON.parse(JSON.stringify(c.f)) : null);
+      if (ziel.art === 'hg') bildFilterSetzen(ziel, neu());
+      else SF.selectedNodes.filter((n) => n && n.getAttr('objType') === 'image').forEach((n) => bildFilterSetzen({ art: 'bild', node: n }, neu()));
       renderBildBearbeiten();
     });
+    if (ziel.art === 'bild') wireBildStil(panel, ziel);
+    wireNeuSpeichern(panel, ziel);
+  }
+
+  /* «Neu speichern» (4.9.3, Urs 29.11.: «so kann man dann das Bild mehrfach wieder verwenden»): rechnet das Bild mit allen
+     Einstellungen (Schnellfilter, Schieber, Überlagerung, Bild-Stil samt Rand) im Browser auf eine Leinwand in Originalgrösse
+     (SVG gerastert: natürliche Grösse, kleine mindestens 2×, höchstens 4096 px Kante) und lädt es über upload.php (CSRF, Rechte
+     wie Hochladen) als NEUE Datei «<alt>-bearbeitet.png|jpg» in die Präsentation. Das Original bleibt. Danach wahlweise
+     «Auf der Folie verwenden»: Quelle ersetzen, bildFilter/bildStil zurücksetzen (ein Speichern = ein Rückgängig-Schritt). */
+  function bfZielSchluessel(ziel) {
+    return ziel.art === 'bild' ? 'bild:' + (ziel.node.id() || ziel.node._id) : 'hg:' + ((SF.slides[SF.currentIndex] || {}).id || SF.currentIndex);
+  }
+
+  function neuSpeichernHtml(ziel) {
+    if (!SF.canEdit) return '';
+    const e = SF.bfNeuErgebnis && SF.bfNeuErgebnis.schluessel === bfZielSchluessel(ziel) ? SF.bfNeuErgebnis : null;
+    return '<div class="options-subtitle">' + escapeHtml(I.bf_save_new || 'Neu speichern') + '</div>'
+      + '<button type="button" class="hub-btn hub-btn--sm sf-bf-neu" id="bf_neu">' + hubSpriteIcon('files') + '<span>' + escapeHtml(I.bf_save_new || 'Neu speichern') + '</span></button>'
+      + '<div class="sf-bf-neu-meldung" id="bf_neu_meldung" role="status" aria-live="polite">'
+      + (e ? escapeHtml((I.bf_saved || 'Als neue Datei gespeichert') + ': ' + e.filename)
+        + ' <button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="bf_neu_verwenden">' + escapeHtml(I.bf_use || 'Auf der Folie verwenden') + '</button>' : '')
+      + '</div>'
+      + '<p class="props-video-note">' + escapeHtml(I.bf_save_note || 'Rechnet alle Einstellungen in eine neue Datei; das Original bleibt.') + '</p>';
+  }
+
+  function wireNeuSpeichern(panel, ziel) {
+    const knopf = document.getElementById('bf_neu');
+    const meldung = document.getElementById('bf_neu_meldung');
+    if (!knopf || !meldung) return;
+    knopf.addEventListener('click', async () => {
+      knopf.disabled = true;
+      meldung.textContent = I.bf_saving || 'Wird gespeichert …';
+      try {
+        const json = await bildNeuRechnenUndHochladen(ziel);
+        SF.bfNeuErgebnis = { schluessel: bfZielSchluessel(ziel), url: json.url, filename: json.filename };
+        if (typeof SF.refreshMediaLibrary === 'function') SF.refreshMediaLibrary();   // neue Datei in der Übersicht
+        renderBildBearbeiten();
+      } catch (e) {
+        meldung.textContent = e && e.name === 'SecurityError' ? (I.bf_tainted || 'Das Bild kommt von einer fremden Adresse; der Browser erlaubt das Neu-Speichern nicht.')
+          : ((e && e.message) || I.bf_save_failed || 'Neu speichern fehlgeschlagen.');
+        knopf.disabled = false;
+      }
+    });
+    document.getElementById('bf_neu_verwenden')?.addEventListener('click', () => {
+      const e = SF.bfNeuErgebnis;
+      if (!e) return;
+      if (ziel.art === 'bild') {
+        const n = ziel.node;
+        n.setAttr('bildFilter', undefined);
+        n.setAttr('bildStil', undefined);
+        n.setAttr('mediaRef', undefined);
+        n.setAttr('iconId', undefined);
+        n.setAttr('iconColor', undefined);
+        n.setAttr('src', e.url);
+        BS_EBENE.delete(n);
+        loadImageAsync(n, e.url);
+      } else {
+        SF.currentBackground = { type: 'image', value: e.url };
+        applyBackgroundVisual(SF.currentBackground);
+        populateBackgroundControls(SF.currentBackground);
+        updateCurrentTabSwatch();
+      }
+      SF.bfNeuErgebnis = null;
+      scheduleSave();
+      renderBildBearbeiten();
+    });
+  }
+
+  function bfBildLaden(src) {
+    return new Promise((ok, fehler) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => ok(img);
+      img.onerror = () => fehler(new Error(I.bf_save_failed || 'Neu speichern fehlgeschlagen.'));
+      img.src = src;
+    });
+  }
+
+  async function bildNeuRechnenUndHochladen(ziel) {
+    if (!bfCtxFilter()) throw new Error(I.bf_save_failed || 'Neu speichern fehlgeschlagen.');
+    const q = bfQuelle(ziel);
+    const f = bfZielFilter(ziel);
+    const st = ziel.art === 'bild' ? normBildStil(ziel.node.getAttr('bildStil')) : null;
+    const img = (ziel.art === 'bild' && BF_ORIG.get(ziel.node)) || await bfBildLaden(q.src);
+    const roh = ziel.art === 'bild' ? (ziel.node.getAttr('src') || '') : q.src;
+    const svg = /\.svg($|[?#&])/i.test(String(roh)) || /image\/svg/i.test(String(roh));
+    let nw = img.naturalWidth || img.width;
+    let nh = img.naturalHeight || img.height;
+    /* Folienmasse des Ziels: Bild = Rahmen; Hintergrund = «cover» über die Folie. */
+    let fw, fh;
+    if (ziel.art === 'bild') {
+      fw = Math.max(1, ziel.node.width() * Math.abs(ziel.node.scaleX() || 1));
+      fh = Math.max(1, ziel.node.height() * Math.abs(ziel.node.scaleY() || 1));
+    } else {
+      const sw = (SF.meta && SF.meta.width) || 1920, sh = (SF.meta && SF.meta.height) || 1080;
+      const cov = (nw && nh) ? Math.max(sw / nw, sh / nh) : 1;
+      fw = (nw || sw) * cov; fh = (nh || sh) * cov;
+    }
+    if (!nw || !nh) { nw = Math.round(fw); nh = Math.round(fh); }   // SVG ohne Eigenmasse: Grösse auf der Folie
+    /* SVG: mindestens 2× und mindestens so gross wie auf der Folie (kleine Icons sonst unscharf). */
+    let mass = 1;
+    if (svg) mass = Math.max(2, fw / nw, fh / nh);
+    mass = Math.min(mass, 4096 / Math.max(nw, nh));
+    const w = Math.max(1, Math.round(nw * mass)), h = Math.max(1, Math.round(nh * mass));
+    const kx = w / fw, ky = h / fh, kb = Math.sqrt(kx * ky);
+    const a = document.createElement('canvas');
+    a.width = w; a.height = h;
+    const ca = a.getContext('2d');
+    if (f) ca.filter = bildFilterCss(f, (Math.round(f.unschaerfe * kb * 100) / 100) + 'px');
+    ca.drawImage(img, 0, 0, w, h);
+    ca.filter = 'none';
+    const ue = f ? bfUeber(f) : null;
+    if (ue) {
+      if (st) ca.globalCompositeOperation = 'source-atop';
+      ca.fillStyle = ue;
+      ca.fillRect(0, 0, w, h);
+      ca.globalCompositeOperation = 'source-over';
+    }
+    let aus = a;
+    if (st) {
+      const px = Math.ceil(bsRand(st) * kx), py = Math.ceil(bsRand(st) * ky);
+      const scale = Math.min(1, 4096 / Math.max(w + 2 * px, h + 2 * py));
+      const b = document.createElement('canvas');
+      b.width = Math.round((w + 2 * px) * scale); b.height = Math.round((h + 2 * py) * scale);
+      const cb = b.getContext('2d');
+      cb.filter = bildStilCss(st, kx * scale, ky * scale, kb * scale);
+      cb.drawImage(a, px * scale, py * scale, w * scale, h * scale);
+      cb.filter = 'none';
+      aus = b;
+    }
+    /* Transparenz prüfen (verkleinert); wirft SecurityError, wenn die Leinwand durch ein fremdes Bild «tainted» ist. */
+    const t = document.createElement('canvas');
+    t.width = Math.min(256, aus.width); t.height = Math.min(256, aus.height);
+    const ct = t.getContext('2d');
+    ct.drawImage(aus, 0, 0, t.width, t.height);
+    const d = ct.getImageData(0, 0, t.width, t.height).data;
+    let durchsichtig = false;
+    for (let i = 3; i < d.length; i += 4) { if (d[i] < 255) { durchsichtig = true; break; } }
+    const png = !!st || svg || durchsichtig;
+    const blob = await new Promise((ok, fehler) => {
+      try { aus.toBlob((bl) => (bl ? ok(bl) : fehler(new Error(I.bf_save_failed || 'Neu speichern fehlgeschlagen.'))), png ? 'image/png' : 'image/jpeg', 0.9); } catch (e) { fehler(e); }
+    });
+    const name = (q.name || 'bild').replace(/\.[a-z0-9]+$/i, '') + '-bearbeitet.' + (png ? 'png' : 'jpg');
+    const fd = new FormData();
+    fd.append('id', SF.id);
+    fd.append('kind', 'image');
+    fd.append('csrf_token', SF.csrfToken);
+    fd.append('name', name);
+    fd.append('file', blob, name);
+    const res = await fetch('upload.php', { method: 'POST', body: fd });
+    const json = await res.json().catch(() => ({ ok: false }));
+    if (!json.ok) throw new Error(json.error || I.bf_save_failed || 'Neu speichern fehlgeschlagen.');
+    return json;
+  }
+
+  /** Abschnitt Bild-Stil (4.9.3) unter den Filtern: Kacheln wie Format › Effekte, darunter die Felder der gewählten Art. */
+  function bildStilHtml(node, aus) {
+    const st = normBildStil(node.getAttr('bildStil'));
+    const art = st ? st.art : 'keiner';
+    let html = '<div class="options-subtitle" id="bs_titel">' + escapeHtml(I.bs_title || 'Bild-Stil') + '</div>'
+      + '<div class="sf-ts-grid sf-bs-grid" id="bs_art" role="radiogroup" aria-labelledby="bs_titel">'
+      + BS_ART_LISTE.map((a) => bsKachelHtml(a, a === art, aus)).join('') + '</div>';
+    if (st) {
+      Object.keys(BS_ARTEN[art]).forEach((k) => {
+        const label = I['bs_f_' + k] || k;
+        if (typeof BS_ARTEN[art][k] === 'string') {
+          html += '<div class="sf-bf-feld"><label for="bs_' + k + '">' + escapeHtml(label) + '</label><input type="color" id="bs_' + k + '" value="' + escapeHtml(st[k]) + '"' + aus + '></div>';   // HubColorPicker via sf-color.js
+        } else {
+          const b = BS_BEREICH[k];
+          html += '<div class="sf-arrow-sliders">' + bfRegler('bs_' + k, label, b[0], b[1], st[k], BS_EINHEIT[k] || '') + '</div>';
+        }
+      });
+    }
+    html += '<p class="props-video-note">' + escapeHtml(I.bs_note || 'Wirkt um die Form: SVG und PNG mit Transparenz; bei JPG ums Rechteck.') + '</p>';
+    if (SF.canEdit) {
+      html += propsTransferRowHtml('bs_copy', 'bs_paste', I.bs_copy || 'Stil kopieren', I.bs_paste || 'Stil einfügen', !!SF.bildStilClipboard, ['files', 'inbox']);
+    }
+    return html;
+  }
+
+  function wireBildStil(panel, ziel) {
+    const node = ziel.node;
+    bfOptionsGruppe(document.getElementById('bs_art'), 'data-bs-art', (art, perTaste) => {
+      const alt = normBildStil(node.getAttr('bildStil'));
+      bildStilSetzen([node], art === 'keiner' ? null : (alt && alt.art === art ? alt : { art: art }));
+      renderBildBearbeiten();
+      if (perTaste) document.querySelector('#bs_art [data-bs-art].active')?.focus();
+    });
+    const st = normBildStil(node.getAttr('bildStil'));
+    if (st) {
+      Object.keys(BS_ARTEN[st.art]).forEach((k) => {
+        document.getElementById('bs_' + k)?.addEventListener('input', (e) => {
+          const neu = Object.assign({}, normBildStil(node.getAttr('bildStil')));
+          neu[k] = e.target.value;
+          bildStilSetzen([node], neu);
+          bfVorschauAktualisieren(panel, ziel);
+        });
+      });
+    }
+    /* Eigene Ablage für den Bild-Stil; Einfügen auf alle markierten Bilder. */
+    document.getElementById('bs_copy')?.addEventListener('click', () => {
+      SF.bildStilClipboard = { s: normBildStil(node.getAttr('bildStil')) };
+      setSaveStatus(I.propsCopied || 'Kopiert');
+      renderBildBearbeiten();
+    });
+    document.getElementById('bs_paste')?.addEventListener('click', () => {
+      const c = SF.bildStilClipboard;
+      if (!c) return;
+      bildStilSetzen(SF.selectedNodes.filter((n) => n && n.getAttr('objType') === 'image'), c.s);
+      renderBildBearbeiten();
+    });
+  }
+
+  /** Bild-Stil setzen (live), über die normale Speicherkette sichern (Rückgängig über pushHistory beim Speichern). */
+  function bildStilSetzen(nodes, s) {
+    (nodes || []).forEach((n) => {
+      const norm = normBildStil(s ? JSON.parse(JSON.stringify(s)) : null);
+      n.setAttr('bildStil', norm || undefined);
+      bildFilterPlanen(n);
+    });
+    scheduleSave();
   }
 
   /** Filter setzen (live auf der Bühne) und über die normale Speicherkette sichern; Rückgängig über pushHistory beim Speichern. */
@@ -6801,8 +7317,13 @@
       else delete bg.bildFilter;
       SF.currentBackground = bg;
       const bgLayer = document.getElementById('stageBgLayer');
-      if (norm && bgLayer && bgLayer.querySelector('.stage-bg-bild')) bgFilterEbenen(bgLayer, bg, norm);
-      else applyBackgroundVisual(bg);
+      SF.bfHgSetzen = true;   // applyBackgroundVisual baut das Panel dann nicht neu (Schieber behält den Fokus)
+      try {
+        if (norm && bgLayer && bgLayer.querySelector('.stage-bg-bild')) bgFilterEbenen(bgLayer, bg, norm);
+        else applyBackgroundVisual(bg);
+      } finally {
+        SF.bfHgSetzen = false;
+      }
     }
     scheduleSave();
   }
@@ -6921,7 +7442,9 @@
     mediaTabs?.addEventListener('keydown', (e) => {
       if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].indexOf(e.key) === -1) return;
       e.preventDefault();
-      const ziel = (e.key === 'ArrowLeft' || e.key === 'Home') ? 'overview' : 'edit';
+      const i = MEDIA_SUBTABS.indexOf(SF.activeMediaSubtab);
+      const ziel = e.key === 'Home' ? MEDIA_SUBTABS[0] : (e.key === 'End' ? MEDIA_SUBTABS[MEDIA_SUBTABS.length - 1]
+        : MEDIA_SUBTABS[(i + (e.key === 'ArrowLeft' ? MEDIA_SUBTABS.length - 1 : 1)) % MEDIA_SUBTABS.length]);
       setMediaSubtab(ziel);
       mediaTabs.querySelector('[data-media-subtab="' + ziel + '"]')?.focus();
     });
@@ -11126,6 +11649,8 @@
   SF.positionClipboard = null;
   SF.animationClipboard = null;
   SF.textStilClipboard = null;    // 4.9.2: Schrift-Stil {textStil, textForm} zum Einfügen auf markierte Textobjekte
+  SF.bfNeuErgebnis = null;        // 4.9.3: letztes «Neu speichern» {schluessel, url, filename} für «Auf der Folie verwenden»
+  SF.bildStilClipboard = null;    // 4.9.3: Bild-Stil {s} zum Einfügen auf markierte Bilder (eigene Ablage)
   SF.bildFilterClipboard = null;  // 4.9.2: Bildfilter zum Einfügen auf markierte Bilder bzw. Folienhintergrund
 
   /* Mehrere Objekte (3.12.17, Urs 27.11.: «Kann ich auch alle Objekte die ich angewählt habe kopieren?»):

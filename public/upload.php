@@ -45,9 +45,12 @@ if (!is_dir($assetsDir)) {
    Recht prüft FileForge. Die Kopie landet in assets/ der Arbeitskopie und damit in der .cfs. */
 /* 4.2: oder aus der Medien-Bibliothek (`media_ref` = mf:<id> aus HubMedia.choose): MediaForge prüft das Recht der Person und liefert
    die Datei über seinen AppCall-Haken (MfMedium). Gleicher Weg danach: Typprüfung, Grenzen, Kopie in assets/. */
+/* 4.9.3 «Neu speichern» (Urs 29.11.: «so kann man dann das Bild mehrfach wieder verwenden»): im Browser gerechnetes Bild
+   (Bildfilter + Bild-Stil) als neue Datei. Gleiche Rechte (canEdit), CSRF und Grössengrenze; nur PNG/JPEG (Typprüfung unten). */
+$gerechnet = $kind === 'image' && isset($_FILES['file']) && is_array($_FILES['file']);
 $ffRef = (string)($_POST['ref'] ?? '');
 $mfRef = (string)($_POST['media_ref'] ?? '');
-if ($mfRef !== '' ? !MfMedium::validRef($mfRef) : FfFile::parseRef($ffRef) === null) {
+if (!$gerechnet && ($mfRef !== '' ? !MfMedium::validRef($mfRef) : FfFile::parseRef($ffRef) === null)) {
     upload_fail('Keine Datei gewählt.');
 }
 $tmpFf = (string)tempnam(sys_get_temp_dir(), 'sf-ff-');   // nicht in assets/: sonst sähe die Medienliste die halbe Datei
@@ -56,26 +59,36 @@ register_shutdown_function(static function () use (&$tmpFf): void {
         @unlink($tmpFf);
     }
 });
-if ($mfRef !== '') {
-    $r = MfMedium::read((string)$me['id'], $mfRef, $tmpFf, $maxSize);
-    if (!$r['ok']) {
-        $mfMsg = [
-            'too_large' => str_replace('{mb}', (string)round($maxSize / 1024 / 1024), t('mediathek.error_too_large')),
-            'no_access' => t('mediathek.error_access'),
-        ];
-        upload_fail($mfMsg[$r['error']] ?? t('mediathek.error'), in_array($r['error'], ['too_large', 'no_access'], true) ? 400 : 502);
+if ($gerechnet) {
+    $up = $_FILES['file'];
+    if (($up['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_string($up['tmp_name'] ?? null) || !is_uploaded_file($up['tmp_name'])) {
+        upload_fail('Das bearbeitete Bild kam nicht an.');
+    }
+    if (!@move_uploaded_file($up['tmp_name'], $tmpFf)) {
+        upload_fail('Datei konnte nicht gespeichert werden.', 500);
     }
 } else {
-    $r = FfFile::read((string)$me['id'], $ffRef, '', $tmpFf);
-}
-if (!$r['ok']) {
-    $ffMsg = [
-        'too_large' => 'Datei ist zu gross (max. ' . round($maxSize / 1024 / 1024) . ' MB).',
-        'no_access' => 'Kein Zugriff auf diese Datei.',
-        'no_person' => 'Kein Zugriff auf diese Datei.',
-        'busy' => 'FileForge ist gerade beschäftigt. Bitte gleich nochmals versuchen.',
-    ];
-    upload_fail($ffMsg[$r['error']] ?? 'Die Datei liess sich aus FileForge nicht holen.', $r['error'] === 'too_large' ? 400 : 502);
+    if ($mfRef !== '') {
+        $r = MfMedium::read((string)$me['id'], $mfRef, $tmpFf, $maxSize);
+        if (!$r['ok']) {
+            $mfMsg = [
+                'too_large' => str_replace('{mb}', (string)round($maxSize / 1024 / 1024), t('mediathek.error_too_large')),
+                'no_access' => t('mediathek.error_access'),
+            ];
+            upload_fail($mfMsg[$r['error']] ?? t('mediathek.error'), in_array($r['error'], ['too_large', 'no_access'], true) ? 400 : 502);
+        }
+    } else {
+        $r = FfFile::read((string)$me['id'], $ffRef, '', $tmpFf);
+    }
+    if (!$r['ok']) {
+        $ffMsg = [
+            'too_large' => 'Datei ist zu gross (max. ' . round($maxSize / 1024 / 1024) . ' MB).',
+            'no_access' => 'Kein Zugriff auf diese Datei.',
+            'no_person' => 'Kein Zugriff auf diese Datei.',
+            'busy' => 'FileForge ist gerade beschäftigt. Bitte gleich nochmals versuchen.',
+        ];
+        upload_fail($ffMsg[$r['error']] ?? 'Die Datei liess sich aus FileForge nicht holen.', $r['error'] === 'too_large' ? 400 : 502);
+    }
 }
 $file = ['tmp_name' => $tmpFf, 'size' => (int)@filesize($tmpFf)];
 
@@ -87,6 +100,9 @@ $allowedImage = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gi
 $allowedVideo = ['video/mp4' => 'mp4', 'video/webm' => 'webm'];
 $allowedAudio = ['audio/mpeg' => 'mp3', 'audio/wav' => 'wav', 'audio/x-wav' => 'wav', 'audio/ogg' => 'ogg', 'audio/mp4' => 'm4a', 'audio/x-m4a' => 'm4a'];
 $allowed = $kind === 'video' ? $allowedVideo : ($kind === 'audio' ? $allowedAudio : $allowedImage);
+if ($gerechnet) {
+    $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png'];
+}
 
 $finfo = @finfo_open(FILEINFO_MIME_TYPE);
 if ($finfo === false) {
@@ -113,6 +129,16 @@ if ($mime === false || !isset($allowed[$mime])) {
 
 $ext = $allowed[$mime];
 $filename = Storage::generateId(8) . '.' . $ext;
+if ($gerechnet) {
+    /* Name «<alt>-bearbeitet.<ext>» aus dem alten Dateinamen, nur [a-z0-9-]; besetzt → mit Kennung. */
+    $alt = strtolower(pathinfo((string)($_POST['name'] ?? ''), PATHINFO_FILENAME));
+    $alt = preg_replace('/-bearbeitet(-[a-z0-9]+)?$/', '', trim((string)preg_replace('/[^a-z0-9]+/', '-', $alt), '-'));
+    $alt = substr($alt !== '' ? $alt : 'bild', 0, 48);
+    $filename = $alt . '-bearbeitet.' . $ext;
+    if (file_exists($assetsDir . '/' . $filename)) {
+        $filename = $alt . '-bearbeitet-' . Storage::generateId(4) . '.' . $ext;
+    }
+}
 $destination = $assetsDir . '/' . $filename;
 
 /* SVG kann Skripte enthalten und wird von asset.php als image/svg+xml auf

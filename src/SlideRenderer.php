@@ -755,6 +755,98 @@ class SlideRenderer
         return $d > 0 ? self::gradRgba($f['ueberlagerung']['farbe'], $d) : null;
     }
 
+    /**
+     * Bild-Stil (4.9.3, Urs 29.11. «bei SVG-Bildern auch Konturen wie bei der Schrift»): Feld `bildStil {art, …}` nur an
+     * Bild-Objekten (nicht am Folienhintergrund). Wirkt entlang der Form, also um die nicht transparenten Pixel (SVG, PNG mit
+     * Transparenz); bei JPG ums Rechteck. Editor (editor.js normBildStil/bildStilCss) und HTML nutzen dieselbe CSS-Kette
+     * (Bühne: ctx.filter auf einer grösseren Leinwand; HTML: CSS `filter` auf einer Hülle um Bild + Überlagerung), Längen in Folienpixeln:
+     *   schatten: drop-shadow(abstand·cos(richtung) abstand·sin(richtung) unschaerfe rgba(farbe, deckkraft)), y nach unten.
+     *   leuchten: drop-shadow(0 0 staerke/2 rgba) drop-shadow(0 0 staerke rgba).
+     *   kontur:   gestapelte drop-shadow ohne Unschärfe in voller Farbe (keine Deckkraft: die Kette würde sie aufschaukeln):
+     *             n = clamp(ceil(log2(staerke)), 0, 5); je Achse die Versätze staerke/2, staerke/4, …, staerke/2^n, staerke/2^n
+     *             (Teilsummen 0…staerke in Schritten staerke/2^n ≤ ~1 px), danach −staerke. Jede drop-shadow schattet das bisherige
+     *             Ergebnis, so entsteht die Ausweitung um ±staerke als Quadrat (wie feMorphology dilate) — erst x, dann y.
+     *             Gewählt statt SVG-Filter url(#…), weil ctx.filter auf der Bühne dieselbe Kette ohne Dokument-Verweis zeichnet.
+     * Reihenfolge: Bildfilter auf dem Bild, Überlagerung (mit Stil nur auf den Bildpixeln, nicht über der Kontur), dann der Stil.
+     */
+    private const BS_ARTEN = [
+        'schatten' => ['farbe' => '#000000', 'abstand' => 10, 'richtung' => 45, 'unschaerfe' => 10, 'deckkraft' => 60],
+        'kontur' => ['farbe' => '#ffffff', 'staerke' => 6],
+        'leuchten' => ['farbe' => '#ffd400', 'staerke' => 16, 'deckkraft' => 80],
+    ];
+    private const BS_BEREICH = ['abstand' => [0, 100], 'richtung' => [0, 360], 'unschaerfe' => [0, 50], 'deckkraft' => [0, 100], 'staerke' => [1, 40]];
+
+    /** Bild-Stil bereinigt (gleiche Regeln wie editor.js normBildStil); null = keiner. */
+    public static function bildStilOf($s): ?array
+    {
+        if (!is_array($s) || !is_string($s['art'] ?? null) || !isset(self::BS_ARTEN[$s['art']])) {
+            return null;
+        }
+        $out = ['art' => $s['art']];
+        foreach (self::BS_ARTEN[$s['art']] as $k => $vorgabe) {
+            $v = $s[$k] ?? null;
+            if (is_string($vorgabe)) {
+                $f = is_string($v) ? strtolower(trim($v)) : '';
+                $out[$k] = preg_match('/^#[0-9a-f]{6}$/', $f) ? $f : $vorgabe;
+            } else {
+                [$min, $max] = self::BS_BEREICH[$k];
+                $n = (is_int($v) || is_float($v) || (is_string($v) && is_numeric(trim($v)))) ? (float)$v : null;
+                $out[$k] = ($n === null || !is_finite($n)) ? $vorgabe : (int)max($min, min($max, round($n)));
+            }
+        }
+        return $out;
+    }
+
+    /** Zahl für die Stil-Kette: auf 2 Stellen gerundet, wie editor.js bsZahl. */
+    private static function bsZahl(float $v): string
+    {
+        $s = rtrim(rtrim(number_format(round($v, 2), 2, '.', ''), '0'), '.');
+        return ($s === '' || $s === '-0') ? '0' : $s;
+    }
+
+    /** Ausdehnung des Stils über den Rahmen hinaus in Folienpixeln (Bühne: Rand der Leinwand), wie editor.js bsRand. */
+    public static function bildStilRand(array $s): float
+    {
+        if ($s['art'] === 'schatten') {
+            return $s['abstand'] + 3 * $s['unschaerfe'] + 2;
+        }
+        if ($s['art'] === 'leuchten') {
+            return 3 * $s['staerke'] + 2;
+        }
+        return $s['staerke'] + 2;
+    }
+
+    /** CSS-Wert für `filter` des Bild-Stils; $kx/$ky/$kb = Massstab Folienpixel → Zielpixel (HTML: 1). */
+    public static function bildStilCss(array $s, float $kx = 1.0, float $ky = 1.0, float $kb = 1.0): string
+    {
+        $ds = static fn(float $x, float $y, float $b, string $farbe): string
+            => 'drop-shadow(' . self::bsZahl($x) . 'px ' . self::bsZahl($y) . 'px ' . self::bsZahl($b) . 'px ' . $farbe . ')';
+        if ($s['art'] === 'schatten') {
+            $r = deg2rad($s['richtung']);
+            return $ds($s['abstand'] * cos($r) * $kx, $s['abstand'] * sin($r) * $ky, $s['unschaerfe'] * $kb, self::gradRgba($s['farbe'], $s['deckkraft']));
+        }
+        if ($s['art'] === 'leuchten') {
+            $c = self::gradRgba($s['farbe'], $s['deckkraft']);
+            return $ds(0, 0, $s['staerke'] * 0.5 * $kb, $c) . ' ' . $ds(0, 0, $s['staerke'] * $kb, $c);
+        }
+        $st = (float)$s['staerke'];
+        $n = (int)max(0, min(5, ceil(log(max(1.0, $st), 2))));
+        $schritte = [];
+        for ($i = 1; $i <= $n; $i++) {
+            $schritte[] = $st / (2 ** $i);
+        }
+        $schritte[] = $n > 0 ? $st / (2 ** $n) : $st;
+        $schritte[] = -$st;
+        $teile = [];
+        foreach ($schritte as $d) {
+            $teile[] = $ds($d * $kx, 0, 0, $s['farbe']);
+        }
+        foreach ($schritte as $d) {
+            $teile[] = $ds(0, $d * $ky, 0, $s['farbe']);
+        }
+        return implode(' ', $teile);
+    }
+
     /** Hintergrundbild mit Bildfilter als zwei Ebenen (Vorschaubilder, Geister-Folie): Bild gefiltert, darüber die Überlagerung. */
     private static function bildFilterHgEbenen(array $bg, ?string $publicToken): string
     {
@@ -1877,7 +1969,8 @@ JS;
                 );
             }
             $bf = self::bildFilterOf($obj['bildFilter'] ?? null);
-            if ($bf === null) {
+            $bs = self::bildStilOf($obj['bildStil'] ?? null);
+            if ($bf === null && $bs === null) {
                 $content = sprintf(
                     '<svg viewBox="0 0 %1$d %2$d" preserveAspectRatio="none" style="width:100%%;height:100%%;display:block;overflow:visible;">'
                     . '<image href="%3$s" x="0" y="0" width="%1$d" height="%2$d" preserveAspectRatio="none"/>'
@@ -1889,23 +1982,27 @@ JS;
                     $rectStroke
                 );
             } else {
-                /* Bildfilter (4.9.0): Filter nur auf dem Bild (eigenes SVG), Überlagerung und Rahmen darüber ungefiltert — wie die Bühne. */
-                $ue = self::bildFilterUeber($bf);
-                $oben = ($ue !== null ? sprintf('<rect x="0" y="0" width="%d" height="%d" fill="%s"/>', $viewW, $viewH, h($ue)) : '') . $rectStroke;
-                $svgStil = 'position:absolute;left:0;top:0;width:100%%;height:100%%;display:block;overflow:visible;';
-                $content = sprintf(
-                    '<div style="position:relative;width:100%%;height:100%%;">'
-                    . '<svg viewBox="0 0 %1$d %2$d" preserveAspectRatio="none" style="' . $svgStil . 'filter:%5$s;">'
-                    . '<image href="%3$s" x="0" y="0" width="%1$d" height="%2$d" preserveAspectRatio="none"/>'
-                    . '</svg>'
-                    . ($oben !== '' ? '<svg viewBox="0 0 %1$d %2$d" preserveAspectRatio="none" style="' . $svgStil . '">%4$s</svg>' : '')
-                    . '</div>',
-                    $viewW,
-                    $viewH,
-                    h($src),
-                    $oben,
-                    h(self::bildFilterCss($bf))
-                );
+                /* Bildfilter (4.9.0): Filter nur auf dem Bild (eigenes SVG), Überlagerung und Rahmen darüber ungefiltert — wie die Bühne.
+                   Bild-Stil (4.9.3): Hülle um Bild + Überlagerung mit der Stil-Kette (bildStilCss); die Überlagerung ist dann auf die
+                   Bildpixel maskiert (CSS mask mit demselben Bild), damit sie nicht über Kontur/Schatten liegt. Rahmen ausserhalb. */
+                $ue = $bf !== null ? self::bildFilterUeber($bf) : null;
+                $svgStil = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block;overflow:visible;';
+                $vb = 'viewBox="0 0 ' . $viewW . ' ' . $viewH . '" preserveAspectRatio="none"';
+                $innen = '<svg ' . $vb . ' style="' . $svgStil . ($bf !== null ? 'filter:' . h(self::bildFilterCss($bf)) . ';' : '') . '">'
+                    . '<image href="' . h($src) . '" x="0" y="0" width="' . $viewW . '" height="' . $viewH . '" preserveAspectRatio="none"/></svg>';
+                if ($ue !== null && $bs !== null) {
+                    $maske = "url('" . self::cssUrl($src) . "') 0 0 / 100% 100% no-repeat";
+                    $innen .= '<div style="position:absolute;inset:0;background:' . h($ue) . ';-webkit-mask:' . h($maske) . ';mask:' . h($maske) . ';"></div>';
+                } elseif ($ue !== null) {
+                    $innen .= '<svg ' . $vb . ' style="' . $svgStil . '"><rect x="0" y="0" width="' . $viewW . '" height="' . $viewH . '" fill="' . h($ue) . '"/></svg>';
+                }
+                if ($bs !== null) {
+                    $innen = '<div style="position:absolute;inset:0;filter:' . h(self::bildStilCss($bs)) . ';">' . $innen . '</div>';
+                }
+                if ($rectStroke !== '') {
+                    $innen .= '<svg ' . $vb . ' style="' . $svgStil . '">' . $rectStroke . '</svg>';
+                }
+                $content = '<div style="position:relative;width:100%;height:100%;">' . $innen . '</div>';
             }
         } elseif ($type === 'video' || $type === 'audio') {
             $src = self::safeUrl(self::assetUrl((string)($obj['src'] ?? ''), $publicToken));
