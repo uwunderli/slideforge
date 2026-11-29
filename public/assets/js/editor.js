@@ -1923,7 +1923,11 @@
     SF.layer.add(SF.bgRect);
 
     if (SF.canEdit) {
+      /* 4.17.3 (Urs 29.11.: Rahmen mit breitem Rand «kann ich mit der Maus beinahe nicht positionieren. Seitenverhältnisse
+         ändern falsch»): Rahmen und Griffe auf der Objektkante, ohne die Kontur (`ignoreStroke`). Sonst rechnete der Transformer
+         mit Breite + Kontur und der Rahmen sass bei 30 px Kontur 15 px ausserhalb. */
       SF.transformer = new Konva.Transformer({
+        ignoreStroke: true,
         rotateAnchorOffset: 24,
         anchorSize: 9,
         borderStroke: '#3a6c8d',
@@ -1938,7 +1942,14 @@
       SF.transformer.on('transformstart', () => {
         SF.transformSnapStart = null;
       });
-      SF.transformer.on('transform', () => snapDuringTransform());
+      SF.transformer.on('transform', () => {
+        snapDuringTransform();
+        /* 4.17.3: Grösse laufend einbacken (scale → Breite/Höhe), damit die Kontur beim Ziehen ihre Breite behält und nach dem
+           Loslassen nicht springt — auch gedreht und bei Mehrfachauswahl (dort rastet snapDuringTransform nicht ein). */
+        let geaendert = false;
+        (SF.transformer.nodes() || []).forEach((n) => { if (skalaEinbacken(n)) geaendert = true; });
+        if (geaendert) { SF.transformer.forceUpdate(); refreshCanvas(); }
+      });
       SF.transformer.on('transformend', () => {
         clearSnapGuides();
         SF.transformSnapStart = null;
@@ -3411,6 +3422,7 @@
         ausschnittAufElement(video, hgAusschnitt(bg), 'objectPosition');
         bgLayer.appendChild(video);
       }
+      if (SF.canEdit && bg.value && !bg.poster) standbildFuerHg(bg.value);
     } else if (bg.type === 'none') {
       SF.bgRect.fillPriority('color');
       SF.bgRect.fill('#111111');
@@ -3607,6 +3619,81 @@
     applyBackgroundVisual(bg);
     updateCurrentTabSwatch();
     scheduleSave();
+  }
+
+  /* ---------- Standbild für Videos (4.17.3) ----------
+     Urs 29.11.: «Film wird nicht dargestellt, wenigstens ein Symbolbild hinein.» Vorschaubilder (Filmstreifen, Folien-Wähler)
+     zeigen statt <video> das Standbild `poster` (SlideRenderer::videoStandbildHtml), ohne Standbild ein Video-Symbol.
+     Erzeugt wird es hier im Browser: Bild nach 1 s (bzw. 1/10 der Länge) per <video> + canvas, JPEG über upload.php wie
+     «Neu speichern» in die Präsentation. Für neue und bestehende Videos ohne Standbild, einmal je Video und Sitzung;
+     schlägt es fehl (Format, Zeitüberschreitung), bleibt das Symbol. */
+  SF.standbilder = new Map();
+  function videoStandbild(src) {
+    if (!src) return Promise.resolve(null);
+    if (SF.standbilder.has(src)) return SF.standbilder.get(src);
+    const versuch = new Promise((ok) => {
+      const v = document.createElement('video');
+      let fertig = false;
+      const ende = (wert) => {
+        if (fertig) return;
+        fertig = true;
+        clearTimeout(uhr);
+        try { v.removeAttribute('src'); v.load(); } catch (e) { /* egal */ }
+        ok(wert);
+      };
+      const uhr = setTimeout(() => ende(null), 20000);
+      v.muted = true; v.playsInline = true; v.preload = 'auto';
+      v.addEventListener('error', () => ende(null), { once: true });
+      v.addEventListener('loadeddata', () => {
+        const d = v.duration;
+        try { v.currentTime = (isFinite(d) && d > 0) ? Math.min(1, d / 10) : 0.1; } catch (e) { ende(null); }
+      }, { once: true });
+      v.addEventListener('seeked', () => {
+        try {
+          const vw = v.videoWidth, vh = v.videoHeight;
+          if (!vw || !vh) { ende(null); return; }
+          const f = Math.min(1, 960 / vw);
+          const c = document.createElement('canvas');
+          c.width = Math.round(vw * f); c.height = Math.round(vh * f);
+          c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+          c.toBlob((bl) => ende(bl || null), 'image/jpeg', 0.85);
+        } catch (e) { ende(null); }   // z. B. fremde Quelle (Leinwand gesperrt)
+      }, { once: true });
+      v.src = src;
+    }).then(async (blob) => {
+      if (!blob) return null;
+      const roh = String(src).split(/[?#]/)[0].split('/').pop() || 'video';
+      const name = decodeURIComponent(roh).replace(/\.[a-z0-9]+$/i, '').replace(/[^\w.-]+/g, '-').slice(0, 60) + '-standbild.jpg';
+      const fd = new FormData();
+      fd.append('id', SF.id);
+      fd.append('kind', 'image');
+      fd.append('csrf_token', SF.csrfToken);
+      fd.append('name', name);
+      fd.append('file', blob, name);
+      const res = await fetch('upload.php', { method: 'POST', body: fd });
+      const json = await res.json().catch(() => ({ ok: false }));
+      return json.ok && json.url ? json.url : null;
+    }).catch((e) => { console.error(e); return null; });
+    SF.standbilder.set(src, versuch);
+    return versuch;
+  }
+
+  function standbildFuerKnoten(node) {
+    const src = node.getAttr('src');
+    videoStandbild(src).then((url) => {
+      if (!url || node.getAttr('src') !== src || node.getAttr('poster') || !node.getLayer()) return;
+      node.setAttr('poster', url);
+      scheduleSave();
+    });
+  }
+
+  function standbildFuerHg(src) {
+    videoStandbild(src).then((url) => {
+      const bg = SF.currentBackground;
+      if (!url || !bg || bg.type !== 'video' || bg.value !== src || bg.poster) return;
+      SF.currentBackground = Object.assign({}, bg, { poster: url });
+      scheduleSave();
+    });
   }
 
   async function uploadAsset(kind, src) {
@@ -4922,6 +5009,19 @@
     node.fillPriority('linear-gradient');
   }
 
+  /* 4.17.3 (Urs 29.11.: Rahmen mit Fläche «Keine» «kann ich mit der Maus beinahe nicht positionieren»): Konva trifft eine Form
+     ohne Füllung nur auf der Kontur. Die Trefferfläche zeichnet deshalb die Form der Bühne nach (eigene sceneFunc der Art) und
+     füllt sie auf der Treffer-Leinwand immer, dazu die Kontur. Objekte darüber haben weiter Vorrang (Treffer nach Ebenen);
+     ein tieferes Objekt unter einem leeren Rahmen erreicht Ctrl+Klick. Offene Linien behalten nur die Kontur. */
+  function flaechenTreffer(ctx, shape) {
+    const szene = typeof shape.getSceneFunc === 'function' ? shape.getSceneFunc() : shape._sceneFunc;
+    if (typeof szene !== 'function') return;
+    const p = Object.create(ctx);
+    p.fillStrokeShape = (s) => { ctx.setAttr('fillStyle', s.colorKey); ctx.fill(); ctx.strokeShape(s); };
+    p.fillShape = (s) => { ctx.setAttr('fillStyle', s.colorKey); ctx.fill(); };
+    szene.call(shape, p, shape);
+  }
+
   function setShapeFill(node, obj) {
     if (obj.fillType === 'gradient') {
       node.setAttr('fillType', 'gradient');
@@ -5447,6 +5547,7 @@
         radiusX: rx, radiusY: ry,
         stroke: (obj.stroke && obj.stroke !== 'transparent') ? obj.stroke : undefined,
         strokeWidth: obj.strokeWidth || 0,
+        hitFunc: flaechenTreffer,
       }));
       node.setAttr('objType', 'ellipse');
       setShapeFill(node, obj);
@@ -5491,6 +5592,8 @@
       group.setAttr('hideControls', !!obj.hideControls);
       group.setAttr('loop', !!obj.loop);
       if (obj.mediaRef) group.setAttr('mediaRef', obj.mediaRef);
+      if (obj.poster) group.setAttr('poster', obj.poster);
+      else if (SF.canEdit && obj.src) standbildFuerKnoten(group);
       return group;
     }
     if (obj.type === 'audio') {
@@ -5529,6 +5632,7 @@
            sich sonst kaum anklicken — bei 80 % Zoom sind das keine zwei Bildpunkte.
            Betrifft nur das Anwählen, nicht die Darstellung. */
         hitStrokeWidth: Math.max(12, (isOpen ? (obj.strokeWidth || 3) : (obj.strokeWidth || 0)) + 8),
+        hitFunc: isOpen ? undefined : flaechenTreffer,
       }));
       node.setAttr('objType', 'shape');
       node.setAttr('shapeType', shapeType);
@@ -5619,6 +5723,7 @@
       width: obj.w || 200, height: obj.h || 120,
       stroke: (obj.stroke && obj.stroke !== 'transparent') ? obj.stroke : undefined,
       strokeWidth: obj.strokeWidth || 0,
+      hitFunc: flaechenTreffer,
     }));
     node.setAttr('objType', 'rect');
     setShapeFill(node, obj);
@@ -5792,6 +5897,7 @@
         loop: !!node.getAttr('loop'),
       };
       if (node.getAttr('mediaRef')) videoData.mediaRef = node.getAttr('mediaRef');
+      if (node.getAttr('poster')) videoData.poster = node.getAttr('poster');
       return Object.assign(base, videoData);
     }
     if (type === 'audio') {
@@ -6301,6 +6407,31 @@
 
   const SNAP_RESIZE_TYPES = new Set(['text', 'rect', 'ellipse', 'image', 'shape']);
 
+  /** 4.17.3: Massstab einer Form/eines Bildes in Breite/Höhe übernehmen (scale 1, strokeWidth bleibt). true, wenn etwas geändert wurde.
+      Filter-Leinwand und Verlauf folgen in normalizeScale beim Loslassen. */
+  function skalaEinbacken(node) {
+    const sx = node.scaleX(), sy = node.scaleY();
+    if (Math.abs(sx - 1) < 1e-6 && Math.abs(sy - 1) < 1e-6) return false;
+    const type = node.getAttr('objType');
+    if (type === 'rect' || type === 'image') {
+      node.width(Math.max(5, node.width() * sx));
+      node.height(Math.max(5, node.height() * sy));
+    } else if (type === 'ellipse') {
+      node.radiusX(Math.max(2.5, node.radiusX() * sx));
+      node.radiusY(Math.max(2.5, node.radiusY() * sy));
+    } else if (type === 'shape') {
+      const newW = Math.max(10, (node.getAttr('baseW') || 100) * sx);
+      const newH = Math.max(10, (node.getAttr('baseH') || 100) * sy);
+      node.points(buildShapePoints(node.getAttr('shapeType'), newW, newH, nodeShapeCfg(node)));
+      node.setAttr('baseW', newW);
+      node.setAttr('baseH', newH);
+    } else {
+      return false;
+    }
+    node.scaleX(1); node.scaleY(1);
+    return true;
+  }
+
   function applyClientRectToNode(node, x, y, w, h) {
     const type = node.getAttr('objType');
     node.scaleX(1);
@@ -6351,7 +6482,9 @@
 
     SF._snapTransformLock = true;
     try {
-    const box = node.getClientRect({ relativeTo: SF.layer });
+    /* 4.17.3: Objektkante ohne Kontur. Mit Kontur setzte applyClientRectToNode bei jedem Mausschritt die Aussenkante als neue
+       Objektkante: das Objekt wuchs je Schritt um die Konturbreite (30 px) und wanderte um die halbe nach links/oben. */
+    const box = node.getClientRect({ relativeTo: SF.layer, skipStroke: true, skipShadow: true });
     if (!SF.transformSnapStart) {
       SF.transformSnapStart = {
         anchor,
@@ -6401,6 +6534,19 @@
     } else {
       y = box.y;
       h = box.height;
+    }
+
+    /* 4.17.3: Eckgriff mit gehaltenem Seitenverhältnis (Transformer hält es gerade): rastet eine Kante ein, folgt die andere im
+       Verhältnis vom Start, statt das Verhältnis zu verbiegen. Ist es beim Ziehen frei (Box weicht vom Startverhältnis ab), bleibt es frei. */
+    const ecke = (edges.left || edges.right) && (edges.top || edges.bottom);
+    const startW = start.right - start.left, startH = start.bottom - start.top;
+    if (ecke && startW > 0 && startH > 0 && box.height > 0 && (snappedX !== null || snappedY !== null)) {
+      const r = startW / startH;
+      if (Math.abs(box.width / box.height - r) < 0.01 * r) {
+        if (snappedX !== null) { h = w / r; snappedY = null; } else { w = h * r; snappedX = null; }
+        if (edges.left) x = start.right - w;
+        if (edges.top) y = start.bottom - h;
+      }
     }
 
     applyClientRectToNode(
@@ -13503,6 +13649,7 @@
         node.setAttr('src', json.url);
         node.setAttr('mediaRef', src.mediaRef || '');
         if (kind === 'image') loadImageAsync(node, json.url);
+        if (kind === 'video') { node.setAttr('poster', ''); standbildFuerKnoten(node); }
         refreshCanvas();
         refreshPropsPanel();
         scheduleSave();

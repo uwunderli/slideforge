@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.17.3] - 2026-11-29
+### Fixed
+- **Rahmen und Bilder mit breitem Rand greifen und skalieren** (Urs 29.11., Folie 2 nach PPTX-Import: Rechteck über die ganze Folie, Fläche «Keine», Kontur 30 px): Beim Ziehen an einem Griff setzte das Einrasten bei jedem Mausschritt die Aussenkante der Kontur als neue Objektkante — das Objekt wuchs je Schritt um die Konturbreite und wanderte nach links/oben, das Seitenverhältnis verbog sich. Jetzt rechnen Einrasten und Transformer mit der Objektkante ohne Kontur (`ignoreStroke`), die Griffe sitzen auf der Kante, die Kontur behält beim Ziehen ihre Breite (Grösse wird laufend eingebacken, auch gedreht und bei Mehrfachauswahl). Rastet eine Kante am Eckgriff ein, folgt die andere im Seitenverhältnis.
+- **Formen ohne Füllung auf der ganzen Fläche greifbar** (Rechteck, Ellipse, geschlossene Formen): vorher nur auf der Kontur. Objekte darüber haben Vorrang; ein Objekt unter einem leeren Rahmen erreicht Ctrl+Klick.
+- **Videos in Miniaturen** (Urs 29.11.: «Film wird nicht dargestellt, wenigstens ein Symbolbild hinein»): Filmstreifen, Folien-Wähler und Vorschaubilder zeigen Video-Objekte und Hintergrund-Videos als Standbild, sonst als graue Fläche mit Video-Symbol (vorher schwarz). Das Standbild erzeugt der Editor einmal aus dem Video (Bild nach 1 s) und legt es in die Präsentation (`poster`); die Präsentation nimmt es als `poster` des Videos.
+
 ## [4.17.2] - 2026-11-29
 ### Fixed
 - **Bildrahmen auf der Bühne** (Urs 29.11., «Programm - Erwachsene.pptx» Folie 2: grüner Rahmen nur in der Miniatur): Konva.Image zeichnete den Rahmen vor dem Bild, das Bild deckte die innere Hälfte zu, die äussere lag ausserhalb der Folie. Neu zeichnet die Bühne das Bild zuerst und den Rahmen darüber, mittig auf der Kante (wie SlideRenderer und PowerPoint); der Rahmen wächst mit dem Zoom wie in Miniatur, Präsentation und Render-Haken.

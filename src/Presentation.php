@@ -1941,6 +1941,13 @@ class Presentation
                     $refs[$fn][] = $i;
                 }
             }
+            /* 4.17.3: Standbild des Hintergrund-Videos (`poster`) gilt als verwendet. */
+            if ($bgType === 'video' && is_string($bg['poster'] ?? null) && $bg['poster'] !== '') {
+                $fn = self::assetFilenameFromUrl($bg['poster']);
+                if ($fn) {
+                    $refs[$fn][] = $i;
+                }
+            }
             foreach ($slide['objects'] ?? [] as $obj) {
                 self::collectObjectMediaRefs($obj, $i, $refs);
             }
@@ -1958,6 +1965,13 @@ class Presentation
         $type = $obj['type'] ?? '';
         if (in_array($type, ['image', 'video', 'audio'], true) && !empty($obj['src'])) {
             $fn = self::assetFilenameFromUrl((string)$obj['src']);
+            if ($fn) {
+                $refs[$fn][] = $slideIndex;
+            }
+        }
+        /* 4.17.3: Standbild eines Videos (`poster`) gilt als verwendet. */
+        if ($type === 'video' && is_string($obj['poster'] ?? null) && $obj['poster'] !== '') {
+            $fn = self::assetFilenameFromUrl($obj['poster']);
             if ($fn) {
                 $refs[$fn][] = $slideIndex;
             }

@@ -35,6 +35,8 @@ class SlideRenderer
     /** Webseiten-Objekt (4.13.0): in Vorschaubildern/Geister-Folie Platzhalter statt iframe; Signage (Render-Haken) nie interaktiv. */
     private static bool $wsPlatzhalter = false;
     private static bool $wsNieInteraktiv = false;
+    /** Vorschaubilder (4.17.3): Video als Standbild (`poster`) oder Video-Symbol statt `<video>` (Filmstreifen blieb schwarz). */
+    private static bool $miniatur = false;
 
     public static function setWebseiteNieInteraktiv(bool $an): void
     {
@@ -2440,9 +2442,13 @@ JS;
             } else {
                 $srcAttr = ' src="' . h($src) . '"';
             }
-            if ($type === 'video') {
+            $poster = self::videoPoster($obj['poster'] ?? null, $publicToken);
+            if ($type === 'video' && self::$miniatur) {
                 $innerStyle .= 'overflow:hidden;';
-                $content = '<video' . $srcAttr . ' playsinline' . $extraAttrs . ' style="width:100%; height:100%; object-fit:cover; display:block;"></video>';
+                $content = self::videoStandbildHtml($poster);
+            } elseif ($type === 'video') {
+                $innerStyle .= 'overflow:hidden;';
+                $content = '<video' . $srcAttr . ($poster !== '' ? ' poster="' . h($poster) . '"' : '') . ' playsinline' . $extraAttrs . ' style="width:100%; height:100%; object-fit:cover; display:block;"></video>';
             } else {
                 $content = '<audio' . $srcAttr . $extraAttrs . ' style="width:100%; height:100%; display:block;"></audio>';
             }
@@ -2840,6 +2846,10 @@ JS;
         $objects = $slide['objects'] ?? [];
         $plan = self::buildSlideFragmentPlan($objects);
         $html = '<div style="position:relative; width:100%; height:100%; box-sizing:border-box; ' . $bgStyle . ' overflow:hidden;">';
+        /* 4.17.3 (Urs 29.11.: «Film wird nicht dargestellt, wenigstens ein Symbolbild hinein»): Hintergrund-Video als Standbild. */
+        if (is_array($bg) && ($bg['type'] ?? '') === 'video' && !empty($bg['value'])) {
+            $html .= '<div style="position:absolute; inset:0;">' . self::videoStandbildHtml(self::videoPoster($bg['poster'] ?? null, $publicToken)) . '</div>';
+        }
         $bfEbenen = is_array($bg) ? self::hgBildEbenen($bg, $publicToken) : '';
         if ($bfEbenen !== '') {
             $html = str_replace($bgStyle, 'background:#161a12;', $html) . $bfEbenen;
@@ -2848,6 +2858,8 @@ JS;
         self::$wsPlatzhalter = true;
         $netz = self::$kalNetz;
         self::$kalNetz = false;   // Kalender in Vorschaubildern nur aus dem Zwischenspeicher
+        $miniVorher = self::$miniatur;
+        self::$miniatur = true;
         try {
             foreach (array_values($objects) as $objIndex => $obj) {
                 $html .= self::renderObject($obj, $publicToken, $plan, $objIndex);
@@ -2855,8 +2867,29 @@ JS;
         } finally {
             self::$wsPlatzhalter = $vorher;
             self::$kalNetz = $netz;
+            self::$miniatur = $miniVorher;
         }
         $html .= '</div>';
         return $html;
+    }
+
+    /** Standbild eines Videos (`poster`, vom Editor aus dem ersten Bild erzeugt) als sichere Adresse, sonst ''. */
+    private static function videoPoster($poster, ?string $publicToken): string
+    {
+        if (!is_string($poster) || trim($poster) === '') {
+            return '';
+        }
+        return self::safeUrl(self::assetUrl($poster, $publicToken));
+    }
+
+    /** Video in Vorschaubildern: Standbild, sonst graue Fläche mit Video-Symbol (Strichstil wie die Hub-Symbole). */
+    private static function videoStandbildHtml(string $poster): string
+    {
+        if ($poster !== '') {
+            return '<img src="' . h($poster) . '" alt="" style="width:100%; height:100%; object-fit:cover; display:block;">';
+        }
+        return '<div style="width:100%; height:100%; background:#3a3f47; display:flex; align-items:center; justify-content:center;">'
+            . '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:40%; height:40%;" fill="none" stroke="#c8ccd2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+            . '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10.5 6-3.5v10l-6-3.5"/></svg></div>';
     }
 }
