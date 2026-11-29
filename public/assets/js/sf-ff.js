@@ -625,14 +625,15 @@
         if (j.ok) { location.href = 'editor.php?id=' + encodeURIComponent(j.id); return; }
         if (global.HubPageBusy && global.HubPageBusy.hide) global.HubPageBusy.hide();
         toast('error', j.message || 'Nicht geöffnet.');
-        if (j.error === 'gone') reload();   // 4.4.1: Eintrag ist serverseitig schon aus «Zuletzt geöffnet» entfernt
+        if (j.error === 'gone') reload();   // 4.9.2: Eintrag serverseitig vorgemerkt (ausgegraut) oder beim 2. Befund entfernt
       });
     }
     function row(it, kind) {
       var name = esc(it.name || '(ohne Name)');
-      var sub = kind === 'recent' ? esc(dateShort(it.at)) : esc((it.from || '') + (it.changed ? ' · ' + isoShort(it.changed) : '') + (it.perm === 'r' || it.perm === 'read' ? ' · nur lesen' : ''));
+      var weg = kind === 'recent' && it.wegSeit;   // 4.9.2: FileForge meldete «weg», erst vorgemerkt
+      var sub = kind === 'recent' ? esc(dateShort(it.at)) + (weg ? ' · nicht erreichbar' : '') : esc((it.from || '') + (it.changed ? ' · ' + isoShort(it.changed) : '') + (it.perm === 'r' || it.perm === 'read' ? ' · nur lesen' : ''));
       var data = ' data-ref="' + esc(it.ref || '') + '" data-share="' + esc(it.share || '') + '"';
-      return '<tr><td class="hub-list__zelle"><a href="#" class="hub-list__sprung sf-home__open"' + data + '><span>' + name + '</span></a></td>' +
+      return '<tr' + (weg ? ' class="sf-home__weg" title="FileForge erreicht diese Datei zurzeit nicht"' : '') + '><td class="hub-list__zelle"><a href="#" class="hub-list__sprung sf-home__open"' + data + '><span>' + name + '</span></a></td>' +
         '<td class="muted small">' + sub + '</td>' +
         '<td class="sf-home__act">' + (kind === 'recent' ? '<button type="button" class="hub-icon-btn sf-home__forget" title="Aus der Liste nehmen" aria-label="Aus der Liste nehmen"' + data + '>' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' : '') + '</td></tr>';

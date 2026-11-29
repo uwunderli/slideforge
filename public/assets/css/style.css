@@ -10679,8 +10679,8 @@ body:has(.editor-layout) > .editor-layout {
   padding: 0;
   box-sizing: border-box;
 }
-.props-text-panel .ribbon-props-section .ribbon-props-section-body > div:not(.format-toggle-group):not([hidden]),
-.props-text-panel .ribbon-props-section .ribbon-props-section-body > label,
+.props-text-panel .ribbon-props-section .ribbon-props-section-body > div:not(.format-toggle-group):not(.sf-ts-grid):not(.props-transfer-row):not([hidden]),
+.props-text-panel .ribbon-props-section .ribbon-props-section-body > label:not(.hub-toggle),
 .props-text-panel .ribbon-props-section .ribbon-props-section-body > details,
 .props-text-panel .ribbon-props-section .ribbon-props-section-body > textarea,
 .props-text-templates-panel .ribbon-props-section .ribbon-props-section-body > div:not([hidden]),
@@ -10704,8 +10704,8 @@ body:has(.editor-layout) > .editor-layout {
   max-width: 100%;
   box-sizing: border-box;
 }
-.props-text-panel .ribbon-props-section label,
-.props-text-templates-panel .ribbon-props-section label {
+.props-text-panel .ribbon-props-section label:not(.hub-toggle),
+.props-text-templates-panel .ribbon-props-section label:not(.hub-toggle) {
   display: block;
   width: 100%;
 }
@@ -10829,7 +10829,7 @@ body:has(.editor-layout) > .editor-layout {
   width: 100%;
   flex: 0 0 auto;
 }
-.props-sidebar-a .props-effects-panel .ribbon-props-section-body > label {
+.props-sidebar-a .props-effects-panel .ribbon-props-section-body > label:not(.hub-toggle) {
   display: block;
   width: 100%;
   margin: 4px 0 0;
@@ -11882,10 +11882,11 @@ select.sf-fsel-native { display: none !important; }
 .sf-inline-rich code { font-family: ui-monospace, Menlo, Consolas, monospace; background: rgba(127, 127, 127, 0.2); }
 .sf-inline-rich a { color: inherit; text-decoration: underline; }
 
-/* Schrift-Stile (4.8.0): Kacheln im Unterreiter «Effekte», Vorschau «Ag» in der Textfarbe der Oberfläche. */
+/* Schrift-Stile (4.8.0): Kacheln im Unterreiter «Effekte», Vorschau «Ag» in der Textfarbe der Oberfläche.
+   4.9.2 (Urs 29.11.): 4 je Zeile wie die Effekt-Kacheln; die Spaltenregel des Text-Panels (flex column) nimmt .sf-ts-grid aus. */
 .sf-ts-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   width: 100%;
   margin: 4px 0 8px;

@@ -6,7 +6,7 @@ declare(strict_types=1);
  *
  *   GET  ?action=home                                  → {recent:[…], forme:[…], templateDir:{ref,label}|null}
  *   GET  ?action=templates                             → {items:[{name, ref}]}  .cfs im Vorlagen-Ordner der Person
- *   POST {action:open, ref|share}                      → {ok, id}; error gone = Datei weg, aus «Zuletzt geöffnet» entfernt
+ *   POST {action:open, ref|share}                      → {ok, id}; error gone = FileForge meldet weg (Eintrag vorgemerkt, beim 2. Befund ≥ 10 min später entfernt)
  *   home: «Zuletzt geöffnet» ohne Dateien, die FileForge eindeutig nicht mehr kennt (gleichzeitig geprüft, ≤ 3 s, 4.4.1)
  *   POST {action:create, dir, name, template?}         → {ok, id}           neue .cfs im Ordner (dir = ff-Verweis eines Ordners)
  *   POST {action:save, id}                             → {ok, saved, error?} error: changed | read_only | need_copy | …
@@ -37,6 +37,7 @@ $messages = [
     'read_only' => 'Du darfst diese Datei nur lesen. Speichere deine Fassung mit «Speichern unter …».',
     'no_access' => 'Kein Zugriff auf diese Datei oder diesen Ordner.',
     'gone' => 'Die Datei gibt es in FileForge nicht mehr (gelöscht, verschoben oder kein Zugriff mehr). Sie ist aus «Zuletzt geöffnet» entfernt.',
+    'gone_marked' => 'FileForge erreicht die Datei nicht (gelöscht, verschoben, kein Zugriff oder eine Störung). Sie bleibt vorerst in «Zuletzt geöffnet» und fällt weg, wenn sie in zehn Minuten noch immer nicht erreichbar ist.',
     'need_copy' => 'Wähle einen Ordner für die neue Datei.',
     'exists' => 'Im Ordner gibt es schon eine Datei mit diesem Namen. Wähle einen anderen Namen.',
     'resting' => 'Die Freigabe ruht.',
@@ -118,8 +119,8 @@ $meldeMedien = static function (string $id, string $schluessel = '', string $tit
 switch ($action) {
     case 'open':
         $r = Workspace::open($person, $s('ref'), $s('share'));
-        if (!$r['ok'] && $r['error'] === 'gone') {
-            Workspace::forgetRecent($person, $s('ref'), $s('share'));
+        if (!$r['ok'] && $r['error'] === 'gone' && !Workspace::markRecentGone($person, $s('ref'), $s('share'))) {
+            $out(['ok' => false, 'error' => 'gone', 'message' => $messages['gone_marked']]);   // 4.9.2: nur vorgemerkt
         }
         $r['ok'] ? $out(['ok' => true, 'id' => $r['id'], 'readOnly' => !empty($r['readOnly'])]) : $fail($r['error']);
 

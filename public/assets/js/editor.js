@@ -6706,6 +6706,16 @@
     const ziel = bildBearbeitenZiel();
     if (!ziel) {
       panel.innerHTML = '<div class="props-empty">' + escapeHtml(I.bf_hint || 'Bild oder Folie mit Hintergrundbild wählen') + '</div>';
+      /* 4.9.2: mehrere Bilder markiert und ein Filter kopiert: nur «Filter einfügen» (auf alle markierten Bilder). */
+      const bilder = SF.selectedNodes.filter((n) => n && n.getAttr('objType') === 'image');
+      if (SF.canEdit && SF.bildFilterClipboard && bilder.length > 1 && bilder.length === SF.selectedNodes.length) {
+        panel.insertAdjacentHTML('beforeend', '<div class="props-transfer-row props-fx-row"><button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="bf_paste">'
+          + hubSpriteIcon('inbox') + '<span>' + escapeHtml(I.bf_paste || 'Filter einfügen') + '</span></button></div>');
+        document.getElementById('bf_paste')?.addEventListener('click', () => {
+          const c = SF.bildFilterClipboard;
+          bilder.forEach((n) => bildFilterSetzen({ art: 'bild', node: n }, c && c.f ? JSON.parse(JSON.stringify(c.f)) : null));
+        });
+      }
       return;
     }
     const roh = ziel.art === 'bild' ? ziel.node.getAttr('bildFilter') : SF.currentBackground.bildFilter;
@@ -6722,9 +6732,10 @@
       + bfRegler('bf_unsch', I.bf_blur || 'Unschärfe', 0, 20, f.unschaerfe, 'px')
       + '</div>'
       + '<div class="options-subtitle">' + escapeHtml(I.bf_overlay || 'Überlagerung') + '</div>'
-      + '<div class="sf-bf-feld"><label for="bf_farbe">' + escapeHtml(I.bf_overlay_color || 'Farbe') + '</label><input type="color" id="bf_farbe" value="' + escapeHtml(f.ueberlagerung.farbe) + '"' + aus + '></div>'
+      + '<div class="sf-bf-feld"><label for="bf_farbe">' + escapeHtml(I.bf_overlay_color || 'Farbe') + '</label><input type="color" id="bf_farbe" value="' + escapeHtml(f.ueberlagerung.farbe) + '"' + aus + '></div>'   // HubColorPicker via sf-color.js (siehe fieldColor)
       + '<div class="sf-arrow-sliders">' + bfRegler('bf_deck', I.bf_overlay_opacity || 'Deckkraft', 0, 100, f.ueberlagerung.deckkraft, '%') + '</div>'
       + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm sf-bf-reset" id="bf_reset"' + aus + '>' + escapeHtml(I.bf_reset || 'Zurücksetzen') + '</button>'
+      + (SF.canEdit ? propsTransferRowHtml('bf_copy', 'bf_paste', I.bf_copy || 'Filter kopieren', I.bf_paste || 'Filter einfügen', !!SF.bildFilterClipboard, ['files', 'inbox']) : '')
       + '<p class="props-video-note">' + escapeHtml(I.bf_note || '') + '</p>';
     if (!SF.canEdit) {
       panel.querySelectorAll('input').forEach((el) => { el.disabled = true; });
@@ -6756,6 +6767,22 @@
     });
     document.getElementById('bf_reset')?.addEventListener('click', () => {
       bildFilterSetzen(ziel, null);
+      renderBildBearbeiten();
+    });
+    /* 4.9.2: Filter kopieren/einfügen wie Animation kopieren; Einfügen auf alle markierten Bilder, ohne Markierung aufs
+       Hintergrundbild. Ein Speichern = ein Rückgängig-Schritt. */
+    document.getElementById('bf_copy')?.addEventListener('click', () => {
+      SF.bildFilterClipboard = { f: normBildFilter(lesen()) };
+      setSaveStatus(I.propsCopied || 'Kopiert');
+      renderBildBearbeiten();
+    });
+    document.getElementById('bf_paste')?.addEventListener('click', () => {
+      const c = SF.bildFilterClipboard;
+      if (!c) return;
+      const f = () => (c.f ? JSON.parse(JSON.stringify(c.f)) : null);
+      const bilder = SF.selectedNodes.filter((n) => n && n.getAttr('objType') === 'image');
+      if (bilder.length) bilder.forEach((n) => bildFilterSetzen({ art: 'bild', node: n }, f()));
+      else if (ziel.art === 'hg') bildFilterSetzen(ziel, f());
       renderBildBearbeiten();
     });
   }
@@ -8390,8 +8417,7 @@
         + '</div>';
     }
     if (mitEffekt && ta.wann !== 'anfang') {
-      html += '<label class="props-check-row"><input type="checkbox" id="p_taUmkehren" style="width:auto;"'
-        + (ta.umkehren ? ' checked' : '') + '> ' + escapeHtml(I.taUmkehren || 'Beim Ausblenden umkehren') + '</label>';
+      html += toggleRow('id="p_taUmkehren"', !!ta.umkehren, I.taUmkehren || 'Beim Ausblenden umkehren');
       const dauerText = I.taDauer || 'Anzeigedauer (s)';
       html += '<div><label for="p_taDauer">' + escapeHtml(dauerText) + '</label>'
         + '<input type="number" id="p_taDauer" min="0" max="600" step="0.5" value="' + (ta.dauer || 0) + '" data-hub-step aria-label="'
@@ -8430,7 +8456,7 @@
         );
       }
       if (isText && !ta && !normTextForm(obj.textForm)) {   // Text im Bogen (4.8.0): keine Zeilen einzeln
-        html += '<label style="display:flex; align-items:center; gap:8px; margin-top:12px;"><input type="checkbox" id="p_animPerLine" style="width:auto;" ' + (obj.animPerLine ? 'checked' : '') + '> ' + I.animPerLine + '</label>';
+        html += toggleRow('id="p_animPerLine"', !!obj.animPerLine, I.animPerLine);
         html += '<div class="props-video-note">' + I.animPerLineHint + '</div>';
       }
       html += '<div class="props-video-note">' + I.animHint + '</div>';
@@ -9230,8 +9256,7 @@
   /** Kopfzeile im Tab: Häkchen «Beim Wählen abspielen» (4.7.1) und kleines ▶ (3.11.0): zeigt diesen Effekt einmal auf der Bühne,
       im Reiter Text (teil 'ta') in der Vorschau darunter. */
   function fxPlayOneHtml(teil, titel, abspielbar) {
-    const auto = '<label class="props-check-row props-fx-auto"><input type="checkbox" data-fx-auto-play style="width:auto;"'
-      + (fxAutoPlayAn() ? ' checked' : '') + '> ' + escapeHtml(I.fxAutoPlay || 'Beim Wählen abspielen') + '</label>';
+    const auto = toggleRow('data-fx-auto-play', fxAutoPlayAn(), I.fxAutoPlay || 'Beim Wählen abspielen', 'props-fx-auto');
     let knopf = '';
     if (abspielbar) {
       const tip = teil === 'ta'
@@ -9472,10 +9497,9 @@
           const leer = k === 'farbe' && TS_FARBE_LEER[art];
           const wert = ts[k] || (obj.color && /^#[0-9a-f]{6}$/i.test(obj.color) ? obj.color.toLowerCase() : '#ffffff');
           body += '<div><label for="' + id + '">' + escapeHtml(label) + '</label>'
-            + '<input type="color" id="' + id + '" value="' + escapeHtml(wert) + '" aria-label="' + escapeHtml(label) + '"></div>';
+            + '<input type="color" id="' + id + '" value="' + escapeHtml(wert) + '" aria-label="' + escapeHtml(label) + '"></div>';   // HubColorPicker via sf-color.js (siehe fieldColor)
           if (leer) {
-            body += '<label class="props-check-row"><input type="checkbox" id="p_ts_farbeText" style="width:auto;"' + (ts.farbe ? '' : ' checked')
-              + '> ' + escapeHtml(tsText('wieSchrift', 'Wie die Schriftfarbe')) + '</label>';
+            body += toggleRow('id="p_ts_farbeText"', !ts.farbe, tsText('wieSchrift', 'Wie die Schriftfarbe'));
           }
         } else {
           const b = TS_BEREICH[k] || [0, 100];
@@ -9483,18 +9507,45 @@
         }
       });
     }
-    body += '<label class="props-check-row"><input type="checkbox" id="p_tfKurve" style="width:auto;"' + (form ? ' checked' : '') + '> '
-      + escapeHtml(tsText('kurve', 'Text im Bogen')) + '</label>';
+    body += toggleRow('id="p_tfKurve"', !!form, tsText('kurve', 'Text im Bogen'));
     if (form) {
       body += tsRangeHtml('p_tfKruemmung', tsText('kruemmung', 'Krümmung'), -100, 100, form.kruemmung, '');
       body += '<div class="props-video-note">' + escapeHtml(tsText('kurveHint', 'Im Bogen steht der Text in einer Zeile in der Grundschrift des Objekts; eine Text-Animation läuft fürs ganze Objekt.')) + '</div>';
     }
+    if (SF.canEdit) {
+      body += propsTransferRowHtml('copyTextStilBtn', 'pasteTextStilBtn', tsText('kopieren', 'Stil kopieren'), tsText('einfuegen', 'Stil einfügen'),
+        !!SF.textStilClipboard, ['files', 'inbox']);
+    }
     panel.innerHTML = ribbonPropsSection('', body, 'props-text-stil');
+  }
+
+  /** Schrift-Stil kopieren/einfügen (4.9.2, Urs 29.11. «Möglichkeit, den Effekt zu kopieren»): wie Animation kopieren,
+      Einfügen wirkt auf alle markierten Textobjekte; ein Speichern = ein Rückgängig-Schritt (pushHistory beim Speichern). */
+  function copyTextStilFromNode(node) {
+    const ts = nodeTextStil(node);
+    const tf = nodeTextForm(node);
+    SF.textStilClipboard = { textStil: ts ? JSON.parse(JSON.stringify(ts)) : null, textForm: tf ? JSON.parse(JSON.stringify(tf)) : null };
+    setSaveStatus(I.propsCopied || 'Kopiert');
+  }
+  function pasteTextStilToSelection(node) {
+    const c = SF.textStilClipboard;
+    if (!c) return;
+    const ziele = (SF.selectedNodes.length ? SF.selectedNodes : [node]).filter((n) => n && n.getAttr('objType') === 'text');
+    if (!ziele.length) return;
+    ziele.forEach((n) => {
+      n.setAttr('textStil', c.textStil ? normTextStil(JSON.parse(JSON.stringify(c.textStil))) || undefined : undefined);
+      n.setAttr('textForm', c.textForm ? normTextForm(JSON.parse(JSON.stringify(c.textForm))) || undefined : undefined);
+    });
+    refreshCanvas();
+    scheduleSave();
+    refreshPropsPanel();
   }
 
   function wireTextStilPanel(node) {
     const grid = document.getElementById('p_tsArt');
     if (!grid) return;
+    document.getElementById('copyTextStilBtn')?.addEventListener('click', () => { copyTextStilFromNode(node); refreshPropsPanel(); });
+    document.getElementById('pasteTextStilBtn')?.addEventListener('click', () => pasteTextStilToSelection(node));
     const nach = (neu) => { refreshCanvas(); scheduleSave(); if (neu) refreshPropsPanel(); };
     grid.querySelectorAll('[data-ts-art]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -9588,8 +9639,17 @@
   function fieldNumber(id, label, value) {
     return '<div><label for="' + id + '">' + label + '</label><input type="number" id="' + id + '" value="' + value + '" data-hub-step></div>';
   }
+  /* Farbfelder im Editor (fieldColor, Schrift-Stile p_ts_*, Bildfilter bf_farbe, …): sf-color.js (über includes/header.php)
+     hüllt jedes <input type="color"> per MutationObserver in HubColorPicker (Farbfeld + «Marken ▾»); ein Klick auf eine
+     Markenfarbe meldet `input`. Darum hier nur das nackte Feld und kein data-sf-color="aus" (4.9.2, Controller U1). */
   function fieldColor(id, label, value) {
     return '<div><label for="' + id + '">' + label + '</label><input type="color" id="' + id + '" value="' + value + '"></div>';
+  }
+  /** Hub-Schalter (4.9.2, Urs 29.11. «mach ein toggle»): .hub-toggle wie Lab, Beschriftung links, Schalter rechts, eine Zeile.
+      `attrs` sind feste Attribute aus dem Code (id/data-*), keine Nutzerwerte; die Beschriftung wird maskiert. */
+  function toggleRow(attrs, checked, label, extraClass) {
+    return '<label class="hub-toggle sf-toggle' + (extraClass ? ' ' + extraClass : '') + '"><span class="hub-toggle-label">' + escapeHtml(label || '')
+      + '</span><input type="checkbox" role="switch" ' + attrs + (checked ? ' checked' : '') + '><span class="hub-toggle-track" aria-hidden="true"></span></label>';
   }
   /** Häkchen-Zeile in den Tabellen-Eigenschaften. */
   function tableCheck(id, label, checked) {
@@ -11065,6 +11125,8 @@
   SF.clipboard = null;
   SF.positionClipboard = null;
   SF.animationClipboard = null;
+  SF.textStilClipboard = null;    // 4.9.2: Schrift-Stil {textStil, textForm} zum Einfügen auf markierte Textobjekte
+  SF.bildFilterClipboard = null;  // 4.9.2: Bildfilter zum Einfügen auf markierte Bilder bzw. Folienhintergrund
 
   /* Mehrere Objekte (3.12.17, Urs 27.11.: «Kann ich auch alle Objekte die ich angewählt habe kopieren?»):
      Kopieren/Ausschneiden/Duplizieren nehmen alle gewählten Objekte in ihrer Ebenen-Reihenfolge; Einfügen setzt alle

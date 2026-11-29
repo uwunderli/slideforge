@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.9.2] - 2026-11-29
+### Fixed
+- **Controller S1:** «Zuletzt geöffnet» entfernt einen Eintrag nicht mehr beim ersten «weg» von FileForge (stat canRead=false kommt auch bei einer Zugangsstörung). Er wird mit `wegSeit` vorgemerkt, in der Liste ausgegraut mit «nicht erreichbar» gezeigt und erst entfernt, wenn eine Prüfung frühestens 10 min später wieder «weg» meldet; «ok» dazwischen hebt die Marke auf. Gilt auch für `open` → gone (Meldung bleibt, Eintrag nur vorgemerkt). Ungültige Verweise fallen sofort; die Regel «drei und mehr alle weg → nichts tun» bleibt.
+- Häkchen aus 4.6–4.8 («Text im Bogen», «Wie die Schriftfarbe», «Beim Ausblenden umkehren», «Beim Wählen abspielen», «Jede Zeile einzeln animieren») als Hub-Schalter (`hub-toggle`, Beschriftung links, Schalter rechts); `hub-toggle`-Regeln aus Hub admin.css in sf-ff.css (auch der Schalter im Geräte-Bereich war ohne Stil).
+- Schrift-Stil-Kacheln wieder im Raster (4 je Zeile); die Spaltenregel des Text-Panels zog sie untereinander.
+### Added
+- Format › Effekte: «Stil kopieren / Stil einfügen» (Schrift-Stil und Bogen, auf alle markierten Textobjekte). Medien › Bearbeiten: «Filter kopieren / Filter einfügen» (auf markierte Bilder, ohne Markierung aufs Hintergrundbild). Rückgängig über den normalen Verlauf.
+### Notes
+- **Controller U1:** Die Farbfelder (Schrift-Stile `p_ts_*`, Bildfilter `bf_farbe`, `fieldColor`) laufen schon über HubColorPicker: `sf-color.js` (header.php) hüllt jedes `<input type="color">` per MutationObserver in Farbfeld + «Marken ▾». Nur Hinweis im Code ergänzt.
+
 ## [4.9.1] - 2026-11-29
 ### Security
 - **Controller V1:** SVG-Dateien aus dem PPTX-Import werden wie beim Hochladen bereinigt (SvgHelper::sanitize), sonst weggelassen; `asset.php` liefert SVG mit einschränkender CSP (sandbox) und alle Dateien mit `nosniff` aus, damit auch ältere Dateien direkt geöffnet nichts ausführen.

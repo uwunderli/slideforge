@@ -15,6 +15,7 @@ final class Workspace
     public const OWNER = 'ff';
     private const RECENT_MAX = 20;
     private const RECENT_RECHECK = 300;   // s: so lange gilt ein bestätigter Eintrag als vorhanden (4.4.1)
+    private const RECENT_GONE_WAIT = 600; // s: «weg» muss so lange danach nochmals kommen, bevor ein Eintrag fällt (4.9.2)
     private const RECHECK_SECONDS = 300;
     public const IMPORT_EXT = ['pptx', 'ppt', 'odp'];
 
@@ -542,12 +543,15 @@ final class Workspace
     }
 
     /**
-     * «Zuletzt geöffnet» ohne Dateien, die es in FileForge nicht mehr gibt (4.4.1). Geprüft wird nur, was seit RECENT_RECHECK
-     * nicht bestätigt ist, gleichzeitig und zusammen höchstens `$budgetMs` (FfFile::existsMany). Entfernt wird nur bei
-     * eindeutigem «gibt es nicht»; meldet FileForge bei drei und mehr geprüften Einträgen alle als weg, gilt das als
-     * Zugangsstörung und es wird nichts entfernt. Zeitüberschreitung oder Fehler: Liste bleibt.
+     * «Zuletzt geöffnet» ohne Dateien, die es in FileForge nicht mehr gibt (4.4.1, 4.9.2). Geprüft wird, was seit
+     * RECENT_RECHECK nicht bestätigt oder als weg vorgemerkt ist, gleichzeitig und zusammen höchstens `$budgetMs`
+     * (FfFile::existsMany). FileForge meldet canRead=false auch bei einer Zugangsstörung, darum fällt ein Eintrag nicht beim
+     * ersten «weg»: Er wird mit `wegSeit` vorgemerkt (Liste zeigt ihn ausgegraut, «nicht erreichbar») und erst entfernt, wenn
+     * eine Prüfung frühestens RECENT_GONE_WAIT danach wieder «weg» meldet; «ok» dazwischen löscht die Marke. Ungültige
+     * Verweise (`bad`) fallen sofort. Meldet FileForge bei drei und mehr geprüften Einträgen alle als weg, gilt das als
+     * Zugangsstörung und es wird nichts vorgemerkt oder entfernt. Zeitüberschreitung oder Fehler: Liste bleibt.
      *
-     * @return list<array{ref:string,share:string,name:string,at:int}>
+     * @return list<array{ref:string,share:string,name:string,at:int,wegSeit?:int}>
      */
     public static function recentChecked(string $person, int $budgetMs = 3000): array
     {
@@ -555,7 +559,7 @@ final class Workspace
         $now = time();
         $check = [];
         foreach ($list as $i => $it) {
-            if ($now - (int)($it['seen'] ?? 0) >= self::RECENT_RECHECK) {
+            if (!empty($it['wegSeit']) || $now - (int)($it['seen'] ?? 0) >= self::RECENT_RECHECK) {
                 $check[$i] = ['ref' => (string)($it['ref'] ?? ''), 'share' => (string)($it['share'] ?? '')];
             }
         }
@@ -563,17 +567,15 @@ final class Workspace
             return $list;
         }
         $res = FfFile::existsMany($person, $check, $budgetMs);
-        $gone = [];
-        $seen = [];
+        $befund = [];
+        $nWeg = 0;
         foreach ($res as $i => $v) {
-            $k = $check[$i]['ref'] . "\n" . $check[$i]['share'];
-            if ($v === 'gone') {
-                $gone[$k] = true;
-            } elseif ($v === 'ok') {
-                $seen[$k] = true;
+            if ($v === 'gone' || $v === 'bad' || $v === 'ok') {
+                $befund[$check[$i]['ref'] . "\n" . $check[$i]['share']] = $v;
+                $nWeg += $v === 'ok' ? 0 : 1;
             }
         }
-        if (count($check) >= 3 && count($gone) === count($check)) {
+        if (count($check) >= 3 && $nWeg === count($check)) {
             $n = count($check);
             register_shutdown_function(static function () use ($n): void {   // ins Hub-Log erst nach der Antwort
                 if (function_exists('fastcgi_finish_request')) {
@@ -581,30 +583,76 @@ final class Workspace
                 }
                 HubApp::log('recent_check_doubtful', ['count' => $n], 'warning');
             });
-            $gone = [];
+            return $list;
         }
-        if ($gone === [] && $seen === []) {
+        if ($befund === []) {
             return $list;
         }
         $kept = [];
-        Storage::update(self::recentPath($person), static function ($cur) use ($gone, $seen, $now, &$kept) {
+        Storage::update(self::recentPath($person), static function ($cur) use ($befund, $now, &$kept) {
             $kept = [];
             foreach (is_array($cur) ? $cur : [] as $it) {
                 if (!is_array($it)) {
                     continue;
                 }
-                $k = (string)($it['ref'] ?? '') . "\n" . (string)($it['share'] ?? '');
-                if (isset($gone[$k])) {
-                    continue;
-                }
-                if (isset($seen[$k])) {
+                $v = $befund[(string)($it['ref'] ?? '') . "\n" . (string)($it['share'] ?? '')] ?? '';
+                if ($v === 'ok') {
                     $it['seen'] = $now;
+                    unset($it['wegSeit']);
+                } elseif ($v === 'bad') {
+                    continue;
+                } elseif ($v === 'gone') {
+                    $it = self::wegVormerken($it, $now);
+                    if ($it === null) {
+                        continue;
+                    }
                 }
                 $kept[] = $it;
             }
             return $kept;
         }, []);
         return $kept;
+    }
+
+    /** Erster «weg»-Befund: vormerken; zweiter frühestens RECENT_GONE_WAIT danach: null (= entfernen). */
+    private static function wegVormerken(array $it, int $now): ?array
+    {
+        $seit = (int)($it['wegSeit'] ?? 0);
+        if ($seit > 0 && $now - $seit >= self::RECENT_GONE_WAIT) {
+            return null;
+        }
+        if ($seit <= 0) {
+            $it['wegSeit'] = $now;
+        }
+        return $it;
+    }
+
+    /**
+     * `open` meldete `gone` (4.9.2): Eintrag vormerken statt sofort entfernen, ausser er ist schon seit RECENT_GONE_WAIT
+     * vorgemerkt. @return bool true = entfernt, false = (weiter) vorgemerkt oder nicht in der Liste
+     */
+    public static function markRecentGone(string $person, string $ref, string $share): bool
+    {
+        $removed = false;
+        $now = time();
+        Storage::update(self::recentPath($person), static function ($list) use ($ref, $share, $now, &$removed) {
+            $out = [];
+            foreach (is_array($list) ? $list : [] as $it) {
+                if (!is_array($it)) {
+                    continue;
+                }
+                if ((string)($it['ref'] ?? '') === $ref && (string)($it['share'] ?? '') === $share) {
+                    $it = self::wegVormerken($it, $now);
+                    if ($it === null) {
+                        $removed = true;
+                        continue;
+                    }
+                }
+                $out[] = $it;
+            }
+            return $out;
+        }, []);
+        return $removed;
     }
 
     public static function forgetRecent(string $person, string $ref, string $share): void

@@ -4,6 +4,7 @@
 .sf-home__block h2 { font-size: 1rem; margin: 0 0 0.5rem; }
 .sf-home__act { width: 2.5rem; text-align: right; }
 .sf-home__hint { margin-top: 0.5rem; }
+.sf-home__weg .sf-home__open, .sf-home__weg td.muted { opacity: 0.55; }
 /* Statusleiste (wie FileForge ff-statusbar): links Aktionen, Mitte Datei, rechts Version. Im Editor im Fluss unter der Arbeitsfläche, sonst unten fest. */
 .sf-statusbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .75rem; min-height: 28px;
   border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent); background: var(--surface); font-size: .8rem; color: var(--text-muted);
@@ -113,3 +114,19 @@ body:has(.editor-layout) > .sf-statusbar { position: static; flex-shrink: 0; }
 .sf-icon-picker__opt input:checked + .sf-icon-picker__face { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--surface)); color: var(--accent); }
 .sf-icon-picker__opt:focus-within .sf-icon-picker__face { outline: 2px solid var(--accent); outline-offset: 1px; }
 .sf-dev__save { margin: 0; min-height: 1.2em; color: var(--text-muted); }
+
+/* Hub-Schalter (4.9.2, Urs 29.11. «mach ein toggle»): Regeln 1:1 aus Hub admin.css .hub-toggle (610–668), weil SlideForge
+   admin.css nicht lädt; nur Hub-Variablen (hell/dunkel). .sf-toggle: Beschriftung links, Schalter rechts, eine Zeile. */
+.hub-toggle { display: flex; align-items: center; gap: 0.55rem; margin: 0.35rem 0 0.75rem; cursor: pointer; font: inherit; color: var(--text); user-select: none; }
+.hub-toggle input[type="checkbox"] { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; pointer-events: none; }
+.hub-toggle-track { position: relative; flex: 0 0 auto; width: 36px; height: 20px; border-radius: 999px; background: color-mix(in srgb, var(--border) 85%, var(--text)); border: 1px solid color-mix(in srgb, var(--border) 70%, transparent); transition: background 0.15s ease, border-color 0.15s ease; box-sizing: border-box; }
+.hub-toggle-track::after { content: ''; position: absolute; top: 1px; left: 1px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: transform 0.15s ease; }
+.hub-toggle input:checked + .hub-toggle-track { background: var(--accent, #3a6c8d); border-color: color-mix(in srgb, var(--accent, #3a6c8d) 80%, #000); }
+.hub-toggle input:checked + .hub-toggle-track::after { transform: translateX(16px); }
+.hub-toggle input:focus-visible + .hub-toggle-track { outline: 2px solid var(--accent, #3a6c8d); outline-offset: 2px; }
+.hub-toggle input:disabled + .hub-toggle-track { opacity: 0.45; }
+.hub-toggle-label { font-size: 0.92rem; font-weight: 500; }
+label.hub-toggle.sf-toggle { position: relative; display: flex; flex-direction: row; justify-content: space-between; width: 100%; margin: 6px 0; box-sizing: border-box; }
+label.hub-toggle.sf-toggle .hub-toggle-label { flex: 1 1 auto; min-width: 0; font-size: 0.8rem; font-weight: 400; }
+.props-fx-tabhead label.hub-toggle.sf-toggle.props-fx-auto { width: auto; margin: 0; gap: 6px; }
+.props-fx-tabhead label.hub-toggle.sf-toggle.props-fx-auto .hub-toggle-label { font-size: 0.75rem; color: var(--text-muted); }

@@ -46,11 +46,12 @@ final class FfFile
 
     /**
      * Gibt es diese Dateien für die Person noch? Gleichzeitig (HubApp::getMany), zusammen höchstens `$budgetMs`.
-     * `gone` nur bei eindeutiger Antwort von FileForge (stat: canRead=false = gelöscht/verschoben/kein Zugriff, oder bad_ref);
-     * Zeitüberschreitung, Fehler oder fehlende Antwort = `unknown`. Ein `call()` an FileForge muss vorher gelaufen sein.
+     * `bad` bei ungültigem Verweis (bad_ref), `gone` bei stat canRead=false (gelöscht/verschoben/kein Zugriff, aber auch
+     * Zugangsstörung in FileForge, darum vom Aufrufer nur vorzumerken, 4.9.2); Zeitüberschreitung, Fehler oder fehlende
+     * Antwort = `unknown`. Ein `call()` an FileForge muss vorher gelaufen sein.
      *
      * @param array<int,array{ref:string,share:string}> $items
-     * @return array<int,'ok'|'gone'|'unknown'>
+     * @return array<int,'ok'|'gone'|'bad'|'unknown'>
      */
     public static function existsMany(string $person, array $items, int $budgetMs = 3000): array
     {
@@ -60,7 +61,7 @@ final class FfFile
             $ref = (string)($it['ref'] ?? '');
             $share = (string)($it['share'] ?? '');
             if (($ref !== '' && self::parseRef($ref) === null) || ($share !== '' && !self::validShare($share)) || ($ref === '') === ($share === '')) {
-                $out[$k] = 'gone';
+                $out[$k] = 'bad';
                 continue;
             }
             $out[$k] = 'unknown';
@@ -71,7 +72,7 @@ final class FfFile
             if ($r['status'] === 200 && !empty($j['ok'])) {
                 $out[$k] = !empty($j['canRead']) ? 'ok' : 'gone';
             } elseif ($r['status'] === 400 && ($j['error'] ?? '') === 'bad_ref') {
-                $out[$k] = 'gone';
+                $out[$k] = 'bad';
             }
         }
         return $out;
