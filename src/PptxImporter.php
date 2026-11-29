@@ -17,7 +17,9 @@
  * - Text (4.16.1): Grösse, Farbe, fett/kursiv/unterstrichen je Lauf als Auszeichnung, mit Vererbung aus
  *   lstStyle, Layout-/Master-Platzhalter und txStyles/defaultTextStyle, normAutofit (fontScale/lnSpcReduction).
  *   Je Textobjekt nur EINE Schrift, Ausrichtung und EIN Zeilenabstand (vom Absatz mit den meisten Zeichen);
- *   Absatzabstände (spcBef/spcAft), Einzüge und Aufzählungsebenen gehen verloren (Aufzählung → «- »).
+ *   Einzüge und Aufzählungsebenen gehen verloren (Aufzählung → «- »). Absatzabstände (spcBef/spcAft) ab 4.17.1 als leere Zeile.
+ * - Linien (4.17.1): a:ln an Formen, Bildern und Verbindungen (auch lnRef/Theme) mit Breite, Farbe, Deckkraft; Strichart,
+ *   Linienenden und abgerundete Ecken nicht (SF zeichnet durchgezogen, eckig).
  * - Video/Audio-Objekte in der PPTX werden übersprungen.
  * - Animationen/Übergänge werden nicht importiert.
  */
@@ -39,6 +41,8 @@ class PptxImporter
     private static array $themeFonts = [];
     /** @var array<string,string> tx1/bg1/… → dk1/lt1/… */
     private static array $clrMap = [];
+    /** @var DOMElement[] 4.17.1: Linienstile des Themes (fmtScheme/lnStyleLst), lnRef idx 1… → Eintrag idx-1 */
+    private static array $themeLinien = [];
     /** @var array<string,DOMDocument> geladene Teile je Pfad (Layouts/Master/Theme werden von vielen Folien geteilt) */
     private static array $teilCache = [];
 
@@ -446,20 +450,12 @@ class PptxImporter
     private static function parseCxnSp(DOMNode $cxnSp, float $groupOffX, float $groupOffY, float $scaleX, float $scaleY, array &$objects): void
     {
         [$x, $y, $w, $h, $rot] = self::resolveGeometry(self::xfrmOf($cxnSp), $groupOffX, $groupOffY, $scaleX, $scaleY);
-        $color = 'ffffff'; $strokeWidth = 3;
-        foreach ($cxnSp->getElementsByTagName('ln') as $ln) {
-            $wAttr = $ln->getAttribute('w');
-            if ($wAttr !== '') $strokeWidth = max(1, round(((int)$wAttr) / 12700));
-            foreach ($ln->childNodes as $c) {
-                if (($c->localName ?? '') === 'solidFill') { $color = self::resolveColor($c); break; }
-            }
-            break;
-        }
+        // 4.17.1: Linie über linieVon (auch lnRef/Theme, Breite in Folienpixeln statt Punkten); ohne Angabe wie bisher weiss, 3 px
+        $linie = self::linieVon($cxnSp, $scaleX, $scaleY) ?? ['stroke' => '#ffffff', 'strokeWidth' => 3];
         $objects[] = [
             'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'shape', 'shapeType' => 'line',
             'x' => round($x), 'y' => round($y), 'w' => round($w), 'h' => round($h), 'rotation' => round($rot, 1), 'opacity' => 1,
-            'stroke' => '#' . $color, 'strokeWidth' => $strokeWidth,
-        ];
+        ] + $linie;
     }
 
     private static function parsePic(DOMNode $pic, float $groupOffX, float $groupOffY, float $scaleX, float $scaleY, ZipArchive $zip, array $rels, string $slideDir, string $presentationId, int &$mediaIndex, array &$objects, array &$warnings, int $slideNum): void
@@ -477,7 +473,7 @@ class PptxImporter
             'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'image',
             'x' => round($x), 'y' => round($y), 'w' => round($w), 'h' => round($h), 'rotation' => round($rot, 1), 'opacity' => 1,
             'src' => $url,
-        ];
+        ] + (self::linieVon($pic, $scaleX, $scaleY) ?? []);   // 4.17.1: Bildrahmen (spPr/a:ln)
     }
 
     /** 4.3.1: Form mit Bildfüllung (spPr/blipFill, z. B. Canva-Bildrahmen und Hintergrundbilder) als Bild-Objekt unter die Form legen. */
@@ -511,7 +507,7 @@ class PptxImporter
             'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'image',
             'x' => round($x), 'y' => round($y), 'w' => round($w), 'h' => round($h), 'rotation' => round($rot, 1), 'opacity' => round($opacity, 2),
             'src' => $url,
-        ];
+        ] + (self::linieVon($sp, $scaleX, $scaleY) ?? []);   // 4.17.1: Linie der Form als Rahmen des Bildes
     }
 
     private static function PRESET_MAP(): array
@@ -590,9 +586,11 @@ class PptxImporter
         }
 
         $textObj = $hasVisibleText ? self::textObjekt($inhalt, $txBody, $phSps, $x, $y, $w, $h, $rot) : null;
+        // 4.17.1: Linie/Rahmen (spPr/a:ln, style/lnRef → Theme)
+        $linie = self::linieVon($sp, $scaleX, $scaleY);
 
-        // Ein reiner Textrahmen (ohne Füllung, Rechteck) wird nur als Text-Objekt importiert
-        if ($textObj && $prst === 'rect' && $hasNoFill) {
+        // Ein reiner Textrahmen (ohne Füllung und ohne Linie, Rechteck) wird nur als Text-Objekt importiert
+        if ($textObj && $prst === 'rect' && $hasNoFill && !$linie) {
             $objects[] = $textObj;
             return;
         }
@@ -601,8 +599,8 @@ class PptxImporter
         if ($spPr && !$hasVisibleText && $spPr->getElementsByTagName('blipFill')->length > 0) {
             return;
         }
-        // 4.16.1: Form ohne Füllung und ohne Text ist unsichtbar (Linien übernimmt der Import nicht) — weglassen
-        if (!$hasVisibleText && $hasNoFill) {
+        // 4.16.1: Form ohne Füllung, ohne Text und (4.17.1) ohne Linie ist unsichtbar — weglassen
+        if (!$hasVisibleText && $hasNoFill && !$linie) {
             return;
         }
         if (!$isKnownShape && $prst !== 'rect') {
@@ -612,7 +610,7 @@ class PptxImporter
         $obj = [
             'id' => 'o' . bin2hex(random_bytes(4)),
             'x' => round($x), 'y' => round($y), 'w' => round($w), 'h' => round($h), 'rotation' => round($rot, 1), 'opacity' => 1,
-            'stroke' => 'transparent', 'strokeWidth' => 0,
+            'stroke' => $linie['stroke'] ?? 'transparent', 'strokeWidth' => $linie['strokeWidth'] ?? 0,
         ];
         if (($shapeInfo['type'] ?? '') === 'rect') { $obj['type'] = 'rect'; }
         elseif (($shapeInfo['type'] ?? '') === 'ellipse') { $obj['type'] = 'ellipse'; }
@@ -644,6 +642,55 @@ class PptxImporter
         if ($textObj) {
             $objects[] = $textObj;
         }
+    }
+
+    /**
+     * 4.17.1 (Urs 29.11. «farbiger Rahmen … im SF weg»): Linie einer Form, eines Bildes oder einer Verbindung.
+     * Reihenfolge wie PowerPoint: Theme-Linienstil über p:style/a:lnRef (phClr = Farbe des lnRef), darüber spPr/a:ln.
+     * Breite EMU → Folienpixel (× Gruppenmassstab, mindestens 1), Farbe #RRGGBB bzw. #RRGGBBAA bei Deckkraft < 100 %.
+     * Strichart (prstDash), Linienenden und abgerundete Ecken kennt SF nicht: Linie wird durchgezogen.
+     * @return array{stroke:string, strokeWidth:int}|null  null = keine sichtbare Linie
+     */
+    private static function linieVon(DOMNode $form, float $scaleX, float $scaleY): ?array
+    {
+        $spPr = self::kind($form, 'spPr');
+        $ln = $spPr ? self::kind($spPr, 'ln') : null;
+        $style = self::kind($form, 'style');
+        $lnRef = $style ? self::kind($style, 'lnRef') : null;
+        $refIdx = $lnRef ? (int)$lnRef->getAttribute('idx') : 0;
+        $themaLn = $refIdx > 0 ? (self::$themeLinien[$refIdx - 1] ?? null) : null;
+        if (!$ln && $refIdx <= 0) return null;
+
+        $breite = null; $farbe = null; $alpha = 100; $keine = false;
+        if ($refIdx > 0 && !$themaLn) {
+            // Theme ohne Linienstil: Farbe vom lnRef, Breite wie PowerPoints erster Stil
+            $farbe = self::resolveColor($lnRef); $alpha = self::resolveAlpha($lnRef);
+        }
+        foreach ([$themaLn, $ln] as $quelle) {
+            if (!$quelle instanceof DOMElement) continue;
+            if ($quelle->getAttribute('w') !== '') $breite = max(0, (int)$quelle->getAttribute('w'));
+            foreach ($quelle->childNodes as $c) {
+                if (!$c instanceof DOMElement) continue;
+                $n = $c->localName;
+                if ($n === 'noFill') { $keine = true; $farbe = null; }
+                elseif ($n === 'solidFill' || $n === 'pattFill') {
+                    $knoten = $n === 'pattFill' ? (self::kind($c, 'fgClr') ?? $c) : $c;
+                    $sc = self::kind($knoten, 'schemeClr');
+                    if ($sc && $sc->getAttribute('val') === 'phClr') $knoten = $lnRef ?? $knoten;
+                    $keine = false;
+                    $farbe = self::resolveColor($knoten); $alpha = self::resolveAlpha($knoten);
+                } elseif ($n === 'gradFill') {
+                    $g = self::resolveGradient($c)['stops'][0];
+                    $keine = false;
+                    $farbe = ltrim($g['c'], '#'); $alpha = $g['a'];
+                }
+            }
+        }
+        if ($keine || $farbe === null || $alpha <= 0) return null;
+        $massstab = (abs($scaleX) + abs($scaleY)) / 2;
+        $px = (int)max(1, round(($breite ?? 9525) / self::EMU_PER_PX * ($massstab > 0 ? $massstab : 1.0)));
+        $stroke = '#' . strtoupper($farbe) . ($alpha < 100 ? sprintf('%02X', (int)round($alpha * 2.55)) : '');
+        return ['stroke' => $stroke, 'strokeWidth' => min(200, $px)];
     }
 
     /* ---------- 4.16.1: Text mit Vererbung, Autofit, Läufen ---------- */
@@ -681,7 +728,7 @@ class PptxImporter
     private static function ladeTextKontext(ZipArchive $zip, string $slidePath): void
     {
         self::$layoutDom = null; self::$masterDom = null;
-        self::$themeColors = []; self::$themeFonts = []; self::$clrMap = [];
+        self::$themeColors = []; self::$themeFonts = []; self::$clrMap = []; self::$themeLinien = [];
         $ziel = self::relZielNachTyp($zip, self::slideRelsPath($slidePath), '/slideLayout');
         if ($ziel === '') return;
         $layPfad = self::resolvePath(dirname($slidePath), $ziel);
@@ -707,6 +754,12 @@ class PptxImporter
                 $farbe = self::kind($c, 'srgbClr');
                 $wert = $farbe ? $farbe->getAttribute('val') : (($sys = self::kind($c, 'sysClr')) ? $sys->getAttribute('lastClr') : '');
                 if (preg_match('/^[0-9a-fA-F]{6}$/', $wert)) self::$themeColors[$c->localName] = strtoupper($wert);
+            }
+        }
+        $lnListe = $theme->getElementsByTagName('lnStyleLst')->item(0);
+        if ($lnListe) {
+            foreach ($lnListe->childNodes as $c) {
+                if ($c instanceof DOMElement && $c->localName === 'ln') self::$themeLinien[] = $c;
             }
         }
         foreach (['major' => 'majorFont', 'minor' => 'minorFont'] as $k => $tag) {
@@ -835,12 +888,19 @@ class PptxImporter
             }
             $pQuellen = array_merge($pPr ? [$pPr] : [], $ebenen);
             $lnSpc = null;
+            $spc = ['spcBef' => null, 'spcAft' => null];   // 4.17.1: Absatzabstände
             $aufzaehlung = false;
             $aufzSet = false;
             foreach ($pQuellen as $q) {
                 if ($lnSpc === null && ($l = self::kind($q, 'lnSpc'))) {
                     if ($v = self::kind($l, 'spcPct')) $lnSpc = ['pct' => ((int)$v->getAttribute('val')) / 100000];
                     elseif ($v = self::kind($l, 'spcPts')) $lnSpc = ['pts' => ((int)$v->getAttribute('val')) / 100];
+                }
+                foreach ($spc as $sk => $sv) {
+                    if ($sv === null && ($l = self::kind($q, $sk))) {
+                        if ($v = self::kind($l, 'spcPct')) $spc[$sk] = ['pct' => max(0, (int)$v->getAttribute('val')) / 100000];
+                        elseif ($v = self::kind($l, 'spcPts')) $spc[$sk] = ['pts' => max(0, (int)$v->getAttribute('val')) / 100];
+                    }
                 }
                 if (!$aufzSet) {
                     if (self::kind($q, 'buNone')) { $aufzSet = true; }
@@ -863,12 +923,13 @@ class PptxImporter
             $absaetze[] = [
                 'algn' => self::ersterAttr($pQuellen, 'algn') ?? 'l',
                 'lnSpc' => $lnSpc,
+                'spcBef' => $spc['spcBef'], 'spcAft' => $spc['spcAft'],
                 'bullet' => $aufzaehlung,
                 'zeilen' => $zeilen,
                 'endSz' => self::laufStil(self::kind($p, 'endParaRPr'), $defRPrs, $fontScale)['sz'],
             ];
         }
-        return $sichtbar ? ['absaetze' => $absaetze, 'lnRed' => $lnRed] : null;
+        return $sichtbar ? ['absaetze' => $absaetze, 'lnRed' => $lnRed, 'fontScale' => $fontScale] : null;
     }
 
     /** Ein Lauf als SF-Auszeichnung relativ zur Grundformatierung des Textobjekts (sf-markup.js/Markdown.php). */
@@ -896,6 +957,7 @@ class PptxImporter
     {
         $absaetze = $inhalt['absaetze'];
         $lnRed = $inhalt['lnRed'];
+        $fontScale = (float)($inhalt['fontScale'] ?? 1.0);
         $zaehl = []; $stile = [];
         $alle = ['b' => true, 'i' => true, 'u' => true, 's' => true];
         $domAbs = 0; $domZeichen = -1;
@@ -934,9 +996,30 @@ class PptxImporter
         $algn = $absaetze[$domAbs]['algn'];
         $align = match ($algn) { 'ctr' => 'center', 'r' => 'right', 'just', 'justLow', 'dist', 'thaiDist' => 'justify', default => 'left' };
 
+        // 4.17.1: Absatzabstand in px (Punkte → px; Prozent der Zeilenhöhe der grössten Schrift im Absatz, ohne normAutofit-Abzug)
+        $abstandPx = function (array $a, string $k) use ($fontScale): float {
+            $sp = $a[$k] ?? null;
+            if (!$sp) return 0.0;
+            if (isset($sp['pts'])) return $sp['pts'] / 0.75 * $fontScale;
+            $max = 0.0;
+            foreach ($a['zeilen'] as $z) { foreach ($z as $r) { if (trim($r['t']) !== '') $max = max($max, $r['sz']); } }
+            if ($max <= 0) $max = $a['endSz'];
+            return $sp['pct'] * 1.2 * $max;
+        };
+
         $zeilenOut = [];
         $textH = 0.0;
-        foreach ($absaetze as $a) {
+        foreach ($absaetze as $ai => $a) {
+            // 4.17.1: SF kennt keinen Absatzabstand — Abstand nach dem vorigen + vor diesem Absatz als leere Zeile in passender
+            // Grösse (wie leere Absätze); vor dem ersten Absatz nicht (PowerPoint lässt ihn dort weg). Unter 4 px weggelassen.
+            if ($ai > 0) {
+                $luecke = $abstandPx($absaetze[$ai - 1], 'spcAft') + $abstandPx($a, 'spcBef');
+                if ($luecke >= 4) {
+                    $gr = max(6, min(400, (int)round($luecke / $lh)));
+                    $zeilenOut[] = '[size=' . $gr . "]\u{00A0}[/size]";
+                    $textH += $gr * $lh;
+                }
+            }
             $hatText = false;
             foreach ($a['zeilen'] as $z) { foreach ($z as $r) { if (trim($r['t']) !== '') { $hatText = true; break 2; } } }
             if (!$hatText) {

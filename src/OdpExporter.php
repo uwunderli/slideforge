@@ -21,6 +21,7 @@ class OdpExporter
     private static function hex(string $color): string
     {
         $c = ltrim(trim($color), '#');
+        if (preg_match('/^[0-9a-fA-F]{8}$/', $c)) $c = substr($c, 0, 6);   // 4.17.1: #RRGGBBAA → ohne Deckkraft
         return preg_match('/^[0-9a-fA-F]{6}$/', $c) ? '#' . strtolower($c) : '#3a6c8d';
     }
 

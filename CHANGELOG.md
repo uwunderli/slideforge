@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.17.1] - 2026-11-29
+### Fixed
+- **PPTX-Import Linien/Rahmen** (Urs 29.11., «Programm - Erwachsene.pptx» Folie 2: grüner Rahmen fehlte): `a:ln` an Bildern (`p:pic`, Formen mit Bildfüllung), Formen und Verbindungen wird übernommen — auch über `p:style/a:lnRef` aus den Linienstilen des Themes (phClr = Farbe des lnRef). Breite EMU → Folienpixel (mit Gruppenmassstab, vorher bei Verbindungen in Punkten), Farbe srgbClr/schemeClr über clrMap/Theme, Deckkraft als `#RRGGBBAA`, `noFill` = keine Linie. Formen ohne Füllung, aber mit Linie, fallen nicht mehr weg; Textrahmen mit Linie bekommen eine Fläche ohne Füllung mit Rahmen. Strichart (prstDash), Linienenden und abgerundete Ecken kennt SF nicht: Linie durchgezogen, eckig.
+- PPTX-Import Absatzabstände `spcBef`/`spcAft` (Punkte oder Prozent) als leere Zeile passender Grösse zwischen Absätzen (nicht vor dem ersten, unter 4 px weggelassen).
+- PPTX-/ODP-Export: Farben `#RRGGBBAA` werden ohne Deckkraft geschrieben statt als Ersatzblau.
+
 ## [4.17.0] - 2026-11-29
 ### Added
 - **Dynamisches Textfeld** (Einfügen › Einbinden, Befehl `tool:dyntext`, Kürzel im Dialog «Ribbon anpassen»; Urs 29.11.): normales Textobjekt (`type: 'text'`, `dyn: true`, `dynTakt` Minuten) mit gleichem Editor und gleicher Formatierung, in dessen Text Marken stehen. Gespeichert als reiner Text im Feld `text`.

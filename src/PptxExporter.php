@@ -25,6 +25,8 @@ class PptxExporter
     private static function hex(string $color): string
     {
         $c = ltrim(trim($color), '#');
+        // 4.17.1: #RRGGBBAA (importierte Linien mit Deckkraft) → Farbe ohne Deckkraft statt Ersatzblau
+        if (preg_match('/^[0-9a-fA-F]{8}$/', $c)) $c = substr($c, 0, 6);
         if (!preg_match('/^[0-9a-fA-F]{6}$/', $c)) {
             return '3A6C8D';
         }
