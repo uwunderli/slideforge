@@ -144,6 +144,7 @@ $bootstrap = [
     'fontFamilies' => FontLibrary::allFamilies(),
     'fontHubFamilies' => FontLibrary::hubFamilyNames(),   // 3.9.10: Markierung «Hub» in der Schriftwahl (SfFontSelect)
     'fontRecentUser' => (string)($me['id'] ?? ''),
+    'dfWoerter' => Datenfeld::woerter(),   // 4.16.0: Wörter für {wann}/{datum} der Datenfeld-Quelle «termin» (Einstellungen › Allgemein)
     'textTemplates' => TextTemplate::listAll(),
     'templateMode' => $isTemplateMode,
     'layoutSetMode' => $isLayoutSetMode,

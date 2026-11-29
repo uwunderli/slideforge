@@ -10,6 +10,8 @@ declare(strict_types=1);
  * POST {"df": {quelle, termine, geburtstage, uhr, datum, wetter, leerText, takt}}   — wie das Feld `df` am Objekt in der .cfs;
  *      serverseitig normalisiert und begrenzt (Datenfeld::normalize: höchstens 30 Kalender/Bücher, 30 Termine, Koordinaten geprüft).
  * Antwort 200 {ok:true, zeilen:[Text …], fehler:bool, fehlerText:string}; 400 bad_request, 401 unauthorized, 405, 413 too_large.
+ * Quelle «termin» (4.16.0): immer zeilen:[] — den Termin kennt nur der Gastgeber; er antwortet dem Gerät selbst mit {termin, fehler}
+ * (Vertrag in Datenfeld::runtimeJs), das Gerät formatiert nach Vorlage und Wörtern.
  */
 require dirname(__DIR__, 2) . '/config.php';
 

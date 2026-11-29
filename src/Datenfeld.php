@@ -13,12 +13,17 @@ declare(strict_types=1);
  * hier), Wetter von Open-Meteo über AussenAbruf (SSRF-Schutz). Zwischenspeicher über KalenderQuelle::mitSpeicher. Woher die Person kommt:
  *   - Editor-Vorschau (api.php datenfeld_daten): die angemeldete Person, Einstellungen aus der Anfrage (Bearbeiten-Recht + CSRF).
  *   - Andere Apps (hooks/datenfeld.php, nur signierter AppCall): die Person, die die aufrufende App im signierten Pfad (`_ap`) nennt.
+ *
+ * Quelle «termin» (4.16.0, «Termin dieses Eintrags»): SlideForge holt nichts. Den Termin liefert der Gastgeber (SignForge: der Termin,
+ * auf den die Bedingung des Ablauf-Eintrags getroffen hat) über dieselbe `window.SF_DATENFELD_URL?objekt=<id>` als
+ * {termin:{titel, beginn, ende, ort, ganztag}|null, fehler}. Formatiert wird im Gerät (runtimeJs) nach der Vorlage
+ * (`df.termin.vorlage`, Platzhalter {wann} {zeit} {ende} {titel} {ort} {datum}) und den Wörtern aus den Einstellungen (woerter()).
  * Die Wiedergabe (html/runtimeJs) trägt keine Person: das Laufzeitskript holt die Zeilen über die Adresse, die die Gastgeber-Seite in
  * `window.SF_DATENFELD_URL` vorgibt (SignForge: Gerätesitzung → hooks/datenfeld.php); ohne sie laufen nur Uhr und Datum.
  */
 final class Datenfeld
 {
-    public const QUELLEN = ['termine', 'geburtstage', 'uhr', 'datum', 'wetter'];
+    public const QUELLEN = ['termine', 'geburtstage', 'uhr', 'datum', 'wetter', 'termin'];
     /** Quellen, deren Daten der Server holt (Uhr/Datum rechnet der Browser). */
     public const MIT_DATEN = ['termine', 'geburtstage', 'wetter'];
 
@@ -34,6 +39,16 @@ final class Datenfeld
     private const WT_KURZ = [1 => 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
     private const WT_LANG = [1 => 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
     private const MONATE = [1 => 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
+    /** Vorlage der Quelle «termin» (4.16.0, Urs 29.11.: «Morgen BibleStudy», «Heute Mitgliederversammlung»). */
+    public const TERMIN_VORLAGE = '{wann} {zeit} · {titel}';
+
+    /** Wörter für {wann} und {datum}, Vorgabe Deutsch; gepflegt in Einstellungen › Allgemein (Config `datenfeld_woerter`). Wochentage ab Montag. */
+    public const WOERTER_STANDARD = [
+        'jetzt' => 'Jetzt', 'heute' => 'Heute', 'morgen' => 'Morgen', 'uebermorgen' => 'Übermorgen',
+        'tage' => ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'],
+        'kurz' => ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
+    ];
 
     public const FORMAT_STANDARD = [
         'schrift' => 'Open Sans', 'groesse' => 48, 'farbe' => '#ffffff', 'fett' => false, 'kursiv' => false,
@@ -95,6 +110,8 @@ final class Datenfeld
         $u = is_array($d['uhr'] ?? null) ? $d['uhr'] : [];
         $da = is_array($d['datum'] ?? null) ? $d['datum'] : [];
         $w = is_array($d['wetter'] ?? null) ? $d['wetter'] : [];
+        $te = is_array($d['termin'] ?? null) ? $d['termin'] : [];
+        $vorlage = is_scalar($te['vorlage'] ?? null) ? mb_substr(str_replace("\r", '', (string)$te['vorlage']), 0, 300) : '';
         $lat = self::koordinate($w['lat'] ?? null, 90.0);
         $lon = self::koordinate($w['lon'] ?? null, 180.0);
         if ($lat === null || $lon === null) {
@@ -124,6 +141,7 @@ final class Datenfeld
                 'symbol' => array_key_exists('symbol', $w) ? !empty($w['symbol']) : true,
                 'ortZeigen' => !empty($w['ortZeigen']),
             ],
+            'termin' => ['vorlage' => trim($vorlage) !== '' ? $vorlage : self::TERMIN_VORLAGE],
             'leerText' => self::text($d['leerText'] ?? '', 120),
             'takt' => self::zahl($d['takt'] ?? null, 5, 1, 1440),
         ];
@@ -146,6 +164,33 @@ final class Datenfeld
             'vertikal' => self::wahl($f['vertikal'] ?? null, ['oben', 'mitte', 'unten'], 'oben'),
             'zeilenabstand' => self::zahl($f['zeilenabstand'] ?? null, $s['zeilenabstand'], 80, 300),
         ];
+    }
+
+    /**
+     * Wörter für {wann}/{datum} aus den Einstellungen; Leeres und Fehlendes → Vorgabe (je Wort einzeln).
+     *
+     * @param mixed $roh null = aus Config lesen
+     * @return array{jetzt:string,heute:string,morgen:string,uebermorgen:string,tage:list<string>,kurz:list<string>}
+     */
+    public static function woerter($roh = null): array
+    {
+        $w = is_array($roh) ? $roh : Config::get('datenfeld_woerter', []);
+        $w = is_array($w) ? $w : [];
+        $aus = [];
+        foreach (self::WOERTER_STANDARD as $k => $std) {
+            if (is_array($std)) {
+                $liste = is_array($w[$k] ?? null) ? array_values($w[$k]) : [];
+                $aus[$k] = [];
+                foreach ($std as $i => $s) {
+                    $v = self::text($liste[$i] ?? '', 40);
+                    $aus[$k][] = $v !== '' ? $v : $s;
+                }
+            } else {
+                $v = self::text($w[$k] ?? '', 40);
+                $aus[$k] = $v !== '' ? $v : $std;
+            }
+        }
+        return $aus;
     }
 
     private static function personGueltig(string $p): bool
@@ -221,6 +266,10 @@ final class Datenfeld
         }
         if ($q === 'datum') {
             return ['ok' => true, 'zeilen' => [self::datumText($df)], 'stand' => time(), 'fehler' => ''];
+        }
+        if ($q === 'termin') {
+            // Den Termin kennt nur der Gastgeber (SignForge-Ablauf); hier gibt es nichts zu holen.
+            return ['ok' => true, 'zeilen' => [], 'stand' => time(), 'fehler' => ''];
         }
         if ($q !== 'wetter' && !self::personGueltig($person)) {
             return ['ok' => false, 'zeilen' => [], 'stand' => 0, 'fehler' => 'keine_person'];
@@ -544,6 +593,7 @@ final class Datenfeld
      * Inhalt für SlideRenderer: Platzhalter wie ein Textfeld mit Daten-Attributen für die Laufzeit (keine Person, keine Daten von OF).
      * Attribute: data-sf-df=<Quelle>, data-sf-df-id=<Objekt-ID>; Uhr/Datum: data-sf-df-tz, data-sf-df-sek bzw. data-sf-df-fmt;
      * Termine/Geburtstage/Wetter: data-sf-df-takt=<Minuten>. Uhr/Datum mit erstem Stand vom Server, sonst leer bis zum ersten Abruf.
+     * Termin (4.16.0): data-sf-df-takt, data-sf-df-tz, data-sf-df-vorlage (Text), data-sf-df-woerter (JSON von woerter()); leer bis zum Abruf.
      */
     public static function html(array $obj): string
     {
@@ -559,6 +609,11 @@ final class Datenfeld
             $zeilen = self::daten($df, '', false)['zeilen'];
         } else {
             $attr .= ' data-sf-df-takt="' . (int)$df['takt'] . '"';
+            if ($q === 'termin') {
+                $attr .= ' data-sf-df-tz="' . h(self::zone()->getName()) . '"'
+                    . ' data-sf-df-vorlage="' . h($df['termin']['vorlage']) . '"'
+                    . ' data-sf-df-woerter="' . h((string)json_encode(self::woerter(), JSON_UNESCAPED_UNICODE)) . '"';
+            }
         }
         $style = 'width:100%;height:100%;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;'
             . 'justify-content:' . ['oben' => 'flex-start', 'mitte' => 'center', 'unten' => 'flex-end'][$f['vertikal']] . ';'
@@ -592,6 +647,11 @@ final class Datenfeld
      * Termine/Geburtstage/Wetter nur, wenn die Gastgeber-Seite `window.SF_DATENFELD_URL` (String) setzt: GET <URL>[?|&]objekt=<Objekt-ID>
      * beim Erscheinen und dann im Takt (Minuten); erwartet {zeilen:[Text…], fehler:bool}. Ersetzt nur bei geändertem Text (kein Flackern),
      * bei Fehler bleibt der alte Stand. Neu eingefügte Folien (Player ohne Neuladen) werden jede Sekunde erkannt.
+     * Termin (4.16.0): gleiche Adresse, erwartet {termin:{titel, beginn (ISO mit Zone), ende, ort, ganztag}|null, fehler}; termin:null
+     * (ohne fehler) → Feld leer, bei fehler bleibt der alte Stand. Der Text wird jede Sekunde im Gerät neu gerechnet (Vorlage + Wörter),
+     * damit «Jetzt/Heute/Morgen» bei Beginn und um Mitternacht ohne Abruf wechselt. {wann}: läuft (beginn ≤ jetzt < ende) → jetzt;
+     * Tagesabstand in der Zone 0 → heute, 1 → morgen, 2 → übermorgen, 3–6 → Wochentag, sonst Kurzdatum «Do 4.12.»; ganztägig nie
+     * «Jetzt», sondern «Heute» bis und mit letztem Tag (ende 00:00 gilt als ausschliesslich). {zeit}/{ende} HH:MM, ganztägig leer.
      */
     public static function runtimeJs(): string
     {
@@ -600,7 +660,7 @@ final class Datenfeld
 var WK=["So","Mo","Di","Mi","Do","Fr","Sa"],WL=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"],
 MO=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
 function zwei(n){return(n<10?"0":"")+n;}
-function teile(tz){var d=new Date(),p={y:d.getFullYear(),m:d.getMonth()+1,t:d.getDate(),h:d.getHours(),mi:d.getMinutes(),s:d.getSeconds()};
+function teile(tz,d0){var d=d0||new Date(),p={y:d.getFullYear(),m:d.getMonth()+1,t:d.getDate(),h:d.getHours(),mi:d.getMinutes(),s:d.getSeconds()};
 try{if(tz)new Intl.DateTimeFormat("de-CH",{timeZone:tz,year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric",second:"numeric",hourCycle:"h23"}).formatToParts(d).forEach(function(x){
 var v=parseInt(x.value,10);if(x.type==="year")p.y=v;else if(x.type==="month")p.m=v;else if(x.type==="day")p.t=v;else if(x.type==="hour")p.h=v%24;else if(x.type==="minute")p.mi=v;else if(x.type==="second")p.s=v;});}catch(e){}
 p.w=new Date(Date.UTC(p.y,p.m-1,p.t)).getUTCDay();return p;}
@@ -609,10 +669,27 @@ while(el.firstChild)el.removeChild(el.firstChild);z.forEach(function(t){var d=do
 function uhr(el){var p=teile(el.getAttribute("data-sf-df-tz")),q=el.getAttribute("data-sf-df");
 if(q==="uhr"){setze(el,[zwei(p.h)+":"+zwei(p.mi)+(el.getAttribute("data-sf-df-sek")==="1"?":"+zwei(p.s):"")]);return;}
 var f=el.getAttribute("data-sf-df-fmt");setze(el,[f==="kurz"?zwei(p.t)+"."+zwei(p.m)+"."+p.y:f==="wochentag"?WK[p.w]+", "+zwei(p.t)+"."+zwei(p.m)+".":WL[p.w]+", "+p.t+". "+MO[p.m-1]+" "+p.y]);}
+var WS={jetzt:"Jetzt",heute:"Heute",morgen:"Morgen",uebermorgen:"Übermorgen",tage:["Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"],kurz:["Mo","Di","Mi","Do","Fr","Sa","So"]};
+function woerter(el){if(el.__sfDfW)return el.__sfDfW;var w={},r={};try{w=JSON.parse(el.getAttribute("data-sf-df-woerter")||"{}")||{};}catch(e){}
+Object.keys(WS).forEach(function(k){var s=WS[k];r[k]=Array.isArray(s)?s.map(function(x,i){var v=Array.isArray(w[k])?w[k][i]:"";return typeof v==="string"&&v.trim()?v.trim():x;}):(typeof w[k]==="string"&&w[k].trim()?w[k].trim():s);});
+el.__sfDfW=r;return r;}
+function tagNr(p){return Math.round(Date.UTC(p.y,p.m-1,p.t)/864e5);}
+function termin(el){var t=el.__sfDfT;if(!t||typeof t!=="object"){setze(el,[]);return;}
+var b=new Date(String(t.beginn||"")),e=t.ende?new Date(String(t.ende)):null;if(isNaN(b.getTime())){setze(el,[]);return;}if(e&&isNaN(e.getTime()))e=null;
+var tz=el.getAttribute("data-sf-df-tz"),w=woerter(el),jetzt=new Date(),pn=teile(tz,jetzt),pb=teile(tz,b),pe=e?teile(tz,e):null,ga=t.ganztag===true,
+heute=tagNr(pn),tb=tagNr(pb),diff=tb-heute,wd=(pb.w+6)%7,kd=w.kurz[wd]+" "+pb.t+"."+pb.m+".",wann="";
+if(ga){var te=pe?tagNr(pe):tb;if(pe&&te>tb&&pe.h===0&&pe.mi===0)te--;if(tb<=heute&&heute<=te)diff=0;}
+else if(e&&jetzt>=b&&jetzt<e)wann=w.jetzt;
+if(!wann)wann=diff===0?w.heute:diff===1?w.morgen:diff===2?w.uebermorgen:(diff>=3&&diff<=6)?w.tage[wd]:kd;
+var v={wann:wann,zeit:ga?"":zwei(pb.h)+":"+zwei(pb.mi),ende:ga||!pe?"":zwei(pe.h)+":"+zwei(pe.mi),titel:String(t.titel||"").slice(0,300),ort:String(t.ort||"").slice(0,300),datum:kd};
+var z=String(el.getAttribute("data-sf-df-vorlage")||"").replace(/\{(wann|zeit|ende|titel|ort|datum)\}/g,function(m,k){return v[k];}).split("\n").map(function(x){return x.replace(/[ \t]{2,}/g," ").trim();}).filter(function(x){return x!=="";});
+setze(el,z.slice(0,60));}
 function lade(el){var b=window.SF_DATENFELD_URL,id=el.getAttribute("data-sf-df-id");if(typeof b!=="string"||!b||!id)return;
 fetch(b+(b.indexOf("?")===-1?"?":"&")+"objekt="+encodeURIComponent(id),{credentials:"same-origin",cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){
-if(j&&Array.isArray(j.zeilen)&&(j.zeilen.length||!j.fehler))setze(el,j.zeilen.slice(0,60));}).catch(function(){});}
+if(!j)return;if(el.getAttribute("data-sf-df")==="termin"){if((j.termin&&typeof j.termin==="object")||(j.termin===null&&!j.fehler)){el.__sfDfT=j.termin;el.__sfDfHat=1;termin(el);}return;}
+if(Array.isArray(j.zeilen)&&(j.zeilen.length||!j.fehler))setze(el,j.zeilen.slice(0,60));}).catch(function(){});}
 function takt(){Array.prototype.forEach.call(document.querySelectorAll('[data-sf-df="uhr"],[data-sf-df="datum"]'),uhr);
+Array.prototype.forEach.call(document.querySelectorAll('[data-sf-df="termin"]'),function(el){if(el.__sfDfHat)termin(el);});
 if(typeof window.SF_DATENFELD_URL!=="string"||!window.SF_DATENFELD_URL)return;
 Array.prototype.forEach.call(document.querySelectorAll("[data-sf-df-takt][data-sf-df-id]"),function(el){if(el.__sfDf)return;el.__sfDf=1;
 var m=Math.max(1,parseInt(el.getAttribute("data-sf-df-takt"),10)||5);setTimeout(function(){lade(el);},Math.random()*3000);

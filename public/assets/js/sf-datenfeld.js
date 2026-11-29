@@ -9,14 +9,22 @@
  *   SfDatenfeld.normalize(df)            → {quelle, termine, geburtstage, uhr, datum, wetter, leerText, takt}
  *   SfDatenfeld.formatNormalize(f)       → {schrift, groesse, farbe, fett, kursiv, ausrichtung, vertikal, zeilenabstand}
  *   SfDatenfeld.create()                 → {df, dfFormat} für ein neues Objekt
- *   SfDatenfeld.lokal(df)                → Zeilen für Uhr/Datum (sonst null)
+ *   SfDatenfeld.lokal(df)                → Zeilen für Uhr/Datum und die Beispiel-Vorschau der Quelle «termin» (sonst null)
+ *
+ * Quelle «termin» (4.16.0, «Termin dieses Eintrags»): Den Termin liefert auf dem Bildschirm SignForge (Gastgeber); hier nur Vorlage und
+ * Beispiel (morgen 19:30 «BibleStudy»). terminZeilen() rechnet GLEICH wie termin() in Datenfeld::runtimeJs — wer hier ändert, ändert dort mit.
  *   SfDatenfeld.panel(host, d, ctx)      → Eigenschaften zeichnen und verdrahten (d = {df, dfFormat})
  *   SfDatenfeld.status(host, status)     → nur die Statuszeile erneuern
  */
 (function () {
   'use strict';
 
-  var QUELLEN = [['termine', 'Termine (OfficeForge-Kalender)'], ['geburtstage', 'Geburtstage (Adressbuch)'], ['uhr', 'Uhr'], ['datum', 'Datum'], ['wetter', 'Wetter']];
+  var QUELLEN = [['termine', 'Termine (OfficeForge-Kalender)'], ['geburtstage', 'Geburtstage (Adressbuch)'], ['uhr', 'Uhr'], ['datum', 'Datum'], ['wetter', 'Wetter'], ['termin', 'Termin dieses Eintrags (SignForge)']];
+  var TERMIN_VORLAGE = '{wann} {zeit} · {titel}';
+  var PLATZHALTER = [['wann', 'Jetzt, Heute, Morgen, Übermorgen, Wochentag oder Kurzdatum'], ['zeit', 'Beginn HH:MM (ganztägig leer)'],
+    ['ende', 'Ende HH:MM (ganztägig leer)'], ['titel', 'Titel des Termins'], ['ort', 'Ort des Termins'], ['datum', 'Kurzdatum, z. B. «Do 4.12.»']];
+  var WOERTER_STANDARD = { jetzt: 'Jetzt', heute: 'Heute', morgen: 'Morgen', uebermorgen: 'Übermorgen',
+    tage: ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], kurz: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] };
   var MIT_DATEN = ['termine', 'geburtstage', 'wetter'];
   var WK = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
   var WL = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -56,7 +64,8 @@
 
   function normalize(df) {
     var d = df && typeof df === 'object' ? df : {};
-    var t = d.termine || {}, g = d.geburtstage || {}, u = d.uhr || {}, da = d.datum || {}, w = d.wetter || {};
+    var t = d.termine || {}, g = d.geburtstage || {}, u = d.uhr || {}, da = d.datum || {}, w = d.wetter || {}, te = d.termin || {};
+    var vorlage = (typeof te.vorlage === 'string' || typeof te.vorlage === 'number') ? String(te.vorlage).replace(/\r/g, '').slice(0, 300) : '';
     var lat = koordinate(w.lat, 90), lon = koordinate(w.lon, 180);
     if (lat === null || lon === null) { lat = null; lon = null; }
     return {
@@ -81,6 +90,7 @@
         symbol: Object.prototype.hasOwnProperty.call(w, 'symbol') ? !!w.symbol : true,
         ortZeigen: !!w.ortZeigen,
       },
+      termin: { vorlage: vorlage.trim() !== '' ? vorlage : TERMIN_VORLAGE },
       leerText: text(d.leerText, 120),
       takt: zahl(d.takt, 5, 1, 1440),
     };
@@ -110,8 +120,46 @@
   /* ------------------------------------------------------------ Uhr/Datum im Browser (wie Datenfeld::runtimeJs) */
 
   function zwei(n) { return (n < 10 ? '0' : '') + n; }
+  /** Wörter aus den Einstellungen (editor.php → SF_BOOTSTRAP.dfWoerter), sonst Vorgabe. */
+  function woerter() {
+    var w = (window.SF_BOOTSTRAP && window.SF_BOOTSTRAP.dfWoerter) || {}, r = {};
+    Object.keys(WOERTER_STANDARD).forEach(function (k) {
+      var s = WOERTER_STANDARD[k];
+      r[k] = Array.isArray(s) ? s.map(function (x, i) { var v = Array.isArray(w[k]) ? w[k][i] : ''; return typeof v === 'string' && v.trim() ? v.trim() : x; })
+        : (typeof w[k] === 'string' && w[k].trim() ? w[k].trim() : s);
+    });
+    return r;
+  }
+  function tagNr(d) { return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); }
+  /** Zeilen aus Termin {titel, beginn, ende, ort, ganztag} + Vorlage (Ortszeit des Browsers; auf dem Bildschirm: Zone des Servers). */
+  function terminZeilen(t, vorlage, w, jetzt) {
+    if (!t || typeof t !== 'object') return [];
+    var b = new Date(String(t.beginn || '')), e = t.ende ? new Date(String(t.ende)) : null;
+    if (isNaN(b.getTime())) return [];
+    if (e && isNaN(e.getTime())) e = null;
+    var ga = t.ganztag === true, heute = tagNr(jetzt), tb = tagNr(b), diff = tb - heute, wd = (b.getDay() + 6) % 7;
+    var kd = w.kurz[wd] + ' ' + b.getDate() + '.' + (b.getMonth() + 1) + '.', wann = '';
+    if (ga) {
+      var te = e ? tagNr(e) : tb;
+      if (e && te > tb && e.getHours() === 0 && e.getMinutes() === 0) te--;
+      if (tb <= heute && heute <= te) diff = 0;
+    } else if (e && jetzt >= b && jetzt < e) wann = w.jetzt;
+    if (!wann) wann = diff === 0 ? w.heute : diff === 1 ? w.morgen : diff === 2 ? w.uebermorgen : (diff >= 3 && diff <= 6) ? w.tage[wd] : kd;
+    var v = { wann: wann, zeit: ga ? '' : zwei(b.getHours()) + ':' + zwei(b.getMinutes()), ende: ga || !e ? '' : zwei(e.getHours()) + ':' + zwei(e.getMinutes()),
+      titel: String(t.titel || '').slice(0, 300), ort: String(t.ort || '').slice(0, 300), datum: kd };
+    return String(vorlage || '').replace(/\{(wann|zeit|ende|titel|ort|datum)\}/g, function (m, k) { return v[k]; }).split('\n')
+      .map(function (x) { return x.replace(/[ \t]{2,}/g, ' ').trim(); }).filter(function (x) { return x !== ''; }).slice(0, 60);
+  }
+  /** Beispieltermin für die Vorschau: morgen 19:30–21:00 «BibleStudy». */
+  function beispielTermin() {
+    var b = new Date(); b.setDate(b.getDate() + 1); b.setHours(19, 30, 0, 0);
+    var e = new Date(b.getTime()); e.setHours(21, 0, 0, 0);
+    return { titel: 'BibleStudy', beginn: b.toISOString(), ende: e.toISOString(), ort: 'Kirchgemeindehaus', ganztag: false };
+  }
+
   function lokal(df) {
     var d = normalize(df), t = new Date();
+    if (d.quelle === 'termin') return terminZeilen(beispielTermin(), d.termin.vorlage, woerter(), t);
     if (d.quelle === 'uhr') return [zwei(t.getHours()) + ':' + zwei(t.getMinutes()) + (d.uhr.sekunden ? ':' + zwei(t.getSeconds()) : '')];
     if (d.quelle !== 'datum') return null;
     if (d.datum.format === 'kurz') return [zwei(t.getDate()) + '.' + zwei(t.getMonth() + 1) + '.' + t.getFullYear()];
@@ -205,6 +253,18 @@
       h += hinweis('24-Stunden-Anzeige (HH:MM), läuft auf dem Bildschirm selbst weiter.');
     } else if (df.quelle === 'datum') {
       h += feldSelect('df_dFormat', 'Format', [['lang', 'Lang (Sonntag, 29. November 2026)'], ['kurz', 'Kurz (29.11.2026)'], ['wochentag', 'Mit Wochentag (So, 29.11.)']], df.datum.format);
+    } else if (df.quelle === 'termin') {
+      h += hinweis('Text kommt vom Termin des Ablauf-Eintrags in SignForge. Die Vorschau zeigt einen Beispieltermin (morgen 19:30 «BibleStudy»).');
+      h += '<div><label for="df_teVorlage">Vorlage</label><textarea id="df_teVorlage" class="props-text-autoheight" rows="2" maxlength="300" spellcheck="false"'
+        + ' placeholder="' + esc(TERMIN_VORLAGE) + '">' + esc(df.termin.vorlage) + '</textarea></div>';
+      h += '<div role="group" aria-label="Platzhalter einfügen" style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;">';
+      PLATZHALTER.forEach(function (p) {
+        h += knopf('df_tePh_' + p[0], '{' + p[0] + '}', ' data-df-ph="' + esc(p[0]) + '" title="' + esc('{' + p[0] + '}: ' + p[1]) + '"');
+      });
+      h += '</div>';
+      h += hinweis('Die Wörter für {wann} und {datum} (Jetzt, Heute, Morgen, Wochentage) pflegt ein Admin unter Einstellungen › Allgemein.');
+      h += kopf('Wiedergabe');
+      h += feldZahl('df_takt', 'Termin neu laden alle … Minuten', df.takt, 1, 1440);
     } else if (df.quelle === 'wetter') {
       h += kopf('Ort');
       h += hinweis(df.wetter.lat !== null ? 'Gewählt: ' + (df.wetter.ort || (df.wetter.lat + ', ' + df.wetter.lon)) : 'Noch kein Ort gewählt.', df.wetter.lat === null);
@@ -332,6 +392,7 @@
       df_wTag: [function (n) { n.wetter.tag = wert('df_wTag'); }, false],
       df_leerText: [function (n) { n.leerText = wert('df_leerText'); }, false],
       df_takt: [function (n) { n.takt = wert('df_takt'); }, false],
+      df_teVorlage: [function (n) { n.termin.vorlage = wert('df_teVorlage'); }, false],
     };
     var DF_SCHALTER = {
       df_uSekunden: function (n, an) { n.uhr.sekunden = an; },
@@ -374,6 +435,18 @@
       var b = e.target.closest('button');
       if (!b || b.disabled) return;
       if (b.id === 'df_aktualisieren') { ctx.aktualisieren(); return; }
+      if (b.dataset.dfPh) {
+        // Platzhalter an der Schreibmarke einfügen, dann wie eine Änderung übernehmen.
+        var ta = host.querySelector('#df_teVorlage');
+        if (!ta) return;
+        var ph = '{' + b.dataset.dfPh + '}', a = ta.selectionStart, z = ta.selectionEnd;
+        if (typeof a !== 'number') { a = z = ta.value.length; }
+        ta.value = (ta.value.slice(0, a) + ph + ta.value.slice(z)).slice(0, 300);
+        ta.focus();
+        ta.setSelectionRange(a + ph.length, a + ph.length);
+        setzeDf(DF.df_teVorlage[0], false);
+        return;
+      }
       if (b.id === 'df_wSuchen') {
         var name = wert('df_wOrt').trim();
         if (name.length < 2 || !ctx.orteSuchen) return;

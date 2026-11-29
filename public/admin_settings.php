@@ -33,6 +33,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $msg = t('admin.general_saved');
     }
 
+    /* 4.16.0: Wörter der Datenfeld-Quelle «termin» ({wann}/{datum}); leere Felder → Vorgabe (Datenfeld::woerter). */
+    if ($action === 'save_df_woerter') {
+        $tage = [];
+        $kurz = [];
+        for ($i = 0; $i < 7; $i++) {
+            $tage[] = trim((string)($_POST['df_tag_' . $i] ?? ''));
+            $kurz[] = trim((string)($_POST['df_kurz_' . $i] ?? ''));
+        }
+        Config::update(['datenfeld_woerter' => Datenfeld::woerter([
+            'jetzt' => (string)($_POST['df_jetzt'] ?? ''), 'heute' => (string)($_POST['df_heute'] ?? ''),
+            'morgen' => (string)($_POST['df_morgen'] ?? ''), 'uebermorgen' => (string)($_POST['df_uebermorgen'] ?? ''),
+            'tage' => $tage, 'kurz' => $kurz,
+        ])]);
+        $msg = t('admin.general_saved');
+    }
+
     /* Logo aus dem FileForge-Dialog (Urs 27.11.: «FF Piker verwenden»), als die Person über AppCall geholt. SVG wird wie
        Medien entschärft (SvgHelper), weil es aus uploads/ auf derselben Domain ausgeliefert wird. */
     if ($action === 'upload_logo') {
@@ -146,6 +162,30 @@ require __DIR__ . '/includes/header.php';
         <button type="submit" class="hub-btn hub-btn--ghost hub-btn--sm"><?= h(t('bg.remove')) ?> Logo</button>
       </form>
     <?php endif; ?>
+
+    <?php /* 4.16.0: Wörter für das Datenfeld «Termin dieses Eintrags» (Urs 29.11.: Listen selbst definierbar). */
+      $dfW = Datenfeld::woerter(); $dfStd = Datenfeld::WOERTER_STANDARD; ?>
+    <div class="section-header" style="margin-top:20px;"><h2>Datenfeld: Wörter für Termine</h2></div>
+    <p class="muted small">Für die Platzhalter {wann} und {datum} im Datenfeld «Termin dieses Eintrags» (z. B. «Morgen 19:30 · BibleStudy»). Leere Felder nehmen die Vorgabe.</p>
+    <form method="post" class="sf-set__form" data-sf-autosave>
+      <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
+      <input type="hidden" name="action" value="save_df_woerter">
+      <div class="sf-set__grid">
+        <?php foreach (['jetzt' => 'Läuft gerade', 'heute' => 'Gleicher Tag', 'morgen' => 'Nächster Tag', 'uebermorgen' => 'In zwei Tagen'] as $k => $lbl): ?>
+          <label class="hub-admin-field"><span><?= h($lbl) ?></span>
+            <input type="text" name="df_<?= h($k) ?>" value="<?= h($dfW[$k]) ?>" placeholder="<?= h($dfStd[$k]) ?>" maxlength="40" autocomplete="off"></label>
+        <?php endforeach; ?>
+      </div>
+      <div class="sf-set__grid">
+        <?php for ($i = 0; $i < 7; $i++): ?>
+          <label class="hub-admin-field"><span><?= h($dfStd['tage'][$i]) ?> (in 3 bis 6 Tagen)</span>
+            <input type="text" name="df_tag_<?= $i ?>" value="<?= h($dfW['tage'][$i]) ?>" placeholder="<?= h($dfStd['tage'][$i]) ?>" maxlength="40" autocomplete="off"></label>
+          <label class="hub-admin-field"><span>Kurzform <?= h($dfStd['kurz'][$i]) ?> (im Datum «<?= h($dfStd['kurz'][$i]) ?> 4.12.»)</span>
+            <input type="text" name="df_kurz_<?= $i ?>" value="<?= h($dfW['kurz'][$i]) ?>" placeholder="<?= h($dfStd['kurz'][$i]) ?>" maxlength="40" autocomplete="off"></label>
+        <?php endfor; ?>
+      </div>
+      <span class="sf-set__state" data-sf-save-state aria-live="polite"></span>
+    </form>
 
   <?php elseif ($activeTab === 'spellcheck'): ?>
     <div class="section-header" style="margin-top:8px;"><h2><?= h(t('admin.languagetool_heading')) ?></h2></div>
