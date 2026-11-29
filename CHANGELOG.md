@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.7.0] - 2026-11-29
+### Added
+- **Text-Animation: neue Effekte** (Urs 29.11.): Unschärfe, Aufploppen, Hüpfen, Stampfen, Rollen, Wischen, Zusammenführen und Flackern, je mit Zeichen/Wort/Zeile, Geschwindigkeit, Animieren (Beide/Anfang/Ende) und Anzeigedauer wie die bestehenden. Richtung nur bei Aufstieg, Verschiebung, Rollen und Wischen.
+- **Betonung** (Feld `textAnim.betonung`: Pulsieren, Wackeln, Atmen): Dauerschleife am ganzen Text nach dem Anfang bis zum Ende; Tempo aus der Geschwindigkeit; auch ohne Text-Effekt wählbar (eigene Auswahl im Reiter «Text» unter den Effekten).
+- **Abfolge ohne Klick wie Canva** (Felder `textAnim.start` = Beim Klicken | Mit vorherigem | Nach vorherigem, Vorgabe «Mit vorherigem», und `textAnim.verzoegerung` in s): ersetzt das Häkchen «Bei Klicken einblenden»; Texte mit Klick-Schritt aus älteren Präsentationen gelten als «Beim Klicken». Die Liste im Reiter Reihenfolge zeigt die Startart (z. B. «Nach vorherigem +0,5 s») und ordnet auch Texte ohne Klick per Ziehen. Anzeigedauer und Ende vor automatischem Folienwechsel rechnen mit der verschobenen Startzeit.
+- **Beim Ausblenden umkehren** (Urs 29.11.: «das "Effekt beim Ausblenden umkehren" ist auch sehr hilfreich!»; Feld `textAnim.umkehren`, Vorgabe ein): Häkchen bei Beide/Ende. Ein: das Ende ist die genaue Umkehrung des Anfangs (letzter Teil zuerst, Bewegung rückwärts, Schreibmaschine löscht von hinten). Aus: gleiche Reihenfolge, die Bewegung geht weiter (Aufstieg steigt nach oben weg, Wischen wischt in gleicher Richtung weg).
+
 ## [4.6.0] - 2026-11-29
 ### Added
 - **Text-Animation: Anzeigedauer und Ende ohne Klick** (Urs 29.11.: «Dauer: ich kann eine Dauer der Anzeige einstellen. Wenn ich einen automatischen Slide-Wechsel habe, wird die beendende Animation automatisch davor ausgeführt.»): Im Reiter «Text» neu das Feld «Anzeigedauer» (s, Schritte 0,5, bis 600; 0 = bis zum Folienwechsel bzw. Klick), sichtbar bei «Beide» und «Ende». Mit Anzeigedauer läuft das Ende von selbst, so viele Sekunden nach dem Anfang bzw. nach dem Erscheinen; der Text bleibt danach ausgeblendet. Bei automatischem Folienwechsel startet das Ende von selbst so früh, dass es zum Wechsel fertig ist. Der vom Editor angelegte Ausblende-Schritt entfällt dann; ein vorhandener Ausblende-Schritt und die Dauer lösen das Ende nur einmal aus. Feld `textAnim.dauer`; ältere Präsentationen ohne Dauer unverändert.

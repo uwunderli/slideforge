@@ -220,42 +220,82 @@
   ];
   const EXIT_TYPES = EXIT_ANIMATIONS.map((a) => a.value).filter((v) => v !== 'none');
 
-  /* Text-Animationen (4.5.0, Urs 29.11.: «wie in Canva»): Feld textAnim {effekt, wann, tempo, einheit, richtung} an Textobjekten.
-     Gerechnet und gezeigt wird im SlideRenderer (Wiedergabe, Zuschauer, Signage, Abspielen im Editor). Klick-Schritt:
-     animType 'text' (Fragment ohne eigenen Effekt), ohne Klick läuft der Anfang beim Zeigen der Folie; Ende im Ausblende-Schritt,
-     nach der Anzeigedauer textAnim.dauer (4.6.0) oder von selbst vor einem automatischen Folienwechsel. */
+  /* Text-Animationen (4.5.0, Urs 29.11.: «wie in Canva»): Feld textAnim an Textobjekten.
+     Gerechnet und gezeigt wird im SlideRenderer (Wiedergabe, Zuschauer, Signage, Abspielen im Editor). Start (4.7.0): start klick|mit|nach
+     und verzoegerung; «Beim Klicken» = animType 'text' (Fragment ohne eigenen Effekt), «mit/nach vorherigem» ohne Klick in der Reihenfolge
+     (animOrder, Reiter Reihenfolge). Ende im Ausblende-Schritt, nach der Anzeigedauer textAnim.dauer (4.6.0) oder von selbst vor einem
+     automatischen Folienwechsel; umkehren (4.7.0) spiegelt den Anfang. Betonung (4.7.0): Dauerschleife, auch ohne Effekt (effekt 'keiner'). */
   const TA_ICONS = {
     schreibmaschine: effectSvg('<path d="M4 17l3-9 3 9"/><path d="M5 14h4"/><path d="M13 17v-6"/><path d="M17 8v9"/>'),
     aufstieg: effectSvg('<path d="M4 18h4M10 15h4M16 12h4"/><path d="M12 9V4"/><path d="M9.5 6.5L12 4l2.5 2.5"/>'),
     verschiebung: effectSvg('<path d="M10 9h10M10 13h8M10 17h10"/><path d="M3 13h4"/><path d="M5.5 10.5L8 13l-2.5 2.5"/>'),
+    unschaerfe: effectSvg('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7" stroke-dasharray="2 3"/>'),
+    aufploppen: effectSvg('<rect x="8" y="8" width="8" height="8" rx="1"/><path d="M4 4l2 2M20 4l-2 2M4 20l2-2M20 20l-2-2"/>'),
+    huepfen: effectSvg('<circle cx="17" cy="15" r="2.5"/><path d="M3 5c3 0 4 13 7 13s3-6 5-6"/><path d="M3 20h18"/>'),
+    stampfen: effectSvg('<path d="M8 3h8v6H8z"/><path d="M12 9v6"/><path d="M4 20h16"/><path d="M7 17l-2-1M17 17l2-1"/>'),
+    rollen: effectSvg('<circle cx="14" cy="11" r="6"/><path d="M14 5v12M8 11h12"/><path d="M3 20h18"/>'),
+    wischen: effectSvg('<rect x="4" y="6" width="16" height="12" rx="1"/><path d="M12 6v12"/><path d="M14 12h4"/><path d="M16.5 9.5L19 12l-2.5 2.5"/>'),
+    zusammenfuehren: effectSvg('<path d="M3 12h6"/><path d="M6.5 9.5L9 12l-2.5 2.5"/><path d="M21 12h-6"/><path d="M17.5 9.5L15 12l2.5 2.5"/><path d="M12 6v12"/>'),
+    flackern: effectSvg('<path d="M13 3L6 13h5l-1 8 7-10h-5l1-8z"/>'),
   };
-  const TA_EFFEKTE = ['schreibmaschine', 'aufstieg', 'verschiebung'];
+  const TA_EFFEKTE = ['schreibmaschine', 'aufstieg', 'verschiebung', 'unschaerfe', 'aufploppen', 'huepfen', 'stampfen', 'rollen', 'wischen', 'zusammenfuehren', 'flackern'];
+  /* Effekte mit Richtung (gleich wie SlideRenderer::TA_RICHTUNGEN); die übrigen haben kein Richtungsfeld. */
+  const TA_RICHTUNGEN = { aufstieg: ['hoch', 'runter'], verschiebung: ['rechts', 'links'], rollen: ['rechts', 'links'], wischen: ['rechts', 'links'] };
+  const TA_BETONUNGEN = ['pulsieren', 'wackeln', 'atmen'];
   const TEXT_ANIMATIONS = [{ value: 'none', label: I.optAnim?.none || 'Keine', icon: ANIM_ICONS.none }]
     .concat(TA_EFFEKTE.map((v) => ({ value: v, label: I.taEffekt?.[v] || v, icon: TA_ICONS[v] })));
 
-  /** Text-Animation bereinigt; null = keine (gleiche Regeln wie SlideRenderer::textAnimOf). */
-  function normTextAnim(t) {
-    if (!t || typeof t !== 'object' || TA_EFFEKTE.indexOf(t.effekt) === -1) return null;
-    const richtungen = t.effekt === 'verschiebung' ? ['rechts', 'links'] : ['hoch', 'runter'];
-    const tempo = parseInt(t.tempo, 10);
+  /**
+   * Text-Animation bereinigt; null = keine (gleiche Regeln wie SlideRenderer::textAnimOf).
+   * animType 'text' (Klick-Schritt) heisst immer start 'klick' — so gelten ältere Präsentationen ohne start mit Klick als «Beim Klicken».
+   */
+  function normTextAnim(t, animType) {
+    if (!t || typeof t !== 'object') return null;
+    const betonung = TA_BETONUNGEN.indexOf(t.betonung) !== -1 ? t.betonung : 'keine';
+    const tempoRoh = parseInt(t.tempo, 10);
+    const tempo = Number.isFinite(tempoRoh) ? Math.max(1, Math.min(10, tempoRoh)) : 5;
+    if (TA_EFFEKTE.indexOf(t.effekt) === -1) {
+      return betonung === 'keine' ? null : { effekt: 'keiner', wann: 'anfang', tempo: tempo, betonung: betonung };
+    }
     const out = {
       effekt: t.effekt,
       wann: ['beide', 'anfang', 'ende'].indexOf(t.wann) !== -1 ? t.wann : 'anfang',
-      tempo: Number.isFinite(tempo) ? Math.max(1, Math.min(10, tempo)) : 5,
+      tempo: tempo,
       einheit: ['zeichen', 'wort', 'zeile'].indexOf(t.einheit) !== -1 ? t.einheit : (t.effekt === 'schreibmaschine' ? 'zeichen' : 'wort'),
-      richtung: richtungen.indexOf(t.richtung) !== -1 ? t.richtung : richtungen[0],
     };
-    // Anzeigedauer in s (4.6.0): Schritte 0,5, 0–600, 0 = keine; nur bei Beide/Ende (wie SlideRenderer::textAnimOf).
-    const dauer = Math.round(Math.max(0, Math.min(600, parseFloat(t.dauer) || 0)) * 2) / 2;
-    if (dauer > 0 && out.wann !== 'anfang') out.dauer = dauer;
+    const richtungen = TA_RICHTUNGEN[t.effekt];
+    if (richtungen) out.richtung = richtungen.indexOf(t.richtung) !== -1 ? t.richtung : richtungen[0];
+    if (out.wann !== 'anfang') {
+      out.umkehren = t.umkehren !== false;
+      // Anzeigedauer in s (4.6.0): Schritte 0,5, 0–600, 0 = keine.
+      const dauer = Math.round(Math.max(0, Math.min(600, parseFloat(t.dauer) || 0)) * 2) / 2;
+      if (dauer > 0) out.dauer = dauer;
+    }
+    if (out.wann !== 'ende') {
+      out.start = animType === 'text' ? 'klick' : (['mit', 'nach'].indexOf(t.start) !== -1 ? t.start : 'mit');
+      const vz = Math.round(Math.max(0, Math.min(60, parseFloat(t.verzoegerung) || 0)) * 10) / 10;
+      if (vz > 0) out.verzoegerung = vz;
+    }
+    if (betonung !== 'keine') out.betonung = betonung;
     return out;
   }
   function nodeTextAnim(node) {
-    return node && node.getAttr('objType') === 'text' ? normTextAnim(node.getAttr('textAnim')) : null;
+    return node && node.getAttr('objType') === 'text' ? normTextAnim(node.getAttr('textAnim'), node.getAttr('animType')) : null;
   }
   /** Text-Animation mit Anfang (Einblenden der Teile)? */
   function taMitAnfang(ta) {
-    return !!ta && ta.wann !== 'ende';
+    return !!ta && ta.effekt !== 'keiner' && ta.wann !== 'ende';
+  }
+  /** Text mit Anfang ohne Klick («mit/nach vorherigem», 4.7.0): hat einen Platz in der Reihenfolge, aber keinen Klick-Schritt. */
+  function taOhneKlick(node) {
+    return !hatEinblenden(node) && taMitAnfang(nodeTextAnim(node));
+  }
+  /** Startart für Liste und Hinweise, z. B. «Nach vorherigem +0,5 s». */
+  function taStartText(ta) {
+    const s = ta.start || 'mit';
+    let t = (I.taStartOpt && I.taStartOpt[s]) || { klick: 'Beim Klicken', mit: 'Mit vorherigem', nach: 'Nach vorherigem' }[s];
+    if (ta.verzoegerung) t += ' +' + String(ta.verzoegerung).replace('.', ',') + ' s';
+    return t;
   }
 
   /** Ausblende-Effekt bereinigt; null = keiner. */
@@ -4411,7 +4451,7 @@
       node.setAttr('uppercase', !!obj.uppercase);
       node.setAttr('smallCaps', !!obj.smallCaps);
       node.setAttr('animPerLine', !!obj.animPerLine);
-      node.setAttr('textAnim', normTextAnim(obj.textAnim) || undefined);
+      node.setAttr('textAnim', normTextAnim(obj.textAnim, obj.animType) || undefined);
       return node;
     }
     if (obj.type === 'ellipse') {
@@ -5038,7 +5078,9 @@
 
   /** Schritt-Abzeichen der Effektliste: Pille je Schritt, «5 → 6» lesbar auch zweistellig (3.12.2). */
   function animBadgeHtml(node) {
-    const ein = hatEinblenden(node) ? String(Math.max(1, parseInt(node.getAttr('animOrder'), 10) || 1)) : '';
+    const ta = taOhneKlick(node) ? nodeTextAnim(node) : null;
+    /* Text ohne Klick (4.7.0): «+» mit vorherigem, «↳» nach vorherigem statt einer Klick-Nummer. */
+    const ein = hatEinblenden(node) ? String(Math.max(1, parseInt(node.getAttr('animOrder'), 10) || 1)) : (ta ? (ta.start === 'nach' ? '↳' : '+') : '');
     const aus = nodeExit(node);
     const titel = animBadgeText(node);
     let html = '<span class="props-effect-order" title="' + escapeHtml(titel) + '">';
@@ -7672,29 +7714,39 @@
     return html;
   }
 
-  /** Abschnitt «Text-Animation» (4.5.0) im Reiter Einblenden, nur bei Textobjekten. */
+  /** Reiter «Text» (4.5.0/4.7.0), nur bei Textobjekten: Effekt, Start, Ende, darunter die Betonung. */
   function buildTextAnimHtml(ta, obj) {
     const opts = (werte, texte) => werte.map((v) => ({ value: v, label: escapeHtml((texte && texte[v]) || v) }));
-    let html = fieldIconPicker('p_textAnim', escapeHtml(I.textAnim || 'Text-Animation'), TEXT_ANIMATIONS, ta ? ta.effekt : 'none', 'effect-icon-grid anim-icon-grid');
-    if (!ta) return html;
-    html += '<div class="props-fx-row props-fx-selects">'
-      + fieldSelectKV('p_taWann', escapeHtml(I.taWann || 'Animieren'), opts(['beide', 'anfang', 'ende'], I.taWannOpt), ta.wann)
-      + fieldSelectKV('p_taEinheit', escapeHtml(I.taEinheit || 'Schreibstil'), opts(['zeichen', 'wort', 'zeile'], I.taEinheitOpt), ta.einheit)
-      + '</div>';
-    if (ta.effekt !== 'schreibmaschine') {
-      const richtungen = ta.effekt === 'verschiebung' ? ['rechts', 'links'] : ['hoch', 'runter'];
+    const mitEffekt = !!ta && ta.effekt !== 'keiner';
+    let html = fieldIconPicker('p_textAnim', escapeHtml(I.textAnim || 'Text-Animation'), TEXT_ANIMATIONS, mitEffekt ? ta.effekt : 'none', 'effect-icon-grid anim-icon-grid');
+    if (mitEffekt) {
       html += '<div class="props-fx-row props-fx-selects">'
-        + fieldSelectKV('p_taRichtung', escapeHtml(I.taRichtung || 'Richtung'), opts(richtungen, I.taRichtungOpt), ta.richtung)
+        + fieldSelectKV('p_taWann', escapeHtml(I.taWann || 'Animieren'), opts(['beide', 'anfang', 'ende'], I.taWannOpt), ta.wann)
+        + fieldSelectKV('p_taEinheit', escapeHtml(I.taEinheit || 'Schreibstil'), opts(['zeichen', 'wort', 'zeile'], I.taEinheitOpt), ta.einheit)
+        + '</div>';
+      if (TA_RICHTUNGEN[ta.effekt]) {
+        html += '<div class="props-fx-row props-fx-selects">'
+          + fieldSelectKV('p_taRichtung', escapeHtml(I.taRichtung || 'Richtung'), opts(TA_RICHTUNGEN[ta.effekt], I.taRichtungOpt), ta.richtung)
+          + '</div>';
+      }
+    }
+    if (ta) {
+      const tempoText = I.taTempo || 'Geschwindigkeit';
+      html += '<div><label for="p_taTempo">' + escapeHtml(tempoText) + '</label>'
+        + '<input type="range" id="p_taTempo" min="1" max="10" step="1" value="' + ta.tempo + '" data-hub-range aria-label="' + escapeHtml(tempoText) + '"></div>';
+    }
+    if (taMitAnfang(ta)) {
+      const vzText = I.taVerzoegerung || 'Verzögerung (s)';
+      html += '<div class="props-fx-row props-fx-selects">'
+        + fieldSelectKV('p_taStart', escapeHtml(I.taStart || 'Start'), opts(['klick', 'mit', 'nach'], I.taStartOpt), ta.start)
+        + '<div><label for="p_taVerz">' + escapeHtml(vzText) + '</label>'
+        + '<input type="number" id="p_taVerz" min="0" max="60" step="0.1" value="' + (ta.verzoegerung || 0) + '" data-hub-step aria-label="'
+        + escapeHtml(vzText) + '"></div>'
         + '</div>';
     }
-    const tempoText = I.taTempo || 'Geschwindigkeit';
-    html += '<div><label for="p_taTempo">' + escapeHtml(tempoText) + '</label>'
-      + '<input type="range" id="p_taTempo" min="1" max="10" step="1" value="' + ta.tempo + '" data-hub-range aria-label="' + escapeHtml(tempoText) + '"></div>';
-    if (taMitAnfang(ta)) {
-      html += '<label class="props-check-row"><input type="checkbox" id="p_taKlick" style="width:auto;"'
-        + ((obj.animType || 'none') !== 'none' ? ' checked' : '') + '> ' + escapeHtml(I.taKlick || 'Bei Klicken einblenden') + '</label>';
-    }
-    if (ta.wann !== 'anfang') {
+    if (mitEffekt && ta.wann !== 'anfang') {
+      html += '<label class="props-check-row"><input type="checkbox" id="p_taUmkehren" style="width:auto;"'
+        + (ta.umkehren ? ' checked' : '') + '> ' + escapeHtml(I.taUmkehren || 'Beim Ausblenden umkehren') + '</label>';
       const dauerText = I.taDauer || 'Anzeigedauer (s)';
       html += '<div><label for="p_taDauer">' + escapeHtml(dauerText) + '</label>'
         + '<input type="number" id="p_taDauer" min="0" max="600" step="0.5" value="' + (ta.dauer || 0) + '" data-hub-step aria-label="'
@@ -7704,11 +7756,17 @@
         ? (I.taEndeDauerHint || 'Das Ende läuft nach der Anzeigedauer von selbst, bei automatischem Folienwechsel spätestens zum Wechsel.')
         : (I.taEndeHint || 'Das Ende läuft beim Ausblende-Schritt (Reiter Ausblenden), bei automatischem Folienwechsel von selbst davor.')) + '</div>';
     }
+    html += '<div class="props-fx-row props-fx-selects">'
+      + fieldSelectKV('p_taBetonung', escapeHtml(I.taBetonung || 'Betonung'), opts(['keine'].concat(TA_BETONUNGEN), I.taBetonungOpt), (ta && ta.betonung) || 'keine')
+      + '</div>';
+    if (ta && ta.betonung) {
+      html += '<div class="props-video-note">' + escapeHtml(I.taBetonungHint || 'Läuft immer wieder, solange der Text steht (nach dem Anfang bis zum Ende).') + '</div>';
+    }
     return html;
   }
 
   function buildEffectPropsHtml(node, obj, isText) {
-    const ta = isText ? normTextAnim(obj.textAnim) : null;
+    const ta = isText ? normTextAnim(obj.textAnim, obj.animType) : null;
     const taIn = taMitAnfang(ta);
     let html = taIn ? '' : fieldIconPicker('p_anim', I.effect, ANIMATIONS, obj.animType || 'none', 'effect-icon-grid anim-icon-grid');
     if (taIn) {
@@ -7812,7 +7870,7 @@
   }
 
   function knotenMitEffekt() {
-    return animierbareKnoten().filter((n) => hatEinblenden(n) || !!nodeExit(n));
+    return animierbareKnoten().filter((n) => hatEinblenden(n) || !!nodeExit(n) || taOhneKlick(n));
   }
 
   /**
@@ -7825,7 +7883,7 @@
     animierbareKnoten().forEach((n) => {
       const ex = nodeExit(n);
       if (n !== node || feld === 'exit') {
-        if (hatEinblenden(n) && !(n === node && feld === 'in')) {
+        if ((hatEinblenden(n) || taOhneKlick(n)) && !(n === node && feld === 'in')) {
           max = Math.max(max, parseInt(n.getAttr('animOrder'), 10) || 1);
         }
       }
@@ -7893,10 +7951,11 @@
     return alle
       .map((n, i) => {
         const ex = nodeExit(n);
-        const nurAus = !hatEinblenden(n) && !!ex;
-        return { node: n, nurAus: nurAus, nr: nurAus ? ex.order : Math.max(1, parseInt(n.getAttr('animOrder'), 10) || 1), tiefe: i };
+        const ohneKlick = taOhneKlick(n);   // 4.7.0: Texte «mit/nach vorherigem» haben einen Platz ohne Klick
+        const nurAus = !hatEinblenden(n) && !ohneKlick && !!ex;
+        return { node: n, nurAus: nurAus, ohneKlick: ohneKlick, nr: nurAus ? ex.order : Math.max(1, parseInt(n.getAttr('animOrder'), 10) || 1), tiefe: i };
       })
-      .filter((e) => hatEinblenden(e.node) || e.nurAus)
+      .filter((e) => hatEinblenden(e.node) || e.nurAus || e.ohneKlick)
       /* Gleiche Nummer = gleichzeitig; dann entscheidet die Lage im Stapel. */
       .sort((a, b) => (a.nr - b.nr) || (a.tiefe - b.tiefe));
   }
@@ -7918,7 +7977,9 @@
   /** Effekt-Beschreibung für die Liste: «Einblenden → Ausblenden». */
   function effektBeschreibung(node) {
     const teile = [];
-    if (hatEinblenden(node)) teile.push(animationLabel(node.getAttr('animType'), node));
+    const ta = nodeTextAnim(node);
+    if (taMitAnfang(ta)) teile.push(((I.taEffekt && I.taEffekt[ta.effekt]) || I.textAnim || 'Text-Animation') + ' (' + taStartText(ta) + ')');
+    else if (hatEinblenden(node)) teile.push(animationLabel(node.getAttr('animType'), node));
     const ex = nodeExit(node);
     if (ex) teile.push(exitLabel(ex.type));
     return teile.join(' → ');
@@ -7955,7 +8016,7 @@
       };
       eintraege.forEach((e) => {
         const an = gewaehlt(e.node);
-        body += '<li' + (an ? ' class="active" aria-current="true"' : '') + ' data-effect-id="' + escapeHtml(e.node.id()) + '" data-anim-order="' + e.nr + '" tabindex="0" title="'
+        body += '<li' + (an ? ' class="active" aria-current="true"' : '') + ' data-effect-id="' + escapeHtml(e.node.id()) + '" data-anim-order="' + e.nr + '"' + (e.ohneKlick ? ' data-ta-ohne-klick="1"' : '') + ' tabindex="0" title="'
           + escapeHtml(I.effectsRowOpen || 'Klick: Objekt wählen · Doppelklick: Effekt bearbeiten') + '">'
           + '<span class="props-layer-drag-handle" draggable="true" title="'
           + escapeHtml(I.effectsListDrag || 'Ziehen ändert die Reihenfolge') + '" aria-hidden="true">⠿</span>'
@@ -7992,11 +8053,13 @@
     const zeilen = [...listEl.querySelectorAll('li[data-effect-id]')].map((li) => ({
       id: li.dataset.effectId,
       alt: parseInt(li.dataset.animOrder, 10) || 1,
+      ohneKlick: li.dataset.taOhneKlick === '1',
     }));
     let nr = 0;
     return zeilen.map((z, i) => {
       const vorige = i > 0 ? zeilen[i - 1] : null;
-      const zusammen = vorige !== null && z.alt === vorige.alt
+      /* Texte ohne Klick (4.7.0) bekommen immer einen eigenen Platz: ihre Abfolge regelt die Startart. */
+      const zusammen = vorige !== null && z.alt === vorige.alt && !z.ohneKlick && !vorige.ohneKlick
         && z.id !== gezogeneId && vorige.id !== gezogeneId;
       if (!zusammen) nr++;
       return { id: z.id, nr: nr };
@@ -8125,7 +8188,7 @@
       effektNummernAusListe(listEl, gezogen).forEach((z) => {
         const node = findeAnimKnoten(z.id);
         if (!node) return;
-        if (hatEinblenden(node)) {
+        if (hatEinblenden(node) || taOhneKlick(node)) {
           node.setAttr('animOrder', z.nr);
           exitNachEinblenden(node);
         } else {
@@ -8423,10 +8486,10 @@
         inhalt = propsPanelEmptyHtml();
       }
     } else if (aktiv === 'text') {
-      const ta = normTextAnim(obj.textAnim);
+      const ta = normTextAnim(obj.textAnim, obj.animType);
       inhalt = fxPlayOneHtml('in', I.textAnim || 'Text-Animation', !!ta) + buildTextAnimHtml(ta, obj);
     } else if (aktiv === 'in') {
-      const hatEin = (obj.animType || 'none') !== 'none' || (isText && taMitAnfang(normTextAnim(obj.textAnim)));
+      const hatEin = (obj.animType || 'none') !== 'none' || (isText && taMitAnfang(normTextAnim(obj.textAnim, obj.animType)));
       inhalt = fxPlayOneHtml('in', I.animIn || 'Einblenden', hatEin) + buildEffectPropsHtml(node, obj, isText);
     } else {
       ex = nodeExit(node);
@@ -9514,16 +9577,20 @@
     const setzeTa = (teil) => {
       const alt = nodeTextAnim(node);
       if (!alt) return;
-      node.setAttr('textAnim', normTextAnim(Object.assign({}, alt, teil)));
+      node.setAttr('textAnim', normTextAnim(Object.assign({}, alt, teil), node.getAttr('animType')) || undefined);
       taFertig();
     };
     bindValueIconPicker('p_textAnim', (value) => {
       const alt = nodeTextAnim(node);
+      const altEffekt = alt && alt.effekt !== 'keiner' ? alt : null;
       if (value === 'none') {
-        node.setAttr('textAnim', undefined);
+        node.setAttr('textAnim', alt && alt.betonung ? normTextAnim({ effekt: 'keiner', tempo: alt.tempo, betonung: alt.betonung }) : undefined);
       } else {
-        node.setAttr('textAnim', normTextAnim(Object.assign({ wann: 'anfang', tempo: 5 }, alt || {}, alt ? {} : { einheit: undefined }, { effekt: value })));
-        if (!alt) node.setAttr('animPerLine', undefined);
+        /* Neu (4.7.0): Start «Mit vorherigem», am Ende der Reihenfolge. */
+        if (!altEffekt && !hatEinblenden(node)) node.setAttr('animOrder', hoechsterSchritt(node, 'in') + 1);
+        const basis = altEffekt || { wann: 'anfang', tempo: alt ? alt.tempo : 5, start: 'mit', betonung: alt && alt.betonung };
+        node.setAttr('textAnim', normTextAnim(Object.assign({}, basis, altEffekt ? {} : { einheit: undefined }, { effekt: value }), node.getAttr('animType')));
+        node.setAttr('animPerLine', undefined);
       }
       taFertig();
     });
@@ -9531,22 +9598,32 @@
     on('p_taEinheit', 'change', (e) => setzeTa({ einheit: e.target.value }));
     on('p_taRichtung', 'change', (e) => setzeTa({ richtung: e.target.value }));
     on('p_taDauer', 'change', (e) => setzeTa({ dauer: parseFloat(String(e.target.value).replace(',', '.')) || 0 }));
+    on('p_taVerz', 'change', (e) => setzeTa({ verzoegerung: parseFloat(String(e.target.value).replace(',', '.')) || 0 }));
+    on('p_taUmkehren', 'change', (e) => setzeTa({ umkehren: !!e.target.checked }));
     on('p_taTempo', 'change', (e) => {
       const alt = nodeTextAnim(node);
       if (!alt) return;
-      node.setAttr('textAnim', normTextAnim(Object.assign({}, alt, { tempo: parseInt(e.target.value, 10) || 5 })));
+      node.setAttr('textAnim', normTextAnim(Object.assign({}, alt, { tempo: parseInt(e.target.value, 10) || 5 }), node.getAttr('animType')));
       scheduleSave();
     });
-    on('p_taKlick', 'change', (e) => {
-      if (e.target.checked) {
+    /* Start (4.7.0) ersetzt «Bei Klicken einblenden»: Klick = animType 'text' (eigener Schritt), sonst ohne Klick am bisherigen Platz. */
+    on('p_taStart', 'change', (e) => {
+      const alt = nodeTextAnim(node);
+      if (!alt) return;
+      if (e.target.value === 'klick') {
+        if (!hatEinblenden(node)) node.setAttr('animOrder', parseInt(node.getAttr('animOrder'), 10) || (hoechsterSchritt(node, 'in') + 1));
         node.setAttr('animType', 'text');
-        node.setAttr('animOrder', hoechsterSchritt(node, 'in') + 1);
       } else {
         node.setAttr('animType', 'none');
       }
-      exitNachEinblenden(node);
-      updateAnimationBadge(node);
-      refreshCanvas(); scheduleSave(); refreshPropsPanel();
+      setzeTa({ start: e.target.value });
+    });
+    on('p_taBetonung', 'change', (e) => {
+      const alt = nodeTextAnim(node);
+      const wert = e.target.value === 'keine' ? undefined : e.target.value;
+      node.setAttr('textAnim', normTextAnim(Object.assign({ effekt: 'keiner' }, alt || {}, { betonung: wert }), node.getAttr('animType')) || undefined);
+      if (wert) node.setAttr('animPerLine', undefined);
+      taFertig();
     });
 
     on('p_animPerLine', 'change', (e) => {
