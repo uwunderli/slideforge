@@ -32,9 +32,4 @@ try {
     $nav = SettingsNav::syncIfChanged(true); // Einstellungs-Unterpunkte beim Hub melden, einmal am Tag (3.9.3)
 } catch (Throwable) {
 }
-$dfWeg = 0;
-try {
-    $dfWeg = Datenfeld::aufraeumen(90);   // 4.15.0: Abruf-Einträge der Datenfelder, 90 Tage weder gezeichnet noch abgerufen
-} catch (Throwable) {
-}
-echo json_encode(['ok' => true, 'settingsNav' => $nav['action'], 'datenfeldWeg' => $dfWeg] + Workspace::cleanup(14));
+echo json_encode(['ok' => true, 'settingsNav' => $nav['action']] + Workspace::cleanup(14));

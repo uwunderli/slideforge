@@ -5323,10 +5323,9 @@
       group._dfStatus = Object.assign({}, alt, { laedt: true });
       dfStatusZeigen(group);
       try {
-        // Ungespeicherte Einstellungen (`objekt`) nur mit Bearbeiten-Recht (Server prüft); sonst das gespeicherte Objekt
-        const q = { objektId: group.id() };
-        if (SF.canEdit) q.objekt = { id: group.id(), df: df, dfPerson: group.getAttr('dfPerson') || '', dfSig: group.getAttr('dfSig') || '' };
-        const r = await apiSend('datenfeld_daten', q);
+        // Vorschau nur mit Bearbeiten-Recht (Server prüft): Einstellungen aus dem Editor, Daten mit den Rechten der angemeldeten Person.
+        if (!SF.canEdit) throw new Error('Vorschau der Daten nur mit Bearbeiten-Recht.');
+        const r = await apiSend('datenfeld_daten', { df: df });
         if (seq !== group._dfSeq) return;
         group._dfZeilen = Array.isArray(r.zeilen) && (r.zeilen.length || !r.fehler) ? r.zeilen.map(String) : (group._dfZeilen || []);
         group._dfStatus = { laedt: false, stand: r.stand || alt.stand || '', fehler: r.fehler || '' };
@@ -5554,8 +5553,6 @@
       group.setAttr('objType', 'datenfeld');
       group.setAttr('dfData', window.SfDatenfeld ? window.SfDatenfeld.normalize(obj.df) : (obj.df || {}));
       group.setAttr('dfFormat', window.SfDatenfeld ? window.SfDatenfeld.formatNormalize(obj.dfFormat) : (obj.dfFormat || {}));
-      group.setAttr('dfPerson', typeof obj.dfPerson === 'string' ? obj.dfPerson : '');
-      group.setAttr('dfSig', typeof obj.dfSig === 'string' ? obj.dfSig : '');
       group.setAttr('dfW', Math.max(40, obj.w || 600));
       group.setAttr('dfH', Math.max(20, obj.h || 120));
       drawDatenfeld(group);
@@ -5678,16 +5675,13 @@
       return tabelle;
     }
     if (type === 'datenfeld') {
-      /* dfPerson/dfSig gehen mit; der Server prüft den Stempel beim Speichern und setzt ihn neu, wenn er nicht passt. */
-      const aus = Object.assign(base, {
+      return Object.assign(base, {
         x: Math.round(node.x()), y: Math.round(node.y()),
         w: Math.round((node.getAttr('dfW') || 600) * (node.scaleX() || 1)),
         h: Math.round((node.getAttr('dfH') || 120) * (node.scaleY() || 1)),
         df: JSON.parse(JSON.stringify(window.SfDatenfeld ? window.SfDatenfeld.normalize(node.getAttr('dfData')) : (node.getAttr('dfData') || {}))),
         dfFormat: JSON.parse(JSON.stringify(window.SfDatenfeld ? window.SfDatenfeld.formatNormalize(node.getAttr('dfFormat')) : (node.getAttr('dfFormat') || {}))),
       });
-      if (node.getAttr('dfPerson') && node.getAttr('dfSig')) { aus.dfPerson = node.getAttr('dfPerson'); aus.dfSig = node.getAttr('dfSig'); }
-      return aus;
     }
     if (type === 'kalender') {
       const daten = JSON.parse(JSON.stringify(window.SfKalender ? window.SfKalender.normalize(node.getAttr('kalData')) : (node.getAttr('kalData') || {})));
@@ -11932,9 +11926,8 @@
       }
     } else if (type === 'datenfeld') {
       if (window.SfDatenfeld) {
-        window.SfDatenfeld.panel(document.getElementById('sfDfPanel'), { df: node.getAttr('dfData'), dfFormat: node.getAttr('dfFormat'), person: node.getAttr('dfPerson') || '' }, {
+        window.SfDatenfeld.panel(document.getElementById('sfDfPanel'), { df: node.getAttr('dfData'), dfFormat: node.getAttr('dfFormat') }, {
           status: node._dfStatus,
-          ich: boot.fontRecentUser || '',
           fonts: FONT_OPTIONS,
           fontAttach: (sel) => {
             if (!sel || !window.SfFontSelect) return;
@@ -11951,14 +11944,6 @@
             scheduleSave();
           },
           aktualisieren: () => dfLaden(node, true),
-          meineRechte: () => {
-            /* Stempel weg: beim nächsten Speichern stempelt der Server die angemeldete Person. */
-            pushHistory();
-            node.setAttr('dfPerson', '');
-            node.setAttr('dfSig', '');
-            dfLaden(node, true);
-            scheduleSave();
-          },
           kalenderListe: () => apiSend('datenfeld_kalender', {}),
           buecherListe: () => apiSend('datenfeld_buecher', {}),
           orteSuchen: (name) => apiSend('datenfeld_orte', { name: name }),

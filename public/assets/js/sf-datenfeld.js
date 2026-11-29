@@ -10,7 +10,7 @@
  *   SfDatenfeld.formatNormalize(f)       → {schrift, groesse, farbe, fett, kursiv, ausrichtung, vertikal, zeilenabstand}
  *   SfDatenfeld.create()                 → {df, dfFormat} für ein neues Objekt
  *   SfDatenfeld.lokal(df)                → Zeilen für Uhr/Datum (sonst null)
- *   SfDatenfeld.panel(host, d, ctx)      → Eigenschaften zeichnen und verdrahten (d = {df, dfFormat, person})
+ *   SfDatenfeld.panel(host, d, ctx)      → Eigenschaften zeichnen und verdrahten (d = {df, dfFormat})
  *   SfDatenfeld.status(host, status)     → nur die Statuszeile erneuern
  */
 (function () {
@@ -232,9 +232,7 @@
       h += feldText('df_leerText', 'Text ohne Daten', df.leerText, ' placeholder="z. B. Heute keine Termine"');
       h += feldZahl('df_takt', 'Neu laden alle … Minuten', df.takt, 1, 1440);
       if (df.quelle !== 'wetter') {
-        var ich = !d.person || d.person === ctx.ich;
-        h += hinweis(ich ? 'Die Daten werden mit deinen Rechten geholt (nach dem Speichern).' : 'Die Daten werden mit den Rechten von ' + d.person + ' geholt.');
-        if (!ich) h += knopf('df_meineRechte', 'Mit meinen Rechten holen', ' style="width:100%;"');
+        h += hinweis('Die Vorschau zeigt, was du sehen darfst. Auf Bildschirmen holt SignForge die Daten mit den Rechten, mit denen es die Präsentation liest.');
       }
       h += '<div style="display:flex; gap:6px; margin-top:8px;">' + knopf('df_aktualisieren', 'Aktualisieren', ' style="flex:1;"') + '</div>';
       h += '<div class="props-video-note" id="df_status" aria-live="polite">' + statusHtml(ctx.status) + '</div>';
@@ -273,7 +271,7 @@
 
   function panel(host, d0, ctx) {
     if (!host) return;
-    var d = { df: normalize(d0 && d0.df), dfFormat: formatNormalize(d0 && d0.dfFormat), person: (d0 && d0.person) || '' };
+    var d = { df: normalize(d0 && d0.df), dfFormat: formatNormalize(d0 && d0.dfFormat) };
     var tabs = '<div class="props-pos-subtabs" role="tablist" aria-label="Datenfeld">'
       + SUBTABS.map(function (t) {
         var an = t[0] === subtab;
@@ -376,7 +374,6 @@
       var b = e.target.closest('button');
       if (!b || b.disabled) return;
       if (b.id === 'df_aktualisieren') { ctx.aktualisieren(); return; }
-      if (b.id === 'df_meineRechte') { ctx.meineRechte(); d.person = ''; panel(host, d, ctx); return; }
       if (b.id === 'df_wSuchen') {
         var name = wert('df_wOrt').trim();
         if (name.length < 2 || !ctx.orteSuchen) return;

@@ -2447,8 +2447,8 @@ JS;
             /* Kalender (4.13): SVG vom Server (KalenderRenderer), gleich wie im Editor; Nachladen im Takt per kalender.php. */
             $content = KalenderRenderer::html($obj, (float)$w, (float)$h, self::$kalPraesentation, self::$kalNetz);
         } elseif ($type === 'datenfeld') {
-            /* Datenfeld (4.15.0): Zeilen als Text aus dem Zwischenspeicher; Uhr/Datum und Nachladen macht Datenfeld::runtimeJs. */
-            $content = Datenfeld::html($obj, false);
+            /* Datenfeld (4.15.0): Platzhalter (Objekt-ID, Quelle); Uhr/Datum und Abruf über window.SF_DATENFELD_URL macht Datenfeld::runtimeJs. */
+            $content = Datenfeld::html($obj);
         } else {
             $fillType = $obj['fillType'] ?? 'solid';
             if ($fillType === 'gradient') {

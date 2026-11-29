@@ -8,20 +8,18 @@ declare(strict_types=1);
  * Modell am Objekt:
  *   df        Einstellungen der Quelle (normalize(); GLEICH aufgebaut wie SfDatenfeld.normalize in public/assets/js/sf-datenfeld.js)
  *   dfFormat  Schrift, Grösse, Farbe, Fett/Kursiv, Ausrichtung, Zeilenabstand (wie ein Textfeld)
- *   dfPerson  Personenschlüssel, mit dessen Rechten die Daten geholt werden (wer die Daten-Einstellungen zuletzt gesetzt hat)
- *   dfSig     HMAC des Servers über Objekt-ID, Person und Daten-Einstellungen (stempeln() beim Speichern der Folie)
  *
- * Daten holt immer der Server, nie der Browser: OfficeForge per AppCall **mit der Person `dfPerson`** (OF entscheidet die Rechte,
- * keine Regel hier), Wetter von Open-Meteo über AussenAbruf (SSRF-Schutz). Zwischenspeicher über KalenderQuelle::mitSpeicher.
- *
- * Abruf ohne Anmeldung (SignForge-Player, Präsentation, Vorschau): Beim Zeichnen eines gültig gestempelten Datenfelds legt der Server
- * einen Eintrag `data/datenfeld/<k>.json` an; `k` = HMAC des Servers über die Signatur. public/datenfeld.php?k=<k> liefert nur die
- * Daten genau dieses Eintrags (Quelle, Einstellungen und Person stehen im Eintrag, nicht in der Anfrage). Unbekanntes k → 404.
+ * Daten holt immer der Server, nie der Browser: OfficeForge per AppCall **mit einer Person** (OF entscheidet die Rechte, keine Regel
+ * hier), Wetter von Open-Meteo über AussenAbruf (SSRF-Schutz). Zwischenspeicher über KalenderQuelle::mitSpeicher. Woher die Person kommt:
+ *   - Editor-Vorschau (api.php datenfeld_daten): die angemeldete Person, Einstellungen aus der Anfrage (Bearbeiten-Recht + CSRF).
+ *   - Andere Apps (hooks/datenfeld.php, nur signierter AppCall): die Person, die die aufrufende App im signierten Pfad (`_ap`) nennt.
+ * Die Wiedergabe (html/runtimeJs) trägt keine Person: das Laufzeitskript holt die Zeilen über die Adresse, die die Gastgeber-Seite in
+ * `window.SF_DATENFELD_URL` vorgibt (SignForge: Gerätesitzung → hooks/datenfeld.php); ohne sie laufen nur Uhr und Datum.
  */
 final class Datenfeld
 {
     public const QUELLEN = ['termine', 'geburtstage', 'uhr', 'datum', 'wetter'];
-    /** Quellen, deren Daten der Server holt (brauchen Stempel und Schlüssel). */
+    /** Quellen, deren Daten der Server holt (Uhr/Datum rechnet der Browser). */
     public const MIT_DATEN = ['termine', 'geburtstage', 'wetter'];
 
     private const OF_KALENDER = '/hooks/calendar-app.php';
@@ -41,14 +39,6 @@ final class Datenfeld
         'schrift' => 'Open Sans', 'groesse' => 48, 'farbe' => '#ffffff', 'fett' => false, 'kursiv' => false,
         'ausrichtung' => 'links', 'vertikal' => 'oben', 'zeilenabstand' => 120,
     ];
-
-    /** Basis-Adresse für den Abruf (leer = relativ zur Seite unter public/; der Render-Haken setzt die absolute Adresse). */
-    private static string $basis = '';
-
-    public static function setBasis(string $basis): void
-    {
-        self::$basis = $basis;
-    }
 
     /* ------------------------------------------------------------------ Normalisieren */
 
@@ -158,157 +148,9 @@ final class Datenfeld
         ];
     }
 
-    /* ------------------------------------------------------------------ Stempel und Schlüssel */
-
-    private static function geheim(): string
-    {
-        static $k = null;
-        return $k ??= hash_hmac('sha256', 'slideforge-datenfeld-v1', CryptoHelper::appSecret());
-    }
-
-    /** Nur der Teil der Einstellungen, der bestimmt, WELCHE Daten geholt werden (Format, Leertext, Takt zählen nicht). */
-    private static function datenTeil(array $df): array
-    {
-        $q = $df['quelle'];
-        return ['quelle' => $q, $q => $df[$q] ?? []];
-    }
-
-    private static function signatur(string $objId, string $person, array $df): string
-    {
-        return hash_hmac('sha256', 'datenfeld|1|' . $objId . '|' . $person . '|'
-            . json_encode(self::datenTeil($df), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), self::geheim());
-    }
-
     private static function personGueltig(string $p): bool
     {
         return preg_match('/^[A-Za-z0-9._@:+-]{1,128}$/', $p) === 1;
-    }
-
-    /** Trägt das Objekt einen gültigen Stempel für seine aktuellen Daten-Einstellungen? */
-    public static function stempelGueltig(array $obj): bool
-    {
-        $objId = (string)($obj['id'] ?? '');
-        $person = (string)($obj['dfPerson'] ?? '');
-        $sig = (string)($obj['dfSig'] ?? '');
-        if ($objId === '' || !self::personGueltig($person) || preg_match('/^[a-f0-9]{64}$/', $sig) !== 1) {
-            return false;
-        }
-        return hash_equals(self::signatur($objId, $person, self::normalize($obj['df'] ?? null)), $sig);
-    }
-
-    /**
-     * Beim Speichern einer Folie (api.php save_slide): jedes Datenfeld mit Datenquelle bekommt den Stempel der speichernden Person,
-     * ausser sein Stempel gilt schon für genau diese Einstellungen (dann bleibt die Person, die sie gesetzt hat). Uhr/Datum: ohne Stempel.
-     *
-     * @param array<int|string,mixed> $objekte
-     * @return array<int|string,mixed>
-     */
-    public static function stempeln(array $objekte, string $person): array
-    {
-        foreach ($objekte as $i => $o) {
-            if (!is_array($o)) {
-                continue;
-            }
-            if (($o['type'] ?? '') === 'group' && is_array($o['children'] ?? null)) {
-                $objekte[$i]['children'] = self::stempeln($o['children'], $person);
-                continue;
-            }
-            if (($o['type'] ?? '') !== 'datenfeld') {
-                continue;
-            }
-            $df = self::normalize($o['df'] ?? null);
-            $objekte[$i]['df'] = $df;
-            $objekte[$i]['dfFormat'] = self::formatNormalize($o['dfFormat'] ?? null);
-            $objId = (string)($o['id'] ?? '');
-            if (!in_array($df['quelle'], self::MIT_DATEN, true) || $objId === '' || !self::personGueltig($person)) {
-                unset($objekte[$i]['dfPerson'], $objekte[$i]['dfSig']);
-                continue;
-            }
-            if (self::stempelGueltig($objekte[$i])) {
-                continue;
-            }
-            $objekte[$i]['dfPerson'] = $person;
-            $objekte[$i]['dfSig'] = self::signatur($objId, $person, $df);
-        }
-        return $objekte;
-    }
-
-    private static function ordner(): string
-    {
-        $dir = DATA_PATH . '/datenfeld';
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0770, true);
-        }
-        return $dir;
-    }
-
-    /**
-     * Schlüssel für den Abruf ohne Anmeldung; legt den Eintrag an bzw. führt ihn nach. null = kein gültiger Stempel.
-     */
-    public static function schluessel(array $obj): ?string
-    {
-        if (!self::stempelGueltig($obj)) {
-            return null;
-        }
-        $df = self::normalize($obj['df'] ?? null);
-        $sig = (string)$obj['dfSig'];
-        $k = substr(hash_hmac('sha256', 'k|' . $sig, self::geheim()), 0, 40);
-        $datei = self::ordner() . '/' . $k . '.json';
-        $eintrag = ['v' => 1, 'objId' => (string)$obj['id'], 'person' => (string)$obj['dfPerson'], 'sig' => $sig, 'df' => $df];
-        $json = (string)json_encode($eintrag, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $alt = is_file($datei) ? (string)@file_get_contents($datei) : null;
-        if ($alt !== $json) {
-            $tmp = $datei . '.' . bin2hex(random_bytes(4)) . '.tmp';
-            if (@file_put_contents($tmp, $json) !== false) {
-                @rename($tmp, $datei);
-            } else {
-                @unlink($tmp);
-            }
-        } elseif (time() - (int)@filemtime($datei) > 86400) {
-            @touch($datei);   // genutzt: beim Aufräumen behalten
-        }
-        return $k;
-    }
-
-    /**
-     * Eintrag zu einem Schlüssel (public/datenfeld.php). Der Stempel wird erneut geprüft.
-     *
-     * @return array{objId:string,person:string,df:array<string,mixed>}|null
-     */
-    public static function eintrag(string $k): ?array
-    {
-        if (preg_match('/^[a-f0-9]{40}$/', $k) !== 1) {
-            return null;
-        }
-        $datei = DATA_PATH . '/datenfeld/' . $k . '.json';
-        if (!is_file($datei) || is_link($datei)) {
-            return null;
-        }
-        $e = json_decode((string)@file_get_contents($datei), true);
-        if (!is_array($e)) {
-            return null;
-        }
-        $obj = ['id' => (string)($e['objId'] ?? ''), 'dfPerson' => (string)($e['person'] ?? ''), 'dfSig' => (string)($e['sig'] ?? ''), 'df' => $e['df'] ?? null];
-        if (!self::stempelGueltig($obj) || !hash_equals(substr(hash_hmac('sha256', 'k|' . $obj['dfSig'], self::geheim()), 0, 40), $k)) {
-            return null;
-        }
-        if (time() - (int)@filemtime($datei) > 86400) {
-            @touch($datei);
-        }
-        return ['objId' => $obj['id'], 'person' => $obj['dfPerson'], 'df' => self::normalize($obj['df'])];
-    }
-
-    /** Hub-Takt (hooks/takt.php): Einträge entfernen, die seit `$tage` Tagen niemand gezeichnet oder abgerufen hat. */
-    public static function aufraeumen(int $tage = 90): int
-    {
-        $dir = DATA_PATH . '/datenfeld';
-        $n = 0;
-        foreach (is_dir($dir) ? (glob($dir . '/*.json') ?: []) : [] as $f) {
-            if (time() - (int)@filemtime($f) > $tage * 86400 && @unlink($f)) {
-                $n++;
-            }
-        }
-        return $n;
     }
 
     /* ------------------------------------------------------------------ Zeit */
@@ -354,7 +196,7 @@ final class Datenfeld
             'of_nicht_erreichbar' => 'OfficeForge ist nicht erreichbar.',
             'wetter_nicht_erreichbar' => 'Der Wetterdienst ist nicht erreichbar.',
             'nur_zwischenspeicher' => 'Noch nicht abgerufen.',
-            'keine_person' => 'Keine Person für den Abruf (Folie speichern).',
+            'keine_person' => 'Keine Person für den Abruf genannt.',
             default => 'Die Quelle ist nicht erreichbar.',
         };
     }
@@ -699,28 +541,24 @@ final class Datenfeld
     /* ------------------------------------------------------------------ Darstellung */
 
     /**
-     * Inhalt für SlideRenderer: Zeilen als Text (wie ein Textfeld) mit Daten-Attributen für die Laufzeit.
-     * Ohne Netz (Vorschaubilder): nur Zwischenspeicher.
+     * Inhalt für SlideRenderer: Platzhalter wie ein Textfeld mit Daten-Attributen für die Laufzeit (keine Person, keine Daten von OF).
+     * Attribute: data-sf-df=<Quelle>, data-sf-df-id=<Objekt-ID>; Uhr/Datum: data-sf-df-tz, data-sf-df-sek bzw. data-sf-df-fmt;
+     * Termine/Geburtstage/Wetter: data-sf-df-takt=<Minuten>. Uhr/Datum mit erstem Stand vom Server, sonst leer bis zum ersten Abruf.
      */
-    public static function html(array $obj, bool $netz = false): string
+    public static function html(array $obj): string
     {
         $df = self::normalize($obj['df'] ?? null);
         $f = self::formatNormalize($obj['dfFormat'] ?? null);
         $q = $df['quelle'];
-        $attr = ' data-sf-df="' . h($q) . '"';
+        $oid = (string)($obj['id'] ?? '');
+        $attr = ' data-sf-df="' . h($q) . '"' . (preg_match('/^[A-Za-z0-9_-]{1,64}$/', $oid) === 1 ? ' data-sf-df-id="' . h($oid) . '"' : '');
         $zeilen = [];
         if ($q === 'uhr' || $q === 'datum') {
             $attr .= ' data-sf-df-tz="' . h(self::zone()->getName()) . '"';
             $attr .= $q === 'uhr' ? ' data-sf-df-sek="' . ($df['uhr']['sekunden'] ? '1' : '0') . '"' : ' data-sf-df-fmt="' . h($df['datum']['format']) . '"';
             $zeilen = self::daten($df, '', false)['zeilen'];
         } else {
-            $k = self::schluessel($obj);
-            if ($k !== null) {
-                $attr .= ' data-sf-df-src="' . h(self::$basis . 'datenfeld.php?k=' . $k) . '" data-sf-df-takt="' . (int)$df['takt'] . '"';
-                $zeilen = self::daten($df, (string)$obj['dfPerson'], $netz)['zeilen'];
-            } elseif ($df['leerText'] !== '') {
-                $zeilen = [$df['leerText']];
-            }
+            $attr .= ' data-sf-df-takt="' . (int)$df['takt'] . '"';
         }
         $style = 'width:100%;height:100%;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;'
             . 'justify-content:' . ['oben' => 'flex-start', 'mitte' => 'center', 'unten' => 'flex-end'][$f['vertikal']] . ';'
@@ -749,39 +587,11 @@ final class Datenfeld
         return false;
     }
 
-    /** Datenfeld mit dieser id in den Folien suchen (auch in Gruppen). */
-    public static function finden(array $slidesData, string $objId): ?array
-    {
-        $suche = static function (array $objekte) use (&$suche, $objId): ?array {
-            foreach ($objekte as $o) {
-                if (!is_array($o)) {
-                    continue;
-                }
-                if (($o['id'] ?? null) === $objId && ($o['type'] ?? '') === 'datenfeld') {
-                    return $o;
-                }
-                if (($o['type'] ?? '') === 'group' && is_array($o['children'] ?? null)) {
-                    $t = $suche($o['children']);
-                    if ($t !== null) {
-                        return $t;
-                    }
-                }
-            }
-            return null;
-        };
-        foreach ($slidesData['slides'] ?? [] as $slide) {
-            $t = $suche(is_array($slide['objects'] ?? null) ? $slide['objects'] : []);
-            if ($t !== null) {
-                return $t;
-            }
-        }
-        return null;
-    }
-
     /**
-     * Laufzeit (ohne Inline-Handler, mit Nonce einsetzbar): Uhr/Datum jede Sekunde aus der Uhr des Geräts in der Zone des Servers;
-     * Datenfelder holen ihre Zeilen beim Erscheinen und dann im Takt (Minuten) über data-sf-df-src. Ersetzt nur, wenn sich der Text
-     * ändert (kein Flackern); bei Fehler bleibt der alte Stand. Neu eingefügte Folien (Player ohne Neuladen) werden jede Sekunde erkannt.
+     * Laufzeit (ohne Inline-Handler, mit Nonce einsetzbar): Uhr/Datum jede Sekunde aus der Uhr des Geräts in der Zone des Servers.
+     * Termine/Geburtstage/Wetter nur, wenn die Gastgeber-Seite `window.SF_DATENFELD_URL` (String) setzt: GET <URL>[?|&]objekt=<Objekt-ID>
+     * beim Erscheinen und dann im Takt (Minuten); erwartet {zeilen:[Text…], fehler:bool}. Ersetzt nur bei geändertem Text (kein Flackern),
+     * bei Fehler bleibt der alte Stand. Neu eingefügte Folien (Player ohne Neuladen) werden jede Sekunde erkannt.
      */
     public static function runtimeJs(): string
     {
@@ -799,11 +609,12 @@ while(el.firstChild)el.removeChild(el.firstChild);z.forEach(function(t){var d=do
 function uhr(el){var p=teile(el.getAttribute("data-sf-df-tz")),q=el.getAttribute("data-sf-df");
 if(q==="uhr"){setze(el,[zwei(p.h)+":"+zwei(p.mi)+(el.getAttribute("data-sf-df-sek")==="1"?":"+zwei(p.s):"")]);return;}
 var f=el.getAttribute("data-sf-df-fmt");setze(el,[f==="kurz"?zwei(p.t)+"."+zwei(p.m)+"."+p.y:f==="wochentag"?WK[p.w]+", "+zwei(p.t)+"."+zwei(p.m)+".":WL[p.w]+", "+p.t+". "+MO[p.m-1]+" "+p.y]);}
-function lade(el){var u=el.getAttribute("data-sf-df-src");if(!u)return;
-fetch(u,{credentials:"same-origin",cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){
+function lade(el){var b=window.SF_DATENFELD_URL,id=el.getAttribute("data-sf-df-id");if(typeof b!=="string"||!b||!id)return;
+fetch(b+(b.indexOf("?")===-1?"?":"&")+"objekt="+encodeURIComponent(id),{credentials:"same-origin",cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){
 if(j&&Array.isArray(j.zeilen)&&(j.zeilen.length||!j.fehler))setze(el,j.zeilen.slice(0,60));}).catch(function(){});}
 function takt(){Array.prototype.forEach.call(document.querySelectorAll('[data-sf-df="uhr"],[data-sf-df="datum"]'),uhr);
-Array.prototype.forEach.call(document.querySelectorAll("[data-sf-df-src]"),function(el){if(el.__sfDf)return;el.__sfDf=1;
+if(typeof window.SF_DATENFELD_URL!=="string"||!window.SF_DATENFELD_URL)return;
+Array.prototype.forEach.call(document.querySelectorAll("[data-sf-df-takt][data-sf-df-id]"),function(el){if(el.__sfDf)return;el.__sfDf=1;
 var m=Math.max(1,parseInt(el.getAttribute("data-sf-df-takt"),10)||5);setTimeout(function(){lade(el);},Math.random()*3000);
 var iv=setInterval(function(){if(!document.documentElement.contains(el)){clearInterval(iv);return;}lade(el);},m*60000);});}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",takt);else takt();setInterval(takt,1000);})();
