@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.13.1] - 2026-11-29
+### Changed
+- Reiter Text: «Animieren» (Beide/Anfang/Ende) und «Schreibstil» (Zeichen/Wort/Zeile) als Kacheln mit Symbol und Namen statt Auswahllisten (Urs 29.11.).
+
 ## [4.13.0] - 2026-11-29
 ### Added
 - **Webseiten-Objekt** (`webseite`, Einfügen › neue Gruppe «Einbinden» › «Webseite», Befehl `tool:webseite`, Kürzel einstellbar): Adresse eingeben, die Seite läuft in Präsentation, Zuschauer-Ansicht, Abspielen und Signage live als iframe. Felder `url` (Hub-Baustein HubUrl, nur http/https), `zoom` 25–200 %, `ausschnitt {x,y}` (Verschiebung in px der Seite), `takt` (Neu laden in Minuten, 0 = nie), `interaktiv` (Signage immer aus), `sandbox {formulare, popups}` (Vorgabe aus). Normalisierung gleich in `src/Webseite.php::normalize` und editor.js `normWebseite`.

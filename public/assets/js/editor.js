@@ -9613,10 +9613,10 @@
     const mitEffekt = !!ta && ta.effekt !== 'keiner';
     let html = fieldIconPicker('p_textAnim', escapeHtml(I.textAnim || 'Text-Animation'), TEXT_ANIMATIONS, mitEffekt ? ta.effekt : 'none', 'effect-icon-grid anim-icon-grid');
     if (mitEffekt) {
-      html += '<div class="props-fx-row props-fx-selects">'
-        + fieldSelectKV('p_taWann', escapeHtml(I.taWann || 'Animieren'), opts(['beide', 'anfang', 'ende'], I.taWannOpt), ta.wann)
-        + fieldSelectKV('p_taEinheit', escapeHtml(I.taEinheit || 'Schreibstil'), opts(['zeichen', 'wort', 'zeile'], I.taEinheitOpt), ta.einheit)
-        + '</div>';
+      html += fieldKachelWahl('p_taWann', escapeHtml(I.taWann || 'Animieren'),
+          ['beide', 'anfang', 'ende'].map((v) => ({ value: v, label: (I.taWannOpt && I.taWannOpt[v]) || v, icon: TA_WANN_ICONS[v] })), ta.wann, 3)
+        + fieldKachelWahl('p_taEinheit', escapeHtml(I.taEinheit || 'Schreibstil'),
+          ['zeichen', 'wort', 'zeile'].map((v) => ({ value: v, label: (I.taEinheitOpt && I.taEinheitOpt[v]) || v, icon: TA_EINHEIT_ICONS[v] })), ta.einheit, 3);
       if (TA_RICHTUNGEN[ta.effekt]) {
         html += '<div class="props-fx-row props-fx-selects">'
           + fieldSelectKV('p_taRichtung', escapeHtml(I.taRichtung || 'Richtung'), opts(TA_RICHTUNGEN[ta.effekt], I.taRichtungOpt), ta.richtung)
@@ -11105,6 +11105,27 @@
       '</div>';
   }
 
+  /* 4.13.1 (Urs 29.11.: «Kannst du das in Icons setzen?»): Auswahl als Kacheln mit Symbol und Namen (Raster wie Format › Effekte),
+     gleiche Bindung wie fieldIconPicker (bindValueIconPicker, data-icon-value). */
+  function fieldKachelWahl(id, label, options, selected, spalten) {
+    return '<label>' + label + '</label><div class="sf-ts-grid sf-ta-wahl" style="grid-template-columns:repeat(' + (spalten || options.length)
+      + ',minmax(0,1fr))" id="' + id + '_group" data-picker-field="' + id + '" role="radiogroup" aria-label="' + escapeHtml(String(label).replace(/<[^>]*>/g, '')) + '">'
+      + options.map((o) => '<button type="button" class="format-toggle-btn sf-ts-tile' + (o.value === selected ? ' active' : '') + '" role="radio" aria-checked="'
+        + (o.value === selected ? 'true' : 'false') + '" data-icon-value="' + escapeHtml(o.value) + '" title="' + escapeHtml(o.label) + '">'
+        + '<span class="sf-ta-wahl-ico" aria-hidden="true">' + o.icon + '</span><span class="sf-ts-name">' + escapeHtml(o.label) + '</span></button>').join('')
+      + '</div>';
+  }
+  const TA_WANN_ICONS = {
+    beide: effectSvg('<path d="M4 12h4"/><path d="M7 9l3 3-3 3"/><rect x="10" y="8" width="4" height="8" rx="1"/><path d="M16 12h4"/><path d="M17 9l3 3-3 3"/>'),
+    anfang: effectSvg('<path d="M3 12h7"/><path d="M7 8l4 4-4 4"/><rect x="13" y="7" width="7" height="10" rx="1.5"/>'),
+    ende: effectSvg('<rect x="4" y="7" width="7" height="10" rx="1.5"/><path d="M13 12h7"/><path d="M17 8l4 4-4 4"/>'),
+  };
+  const TA_EINHEIT_ICONS = {
+    zeichen: effectSvg('<path d="M7 18l5-12 5 12"/><path d="M9 14h6"/>'),
+    wort: effectSvg('<path d="M3 15l2-6 2 6"/><path d="M3.8 13h2.4"/><path d="M10 9v6h2.5a1.5 1.5 0 0 0 0-3H10h2a1.5 1.5 0 0 0 0-3H10"/><path d="M20 10a3 3 0 1 0 0 4"/>'),
+    zeile: effectSvg('<path d="M4 8h16"/><path d="M4 12h16"/><path d="M4 16h10"/>'),
+  };
+
   function fieldIconPicker(id, label, options, selected, groupClass) {
     const cls = 'format-toggle-group effect-icon-grid' + (groupClass ? ' ' + groupClass : '');
     return '<label>' + label + '</label><div class="' + cls + '" id="' + id + '_group" data-picker-field="' + id + '">' +
@@ -11117,8 +11138,9 @@
     if (!group) return;
     group.querySelectorAll('[data-icon-value]').forEach(btn => {
       btn.addEventListener('click', () => {
-        group.querySelectorAll('[data-icon-value]').forEach(b => b.classList.remove('active'));
+        group.querySelectorAll('[data-icon-value]').forEach(b => { b.classList.remove('active'); if (b.hasAttribute('aria-checked')) b.setAttribute('aria-checked', 'false'); });
         btn.classList.add('active');
+        if (btn.hasAttribute('aria-checked')) btn.setAttribute('aria-checked', 'true');
         onPick(btn.dataset.iconValue);
       });
     });
@@ -12015,8 +12037,8 @@
       }
       taFertig(true);
     });
-    on('p_taWann', 'change', (e) => setzeTa({ wann: e.target.value }, true));
-    on('p_taEinheit', 'change', (e) => setzeTa({ einheit: e.target.value }, true));
+    bindValueIconPicker('p_taWann', (v) => setzeTa({ wann: v }, true));
+    bindValueIconPicker('p_taEinheit', (v) => setzeTa({ einheit: v }, true));
     on('p_taRichtung', 'change', (e) => setzeTa({ richtung: e.target.value }, true));
     on('p_taDauer', 'change', (e) => setzeTa({ dauer: parseFloat(String(e.target.value).replace(',', '.')) || 0 }));
     on('p_taVerz', 'change', (e) => setzeTa({ verzoegerung: parseFloat(String(e.target.value).replace(',', '.')) || 0 }));

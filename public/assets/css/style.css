@@ -12050,3 +12050,7 @@ select.sf-fsel-native { display: none !important; }
 .sf-ws-paar { display: flex; gap: 6px; }
 .sf-ws-paar > * { flex: 1; min-width: 0; }
 .sf-ws-fields .hub-toggle { margin: 6px 0; }
+
+/* 4.13.1: Kachel-Auswahl Animieren/Schreibstil (Symbol + Name) */
+.sf-ta-wahl .sf-ts-tile { min-height: 50px; }
+.sf-ta-wahl .sf-ta-wahl-ico svg { width: 22px; height: 22px; display: block; }
