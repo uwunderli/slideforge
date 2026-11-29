@@ -246,6 +246,10 @@ class PptxImporter
             $warnings[] = t('import.pptx_media_missing', ['path' => $mediaPath]);
             return null;
         }
+        static $schon = [];   // 4.5.2: dieselbe Datei (Canva: Hintergrund/Logo auf jeder Folie) nur einmal in assets/
+        if (isset($schon[$presentationId . "\n" . $mediaPath])) {
+            return $schon[$presentationId . "\n" . $mediaPath];
+        }
         $ext = strtolower(pathinfo($mediaPath, PATHINFO_EXTENSION)) ?: 'png';
         if ($ext === 'jpe' || $ext === 'jfif') $ext = 'jpg';
         if (!in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'], true)) {
@@ -256,7 +260,7 @@ class PptxImporter
         $mediaIndex++;
         $assetsDir = Presentation::dir($presentationId) . '/assets';
         file_put_contents($assetsDir . '/' . $filename, $data);
-        return 'asset.php?id=' . urlencode($presentationId) . '&file=' . urlencode($filename);
+        return $schon[$presentationId . "\n" . $mediaPath] = 'asset.php?id=' . urlencode($presentationId) . '&file=' . urlencode($filename);
     }
 
     private static function resolvePath(string $baseDir, string $target): string
@@ -408,6 +412,13 @@ class PptxImporter
             }
         }
         if (!$blip) return;
+        // 4.5.2: Deckkraft (a:alphaModFix amt in 1/1000 %); Canva legt unsichtbare Bilder (amt=0) hinter Texteffekte — weglassen
+        $opacity = 1.0;
+        $amf = $blip->getElementsByTagName('alphaModFix')->item(0);
+        if ($amf instanceof DOMElement && $amf->getAttribute('amt') !== '') {
+            $opacity = max(0.0, min(1.0, (int)$amf->getAttribute('amt') / 100000));
+        }
+        if ($opacity <= 0.01) return;
         $rId = $blip->getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed');
         $url = self::importMedia($zip, $rels, $rId, $slideDir, $presentationId, $mediaIndex, $warnings);
         if (!$url) {
@@ -417,7 +428,7 @@ class PptxImporter
         [$x, $y, $w, $h, $rot] = self::resolveGeometry(self::xfrmOf($sp), $groupOffX, $groupOffY, $scaleX, $scaleY);
         $objects[] = [
             'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'image',
-            'x' => round($x), 'y' => round($y), 'w' => round($w), 'h' => round($h), 'rotation' => round($rot, 1), 'opacity' => 1,
+            'x' => round($x), 'y' => round($y), 'w' => round($w), 'h' => round($h), 'rotation' => round($rot, 1), 'opacity' => round($opacity, 2),
             'src' => $url,
         ];
     }
@@ -499,7 +510,7 @@ class PptxImporter
         if ($spPr) {
             foreach ($spPr->childNodes as $c) {
                 $ln = $c->localName ?? '';
-                if ($ln === 'noFill') $hasNoFill = true;
+                if ($ln === 'noFill' || $ln === 'blipFill') $hasNoFill = true;   // 4.5.2: Bildfüllung kommt als Bild (parseSpBild)
                 if ($ln === 'solidFill') $fillColor = self::resolveColor($c);
                 if ($ln === 'gradFill') { [$gradC1, $gradC2] = self::resolveGradientColors($c); $fillType = 'gradient'; }
             }
@@ -510,13 +521,22 @@ class PptxImporter
             if ($firstRunProps) {
                 $szAttr = $firstRunProps->getAttribute('sz');
                 if ($szAttr !== '') $sz = max(6, round(((int)$szAttr) / 100 / 0.75));
-                $bold = $firstRunProps->getAttribute('b') === '1';
-                $italic = $firstRunProps->getAttribute('i') === '1';
+                $bold = in_array($firstRunProps->getAttribute('b'), ['1', 'true'], true);
+                $italic = in_array($firstRunProps->getAttribute('i'), ['1', 'true'], true);
                 $underline = $firstRunProps->getAttribute('u') !== '' && $firstRunProps->getAttribute('u') !== 'none';
                 $strike = $firstRunProps->getAttribute('strike') !== '' && $firstRunProps->getAttribute('strike') !== 'noStrike';
                 foreach ($firstRunProps->childNodes as $c) {
                     if (($c->localName ?? '') === 'solidFill') { $color = self::resolveColor($c); }
-                    if (($c->localName ?? '') === 'latin') { $f = $c->getAttribute('typeface'); if ($f !== '') $fontFamily = $f; }
+                    if (($c->localName ?? '') === 'latin') {
+                        $f = $c->getAttribute('typeface');
+                        // 4.5.2 (Canva): «Arimo Bold»/«… Italic» → Familie «Arimo», Schnitt über fett/kursiv
+                        if (preg_match('/^(.+?)\s+(Bold Italic|Bold|Italic)$/i', $f, $mm) === 1) {
+                            $f = $mm[1];
+                            if (stripos($mm[2], 'bold') !== false) $bold = true;
+                            if (stripos($mm[2], 'italic') !== false) $italic = true;
+                        }
+                        if ($f !== '') $fontFamily = $f;
+                    }
                 }
             }
             $objects[] = [
@@ -529,6 +549,10 @@ class PptxImporter
             return;
         }
 
+        // 4.5.2 (Canva): Bildrahmen ohne Text nicht zusätzlich als Fläche (lag deckend über dem Bild)
+        if ($spPr && !$hasVisibleText && $spPr->getElementsByTagName('blipFill')->length > 0) {
+            return;
+        }
         if (!$isKnownShape && $prst !== 'rect') {
             $warnings[] = t('import.pptx_unsupported_shape', ['n' => $slideNum, 'preset' => $prst]);
         }

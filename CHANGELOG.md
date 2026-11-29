@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.5.2] - 2026-11-29
+### Fixed
+- **PPTX-Import aus Canva** (an Urs’ «Begrüssung.pptx» von Hand nachgeprüft): Bildrahmen werden nicht mehr zusätzlich als blaue Fläche über das Bild gelegt, unsichtbare Hilfsbilder (Deckkraft 0) fallen weg, Deckkraft von Bildern wird übernommen, fett/kursiv aus «true» und aus Schriftnamen wie «Arimo Bold» erkannt, dieselbe Bilddatei wird nur einmal abgelegt.
+
 ## [4.5.1] - 2026-11-29
 ### Neu
 - **«Kopie speichern …»** (Urs 29.11.): Neuer Befehl im Menüband Start › Datei nach «Speichern unter …» (en «Save a copy …», fr «Enregistrer une copie …», it «Salva una copia …»). Er legt den aktuellen Stand als neue Datei in einem frei gewählten Ordner ab (Vorgabename «<Name> (Kopie)»), gearbeitet wird aber in der bisherigen Datei weiter; deren Speicherstand ändert sich nicht. Die Kopie erscheint unter «Zuletzt geöffnet». Ohne Vorgabe-Kürzel, im Anpassen-Dialog einstellbar. Unterschied: «Speichern unter …» wechselt in die neue Datei, «Kopie speichern …» nicht.
