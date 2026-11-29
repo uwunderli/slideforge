@@ -9403,11 +9403,11 @@
    * Start und Verzögerung eines Ausblendens (4.12.0), auch fürs Ende einer Text-Animation (Reiter Text).
    * ohneText: erster Wert «Ohne Platz» (Ende nach Anzeigedauer bzw. zum Folienwechsel), dann ohne «Beim Klicken».
    */
-  function ausStartHtml(idStart, idVerz, node, ex, ohneText) {
+  function ausStartHtml(idStart, idVerz, node, ex, ohneText, imTextReiter) {
     const wert = ex ? startWert(ex.start, ex.bezug) : 'ohne';
     const vzText = I.taVerzoegerung || 'Verzögerung (s)';
     let html = '<div class="props-fx-row props-fx-selects">'
-      + fieldSelectKV(idStart, escapeHtml(I.exitStart || 'Start'), startOptionen(node, !ohneText, ohneText || ''), escapeHtml(wert));
+      + fieldSelectKV(idStart, escapeHtml(imTextReiter ? (I.taEndeStartLabel || 'Ausblenden – Start') : (I.exitStart || 'Start')), startOptionen(node, !ohneText, ohneText || ''), escapeHtml(wert));
     if (ex && ex.start !== 'klick') {
       html += '<div><label for="' + idVerz + '">' + escapeHtml(vzText) + '</label>'
         + '<input type="number" id="' + idVerz + '" min="0" max="60" step="0.1" value="' + (ex.verzoegerung || 0) + '" data-hub-step aria-label="'
@@ -9440,7 +9440,7 @@
     if (taMitAnfang(ta)) {
       const vzText = I.taVerzoegerung || 'Verzögerung (s)';
       html += '<div class="props-fx-row props-fx-selects">'
-        + fieldSelectKV('p_taStart', escapeHtml(I.taStart || 'Start'), startOptionen(taNode, true, ''), escapeHtml(startWert(ta.start, ta.bezug)))
+        + fieldSelectKV('p_taStart', escapeHtml(I.taStartLabel || 'Einblenden – Start'), startOptionen(taNode, true, ''), escapeHtml(startWert(ta.start, ta.bezug)))
         + '<div><label for="p_taVerz">' + escapeHtml(vzText) + '</label>'
         + '<input type="number" id="p_taVerz" min="0" max="60" step="0.1" value="' + (ta.verzoegerung || 0) + '" data-hub-step aria-label="'
         + escapeHtml(vzText) + '"></div>'
@@ -9453,7 +9453,7 @@
       const vonSelbst = !!ta.dauer || (aaEl && (parseInt(aaEl.value, 10) || 0) > 0);
       const ex = nodeExit(taNode);
       html += ausStartHtml('p_taEndeStart', 'p_taEndeVerz', taNode, ex && (ex.start !== 'klick' || !vonSelbst) ? ex : null,
-        vonSelbst ? (I.taEndeOhnePlatz || 'Ohne Platz (Anzeigedauer bzw. Folienwechsel)') : '');
+        vonSelbst ? (I.taEndeAutomatisch || 'Automatisch (nach Anzeigedauer bzw. vor dem Folienwechsel)') : '', true);
     }
     if (mitEffekt && ta.wann !== 'anfang') {
       html += toggleRow('id="p_taUmkehren"', !!ta.umkehren, I.taUmkehren || 'Beim Ausblenden umkehren');

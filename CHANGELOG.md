@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.12.2] - 2026-11-29
+### Changed
+- Reiter Text: Die zwei Start-Felder heissen «Einblenden – Start» und «Ausblenden – Start»; «Ohne Platz» heisst «Automatisch (nach Anzeigedauer bzw. vor dem Folienwechsel)» (Urs 29.11.: «Hä?»).
+
 ## [4.12.1] - 2026-11-29
 ### Removed
 - **Menüband-Knöpfe «Icons» und «Cliparts»** (Einfügen › Online-Medien, Befehle `media:iconify`/`media:openclipart`): Sie öffneten seit 4.3.0 nur die Medien-Bibliothek mit Vorauswahl Stock Iconify bzw. OpenClipart; dasselbe geht über «Medien-Bibliothek» › Stock. Handler, Symbole und Sprachschlüssel sind weg. Gespeicherte Menübänder, «known»-Listen und Tastenkürzel verlieren die beiden Kennungen still (`RibbonLayout::REMOVED_IDS`). Die Gruppe «Online-Medien» behält «Medien-Bibliothek» und «Von URL». Bestehende Iconify-Objekte bleiben einfärbbar («Iconfarbe»).
