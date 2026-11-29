@@ -59,6 +59,8 @@ try {
     SlideRenderer::resetInlineMedia();
     // Signage (4.13.0): Webseiten-Objekte nie bedienbar (pointer-events:none), Laufzeit-Skript setzt src.
     SlideRenderer::setWebseiteNieInteraktiv(true);
+    // Datenfeld (4.15.0): der Player holt die Zeilen über die absolute Adresse dieser App (datenfeld.php?k=…, ohne Anmeldung).
+    Datenfeld::setBasis($origin . $appPath . '/');
     // Ohne Inline-Skript in den Abschnitten: das Übergangs-Skript kommt mit runtimeJs (Apps setzen es mit CSP-Nonce ein, 4.1.0).
     $sections = SlideRenderer::renderSections($slides, null, false);
     // Eingebettete Medien (data:-URIs) liegen als Textblöcke neben den Abschnitten und brauchen die Hydrierung im Laufzeit-Skript.
@@ -67,7 +69,7 @@ try {
         $sections .= '<script type="text/plain" id="' . h((string)$ref) . '" data-mime="' . h((string)$data['mime']) . '">' . $data['b64'] . "</script>\n";
     }
     $hydrate = $inline !== [];
-    $runtimeJs = Exporter::mediaRuntimeJs($hydrate) . "\n" . Exporter::mediaSlideBootJs($hydrate) . "\n" . SlideRenderer::transitionJs() . "\n" . SlideRenderer::textAnimJs() . "\n" . Webseite::runtimeJs();
+    $runtimeJs = Exporter::mediaRuntimeJs($hydrate) . "\n" . Exporter::mediaSlideBootJs($hydrate) . "\n" . SlideRenderer::transitionJs() . "\n" . SlideRenderer::textAnimJs() . "\n" . Webseite::runtimeJs() . "\n" . Datenfeld::runtimeJs();
     $fontsHead = FontLibrary::googleFontsLinkTag() . "\n"
         . '<link rel="stylesheet" href="' . h(FontLibrary::hubCssUrl()) . '" crossorigin="anonymous">' . "\n"
         . '<link rel="stylesheet" href="' . h($fontsCss) . '">' . "\n";

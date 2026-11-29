@@ -165,8 +165,8 @@ class OdpExporter
 
         $shapesXml = '';
         foreach ($slide['objects'] ?? [] as $obj) {
-            if (($obj['type'] ?? '') === 'kalender') {
-                continue;   // Kalender (4.13): lebendes Objekt, im Export weggelassen
+            if (in_array($obj['type'] ?? '', ['kalender', 'datenfeld'], true)) {
+                continue;   // Kalender (4.13), Datenfeld (4.15.0): lebendes Objekt, im Export weggelassen
             }
             [$shapeXml, $shapeStyle] = self::renderObject($obj, $presentationId, $styleId, $mediaFiles);
             $shapesXml .= $shapeXml;

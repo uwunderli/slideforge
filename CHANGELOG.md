@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.15.0] - 2026-11-29
+### Added
+- **Datenfeld** (`datenfeld`, Einfügen › Gruppe «Einbinden» › «Datenfeld», Befehl `tool:datenfeld`, Kürzel im Dialog «Ribbon anpassen»; SignForge-Plan G5 «Lebende Inhalte», `_berichte/signage/plan-durchbau-2026-11-29.md`). Ein Textfeld, dessen Zeilen aus einer Quelle kommen: **Termine** (OfficeForge-Kalender, Zeitraum heute/diese Woche/nächste N Tage, Anzahl, Liste «Mi 19:30 Titel» oder nächster Termin), **Geburtstage** (Adressbücher in OfficeForge, heute/diese Woche, «Vorname Name» oder nur Vorname; Hinweis in der Oberfläche, dass sie öffentlich gezeigt werden), **Uhr** (24 h, mit/ohne Sekunden), **Datum** (lang, kurz TT.MM.JJJJ, mit Wochentag), **Wetter** (Open-Meteo ohne Schlüssel, Ort per Ortssuche → Koordinaten, heute/morgen, Symbol, Ort zeigen). Format wie Text: Schrift (SfFontSelect), Grösse, Farbe (HubColorPicker), fett/kursiv, Ausrichtung, vertikal, Zeilenabstand. Felder `df`, `dfFormat`; Normalisierung gleich in `src/Datenfeld.php` und `public/assets/js/sf-datenfeld.js`.
+- **Rechte**: Termine und Geburtstage holt der Server per AppCall an OfficeForge (`hooks/calendar-app.php`, `hooks/contacts-app.php`) **mit der Person**, die die Daten-Einstellungen zuletzt gesetzt hat (`dfPerson`); OfficeForge entscheidet. `api.php save_slide` stempelt jedes Datenfeld (`dfSig` = HMAC über Objekt-ID, Person, Daten-Einstellungen); ein gültiger Stempel für unveränderte Einstellungen bleibt. «Mit meinen Rechten holen» setzt die eigene Person.
+- **Wiedergabe ohne Anmeldung** (SignForge-Player, Präsentation, Vorschau): `public/datenfeld.php?k=<Schlüssel>` liefert nur die Zeilen genau des gezeichneten Datenfelds; der Schlüssel entsteht nur auf dem Server aus einem gültigen Stempel (Eintrag `data/datenfeld/<k>.json`, Aufräumen nach 90 Tagen ohne Nutzung im Hub-Takt). Laufzeit `Datenfeld::runtimeJs` (im `runtimeJs` des Render-Hakens, ohne Inline-Handler): Uhr/Datum jede Sekunde im Gerät, Daten beim Erscheinen und im Takt (Minuten), Ersetzen nur bei geändertem Text.
+- api.php: `datenfeld_daten` (Vorschau; mit ungespeicherten Einstellungen nur Bearbeiten + CSRF), `datenfeld_kalender`, `datenfeld_buecher`, `datenfeld_orte`. Zwischenspeicher Termine 5 min, Geburtstage 60 min (nur Name und Tag/Monat), Wetter 30 min (`KalenderQuelle::mitSpeicher` jetzt öffentlich mit wählbarer Haltedauer).
+- PPTX/ODP lassen das Datenfeld weg (wie den Kalender).
+
 ## [4.14.2] - 2026-11-29
 ### Added
 - Sprung an eine Folie beim Öffnen: `index.php?open=<ref>&folie=<Kennung>` öffnet die Präsentation an der Folie mit dieser `id` (sonst `i<Position>`). Für SignForge «Folie bearbeiten». Rechte prüft das Öffnen wie bisher (FileForge). Urs 29.11.

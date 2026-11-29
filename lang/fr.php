@@ -859,6 +859,7 @@ return [
     'table.edit_hint' => 'Double-cliquez dans une cellule pour écrire, Tab passe à la suivante.',
     'shape.timeline' => 'Frise chronologique',
     'shape.kalender' => 'Calendrier',
+    'shape.datenfeld' => 'Champ de données',
     'ribbon.group_einbinden' => 'Intégrer',
     'timeline.type' => 'Frise chronologique',
     'timeline.tab' => 'Frise chronologique',

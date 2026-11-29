@@ -5271,6 +5271,88 @@
     }, sofort ? 0 : 400);
   }
 
+  /* Datenfeld (4.15.0): Text wie ein Textfeld. Zeilen für Termine/Geburtstage/Wetter holt der Server (api.php datenfeld_daten),
+     Uhr/Datum rechnet der Browser (SfDatenfeld.lokal, nachgeführt von dfUhrTakt). */
+  function drawDatenfeld(group) {
+    if (!window.SfDatenfeld) return;
+    const w = group.getAttr('dfW') || 600, h = group.getAttr('dfH') || 120;
+    const f = window.SfDatenfeld.formatNormalize(group.getAttr('dfFormat'));
+    const df = window.SfDatenfeld.normalize(group.getAttr('dfData'));
+    let flaeche = group.findOne('.dfFlaeche');
+    let txt = group.findOne('.dfText');
+    if (!flaeche) {
+      flaeche = new Konva.Rect({ name: 'dfFlaeche', stroke: 'rgba(255,255,255,0.35)', strokeWidth: 2, dash: [10, 6], fill: 'rgba(0,0,0,0.01)' });
+      txt = new Konva.Text({ name: 'dfText', listening: false, wrap: 'word', ellipsis: true });
+      group.add(flaeche, txt);
+    }
+    flaeche.size({ width: w, height: h });
+    const zeilen = window.SfDatenfeld.lokal(df) || group._dfZeilen || [];
+    const st = group._dfStatus || {};
+    let inhalt = zeilen.join('\n');
+    const leer = !inhalt;
+    if (leer) inhalt = st.laedt ? 'Wird geladen …' : (st.fehler || df.leerText || (I.typeDatenfeld || 'Datenfeld'));
+    txt.setAttrs({
+      width: w, height: h, text: inhalt, fontFamily: f.schrift, fontSize: f.groesse, fill: leer ? 'rgba(255,255,255,0.65)' : f.farbe,
+      fontStyle: f.fett && f.kursiv ? 'italic bold' : (f.fett ? 'bold' : (f.kursiv ? 'italic' : 'normal')),
+      align: { links: 'left', mitte: 'center', rechts: 'right' }[f.ausrichtung],
+      verticalAlign: { oben: 'top', mitte: 'middle', unten: 'bottom' }[f.vertikal],
+      lineHeight: f.zeilenabstand / 100,
+    });
+    flaeche.strokeEnabled(leer);
+  }
+
+  function dfStatusZeigen(group) {
+    if (SF.selectedNode === group && window.SfDatenfeld) window.SfDatenfeld.status(document.getElementById('sfDfPanel'), group._dfStatus);
+  }
+
+  /** Zeilen beim Server holen (Einstellungen aus dem Editor, auch ungespeichert); bei Fehler bleibt der alte Stand. */
+  function dfLaden(group, sofort) {
+    if (!window.SfDatenfeld) return;
+    clearTimeout(group._dfT);
+    const df = window.SfDatenfeld.normalize(group.getAttr('dfData'));
+    if (window.SfDatenfeld.MIT_DATEN.indexOf(df.quelle) === -1) {
+      group._dfStatus = {};
+      drawDatenfeld(group);
+      if (group.getLayer()) refreshCanvas();
+      return;
+    }
+    group._dfT = setTimeout(async () => {
+      const seq = (group._dfSeq || 0) + 1;
+      group._dfSeq = seq;
+      const alt = group._dfStatus || {};
+      group._dfStatus = Object.assign({}, alt, { laedt: true });
+      dfStatusZeigen(group);
+      try {
+        // Ungespeicherte Einstellungen (`objekt`) nur mit Bearbeiten-Recht (Server prüft); sonst das gespeicherte Objekt
+        const q = { objektId: group.id() };
+        if (SF.canEdit) q.objekt = { id: group.id(), df: df, dfPerson: group.getAttr('dfPerson') || '', dfSig: group.getAttr('dfSig') || '' };
+        const r = await apiSend('datenfeld_daten', q);
+        if (seq !== group._dfSeq) return;
+        group._dfZeilen = Array.isArray(r.zeilen) && (r.zeilen.length || !r.fehler) ? r.zeilen.map(String) : (group._dfZeilen || []);
+        group._dfStatus = { laedt: false, stand: r.stand || alt.stand || '', fehler: r.fehler || '' };
+      } catch (e) {
+        if (seq !== group._dfSeq) return;
+        group._dfStatus = { laedt: false, stand: alt.stand || '', fehler: (e && e.message) || 'Fehler' };
+      }
+      drawDatenfeld(group);
+      if (group.getLayer()) refreshCanvas();
+      dfStatusZeigen(group);
+    }, sofort ? 0 : 400);
+  }
+
+  /** Uhr/Datum auf der Bühne nachführen (eine Prüfung je Sekunde, gezeichnet nur bei geändertem Text). */
+  function dfUhrTakt() {
+    if (!SF.layer || !window.SfDatenfeld) return;
+    let neu = false;
+    SF.layer.find((n) => n.getAttr && n.getAttr('objType') === 'datenfeld').forEach((g) => {
+      const z = window.SfDatenfeld.lokal(g.getAttr('dfData'));
+      const t = g.findOne('.dfText');
+      if (z && t && t.text() !== z.join('\n')) { drawDatenfeld(g); neu = true; }
+    });
+    if (neu) SF.layer.batchDraw();
+  }
+  setInterval(dfUhrTakt, 1000);
+
   function createNode(obj) {
     const common = {
       id: obj.id,
@@ -5467,6 +5549,19 @@
       kalLaden(group, true);
       return group;
     }
+    if (obj.type === 'datenfeld') {
+      const group = new Konva.Group(Object.assign({}, common, { x: obj.x || 0, y: obj.y || 0 }));
+      group.setAttr('objType', 'datenfeld');
+      group.setAttr('dfData', window.SfDatenfeld ? window.SfDatenfeld.normalize(obj.df) : (obj.df || {}));
+      group.setAttr('dfFormat', window.SfDatenfeld ? window.SfDatenfeld.formatNormalize(obj.dfFormat) : (obj.dfFormat || {}));
+      group.setAttr('dfPerson', typeof obj.dfPerson === 'string' ? obj.dfPerson : '');
+      group.setAttr('dfSig', typeof obj.dfSig === 'string' ? obj.dfSig : '');
+      group.setAttr('dfW', Math.max(40, obj.w || 600));
+      group.setAttr('dfH', Math.max(20, obj.h || 120));
+      drawDatenfeld(group);
+      dfLaden(group, true);
+      return group;
+    }
     if (obj.type === 'group') {
       const group = new Konva.Group(Object.assign({}, common, {
         x: obj.x || 0, y: obj.y || 0,
@@ -5581,6 +5676,18 @@
         tabelle[k] = tableAttr(node, k);
       });
       return tabelle;
+    }
+    if (type === 'datenfeld') {
+      /* dfPerson/dfSig gehen mit; der Server prüft den Stempel beim Speichern und setzt ihn neu, wenn er nicht passt. */
+      const aus = Object.assign(base, {
+        x: Math.round(node.x()), y: Math.round(node.y()),
+        w: Math.round((node.getAttr('dfW') || 600) * (node.scaleX() || 1)),
+        h: Math.round((node.getAttr('dfH') || 120) * (node.scaleY() || 1)),
+        df: JSON.parse(JSON.stringify(window.SfDatenfeld ? window.SfDatenfeld.normalize(node.getAttr('dfData')) : (node.getAttr('dfData') || {}))),
+        dfFormat: JSON.parse(JSON.stringify(window.SfDatenfeld ? window.SfDatenfeld.formatNormalize(node.getAttr('dfFormat')) : (node.getAttr('dfFormat') || {}))),
+      });
+      if (node.getAttr('dfPerson') && node.getAttr('dfSig')) { aus.dfPerson = node.getAttr('dfPerson'); aus.dfSig = node.getAttr('dfSig'); }
+      return aus;
     }
     if (type === 'kalender') {
       const daten = JSON.parse(JSON.stringify(window.SfKalender ? window.SfKalender.normalize(node.getAttr('kalData')) : (node.getAttr('kalData') || {})));
@@ -5744,6 +5851,11 @@
       node.scaleX(1); node.scaleY(1);
       drawKalender(node);
       kalLaden(node);
+    } else if (type === 'datenfeld') {
+      node.setAttr('dfW', Math.max(40, (node.getAttr('dfW') || 600) * node.scaleX()));
+      node.setAttr('dfH', Math.max(20, (node.getAttr('dfH') || 120) * node.scaleY()));
+      node.scaleX(1); node.scaleY(1);
+      drawDatenfeld(node);
     } else if (type === 'shape') {
       const newW = Math.max(10, (node.getAttr('baseW') || 100) * node.scaleX());
       const newH = Math.max(10, (node.getAttr('baseH') || 100) * node.scaleY());
@@ -5809,6 +5921,11 @@
       child.scaleX(1); child.scaleY(1);
       drawKalender(child);
       kalLaden(child);
+    } else if (type === 'datenfeld') {
+      child.setAttr('dfW', Math.max(40, (child.getAttr('dfW') || 600) * sx));
+      child.setAttr('dfH', Math.max(20, (child.getAttr('dfH') || 120) * sy));
+      child.scaleX(1); child.scaleY(1);
+      drawDatenfeld(child);
     } else if (type === 'objectGroup') {
       child.getChildren().forEach((grand) => {
         grand.x(grand.x() * sx);
@@ -6778,6 +6895,7 @@
     table: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 10h16"/><path d="M4 14.5h16"/><path d="M9.5 10v9"/><path d="M15 10v9"/></svg>',
     rect: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg>',
     kalender: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M8 3.5v3M16 3.5v3M3.5 10h17"/></svg>',
+    datenfeld: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M6.5 12.5h3l1.5-3.5 2.5 7 1.5-3.5h2.5"/></svg>',
     timeline: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h16"/><path d="M17 9l3 3-3 3"/><circle cx="7" cy="12" r="1.6"/><circle cx="13" cy="12" r="1.6"/><path d="M7 10V5"/><path d="M13 14v5"/></svg>',
     ellipse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="8" ry="6"/></svg>',
     webseite: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>',
@@ -6982,6 +7100,7 @@
       timeline: I.typeTimeline,
       webseite: wsText('type', 'Webseite'),
       kalender: I.typeKalender || 'Kalender',
+      datenfeld: I.typeDatenfeld || 'Datenfeld',
     }[obj.type] || obj.type);
   }
 
@@ -9102,7 +9221,7 @@
     if (!host) return;
     const n = SF.selectedNode;
     const istText = !!(n && SF.selectedNodes.length === 1 && n.getAttr('objType') === 'text');
-    const istKalender = !!(n && SF.selectedNodes.length === 1 && n.getAttr('objType') === 'kalender');   // 4.13: Farben im Unterreiter Format
+    const istKalender = !!(n && SF.selectedNodes.length === 1 && ['kalender', 'datenfeld'].indexOf(n.getAttr('objType')) !== -1);   // 4.13/4.15: Farben im Unterreiter Format
     ['ribbonObjectFillGroup', 'ribbonObjectStrokeGroup'].forEach((id) => {
       const g = host.querySelector('#' + id);
       if (g) g.classList.toggle('sf-fuer-text-aus', istText || istKalender);
@@ -9482,6 +9601,11 @@
 
     if (obj.type === 'webseite') {
       return webseitePropsHtml(obj);
+    }
+
+    if (obj.type === 'datenfeld') {
+      /* Datenfeld (4.15.0): Unterreiter Quelle | Format zeichnet sf-datenfeld.js (wirePropsPanel). */
+      return '<div class="props-df" id="sfDfPanel"></div>';
     }
 
     if (obj.type === 'kalender') {
@@ -11360,6 +11484,9 @@
       node.setAttr('kalW', Math.max(40, w));
       drawKalender(node);
       kalLaden(node);
+    } else if (type === 'datenfeld') {
+      node.setAttr('dfW', Math.max(40, w));
+      drawDatenfeld(node);
     } else { node.width(w); }
     if (node.getAttr('fillType') === 'gradient') applyShapeGradientVisual(node);
   }
@@ -11383,6 +11510,9 @@
       node.setAttr('kalH', Math.max(30, h));
       drawKalender(node);
       kalLaden(node);
+    } else if (type === 'datenfeld') {
+      node.setAttr('dfH', Math.max(20, h));
+      drawDatenfeld(node);
     } else { node.height(h); }
     if (node.getAttr('fillType') === 'gradient') applyShapeGradientVisual(node);
   }
@@ -11486,6 +11616,7 @@
     kontur: ['stroke', 'strokeWidth'],
     bild: ['bildFilter', 'bildStil'],
     kalender: ['kalFormat'],
+    datenfeld: ['dfFormat'],
   };
   /** Felder, die ein Objekt dieser Art trägt (für die Schnittmenge zwischen Quelle und Ziel). */
   function formatFelderFuer(type) {
@@ -11495,6 +11626,7 @@
     if (type === 'rect' || type === 'ellipse' || type === 'shape') return basis.concat(f.flaeche, f.kontur);
     if (type === 'image') return basis.concat(f.bild, f.kontur);
     if (type === 'kalender') return basis.concat(f.kalender);
+    if (type === 'datenfeld') return basis.concat(f.datenfeld);
     return basis;   // Tabelle, Zeitstrahl, Video, Ton, Gruppe: Deckkraft und Animationen
   }
   /** Werte der genannten Felder aus dem Objekt (tiefe Kopie). Fehlende Effekte als null, damit sie beim Ziel wegfallen. */
@@ -11569,6 +11701,10 @@
       const s = w.stroke && w.stroke !== 'transparent' ? w.stroke : undefined;
       node.stroke(s);
       node.strokeWidth(s ? (w.strokeWidth || 0) : 0);
+    }
+    if (type === 'datenfeld' && hat('dfFormat') && w.dfFormat && window.SfDatenfeld) {
+      node.setAttr('dfFormat', window.SfDatenfeld.formatNormalize(w.dfFormat));
+      drawDatenfeld(node);
     }
     if (type === 'kalender' && hat('kalFormat') && w.kalFormat && window.SfKalender) {
       node.setAttr('kalData', window.SfKalender.normalize(Object.assign({}, node.getAttr('kalData'), { kalFormat: w.kalFormat })));
@@ -11792,6 +11928,40 @@
           },
           aktualisieren: () => kalLaden(node, true),
           ofListe: () => apiSend('kalender_of_liste', {}),
+        });
+      }
+    } else if (type === 'datenfeld') {
+      if (window.SfDatenfeld) {
+        window.SfDatenfeld.panel(document.getElementById('sfDfPanel'), { df: node.getAttr('dfData'), dfFormat: node.getAttr('dfFormat'), person: node.getAttr('dfPerson') || '' }, {
+          status: node._dfStatus,
+          ich: boot.fontRecentUser || '',
+          fonts: FONT_OPTIONS,
+          fontAttach: (sel) => {
+            if (!sel || !window.SfFontSelect) return;
+            window.SfFontSelect.attach(sel, { families: FONT_OPTIONS, hub: Array.isArray(boot.fontHubFamilies) ? boot.fontHubFamilies : [], user: boot.fontRecentUser || '' });
+          },
+          toggleRow: toggleRow,
+          apply: (df, fmt) => {
+            pushHistory();
+            const datenNeu = JSON.stringify(window.SfDatenfeld.normalize(node.getAttr('dfData'))) !== JSON.stringify(df);
+            node.setAttr('dfData', df);
+            node.setAttr('dfFormat', fmt);
+            if (datenNeu) dfLaden(node); else drawDatenfeld(node);
+            refreshCanvas();
+            scheduleSave();
+          },
+          aktualisieren: () => dfLaden(node, true),
+          meineRechte: () => {
+            /* Stempel weg: beim nächsten Speichern stempelt der Server die angemeldete Person. */
+            pushHistory();
+            node.setAttr('dfPerson', '');
+            node.setAttr('dfSig', '');
+            dfLaden(node, true);
+            scheduleSave();
+          },
+          kalenderListe: () => apiSend('datenfeld_kalender', {}),
+          buecherListe: () => apiSend('datenfeld_buecher', {}),
+          orteSuchen: (name) => apiSend('datenfeld_orte', { name: name }),
         });
       }
     } else if (type === 'timeline') {
@@ -12300,6 +12470,13 @@
         id, type: 'kalender', rotation: 0, opacity: 1,
         x: Math.round((SF.meta.width - kw) / 2), y: Math.round((SF.meta.height - kh) / 2), w: kw, h: kh,
       }, window.SfKalender.create((SF.brandColors || []).map((c) => c && c.hex)));
+    } else if (type === 'datenfeld') {
+      /* Datenfeld (4.15.0): Textzeile im oberen Drittel; Quelle im Reiter Format › Quelle. */
+      const dw = Math.round(SF.meta.width * 0.4), dh = Math.round(SF.meta.height * 0.15);
+      obj = Object.assign({
+        id, type: 'datenfeld', rotation: 0, opacity: 1,
+        x: Math.round((SF.meta.width - dw) / 2), y: Math.round(SF.meta.height * 0.2), w: dw, h: dh,
+      }, window.SfDatenfeld.create());
     } else if (type === 'ellipse') {
       obj = { id, type: 'ellipse', x: centerX, y: centerY, w: 200, h: 200, fillType: 'solid', fill: '#3a6c8d', stroke: 'transparent', strokeWidth: 0, rotation: 0, opacity: 1 };
     } else if (type === 'rect') {
@@ -12314,7 +12491,7 @@
       obj = { id, type: 'rect', x: centerX, y: centerY, w: 240, h: 140, fillType: 'solid', fill: '#87b42b', stroke: 'transparent', strokeWidth: 0, rotation: 0, opacity: 1 };
     }
     insertNode(createNode(obj));
-    if (type === 'webseite' || type === 'kalender') setSideTab('format');
+    if (type === 'webseite' || type === 'kalender' || type === 'datenfeld') setSideTab('format');
   }
 
   function addTextPreset(templateId) {
@@ -14026,6 +14203,7 @@
     SFS.register('tool:timeline', () => { if (!SF.canEdit) return 'native'; addShape('timeline'); return true; });
     SFS.register('tool:webseite', () => { if (!SF.canEdit) return 'native'; addShape('webseite'); return true; });
     SFS.register('tool:kalender', () => { if (!SF.canEdit || !window.SfKalender) return 'native'; addShape('kalender'); return true; });
+    SFS.register('tool:datenfeld', () => { if (!SF.canEdit || !window.SfDatenfeld) return 'native'; addShape('datenfeld'); return true; });
     SFS.register('redo', () => { redo(); return true; });
     /* Im Filmstreifen und im Raster beziehen sich Kopieren/Ausschneiden/Einfügen/Duplizieren auf ganze Folien. */
     SFS.register('copy', () => {

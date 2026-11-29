@@ -929,6 +929,7 @@ return [
     'webseite.grund_http_status' => 'page reports an error',
     'webseite.grund_zu_gross' => 'response too large',
     'shape.kalender' => 'Calendar',
+    'shape.datenfeld' => 'Data field',
     'timeline.type' => 'Timeline',
     'timeline.tab' => 'Timeline',
     'timeline.open' => 'Edit timeline',

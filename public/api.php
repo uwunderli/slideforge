@@ -79,11 +79,15 @@ if (!$perm) {
 $canEdit = in_array($perm, ['owner', 'edit'], true);
 
 // Alle verändernden Aktionen brauchen Edit-Recht + gültiges CSRF-Token
-$mutating = ['save_slide', 'save_slide_label', 'add_slide', 'delete_slide', 'restore_slides', 'duplicate_slide', 'reorder_slides', 'apply_slide_template', 'apply_layout_from_set', 'apply_transition_slides', 'apply_transition_all', 'apply_background_slides', 'notes_outline_to_path', 'notes_outline_style', 'clip_copy_slides', 'clip_paste_slides', 'insert_presentation_file', 'find_replace', 'import_slide_to_layout_set', 'save_layout_set_settings', 'save_logos_zones_accordion', 'set_display_options', 'save_meta', 'delete_media_asset', 'cleanup_unused_media', 'remove_image_background', 'mf_ziele', 'mf_ablegen', 'webseite_pruefen', 'kalender_of_liste'];
+$mutating = ['save_slide', 'save_slide_label', 'add_slide', 'delete_slide', 'restore_slides', 'duplicate_slide', 'reorder_slides', 'apply_slide_template', 'apply_layout_from_set', 'apply_transition_slides', 'apply_transition_all', 'apply_background_slides', 'notes_outline_to_path', 'notes_outline_style', 'clip_copy_slides', 'clip_paste_slides', 'insert_presentation_file', 'find_replace', 'import_slide_to_layout_set', 'save_layout_set_settings', 'save_logos_zones_accordion', 'set_display_options', 'save_meta', 'delete_media_asset', 'cleanup_unused_media', 'remove_image_background', 'mf_ziele', 'mf_ablegen', 'webseite_pruefen', 'kalender_of_liste', 'datenfeld_kalender', 'datenfeld_buecher', 'datenfeld_orte'];
 // 4.14.0 (Controller B1): Kalender-Vorschau mit frei gesendeten Einstellungen (`objekt`) nur wie ein Bearbeiten-Schritt (Recht Bearbeiten + CSRF);
 // mit Leserecht nur das gespeicherte Objekt der Präsentation (objektId).
 if ($action === 'kalender_daten' && is_array($body['objekt'] ?? null)) {
     $mutating[] = 'kalender_daten';
+}
+// 4.15.0: Datenfeld-Vorschau mit frei gesendeten Einstellungen ebenso (holt mit den Rechten der angemeldeten Person).
+if ($action === 'datenfeld_daten' && is_array($body['objekt'] ?? null)) {
+    $mutating[] = 'datenfeld_daten';
 }
 if (in_array($action, $mutating, true)) {
     if (!$canEdit) {
@@ -147,6 +151,53 @@ switch ($action) {
         json_ok(['kalender' => $ol['kalender'], 'fehler' => KalenderQuelle::fehlerText($ol['fehler'])]);
         break;
 
+    case 'datenfeld_daten':
+        /* Datenfeld (4.15.0), Vorschau im Editor. Mit `objekt` (ungespeicherte Einstellungen, nur Bearbeiten + CSRF, s. oben):
+           Daten mit den Rechten der Person, die beim Speichern gestempelt wird (angemeldete Person oder gültiger Stempel). Sonst das gespeicherte Objekt mit
+           seinem Stempel (zeigt, was die Wiedergabe zeigt); ohne gültigen Stempel nichts. */
+        $objekt = is_array($body['objekt'] ?? null) ? $body['objekt'] : null;
+        if ($objekt !== null) {
+            // Gilt der mitgesendete Stempel für genau diese Einstellungen, bleibt dessen Person (wie beim Speichern, Datenfeld::stempeln).
+            $person = Datenfeld::stempelGueltig($objekt) ? (string)$objekt['dfPerson'] : (string)$me['id'];
+            $dd = Datenfeld::daten(Datenfeld::normalize($objekt['df'] ?? null), $person, true);
+        } else {
+            $objektId = (string)($body['objektId'] ?? '');
+            $gespeichert = preg_match('/^[A-Za-z0-9_-]{1,64}$/', $objektId) === 1 ? Datenfeld::finden(Presentation::getSlides($id), $objektId) : null;
+            if ($gespeichert === null) {
+                json_fail('Datenfeld nicht gefunden.', 404);
+            }
+            $df = Datenfeld::normalize($gespeichert['df'] ?? null);
+            $person = Datenfeld::stempelGueltig($gespeichert) ? (string)$gespeichert['dfPerson'] : '';
+            $dd = in_array($df['quelle'], Datenfeld::MIT_DATEN, true) && $person === '' && $df['quelle'] !== 'wetter'
+                ? ['zeilen' => [], 'stand' => 0, 'fehler' => 'keine_person']
+                : Datenfeld::daten($df, $person, true);
+        }
+        json_ok([
+            'zeilen' => $dd['zeilen'],
+            'stand' => $dd['stand'] > 0 ? date('H:i', $dd['stand']) : '',
+            'fehler' => Datenfeld::fehlerText($dd['fehler']),
+            'person' => $person,
+        ]);
+        break;
+
+    case 'datenfeld_kalender':
+        /* OF-Kalender, die die angemeldete Person sieht (AppCall mit Person; OfficeForge entscheidet). */
+        $dk = Datenfeld::ofKalender((string)$me['id']);
+        json_ok(['kalender' => $dk['kalender'], 'fehler' => Datenfeld::fehlerText($dk['fehler'])]);
+        break;
+
+    case 'datenfeld_buecher':
+        /* OF-Adressbücher, die die angemeldete Person sieht (dort legt PD die Personen ab). */
+        $db = Datenfeld::ofBuecher((string)$me['id']);
+        json_ok(['buecher' => $db['buecher'], 'fehler' => Datenfeld::fehlerText($db['fehler'])]);
+        break;
+
+    case 'datenfeld_orte':
+        /* Wetter: Ort → Koordinaten (Open-Meteo-Ortssuche über AussenAbruf). */
+        $do = Datenfeld::orteSuchen((string)($body['name'] ?? ''));
+        json_ok(['orte' => $do['orte'], 'fehler' => Datenfeld::fehlerText($do['fehler'])]);
+        break;
+
     case 'slide_thumbnails':
         $slidesData = Presentation::getSlides($id);
         $meta = Presentation::getMeta($id) ?? [];
@@ -179,6 +230,9 @@ switch ($action) {
         $index = (int)($body['index'] ?? -1);
         $background = $body['background'] ?? ['type' => 'color', 'value' => '#111111'];
         $objects = $body['objects'] ?? [];
+        if (is_array($objects)) {
+            $objects = Datenfeld::stempeln($objects, (string)$me['id']);   // 4.15.0: Datenfelder holen mit den Rechten dieser Person
+        }
         $transition = $body['transition'] ?? null;
         $autoAdvance = isset($body['autoAdvance']) ? (int)$body['autoAdvance'] : null;
         $notes = isset($body['notes']) ? (string)$body['notes'] : null;

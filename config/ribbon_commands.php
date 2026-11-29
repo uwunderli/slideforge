@@ -71,6 +71,8 @@ function ribbon_command_catalog(): array
         ['id' => 'tool:webseite', 'kind' => 'tool', 'category' => 'insert', 'labelKey' => 'shape.webseite', 'icon' => 'webseite', 'tool' => 'webseite', 'visibleWhen' => ['canEdit']],
         /* 4.13: Kalender (iCal/OfficeForge, Gruppe «Einbinden»). */
         ['id' => 'tool:kalender', 'kind' => 'tool', 'category' => 'insert', 'labelKey' => 'shape.kalender', 'icon' => 'calendar', 'tool' => 'kalender', 'visibleWhen' => ['canEdit']],
+        /* 4.15.0: Datenfeld (Termine, Geburtstage, Uhr, Datum, Wetter; Gruppe «Einbinden»), Kürzel im Dialog «Ribbon anpassen». */
+        ['id' => 'tool:datenfeld', 'kind' => 'tool', 'category' => 'insert', 'labelKey' => 'shape.datenfeld', 'icon' => 'datenfeld', 'tool' => 'datenfeld', 'visibleWhen' => ['canEdit']],
         ['id' => 'tool:line', 'kind' => 'tool', 'category' => 'insert', 'labelKey' => 'shape.line', 'icon' => 'line', 'tool' => 'line', 'visibleWhen' => ['canEdit']],
         ['id' => 'tool:rect', 'kind' => 'tool', 'category' => 'insert', 'labelKey' => 'shape.rect', 'icon' => 'rect', 'tool' => 'rect', 'visibleWhen' => ['canEdit']],
         ['id' => 'tool:triangle', 'kind' => 'tool', 'category' => 'insert', 'labelKey' => 'shape.triangle', 'icon' => 'triangle', 'tool' => 'triangle', 'visibleWhen' => ['canEdit']],

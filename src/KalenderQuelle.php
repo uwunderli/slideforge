@@ -100,16 +100,16 @@ class KalenderQuelle
 
     /**
      * Gemeinsamer Ablauf: frischer Speicher → nehmen; sonst holen (eine Anfrage zugleich je Quelle, flock);
-     * Fehlschlag → letzter Stand mit Fehlercode.
+     * Fehlschlag → letzter Stand mit Fehlercode. Auch vom Datenfeld (4.15.0) genutzt, mit eigener Haltedauer `$ttl`.
      *
      * @param callable():array{ok:bool,daten:mixed,fehler:string} $holen
      * @return array{ok:bool,daten:mixed,zeit:int,fehler:string}
      */
-    private static function mitSpeicher(string $schluessel, bool $netz, callable $holen): array
+    public static function mitSpeicher(string $schluessel, bool $netz, callable $holen, int $ttl = self::TTL): array
     {
         $datei = self::cacheDatei($schluessel);
         $alt = self::cacheLesen($datei);
-        if ($alt !== null && (time() - (int)($alt['zeit'] ?? 0)) < self::TTL) {
+        if ($alt !== null && (time() - (int)($alt['zeit'] ?? 0)) < $ttl) {
             return ['ok' => true, 'daten' => $alt['daten'] ?? [], 'zeit' => (int)$alt['zeit'], 'fehler' => ''];
         }
         if (!$netz) {
@@ -121,7 +121,7 @@ class KalenderQuelle
         if ($lock !== false) {
             flock($lock, LOCK_EX);
             $neu = self::cacheLesen($datei);   // ein anderer Aufruf hat inzwischen geholt
-            if ($neu !== null && (time() - (int)($neu['zeit'] ?? 0)) < self::TTL) {
+            if ($neu !== null && (time() - (int)($neu['zeit'] ?? 0)) < $ttl) {
                 flock($lock, LOCK_UN);
                 fclose($lock);
                 return ['ok' => true, 'daten' => $neu['daten'] ?? [], 'zeit' => (int)$neu['zeit'], 'fehler' => ''];

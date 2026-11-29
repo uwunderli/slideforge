@@ -1025,6 +1025,7 @@ return [
     'webseite.grund_http_status' => 'Seite meldet einen Fehler',
     'webseite.grund_zu_gross' => 'Antwort zu gross',
     'shape.kalender' => 'Kalender',
+    'shape.datenfeld' => 'Datenfeld',
     'timeline.type' => 'Zeitstrahl',
     'timeline.tab' => 'Zeitstrahl',
     'timeline.open' => 'Zeitstrahl bearbeiten',

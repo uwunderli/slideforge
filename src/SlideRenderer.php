@@ -1969,6 +1969,15 @@ JS;
         if ($withScript && Webseite::inFolien($slidesList)) {
             $html .= '<script>' . Webseite::runtimeJs() . "</script>\n";
         }
+        /* Datenfeld (4.15.0): Uhr/Datum und Nachladen (ohne Skript kommt es mit runtimeJs des Render-Hakens). */
+        if ($withScript) {
+            foreach ($slidesList as $slide) {
+                if (Datenfeld::inObjekten($slide['objects'] ?? [])) {
+                    $html .= '<script>' . Datenfeld::runtimeJs() . "</script>\n";
+                    break;
+                }
+            }
+        }
         /* Kalender (4.13): Nachladen im Takt. */
         if ($withScript && self::$kalPraesentation !== null) {
             foreach ($slidesList as $slide) {
@@ -2437,6 +2446,9 @@ JS;
         } elseif ($type === 'kalender') {
             /* Kalender (4.13): SVG vom Server (KalenderRenderer), gleich wie im Editor; Nachladen im Takt per kalender.php. */
             $content = KalenderRenderer::html($obj, (float)$w, (float)$h, self::$kalPraesentation, self::$kalNetz);
+        } elseif ($type === 'datenfeld') {
+            /* Datenfeld (4.15.0): Zeilen als Text aus dem Zwischenspeicher; Uhr/Datum und Nachladen macht Datenfeld::runtimeJs. */
+            $content = Datenfeld::html($obj, false);
         } else {
             $fillType = $obj['fillType'] ?? 'solid';
             if ($fillType === 'gradient') {
