@@ -11,10 +11,23 @@
   let allowAutoAdvance = false;
   let installedReveal = null;
 
+  /* Angekündigter Folienwechsel (4.6.0): die Text-Animation (SlideRenderer::textAnimJs) startet ihr Ende so früh,
+     dass es zum Wechsel fertig ist. Merker {slide, at} für Skripte, die später starten; Ereignisse auf window. */
+  const api = { wechsel: null };
+
+  function melden(name, detail) {
+    try { global.dispatchEvent(new CustomEvent(name, { detail: detail })); } catch (e) { /* ignore */ }
+  }
+
   function clearAutoTimer() {
     if (autoTimer) {
       clearTimeout(autoTimer);
       autoTimer = null;
+    }
+    if (api.wechsel) {
+      const slide = api.wechsel.slide;
+      api.wechsel = null;
+      melden('sf-folienwechsel-ab', { slide: slide });
     }
   }
 
@@ -67,6 +80,12 @@
       if (!Reveal || typeof Reveal.next !== 'function') return;
       try { Reveal.next(); } catch (e) { /* ignore */ }
     }, ms);
+    // Folie ohne Effekte: dieser Zeitgeber wechselt die Folie (mit Effekten geht er nur zum nächsten Schritt).
+    const slide = Reveal.getCurrentSlide && Reveal.getCurrentSlide();
+    if (slide && !liveFragments(slide).length) {
+      api.wechsel = { slide: slide, at: Date.now() + ms };
+      melden('sf-folienwechsel', { slide: slide, ms: ms });
+    }
   }
 
   function tryFirstStepAuto(Reveal) {
@@ -164,10 +183,10 @@
     });
   }
 
-  global.SlideForgeRevealAutoSlide = {
+  global.SlideForgeRevealAutoSlide = Object.assign(api, {
     install: install,
     setPaused: setPaused,
     clear: clearAutoTimer,
     enableAutoAdvance: enableAutoAdvance,
-  };
+  });
 })(window);

@@ -222,7 +222,8 @@
 
   /* Text-Animationen (4.5.0, Urs 29.11.: «wie in Canva»): Feld textAnim {effekt, wann, tempo, einheit, richtung} an Textobjekten.
      Gerechnet und gezeigt wird im SlideRenderer (Wiedergabe, Zuschauer, Signage, Abspielen im Editor). Klick-Schritt:
-     animType 'text' (Fragment ohne eigenen Effekt), ohne Klick läuft der Anfang beim Zeigen der Folie; Ende im Ausblende-Schritt. */
+     animType 'text' (Fragment ohne eigenen Effekt), ohne Klick läuft der Anfang beim Zeigen der Folie; Ende im Ausblende-Schritt,
+     nach der Anzeigedauer textAnim.dauer (4.6.0) oder von selbst vor einem automatischen Folienwechsel. */
   const TA_ICONS = {
     schreibmaschine: effectSvg('<path d="M4 17l3-9 3 9"/><path d="M5 14h4"/><path d="M13 17v-6"/><path d="M17 8v9"/>'),
     aufstieg: effectSvg('<path d="M4 18h4M10 15h4M16 12h4"/><path d="M12 9V4"/><path d="M9.5 6.5L12 4l2.5 2.5"/>'),
@@ -237,13 +238,17 @@
     if (!t || typeof t !== 'object' || TA_EFFEKTE.indexOf(t.effekt) === -1) return null;
     const richtungen = t.effekt === 'verschiebung' ? ['rechts', 'links'] : ['hoch', 'runter'];
     const tempo = parseInt(t.tempo, 10);
-    return {
+    const out = {
       effekt: t.effekt,
       wann: ['beide', 'anfang', 'ende'].indexOf(t.wann) !== -1 ? t.wann : 'anfang',
       tempo: Number.isFinite(tempo) ? Math.max(1, Math.min(10, tempo)) : 5,
       einheit: ['zeichen', 'wort', 'zeile'].indexOf(t.einheit) !== -1 ? t.einheit : (t.effekt === 'schreibmaschine' ? 'zeichen' : 'wort'),
       richtung: richtungen.indexOf(t.richtung) !== -1 ? t.richtung : richtungen[0],
     };
+    // Anzeigedauer in s (4.6.0): Schritte 0,5, 0–600, 0 = keine; nur bei Beide/Ende (wie SlideRenderer::textAnimOf).
+    const dauer = Math.round(Math.max(0, Math.min(600, parseFloat(t.dauer) || 0)) * 2) / 2;
+    if (dauer > 0 && out.wann !== 'anfang') out.dauer = dauer;
+    return out;
   }
   function nodeTextAnim(node) {
     return node && node.getAttr('objType') === 'text' ? normTextAnim(node.getAttr('textAnim')) : null;
@@ -7690,7 +7695,14 @@
         + ((obj.animType || 'none') !== 'none' ? ' checked' : '') + '> ' + escapeHtml(I.taKlick || 'Bei Klicken einblenden') + '</label>';
     }
     if (ta.wann !== 'anfang') {
-      html += '<div class="props-video-note">' + escapeHtml(I.taEndeHint || 'Das Ende läuft beim Ausblende-Schritt (Reiter Ausblenden).') + '</div>';
+      const dauerText = I.taDauer || 'Anzeigedauer (s)';
+      html += '<div><label for="p_taDauer">' + escapeHtml(dauerText) + '</label>'
+        + '<input type="number" id="p_taDauer" min="0" max="600" step="0.5" value="' + (ta.dauer || 0) + '" data-hub-step aria-label="'
+        + escapeHtml(dauerText) + '"></div>'
+        + '<div class="props-video-note">' + escapeHtml(I.taDauerHint || '0 = bis zum Folienwechsel bzw. Klick') + '</div>';
+      html += '<div class="props-video-note">' + escapeHtml(ta.dauer
+        ? (I.taEndeDauerHint || 'Das Ende läuft nach der Anzeigedauer von selbst, bei automatischem Folienwechsel spätestens zum Wechsel.')
+        : (I.taEndeHint || 'Das Ende läuft beim Ausblende-Schritt (Reiter Ausblenden), bei automatischem Folienwechsel von selbst davor.')) + '</div>';
     }
     return html;
   }
@@ -7851,7 +7863,15 @@
     } else if (typ !== 'none' && typ !== 'text') {
       node.setAttr('animType', 'text');
     }
-    if (ta && ta.wann !== 'anfang' && !nodeExit(node)) {
+    /* Ende ohne Klick (4.6.0): mit Anzeigedauer oder automatischem Folienwechsel läuft das Ende von selbst,
+       ein Ausblende-Schritt wäre ein zweiter Auslöser (und hielte den Auto-Wechsel an). Den selbst angelegten
+       Schritt (Verblassen ohne eigene Zeiten) wieder weg; ein vom Nutzer eingestellter bleibt, das Ende läuft trotzdem nur einmal. */
+    const aaEl = document.getElementById('autoAdvanceInput');
+    const vonSelbst = !!ta && ta.wann !== 'anfang' && (!!ta.dauer || (aaEl && (parseInt(aaEl.value, 10) || 0) > 0));
+    const ex = nodeExit(node);
+    if (vonSelbst) {
+      if (ex && ex.type === 'fade' && !ex.duration && !ex.auto) node.setAttr('animExit', undefined);
+    } else if (ta && ta.wann !== 'anfang' && !ex) {
       node.setAttr('animExit', { type: 'fade', order: eigenerEinSchritt(node) + 1, duration: 0, auto: 0 });
     }
     exitNachEinblenden(node);
@@ -9510,6 +9530,7 @@
     on('p_taWann', 'change', (e) => setzeTa({ wann: e.target.value }));
     on('p_taEinheit', 'change', (e) => setzeTa({ einheit: e.target.value }));
     on('p_taRichtung', 'change', (e) => setzeTa({ richtung: e.target.value }));
+    on('p_taDauer', 'change', (e) => setzeTa({ dauer: parseFloat(String(e.target.value).replace(',', '.')) || 0 }));
     on('p_taTempo', 'change', (e) => {
       const alt = nodeTextAnim(node);
       if (!alt) return;

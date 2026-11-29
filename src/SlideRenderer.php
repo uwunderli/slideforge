@@ -622,9 +622,10 @@ class SlideRenderer
     private const TA_EFFEKTE = ['schreibmaschine', 'aufstieg', 'verschiebung'];
 
     /**
-     * Text-Animation (4.5.0, wie Canva «Text»): Feld textAnim {effekt, wann, tempo, einheit, richtung} an Textobjekten.
+     * Text-Animation (4.5.0, wie Canva «Text»): Feld textAnim {effekt, wann, tempo, einheit, richtung, dauer} an Textobjekten.
      * Bereinigt; null = keine. wann: beide|anfang|ende, tempo 1–10, einheit zeichen|wort|zeile,
-     * richtung hoch|runter (Aufstieg) bzw. rechts|links (Verschiebung, Bewegungsrichtung).
+     * richtung hoch|runter (Aufstieg) bzw. rechts|links (Verschiebung, Bewegungsrichtung),
+     * dauer = Anzeigedauer in s (4.6.0; Schritte 0,5, 0–600, 0 = keine feste Dauer; nur bei beide|ende gespeichert).
      */
     public static function textAnimOf(array $o): ?array
     {
@@ -642,7 +643,12 @@ class SlideRenderer
         $tempo = is_numeric($t['tempo'] ?? null) ? max(1, min(10, (int)$t['tempo'])) : 5;
         $richtungen = $effekt === 'verschiebung' ? ['rechts', 'links'] : ['hoch', 'runter'];
         $richtung = in_array($t['richtung'] ?? '', $richtungen, true) ? (string)$t['richtung'] : $richtungen[0];
-        return ['effekt' => $effekt, 'wann' => $wann, 'tempo' => $tempo, 'einheit' => $einheit, 'richtung' => $richtung];
+        $out = ['effekt' => $effekt, 'wann' => $wann, 'tempo' => $tempo, 'einheit' => $einheit, 'richtung' => $richtung];
+        $dauer = is_numeric($t['dauer'] ?? null) ? round(max(0, min(600, (float)$t['dauer'])) * 2) / 2 : 0;
+        if ($dauer > 0 && $wann !== 'anfang') {
+            $out['dauer'] = $dauer;
+        }
+        return $out;
     }
 
     /** Hat eine Objektliste (auch Gruppen-Kinder) eine Text-Animation? */
@@ -768,7 +774,8 @@ class SlideRenderer
      * CSS der Text-Animation. Die Teile bewegen sich über position:relative (top/left), nicht transform:
      * so bleiben sie Inline-Elemente, Unterstreichen/Durchstreichen und der Zeilenumbruch bleiben wie ohne Animation.
      * Anfang ohne Klick-Schritt läuft, sobald die Folie gezeigt wird; mit Klick-Schritt, wenn das Fragment sichtbar wird.
-     * Ende läuft im Ausblende-Schritt (sf-exit-ta). Druck, Geist-Vorschau und Vorschaubilder zeigen den Endzustand.
+     * Ende läuft im Ausblende-Schritt (sf-exit-ta) oder ohne Klick über sf-ta-gehen (textAnimJs: Anzeigedauer, Folienwechsel; 4.6.0).
+     * Beides setzt dieselbe Animation, die zweite startet sie nicht neu. Druck, Geist-Vorschau und Vorschaubilder zeigen den Endzustand.
      */
     private static function textAnimCss(): string
     {
@@ -785,6 +792,7 @@ class SlideRenderer
             . $s . '.present .sf-ta-in.sf-ta-auto .sf-ta-u,' . $s . ' .sf-ta-in.fragment.visible .sf-ta-u{' . $ein . '}'
             . $s . ' .fragment.sf-exit.sf-exit-ta.visible{opacity:1;visibility:inherit;transform:none;}'
             . $s . ' .fragment.sf-exit.sf-exit-ta.visible .sf-ta-out .sf-ta-u{' . $aus . '}'
+            . $s . ' .sf-ta.sf-ta-out.sf-ta-gehen .sf-ta-u{' . $aus . '}'
             . $s . ' .sf-ta-schreibmaschine .sf-ta-u{animation-timing-function:step-start!important;}'
             . '.sf-ta-mess .sf-ta-u{top:0!important;left:0!important;}'
             . '.sf-slide-ghost .sf-ta-u,html.print-pdf .sf-ta-u,html.reveal-print .sf-ta-u' . $ruhe
@@ -793,23 +801,69 @@ class SlideRenderer
     }
 
     /**
-     * Laufzeit-Skript der Text-Animation «Zeile»: nummeriert die Teile nach der sichtbaren Zeile (nach dem Umbruch).
-     * Gemessen wird ohne Versatz (sf-ta-mess), auf der gezeigten Folie, nach dem Laden der Schriften erneut.
+     * Laufzeit-Skript der Text-Animation.
+     * «Zeile»: nummeriert die Teile nach der sichtbaren Zeile (nach dem Umbruch). Gemessen wird ohne Versatz (sf-ta-mess),
+     * auf der gezeigten Folie, nach dem Laden der Schriften erneut.
+     * Ende ohne Klick (4.6.0): Klasse sf-ta-gehen startet die Ende-Animation der Teile, sie läuft je Text höchstens einmal
+     * (der Ausblende-Schritt setzt dieselbe Animation, die zweite startet sie nicht neu).
+     *  - Anzeigedauer (data-sf-ta-dauer, ms): ab Erscheinen des Textes, bei «Beide» erst nach dem Ende des Anfangs.
+     *  - Automatischer Folienwechsel: so früh, dass das Ende zum Wechsel fertig ist (Länge = letzter Teil × Abstand + Dauer je Teil,
+     *    aus den CSS-Variablen der Box, gleich wie textAnimTiming). Den Zeitpunkt meldet reveal-autoslide.js (Ereignis
+     *    sf-folienwechsel, Merker SlideForgeRevealAutoSlide.wechsel). Wo das Skript fehlt (Zuschauer-Ansicht), gilt die Zeit der
+     *    Folie ohne Effekte (data-sf-slide-autoslide); beim Signage-Player die Folienzeit data-sg-dauer (Wachhund bei Folien mit Effekten).
      * Öffentlich für den Render-Haken (runtimeJs, wie transitionJs()).
      */
     public static function textAnimJs(): string
     {
-        return '(function(){function lay(root){if(!root||!root.querySelectorAll)return;'
-            . 'root.querySelectorAll(".sf-ta[data-sf-ta-zeile]").forEach(function(box){'
-            . 'var us=box.querySelectorAll(".sf-ta-u");if(!us.length)return;box.classList.add("sf-ta-mess");'
-            . 'var z=-1,unten=0,i,r,mitte;for(i=0;i<us.length;i++){r=us[i].getBoundingClientRect();'
-            . 'if(!r.height){box.classList.remove("sf-ta-mess");return;}mitte=(r.top+r.bottom)/2;'
-            . 'if(z<0||mitte>unten){z++;unten=r.bottom;}us[i].style.setProperty("--sf-ta-i",String(z));}'
-            . 'box.classList.remove("sf-ta-mess");});}'
-            . 'function cur(){var R=window.Reveal,s=R&&R.getCurrentSlide?R.getCurrentSlide():null;lay(s||document);}'
-            . 'function init(){var R=window.Reveal;if(R&&R.on){R.on("ready",cur);R.on("slidechanged",cur);R.on("resize",cur);}'
-            . 'cur();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(cur);}'
-            . 'if(document.readyState==="complete")init();else window.addEventListener("load",init);})();';
+        return <<<'JS'
+(function(){if(window.__sfTaLauf)return;window.__sfTaLauf=1;
+function lay(root){if(!root||!root.querySelectorAll)return;
+root.querySelectorAll(".sf-ta[data-sf-ta-zeile]").forEach(function(box){
+var us=box.querySelectorAll(".sf-ta-u");if(!us.length)return;box.classList.add("sf-ta-mess");
+var z=-1,unten=0,i,r,mitte;for(i=0;i<us.length;i++){r=us[i].getBoundingClientRect();
+if(!r.height){box.classList.remove("sf-ta-mess");return;}mitte=(r.top+r.bottom)/2;
+if(z<0||mitte>unten){z++;unten=r.bottom;}us[i].style.setProperty("--sf-ta-i",String(z));}
+box.classList.remove("sf-ta-mess");});}
+function folie(){var R=window.Reveal;return R&&R.getCurrentSlide?R.getCurrentSlide():null;}
+function cur(){lay(folie()||document);}
+var aktiv=null,wUhren=[],wFolie=null;
+function live(el){return !el.closest(".sf-slide-ghost");}
+function cssMs(el,n){var v=parseFloat(getComputedStyle(el).getPropertyValue(n));return isFinite(v)?v:0;}
+function laenge(box){var us=box.querySelectorAll(".sf-ta-u"),m=0,i,v;
+for(i=0;i<us.length;i++){v=parseFloat(us[i].style.getPropertyValue("--sf-ta-i"))||0;if(v>m)m=v;}
+return m*cssMs(box,"--sf-ta-step")+cssMs(box,"--sf-ta-dur");}
+function gezeigt(box){for(var e=box;e&&e.tagName!=="SECTION";e=e.parentElement){
+if(e.classList.contains("fragment")&&!e.classList.contains("sf-exit")&&!e.classList.contains("visible"))return false;}return true;}
+function gehen(box){if(gezeigt(box))box.classList.add("sf-ta-gehen");}
+function uhrWeg(box){if(box._sfTaUhr){clearTimeout(box._sfTaUhr);box._sfTaUhr=0;}}
+function stellen(s){if(!s)return;s.querySelectorAll(".sf-ta-out[data-sf-ta-dauer]").forEach(function(box){
+if(!live(box))return;if(!gezeigt(box)){uhrWeg(box);box.classList.remove("sf-ta-gehen");return;}
+if(box._sfTaUhr||box.classList.contains("sf-ta-gehen"))return;
+var w=(parseInt(box.getAttribute("data-sf-ta-dauer"),10)||0)+(box.classList.contains("sf-ta-in")?laenge(box):0);
+box._sfTaUhr=setTimeout(function(){box._sfTaUhr=0;gehen(box);},w);});}
+function wechselAb(){wUhren.forEach(clearTimeout);wUhren=[];wFolie=null;}
+function wechselIn(ms,s){wechselAb();s=s||folie();if(!s||!(ms>0))return;wFolie=s;
+s.querySelectorAll(".sf-ta-out").forEach(function(box){if(!live(box)||box.classList.contains("sf-ta-gehen"))return;
+wUhren.push(setTimeout(function(){gehen(box);},Math.max(0,ms-laenge(box))));});}
+function selbst(s){var A=window.SlideForgeRevealAutoSlide;
+if(A&&A.wechsel&&A.wechsel.slide===s){wechselIn(A.wechsel.at-Date.now(),s);return;}
+var fr=Array.prototype.filter.call(s.querySelectorAll(".fragment"),live).length;
+var sg=parseInt(s.getAttribute("data-sg-dauer"),10)||0;if(sg>0&&fr){wechselIn(sg*1000,s);return;}
+if(A||fr)return;var a=parseInt(s.getAttribute("data-sf-slide-autoslide")||s.getAttribute("data-autoslide")||"0",10)||0;
+if(a>0)wechselIn(a,s);}
+function zeigen(){var s=folie();if(!s)return;if(s!==aktiv){wechselAb();
+if(aktiv)aktiv.querySelectorAll(".sf-ta-out").forEach(uhrWeg);
+s.querySelectorAll(".sf-ta-out").forEach(function(box){uhrWeg(box);box.classList.remove("sf-ta-gehen");});
+aktiv=s;selbst(s);}stellen(s);}
+function schritt(){stellen(folie());}
+window.addEventListener("sf-folienwechsel",function(e){var d=e.detail||{};if(d.slide&&d.slide===folie())wechselIn(d.ms,d.slide);});
+window.addEventListener("sf-folienwechsel-ab",function(e){var d=e.detail||{};if(!d.slide||d.slide===wFolie)wechselAb();});
+window.SfTextAnim={wechselIn:wechselIn,wechselAb:wechselAb};
+function init(){var R=window.Reveal;if(R&&R.on){R.on("ready",function(){cur();zeigen();});R.on("slidechanged",function(){cur();zeigen();});
+R.on("resize",cur);R.on("fragmentshown",schritt);R.on("fragmenthidden",schritt);}
+cur();zeigen();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(cur);}
+if(document.readyState==="complete")init();else window.addEventListener("load",init);})();
+JS;
     }
 
     /** @param bool $withScript false: ohne Inline-<script> (Render-Haken; das Skript kommt dann über transitionJs()). */
@@ -1116,6 +1170,9 @@ class SlideRenderer
                 $innerStyle .= sprintf('--sf-ta-step:%dms; --sf-ta-dur:%dms; --sf-ta-dx:%sem; --sf-ta-dy:%sem;', $taStep, $taDur, $taDx, $taDy);
                 if ($ta['einheit'] === 'zeile') {
                     $fragmentAttr .= ' data-sf-ta-zeile="1"';
+                }
+                if (!empty($ta['dauer'])) {
+                    $fragmentAttr .= ' data-sf-ta-dauer="' . (int)round($ta['dauer'] * 1000) . '"';
                 }
             }
         } elseif ($type === 'image') {
