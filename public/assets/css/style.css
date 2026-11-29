@@ -7972,11 +7972,11 @@ body.hub-split-resizing {
 .props-media-edit .sf-bf-regler .sf-arrow-slider-label { min-width: 84px; }
 .props-media-edit .options-subtitle { margin-top: 4px; }
 .props-media-edit .sf-bf-reset { align-self: flex-start; }
-/* 4.9.3: Vorschau des bearbeiteten Bildes (Breite des Panels, höchstens 180 px hoch, contain auf Karo = Transparenz sichtbar),
+/* 4.9.3: Vorschau des bearbeiteten Bildes (Breite des Panels, höchstens 110 px hoch (4.9.4, vorher 180), contain auf Karo = Transparenz sichtbar),
    Schnellfilter- und Bild-Stil-Kacheln im Raster .sf-ts-grid (4 je Zeile wie Format › Effekte). */
 .props-media-edit .sf-bf-vs { display: flex; flex-direction: column; gap: 4px; }
 .props-media-edit .sf-bf-vs-flaeche {
-  padding: 8px;
+  padding: 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm, 6px);
   background-color: var(--surface, #fff);
@@ -7985,13 +7985,15 @@ body.hub-split-resizing {
   overflow: hidden;
 }
 .props-media-edit .sf-bf-vs-huelle { position: relative; }
-.props-media-edit .sf-bf-vs-bild { display: block; width: 100%; height: auto; max-height: 180px; object-fit: contain; }
+.props-media-edit .sf-bf-vs-bild { display: block; width: 100%; height: auto; max-height: 110px; object-fit: contain; }
 .props-media-edit .sf-bf-vs-ueber { position: absolute; inset: 0; pointer-events: none; }
 .props-media-edit .sf-bf-vs-info { display: flex; justify-content: space-between; gap: 8px; font-size: 0.72rem; color: var(--text-muted); min-width: 0; }
 .props-media-edit .sf-bf-vs-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .props-media-edit .sf-bf-vs-masse { flex: 0 0 auto; }
-.props-media-edit .sf-ts-grid { margin: 0; }
-.sf-bf-mini { display: block; width: 100%; height: 34px; overflow: hidden; border-radius: 3px; }
+.props-media-edit .sf-ts-grid { margin: 0; gap: 4px; }
+/* 4.9.4 (Urs 29.11. «Ein wenig gross»): Kacheln im Reiter Medien kompakter, Vorschaubildchen 40 px hoch. */
+.props-media-edit .sf-ts-grid .sf-ts-tile { min-height: 0; padding: 3px 3px 2px; gap: 1px; }
+.sf-bf-mini { display: block; width: 100%; height: 40px; overflow: hidden; border-radius: 3px; }
 .sf-bf-mini img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .sf-bs-symbol { display: block; width: 26px; height: 26px; color: var(--text); }
 .sf-bs-form { display: block; width: 100%; height: 100%; fill: currentColor; overflow: visible; }
@@ -9247,6 +9249,9 @@ body.notes-resizing {
 .layer-btn:hover { border-color: var(--accent); }
 .layer-btn:hover svg { color: var(--accent); }
 .mini-tabs { margin-bottom: 10px; }
+/* 4.9.4: Fläche/Kontur bei markiertem Text in der Seitenleiste aus, Hinweis statt blasser Felder (editor.js syncFormatTextHinweis). */
+#propsObjectWidgets .sf-fuer-text-aus,
+#propsObjectWidgets .sf-format-text-hinweis[hidden] { display: none !important; }
 .props-video-note {
   font-size: 0.78rem;
   color: var(--text-muted);
@@ -9618,6 +9623,24 @@ body:has(.editor-layout) > .editor-layout {
   max-height: none;
   overflow-y: auto;
 }
+/* 4.9.4 (Urs 29.11. «Seitenfenster scrollt auch nicht»): Die Unterreiter (seit 4.9.0) sassen als Block im Körper, der im Reiter
+   Medien overflow: hidden hat (die Liste der Übersicht scrollt selbst) — Bild/Hintergrund wurden unten abgeschnitten. Jetzt Glied
+   der Flex-Kette: Bild/Hintergrund scrollen selbst, die Übersicht reicht die Höhe an die Liste weiter. */
+.props-side-panel[data-side-panel="media"] .props-media-subpanel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.props-side-panel[data-side-panel="media"] .props-media-subpanel[data-media-panel="bild"],
+.props-side-panel[data-side-panel="media"] .props-media-subpanel[data-media-panel="hintergrund"] {
+  display: block;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.props-side-panel[data-side-panel="media"] .props-media-subpanel[hidden] { display: none !important; }
 .props-side-panel[data-side-panel="spell"] .props-side-panel-body {
   display: flex;
   flex-direction: column;

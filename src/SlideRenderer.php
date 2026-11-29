@@ -682,7 +682,8 @@ class SlideRenderer
      * Bildfilter (4.9.0), nicht-destruktiv: Feld `bildFilter` am Bild-Objekt bzw. `background.bildFilter` (Hintergrundbild).
      * Das Original in assets/ bleibt unverändert; Editor (editor.js normBildFilter/bildFilterCss) und HTML rechnen gleich:
      *   Reihenfolge: Schnellfilter, dann brightness(1 + helligkeit/100), contrast(1 + kontrast/100), saturate(1 + saettigung/100),
-     *   zuletzt blur(unschaerfe px in Folienpixeln). Danach Überlagerung = Farbfläche rgba(farbe, deckkraft/100) über dem ganzen Rahmen.
+     *   zuletzt blur(unschaerfe px in Folienpixeln). Danach Überlagerung = Farbfläche rgba(farbe, deckkraft/100)
+     *   auf den Bildpixeln (4.9.4: Bild-Objekte per CSS mask mit demselben Bild, Bühne source-atop; Hintergrund weiter ganze Fläche).
      *   Schnellfilter: schwarzweiss grayscale(1) · sepia sepia(1) · warm sepia(.3) saturate(1.4)
      *   · kalt hue-rotate(180deg) sepia(.3) hue-rotate(180deg) saturate(1.2) · verblasst contrast(.85) brightness(1.1) saturate(.7).
      * Normalisierung: ganze Zahlen, helligkeit/kontrast/saettigung -100…100, unschaerfe 0…20, deckkraft 0…100, farbe #rrggbb
@@ -1990,11 +1991,11 @@ JS;
                 $vb = 'viewBox="0 0 ' . $viewW . ' ' . $viewH . '" preserveAspectRatio="none"';
                 $innen = '<svg ' . $vb . ' style="' . $svgStil . ($bf !== null ? 'filter:' . h(self::bildFilterCss($bf)) . ';' : '') . '">'
                     . '<image href="' . h($src) . '" x="0" y="0" width="' . $viewW . '" height="' . $viewH . '" preserveAspectRatio="none"/></svg>';
-                if ($ue !== null && $bs !== null) {
+                if ($ue !== null) {
+                    /* 4.9.4: Überlagerung immer auf die Bildpixel maskiert (vorher ohne Stil ein rect über dem ganzen Rahmen:
+                       transparente PNG/SVG bekamen einen Farbkasten). */
                     $maske = "url('" . self::cssUrl($src) . "') 0 0 / 100% 100% no-repeat";
                     $innen .= '<div style="position:absolute;inset:0;background:' . h($ue) . ';-webkit-mask:' . h($maske) . ';mask:' . h($maske) . ';"></div>';
-                } elseif ($ue !== null) {
-                    $innen .= '<svg ' . $vb . ' style="' . $svgStil . '"><rect x="0" y="0" width="' . $viewW . '" height="' . $viewH . '" fill="' . h($ue) . '"/></svg>';
                 }
                 if ($bs !== null) {
                     $innen = '<div style="position:absolute;inset:0;filter:' . h(self::bildStilCss($bs)) . ';">' . $innen . '</div>';

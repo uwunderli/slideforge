@@ -708,6 +708,7 @@ return [
     'props.anim_per_line' => 'Anima ogni riga separatamente',
     'props.text_anim' => 'Animazione del testo',
     'props.side_format_stil' => 'Effetti',
+    'props.format_text_hint' => 'Riempimento e contorno valgono per forme e immagini. Per il testo: sotto-scheda «Effetti» (sfondo, contorno).',
     'props.ts_stil' => 'Stile',
     'props.ts_farbe' => 'Colore',
     'props.ts_farbe2' => 'Secondo colore',

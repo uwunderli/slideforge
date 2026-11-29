@@ -715,6 +715,7 @@ return [
     'props.anim_per_line' => 'Animer chaque ligne séparément',
     'props.text_anim' => 'Animation du texte',
     'props.side_format_stil' => 'Effets',
+    'props.format_text_hint' => 'Le remplissage et le contour s’appliquent aux formes et aux images. Pour le texte : sous-onglet « Effets » (arrière-plan, contour).',
     'props.ts_stil' => 'Style',
     'props.ts_farbe' => 'Couleur',
     'props.ts_farbe2' => 'Deuxième couleur',

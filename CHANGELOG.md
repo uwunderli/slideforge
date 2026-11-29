@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.9.4] - 2026-11-29
+### Fixed
+- **Transparente Bilder mit Bildfilter ohne Farbkasten** (Urs 29.11., Logo-PNG): Die Überlagerung lag ohne Bild-Stil als Fläche über dem ganzen Rahmen (Bühne `fillRect` ohne `source-atop`, HTML/Vorschaubilder als `rect`), nur die Panel-Vorschau maskierte sie. Jetzt überall nur auf den Bildpixeln (Bühne `source-atop`, HTML CSS `mask` mit demselben Bild); «Neu speichern» ebenso.
+- **«Neu speichern» füllt keine Transparenz**: JPEG nur noch, wenn die Quelle JPEG ist; PNG/WebP/GIF/SVG bleiben PNG (vorher genügte, dass die verkleinerte Probe keinen durchsichtigen Pixel traf).
+- **Seitenleiste Medien scrollt** (Unterreiter Bild/Hintergrund): Die Unterreiter waren Blöcke im Körper mit `overflow: hidden`; jetzt Teil der Flex-Kette, Bild/Hintergrund scrollen selbst, die Übersicht gibt die Höhe an die Liste weiter.
+- **Format: zuletzt gewählter Unterreiter bleibt** (Urs 29.11. «Springt immer auf Format … speichere immer den letzten Zustand»): Beim Neuaufbau (Form/Bild/nichts markiert, nur «Format» verfügbar) wurde die Wahl `editor_ui.formatSubtab` mit `format` überschrieben und beim nächsten Speichern der Oberfläche gemerkt. Jetzt ändert nur ein Klick die Wahl. Effekte (`fxSubtab`) und Medien (`mediaSubtab`) behielten die Wahl schon.
+### Changed
+- Format: Unterreiter-Reihenfolge «Format» | «Effekte» | «Vorlagen» (Format links, Urs 29.11.).
+- Format bei markiertem Text: Fläche/Kontur (für Text nicht anwendbar) in der Seitenleiste ausgeblendet, stattdessen Hinweis auf «Effekte» (Hintergrund, Kontur); Sprachschlüssel `props.format_text_hint` (de/en/fr/it/rm).
+- Vorschau im Unterreiter Bild/Hintergrund höchstens 110 px hoch (vorher 180), Schnellfilter-/Stil-Kacheln kompakter (Vorschaubildchen 40 px).
+
+
 ## [4.9.3] - 2026-11-29
 ### Added
 - **Medien: Unterreiter «Bild» | «Hintergrund» | «Übersicht»** (Urs 29.11.). «Bild» wirkt nur aufs markierte Bild, «Hintergrund» immer aufs Hintergrundbild der aktuellen Folie (gleiche Filter, Überlagerung, Zurücksetzen, Filter kopieren/einfügen; ohne Hintergrundbild Hinweis + Knopf zum Hintergrund-Dialog). Gemerkt in `editor_ui.mediaSubtab` (bild|hintergrund|overview, alt `edit` → bild; noch nie gewählt → Bild bei markiertem Bild, sonst Hintergrund).

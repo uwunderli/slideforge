@@ -355,6 +355,7 @@ $bootstrap = [
         'bf_use' => t('media_edit.use'),
         'bf_tainted' => t('media_edit.tainted'),
         'bf_save_failed' => t('media_edit.save_failed'),
+        'fmt_text_hint' => t('props.format_text_hint'),
         'bf_save_note' => t('media_edit.save_note'),
         'playTrigger' => t('props.play_trigger'),
         'playDelay' => t('props.play_delay'),
@@ -1098,9 +1099,10 @@ $sfGripSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentCol
             <h2 class="props-side-panel-title"><?= h(t('props.side_tab_format')) ?></h2>
           </header>
           <div class="props-pos-subtabs" id="propsFormatSubtabs" role="tablist" hidden>
+            <?php /* 4.9.4 (Urs 29.11. «Das kannst du übrigens links darstellen»): Format links, dann Effekte, Vorlagen. */ ?>
+            <button type="button" class="props-pos-subtab active" role="tab" data-format-subtab="format" aria-selected="true"><?= h(t('props.side_format_style')) ?></button>
             <button type="button" class="props-pos-subtab" role="tab" data-format-subtab="stil" aria-selected="false"><?= h(t('props.side_format_stil')) ?></button>
             <button type="button" class="props-pos-subtab" role="tab" data-format-subtab="templates" aria-selected="false"><?= h(t('props.side_format_templates')) ?></button>
-            <button type="button" class="props-pos-subtab active" role="tab" data-format-subtab="format" aria-selected="true"><?= h(t('props.side_format_style')) ?></button>
           </div>
           <div class="props-side-panel-body" id="propsSelectionBody">
             <div class="props-format-subpanel" data-format-panel="stil" hidden>

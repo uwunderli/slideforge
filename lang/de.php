@@ -811,6 +811,7 @@ return [
     'props.anim_per_line' => 'Jede Zeile einzeln animieren',
     'props.text_anim' => 'Text-Animation',
     'props.side_format_stil' => 'Effekte',
+    'props.format_text_hint' => 'Fläche und Kontur gelten für Formen und Bilder. Für Text: Unterreiter «Effekte» (Hintergrund, Kontur).',
     'props.ts_stil' => 'Stil',
     'props.ts_farbe' => 'Farbe',
     'props.ts_farbe2' => 'Zweite Farbe',

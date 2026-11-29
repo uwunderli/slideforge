@@ -753,6 +753,7 @@ return [
     'props.anim_per_line' => 'Animate each line separately',
     'props.text_anim' => 'Text animation',
     'props.side_format_stil' => 'Effects',
+    'props.format_text_hint' => 'Fill and outline apply to shapes and images. For text: sub-tab “Effects” (background, outline).',
     'props.ts_stil' => 'Style',
     'props.ts_farbe' => 'Colour',
     'props.ts_farbe2' => 'Second colour',

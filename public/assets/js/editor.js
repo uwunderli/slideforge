@@ -4392,7 +4392,7 @@
   /* Nicht-destruktiv: Feld `bildFilter` am Bild-Objekt bzw. `background.bildFilter`. Das Original in assets/ bleibt; die Bühne
      zeichnet eine gefilterte Kopie (Leinwand) und setzt sie als Bild des Konva.Image, der Rahmen (stroke) bleibt ungefiltert.
      Gleiche Formel wie SlideRenderer::bildFilterOf/bildFilterCss (dort beschrieben): Schnellfilter, brightness(1+h/100),
-     contrast(1+k/100), saturate(1+s/100), blur(u px in Folienpixeln), danach die Überlagerung als Farbfläche über dem ganzen Rahmen.
+     contrast(1+k/100), saturate(1+s/100), blur(u px in Folienpixeln), danach die Überlagerung als Farbfläche auf den Bildpixeln (4.9.4; vorher ganzer Rahmen).
      Die Leinwand nutzt ctx.filter mit genau dieser CSS-Kette (Chrome, Firefox, Safari ab 18); ohne ctx.filter rechnet bfPixel die
      Farbmatrizen der Filter-Effects-Spezifikation nach, die Unschärfe dann angenähert über Konva.Filters.Blur.
      Gezeichnet wird nur bei Änderung (Bild geladen, Filter geändert, Grösse bei Unschärfe), nicht bei jedem Neuzeichnen. */
@@ -4568,8 +4568,9 @@
     }
     const ue = bfUeber(f);
     if (ue) {
-      /* 4.9.3: mit Bild-Stil nur auf den Bildpixeln (source-atop), damit die Überlagerung nicht über Kontur/Schatten liegt. */
-      if (st) ctx.globalCompositeOperation = 'source-atop';
+      /* 4.9.4: immer nur auf den Bildpixeln (source-atop): Transparenz (PNG/SVG) bleibt, kein Farbkasten über dem ganzen Rahmen;
+         mit Bild-Stil liegt die Überlagerung so auch nicht über Kontur/Schatten (4.9.3). */
+      ctx.globalCompositeOperation = 'source-atop';
       ctx.fillStyle = ue;
       ctx.fillRect(0, 0, cw, ch);
       ctx.globalCompositeOperation = 'source-over';
@@ -6866,7 +6867,7 @@
   }
 
   /** Vorschau oben im Panel (4.9.3, Urs 29.11. «Zeig noch das Bild an, das gerade bearbeitet wird»): Breite des Panels,
-      höchstens 180 px hoch, contain auf Karo; Filter, Überlagerung und Bild-Stil live mit derselben CSS-Kette wie die Bühne. */
+      höchstens 110 px hoch (4.9.4), contain auf Karo; Filter, Überlagerung und Bild-Stil live mit derselben CSS-Kette wie die Bühne. */
   function bfVorschauHtml(q) {
     return '<div class="sf-bf-vs">'
       + '<div class="sf-bf-vs-flaeche"><div class="sf-bf-vs-huelle">'
@@ -7193,7 +7194,7 @@
     ca.filter = 'none';
     const ue = f ? bfUeber(f) : null;
     if (ue) {
-      if (st) ca.globalCompositeOperation = 'source-atop';
+      ca.globalCompositeOperation = 'source-atop';   // 4.9.4: nur auf den Bildpixeln, Transparenz bleibt
       ca.fillStyle = ue;
       ca.fillRect(0, 0, w, h);
       ca.globalCompositeOperation = 'source-over';
@@ -7218,7 +7219,10 @@
     const d = ct.getImageData(0, 0, t.width, t.height).data;
     let durchsichtig = false;
     for (let i = 3; i < d.length; i += 4) { if (d[i] < 255) { durchsichtig = true; break; } }
-    const png = !!st || svg || durchsichtig;
+    /* 4.9.4: JPEG nur, wenn die Quelle selbst JPEG ist (hat keinen Alphakanal). PNG/WebP/GIF bleiben PNG, auch wenn die
+       verkleinerte Probe zufällig keine durchsichtigen Pixel trifft — sonst würde Transparenz beim Speichern gefüllt. */
+    const jpegQuelle = /\.jpe?g($|[?#&])/i.test(String(q.name || roh)) || /image\/jpe?g/i.test(String(roh));
+    const png = !!st || svg || durchsichtig || !jpegQuelle;
     const blob = await new Promise((ok, fehler) => {
       try { aus.toBlob((bl) => (bl ? ok(bl) : fehler(new Error(I.bf_save_failed || 'Neu speichern fehlgeschlagen.'))), png ? 'image/png' : 'image/jpeg', 0.9); } catch (e) { fehler(e); }
     });
@@ -7375,8 +7379,12 @@
     }
     if (!allowed.includes(next)) next = 'format';
 
-    SF.activeFormatSubtab = next;
+    /* 4.9.4 (Urs 29.11. «Springt immer auf Format … speichere immer den letzten Zustand»): SF.activeFormatSubtab ist die Wahl der
+       Person und ändert sich nur per Klick. Vorher überschrieb jeder Neuaufbau (Form/Bild/nichts markiert → nur «Format»
+       verfügbar) die Wahl mit 'format', und der nächste persistEditorUi speicherte das. */
+    SF.shownFormatSubtab = next;
     if (!opts || opts.persist !== false) {
+      SF.activeFormatSubtab = next;
       persistEditorUi({ formatSubtab: next });
     }
 
@@ -8406,7 +8414,29 @@
     scheduleSave();
   }
 
+  /* 4.9.4 (Urs 29.11.): Fläche/Kontur wirken nicht auf Text (gewollt; Text hat Hintergrund/Kontur unter «Effekte»). Statt blasser
+     Felder in der Seitenleiste: Gruppen ausblenden und einen Hinweis zeigen. Im Menüband bleiben sie ausgegraut (feste Breite). */
+  function syncFormatTextHinweis() {
+    const host = document.getElementById('propsObjectWidgets');
+    if (!host) return;
+    const n = SF.selectedNode;
+    const istText = !!(n && SF.selectedNodes.length === 1 && n.getAttr('objType') === 'text');
+    ['ribbonObjectFillGroup', 'ribbonObjectStrokeGroup'].forEach((id) => {
+      const g = host.querySelector('#' + id);
+      if (g) g.classList.toggle('sf-fuer-text-aus', istText);
+    });
+    let hinweis = host.querySelector('.sf-format-text-hinweis');
+    if (istText && !hinweis) {
+      hinweis = document.createElement('p');
+      hinweis.className = 'props-video-note sf-format-text-hinweis';
+      hinweis.textContent = I.fmt_text_hint || 'Fläche und Kontur gelten für Formen und Bilder. Für Text: Unterreiter «Effekte» (Hintergrund, Kontur).';
+      host.insertBefore(hinweis, host.firstChild);
+    }
+    if (hinweis) hinweis.hidden = !istText;
+  }
+
   function syncRibbonObjectColor() {
+    syncFormatTextHinweis();
     const node = ribbonObjectColorNode();
     const fillSupported = node ? shapeSupportsRibbonFill(node) : false;
     if (!node) {
