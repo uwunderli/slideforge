@@ -67,6 +67,8 @@ function ribbon_command_catalog(): array
         ['id' => 'tool:table', 'kind' => 'tool', 'category' => 'insert', 'labelKey' => 'shape.table', 'icon' => 'table', 'tool' => 'table', 'visibleWhen' => ['canEdit']],
         /* 3.12.48: Zeitstrahl (Ereignisse auf einem Strahl, Reiter «Zeitstrahl» rechts). */
         ['id' => 'tool:timeline', 'kind' => 'tool', 'category' => 'insert', 'labelKey' => 'shape.timeline', 'icon' => 'timeline', 'tool' => 'timeline', 'visibleWhen' => ['canEdit']],
+        /* 4.13.0: Webseite einbinden (iframe in der Präsentation), Gruppe «Einbinden». */
+        ['id' => 'tool:webseite', 'kind' => 'tool', 'category' => 'insert', 'labelKey' => 'shape.webseite', 'icon' => 'webseite', 'tool' => 'webseite', 'visibleWhen' => ['canEdit']],
         ['id' => 'tool:line', 'kind' => 'tool', 'category' => 'insert', 'labelKey' => 'shape.line', 'icon' => 'line', 'tool' => 'line', 'visibleWhen' => ['canEdit']],
         ['id' => 'tool:rect', 'kind' => 'tool', 'category' => 'insert', 'labelKey' => 'shape.rect', 'icon' => 'rect', 'tool' => 'rect', 'visibleWhen' => ['canEdit']],
         ['id' => 'tool:triangle', 'kind' => 'tool', 'category' => 'insert', 'labelKey' => 'shape.triangle', 'icon' => 'triangle', 'tool' => 'triangle', 'visibleWhen' => ['canEdit']],

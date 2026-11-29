@@ -250,6 +250,14 @@ $bootstrap = [
         'typeRect' => t('props.type_rect'),
         'typeTable' => t('props.type_table'),
         'typeTimeline' => t('timeline.type'),
+        /* Webseite (4.13.0): Schlüssel webseite.* → camelCase (grund_xfo_deny → grundXfoDeny). */
+        'ws' => (static function (): array {
+            $o = [];
+            foreach (['type', 'url', 'pruefen', 'prueft', 'vorschau', 'zoom', 'ausschnitt_x', 'ausschnitt_y', 'takt', 'interaktiv', 'formulare', 'popups', 'hinweis', 'kein_url', 'state_ja', 'state_nein', 'state_unbekannt', 'state_offen', 'grund_xfo_deny', 'grund_xfo_sameorigin', 'grund_csp_none', 'grund_csp_self', 'grund_csp_liste', 'grund_gemischt', 'grund_gesperrt', 'grund_ungueltig', 'grund_nicht_erreichbar', 'grund_zu_viele_weiterleitungen', 'grund_http_status', 'grund_zu_gross'] as $k) {
+                $o[lcfirst(str_replace('_', '', ucwords($k, '_')))] = t('webseite.' . $k);
+            }
+            return $o;
+        })(),
         'tl' => (static function (): array {
             $o = [];
             foreach (['tab', 'open', 'open_hint', 'events', 'label', 'label_hint', 'sub', 'title', 'text', 'category', 'side', 'side_auto', 'side_top', 'side_bottom',
@@ -1452,6 +1460,8 @@ window.SF_BOOTSTRAP = <?= json_encode($bootstrap, JSON_UNESCAPED_UNICODE) ?>;
 <script src="https://cdn.jsdelivr.net/npm/konva@9/konva.min.js"></script>
 <?php if ($canEdit): /* 4.2: Medien-Bibliothek (MediaForge) über den Hub-Baustein HubMedia; Stil in hub-kit.css */ ?>
 <script src="<?= h(sf_hub_asset('js/hub-media.js')) ?>"></script>
+<?php /* 4.13.0: Adressfelder richtigstellen (Hub-Standard «Adressfelder», Webseiten-Objekt p_wsUrl). */ ?>
+<script src="<?= h(sf_hub_asset('js/hub-url.js')) ?>"></script>
 <?php endif; ?>
 <?php if ($canEdit): ?>
 <script src="assets/js/modal-backdrop.js?v=<?= ASSET_VERSION ?>"></script>

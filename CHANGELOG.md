@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.13.0] - 2026-11-29
+### Added
+- **Webseiten-Objekt** (`webseite`, Einfügen › neue Gruppe «Einbinden» › «Webseite», Befehl `tool:webseite`, Kürzel einstellbar): Adresse eingeben, die Seite läuft in Präsentation, Zuschauer-Ansicht, Abspielen und Signage live als iframe. Felder `url` (Hub-Baustein HubUrl, nur http/https), `zoom` 25–200 %, `ausschnitt {x,y}` (Verschiebung in px der Seite), `takt` (Neu laden in Minuten, 0 = nie), `interaktiv` (Signage immer aus), `sandbox {formulare, popups}` (Vorgabe aus). Normalisierung gleich in `src/Webseite.php::normalize` und editor.js `normWebseite`.
+- Wiedergabe: `<iframe sandbox="allow-scripts allow-same-origin …" referrerpolicy="no-referrer">`; liegt die Seite auf dem Host von SlideForge/Hub, ohne `allow-same-origin` (Server und nochmals im Browser). Zoom per `transform:scale` mit vergrössertem iframe, Ausschnitt per Verschiebung im Rahmen mit `overflow:hidden`, nicht bedienbar = `pointer-events:none`. Das Laufzeit-Skript (`Webseite::runtimeJs`, auch im `runtimeJs` des Render-Hakens) setzt `src`: aktuelle Folie sofort, übrige `loading=lazy`; Neu laden im Takt. Vorschaubilder und Geister-Folie zeigen ein ruhiges Feld statt iframe.
+- Prüfung «einbettbar?»: api.php `webseite_pruefen` (Bearbeiten + CSRF) holt die Kopfzeilen und wertet `X-Frame-Options` und CSP `frame-ancestors` aus (CSP geht vor; http-Seite in https = blockiert) → `{einbettbar ja|nein|unbekannt, grund, endUrl}`. Editor prüft beim Eingeben der Adresse und auf Knopfdruck; die Bühne zeigt ein Feld mit Globus, Host, Adresse und Zustand, der Reiter Format eine kleine, nicht bedienbare Live-Vorschau.
+- **`src/AussenAbruf.php`**: gemeinsame Stelle für Abrufe nach aussen mit harten Grenzen (nur http/https, keine Zugangsdaten in der Adresse, DNS A/AAAA und Sperre Loopback/privat/link-local/Metadaten/CGNAT 100.64/10/fc00::/7/fe80::/10 u. a., Verbindung nur zur geprüften IP per CURLOPT_RESOLVE, Weiterleitungen selbst und je neu geprüft, höchstens 3, Gesamtzeit 5 s, Grössengrenze). Für den iCal-Abruf des Kalenders vorgesehen.
+- PPTX-Export: Webseite als Rahmen mit der Adresse als Hyperlink.
+### Changed
+- «Von URL» (UrlMediaImporter) holt über `AussenAbruf` (weiter nur https:443); bisher zweiter DNS-Aufruf beim Laden und relative Weiterleitungen ohne Pfad.
+
 ## [4.12.2] - 2026-11-29
 ### Changed
 - Reiter Text: Die zwei Start-Felder heissen «Einblenden – Start» und «Ausblenden – Start»; «Ohne Platz» heisst «Automatisch (nach Anzeigedauer bzw. vor dem Folienwechsel)» (Urs 29.11.: «Hä?»).

@@ -79,7 +79,7 @@ if (!$perm) {
 $canEdit = in_array($perm, ['owner', 'edit'], true);
 
 // Alle verändernden Aktionen brauchen Edit-Recht + gültiges CSRF-Token
-$mutating = ['save_slide', 'save_slide_label', 'add_slide', 'delete_slide', 'restore_slides', 'duplicate_slide', 'reorder_slides', 'apply_slide_template', 'apply_layout_from_set', 'apply_transition_slides', 'apply_transition_all', 'apply_background_slides', 'notes_outline_to_path', 'notes_outline_style', 'clip_copy_slides', 'clip_paste_slides', 'insert_presentation_file', 'find_replace', 'import_slide_to_layout_set', 'save_layout_set_settings', 'save_logos_zones_accordion', 'set_display_options', 'save_meta', 'delete_media_asset', 'cleanup_unused_media', 'remove_image_background', 'mf_ziele', 'mf_ablegen'];
+$mutating = ['save_slide', 'save_slide_label', 'add_slide', 'delete_slide', 'restore_slides', 'duplicate_slide', 'reorder_slides', 'apply_slide_template', 'apply_layout_from_set', 'apply_transition_slides', 'apply_transition_all', 'apply_background_slides', 'notes_outline_to_path', 'notes_outline_style', 'clip_copy_slides', 'clip_paste_slides', 'insert_presentation_file', 'find_replace', 'import_slide_to_layout_set', 'save_layout_set_settings', 'save_logos_zones_accordion', 'set_display_options', 'save_meta', 'delete_media_asset', 'cleanup_unused_media', 'remove_image_background', 'mf_ziele', 'mf_ablegen', 'webseite_pruefen'];
 if (in_array($action, $mutating, true)) {
     if (!$canEdit) {
         json_fail('Keine Bearbeitungsrechte.', 403);
@@ -810,6 +810,16 @@ switch ($action) {
 
     /* 4.4.0 (Urs 29.11.): Bild der Präsentation in die Medienverwaltung (MediaForge) speichern. Recht Bearbeiten + CSRF oben ($mutating);
        in welche Sammlung die Person ablegen darf, entscheidet MediaForge nach ACL (AppCall als die Person). */
+    /* 4.13.0 Webseiten-Objekt: Einbettbarkeit prüfen. Recht Bearbeiten + CSRF oben ($mutating), weil der Server dabei nach aussen
+       abruft; harte Grenzen (nur http/https, öffentliche Adressen, je Weiterleitung neu, höchstens 3, 5 s) in AussenAbruf. */
+    case 'webseite_pruefen':
+        $url = (string)($body['url'] ?? '');
+        if ($url === '' || strlen($url) > 2048) {
+            json_fail('Ungültige Adresse.', 400);
+        }
+        json_ok(Webseite::pruefen($url));
+        break;
+
     case 'mf_ziele':
         $r = MfMedium::ziele((string)$me['id']);
         if (!$r['ok']) {

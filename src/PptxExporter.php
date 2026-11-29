@@ -336,6 +336,21 @@ class PptxExporter
                 '<p:txBody><a:bodyPr anchor="ctr"/><a:lstStyle/><a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="de-DE" sz="1800"><a:solidFill><a:srgbClr val="999999"/></a:solidFill></a:rPr><a:t>' . h($label) . '</a:t></a:r></a:p></p:txBody></p:sp>';
         }
 
+        // ---- Webseite (4.13.0): Rahmen mit der Adresse als Hyperlink ----
+        if ($type === 'webseite') {
+            $url = Webseite::normalize($obj)['url'];
+            $link = '';
+            if ($url !== '') {
+                $rId = 'rId' . $relId;
+                $rels[] = ['id' => $rId, 'type' => 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink', 'target' => $url, 'external' => true];
+                $relId++;
+                $link = '<a:hlinkClick r:id="' . $rId . '"/>';
+            }
+            return '<p:sp><p:nvSpPr><p:cNvPr id="' . $shapeId . '" name="Webseite"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>' .
+                '<p:spPr>' . $xfrm . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="1A222B"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val="9DC3DC"/></a:solidFill></a:ln></p:spPr>' .
+                '<p:txBody><a:bodyPr anchor="ctr" wrap="square"/><a:lstStyle/><a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="de-CH" sz="1800" u="sng"><a:solidFill><a:srgbClr val="DCE8F2"/></a:solidFill>' . $link . '</a:rPr><a:t>' . h($url !== '' ? $url : 'Webseite') . '</a:t></a:r></a:p></p:txBody></p:sp>';
+        }
+
         // ---- Linie ----
         if ($type === 'shape' && ($obj['shapeType'] ?? '') === 'line') {
             $color = self::hex(($obj['stroke'] ?? '') !== 'transparent' && !empty($obj['stroke']) ? $obj['stroke'] : '#ffffff');
@@ -451,7 +466,7 @@ class PptxExporter
             '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' .
             '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>';
         foreach ($rels as $r) {
-            $relsXml .= '<Relationship Id="' . $r['id'] . '" Type="' . $r['type'] . '" Target="' . $r['target'] . '"/>';
+            $relsXml .= '<Relationship Id="' . $r['id'] . '" Type="' . $r['type'] . '" Target="' . h($r['target']) . '"' . (!empty($r['external']) ? ' TargetMode="External"' : '') . '/>';
         }
         $relsXml .= '</Relationships>';
 

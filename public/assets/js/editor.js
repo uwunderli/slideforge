@@ -5116,6 +5116,84 @@
     window.SfTimeline.draw(group, group.getAttr('tlData'), group.getAttr('tlW') || 1600, group.getAttr('tlH') || 700);
   }
 
+  /* ---------- Webseite (4.13.0) ----------
+     Felder wie src/Webseite.php::normalize (gleiche Regeln); `pruefung` ist nur die Anzeige der letzten Prüfung im Editor. */
+  function wsUrlRichtig(v) {
+    let u = String(v == null ? '' : v);
+    u = (window.HubUrl && typeof window.HubUrl.normalize === 'function') ? window.HubUrl.normalize(u) : u.replace(/\s+/g, '');
+    if (u.length > 2048 || !/^https?:\/\/[^\/?#\s"'<>`]+/i.test(u) || /[\x00-\x20\x7f"'<>`]/.test(u)) return '';
+    return u;
+  }
+  function wsZahl(v, min, max, vorgabe) {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : vorgabe;
+  }
+  function normWebseite(o) {
+    const src = o && typeof o === 'object' ? o : {};
+    const a = src.ausschnitt && typeof src.ausschnitt === 'object' ? src.ausschnitt : {};
+    const sb = src.sandbox && typeof src.sandbox === 'object' ? src.sandbox : {};
+    const takt = Math.round(Number(src.takt) || 0);
+    const out = {
+      url: wsUrlRichtig(src.url),
+      zoom: wsZahl(src.zoom == null ? 100 : src.zoom, 25, 200, 100),
+      ausschnitt: { x: wsZahl(a.x || 0, 0, 20000, 0), y: wsZahl(a.y || 0, 0, 20000, 0) },
+      takt: takt <= 0 ? 0 : Math.min(1440, takt),
+      interaktiv: !!src.interaktiv,
+      sandbox: { formulare: !!sb.formulare, popups: !!sb.popups },
+    };
+    const p = src.pruefung;
+    if (p && typeof p === 'object' && ['ja', 'nein', 'unbekannt'].indexOf(p.einbettbar) !== -1) {
+      out.pruefung = { einbettbar: p.einbettbar, grund: /^[a-z_]{1,32}$/.test(String(p.grund || '')) ? String(p.grund) : '' };
+    }
+    return out;
+  }
+  function wsText(key, fallback) {
+    return (I.ws && I.ws[key]) || fallback;
+  }
+  /** Zustand als Text: «einbettbar» / «blockiert: Grund» / «nicht geprüft». */
+  function wsZustand(d) {
+    if (!d.url) return { text: wsText('keinUrl', 'Adresse eingeben'), farbe: '#b8c4ce' };
+    const p = d.pruefung;
+    if (!p) return { text: wsText('stateOffen', 'nicht geprüft'), farbe: '#b8c4ce' };
+    const grund = p.grund && p.grund !== 'ok' ? wsText('grund' + p.grund.replace(/_([a-z])/g, (m, c) => c.toUpperCase()).replace(/^./, (c) => c.toUpperCase()), p.grund) : '';
+    if (p.einbettbar === 'ja') return { text: wsText('stateJa', 'einbettbar'), farbe: '#7fd18b' };
+    if (p.einbettbar === 'nein') return { text: wsText('stateNein', 'blockiert') + (grund ? ': ' + grund : ''), farbe: '#ff8a80' };
+    return { text: wsText('stateUnbekannt', 'unbekannt') + (grund ? ': ' + grund : ''), farbe: '#ffd27f' };
+  }
+  function wsHost(url) {
+    try { return new URL(url).hostname; } catch (e) { return ''; }
+  }
+  /** Vorschau-Feld auf der Bühne: Rahmen, Kopfleiste, Globus, Host, Adresse, Zustand (kein iframe auf der Leinwand). */
+  function drawWebseite(group) {
+    const K = window.Konva;
+    const d = normWebseite(group.getAttr('wsData'));
+    const W = Math.max(40, group.getAttr('wsW') || 1000), H = Math.max(40, group.getAttr('wsH') || 560);
+    group.destroyChildren();
+    const basis = Math.max(14, Math.min(48, Math.min(W, H) / 14));
+    const kopfH = Math.min(H * 0.14, basis * 1.6);
+    group.add(new K.Rect({ name: 'sf-ws-hit', x: 0, y: 0, width: W, height: H, fill: '#1a222b', stroke: '#9dc3dc', strokeWidth: 2, strokeScaleEnabled: false }));
+    group.add(new K.Rect({ x: 0, y: 0, width: W, height: kopfH, fill: '#2a3642' }));
+    [0, 1, 2].forEach((i) => group.add(new K.Circle({ x: kopfH * (0.5 + i * 0.55), y: kopfH / 2, radius: kopfH * 0.16, fill: '#5d6f7f' })));
+    const zustand = wsZustand(d);
+    const g = Math.min(W, H) * 0.2;
+    const gx = W / 2 - g / 2, gy = kopfH + (H - kopfH) * 0.12;
+    group.add(new K.Circle({ x: W / 2, y: gy + g / 2, radius: g * 0.375, stroke: '#dce8f2', strokeWidth: Math.max(1.5, g / 16) }));
+    group.add(new K.Path({ x: gx, y: gy, scaleX: g / 24, scaleY: g / 24, data: 'M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z',
+      stroke: '#dce8f2', strokeWidth: 1.8, lineCap: 'round', lineJoin: 'round' }));
+    let y = gy + g + basis * 0.6;
+    const zeile = (text, size, farbe, bold) => {
+      if (y + size > H - 4) return;
+      group.add(new K.Text({ x: basis, y: y, width: W - 2 * basis, text: text, fontSize: size, fontFamily: 'Open Sans',
+        fontStyle: bold ? 'bold' : 'normal', fill: farbe, align: 'center', wrap: 'none', ellipsis: true }));
+      y += size * 1.35;
+    };
+    zeile(d.url ? wsHost(d.url) : wsText('type', 'Webseite'), basis * 1.15, '#ffffff', true);
+    if (d.url) zeile(d.url, basis * 0.75, '#b8c4ce', false);
+    zeile(zustand.text, basis * 0.8, zustand.farbe, true);
+    group.getChildren().forEach((c) => c.listening(false));
+    group.findOne('.sf-ws-hit').listening(true);
+  }
+
   function createNode(obj) {
     const common = {
       id: obj.id,
@@ -5293,6 +5371,15 @@
       drawTimeline(group);
       return group;
     }
+    if (obj.type === 'webseite') {
+      const group = new Konva.Group(Object.assign({}, common, { x: obj.x || 0, y: obj.y || 0 }));
+      group.setAttr('objType', 'webseite');
+      group.setAttr('wsData', normWebseite(obj));
+      group.setAttr('wsW', Math.max(40, obj.w || 1000));
+      group.setAttr('wsH', Math.max(40, obj.h || 560));
+      drawWebseite(group);
+      return group;
+    }
     if (obj.type === 'group') {
       const group = new Konva.Group(Object.assign({}, common, {
         x: obj.x || 0, y: obj.y || 0,
@@ -5415,6 +5502,14 @@
         w: Math.round((node.getAttr('tlW') || 1600) * (node.scaleX() || 1)),
         h: Math.round((node.getAttr('tlH') || 700) * (node.scaleY() || 1)),
       }, daten);
+    }
+    if (type === 'webseite') {
+      const ws = JSON.parse(JSON.stringify(normWebseite(node.getAttr('wsData'))));
+      return Object.assign(base, {
+        x: Math.round(node.x()), y: Math.round(node.y()),
+        w: Math.round((node.getAttr('wsW') || 1000) * (node.scaleX() || 1)),
+        h: Math.round((node.getAttr('wsH') || 560) * (node.scaleY() || 1)),
+      }, ws);
     }
     if (type === 'ellipse') {
       const rx = node.radiusX() * node.scaleX(), ry = node.radiusY() * node.scaleY();
@@ -5543,6 +5638,11 @@
       node.setAttr('tlH', Math.max(40, (node.getAttr('tlH') || 700) * node.scaleY()));
       node.scaleX(1); node.scaleY(1);
       drawTimeline(node);
+    } else if (type === 'webseite') {
+      node.setAttr('wsW', Math.max(40, (node.getAttr('wsW') || 1000) * node.scaleX()));
+      node.setAttr('wsH', Math.max(40, (node.getAttr('wsH') || 560) * node.scaleY()));
+      node.scaleX(1); node.scaleY(1);
+      drawWebseite(node);
     } else if (type === 'shape') {
       const newW = Math.max(10, (node.getAttr('baseW') || 100) * node.scaleX());
       const newH = Math.max(10, (node.getAttr('baseH') || 100) * node.scaleY());
@@ -5597,6 +5697,11 @@
       child.setAttr('tlH', Math.max(40, (child.getAttr('tlH') || 700) * sy));
       child.scaleX(1); child.scaleY(1);
       drawTimeline(child);
+    } else if (type === 'webseite') {
+      child.setAttr('wsW', Math.max(40, (child.getAttr('wsW') || 1000) * sx));
+      child.setAttr('wsH', Math.max(40, (child.getAttr('wsH') || 560) * sy));
+      child.scaleX(1); child.scaleY(1);
+      drawWebseite(child);
     } else if (type === 'objectGroup') {
       child.getChildren().forEach((grand) => {
         grand.x(grand.x() * sx);
@@ -6567,6 +6672,7 @@
     rect: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg>',
     timeline: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h16"/><path d="M17 9l3 3-3 3"/><circle cx="7" cy="12" r="1.6"/><circle cx="13" cy="12" r="1.6"/><path d="M7 10V5"/><path d="M13 14v5"/></svg>',
     ellipse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="8" ry="6"/></svg>',
+    webseite: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>',
     shape: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 15H4z"/></svg>',
     image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 15l-5-5-9 9"/></svg>',
     video: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l6 3-6 3V9z"/></svg>',
@@ -6766,6 +6872,7 @@
       audio: I.typeAudio,
       table: I.typeTable,
       timeline: I.typeTimeline,
+      webseite: wsText('type', 'Webseite'),
     }[obj.type] || obj.type);
   }
 
@@ -9075,6 +9182,86 @@
     return html;
   }
 
+  /** Eigenschaften der Webseite (Reiter Format, 4.13.0): Adresse (HubUrl), Prüfung, Zoom, Ausschnitt, Takt, Schalter, Live-Vorschau. */
+  function webseitePropsHtml(obj) {
+    const d = normWebseite(obj);
+    const z = wsZustand(d);
+    const klasse = !d.url || !d.pruefung ? 'offen' : d.pruefung.einbettbar;
+    let html = '<div><label for="p_wsUrl">' + escapeHtml(wsText('url', 'Adresse')) + '</label>'
+      + '<input type="url" id="p_wsUrl" value="' + escapeHtml(d.url) + '" placeholder="https://…" autocomplete="off" spellcheck="false" inputmode="url"></div>';
+    html += '<div class="sf-ws-pruefung"><span class="sf-ws-zustand sf-ws-zustand--' + escapeHtml(klasse) + '" id="p_wsZustand" role="status" aria-live="polite">'
+      + escapeHtml(z.text) + '</span>'
+      + '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="p_wsPruefen"' + (d.url ? '' : ' disabled') + '>'
+      + escapeHtml(wsText('pruefen', 'Prüfen')) + '</button></div>';
+    if (d.url && !(d.pruefung && d.pruefung.einbettbar === 'nein')) {
+      html += '<div class="sf-ws-vorschau" id="p_wsVorschau" aria-label="' + escapeHtml(wsText('vorschau', 'Vorschau')) + '"></div>';
+    }
+    html += fieldNumber('p_wsZoom', escapeHtml(wsText('zoom', 'Zoom (%)')), d.zoom);
+    html += '<div class="sf-ws-paar">' + fieldNumber('p_wsX', escapeHtml(wsText('ausschnittX', 'Ausschnitt X (px)')), d.ausschnitt.x)
+      + fieldNumber('p_wsY', escapeHtml(wsText('ausschnittY', 'Ausschnitt Y (px)')), d.ausschnitt.y) + '</div>';
+    html += fieldNumber('p_wsTakt', escapeHtml(wsText('takt', 'Neu laden alle … Minuten (0 = nie)')), d.takt);
+    html += toggleRow('id="p_wsInteraktiv"', d.interaktiv, wsText('interaktiv', 'Bedienbar (Maus)'));
+    html += toggleRow('id="p_wsFormulare"', d.sandbox.formulare, wsText('formulare', 'Formulare erlauben'));
+    html += toggleRow('id="p_wsPopups"', d.sandbox.popups, wsText('popups', 'Pop-ups erlauben'));
+    html += '<div class="props-video-note">' + escapeHtml(wsText('hinweis', 'Die Seite läuft in Präsentation, Zuschauer-Ansicht und Signage live; die Bühne zeigt nur das Feld. In der Signage ist sie nie bedienbar.')) + '</div>';
+    return '<div class="props-table-fields sf-ws-fields">' + html + '</div>';
+  }
+
+  /** sandbox wie Webseite::sandboxWert; gleicher Host wie SlideForge → ohne allow-same-origin. */
+  function wsSandbox(d) {
+    const t = ['allow-scripts'];
+    if (wsHost(d.url) !== location.hostname) t.push('allow-same-origin');
+    if (d.sandbox.formulare) t.push('allow-forms');
+    if (d.sandbox.popups) t.push('allow-popups', 'allow-popups-to-escape-sandbox');
+    return t.join(' ');
+  }
+
+  /** Kleine Live-Vorschau im Eigenschaften-Bereich (nicht bedienbar), gleiche Rechnung wie die Wiedergabe. */
+  function wsVorschauFuellen(node) {
+    const box = document.getElementById('p_wsVorschau');
+    if (!box) return;
+    const d = normWebseite(node.getAttr('wsData'));
+    const W = node.getAttr('wsW') || 1000, H = node.getAttr('wsH') || 560;
+    const breite = box.clientWidth || 240;
+    const k = breite / W;
+    box.style.height = Math.round(H * k) + 'px';
+    const z = d.zoom / 100;
+    const f = document.createElement('iframe');
+    f.className = 'sf-ws-vorschau-frame';
+    f.setAttribute('sandbox', wsSandbox(d));
+    f.setAttribute('referrerpolicy', 'no-referrer');
+    f.setAttribute('tabindex', '-1');
+    f.setAttribute('aria-hidden', 'true');
+    f.style.width = Math.ceil(W / z + d.ausschnitt.x) + 'px';
+    f.style.height = Math.ceil(H / z + d.ausschnitt.y) + 'px';
+    f.style.transform = 'scale(' + (k * z) + ') translate(' + (-d.ausschnitt.x) + 'px,' + (-d.ausschnitt.y) + 'px)';
+    f.src = d.url;
+    box.appendChild(f);
+  }
+
+  /** Einbettbarkeit prüfen (api webseite_pruefen); Ergebnis als `pruefung` am Objekt. */
+  async function wsPruefen(node) {
+    const d = normWebseite(node.getAttr('wsData'));
+    if (!d.url) return;
+    const el = document.getElementById('p_wsZustand');
+    if (el) { el.textContent = wsText('prueft', 'wird geprüft …'); el.className = 'sf-ws-zustand sf-ws-zustand--offen'; }
+    let p;
+    try {
+      const res = await api('webseite_pruefen', { url: d.url });
+      p = { einbettbar: res.einbettbar, grund: res.grund };
+    } catch (e) {
+      p = { einbettbar: 'unbekannt', grund: 'nicht_erreichbar' };
+    }
+    const jetzt = normWebseite(node.getAttr('wsData'));
+    if (jetzt.url !== d.url) return;   // inzwischen andere Adresse
+    jetzt.pruefung = p;
+    node.setAttr('wsData', normWebseite(jetzt));
+    drawWebseite(node);
+    refreshCanvas();
+    scheduleSave();
+    if (SF.selectedNode === node) refreshPropsPanel();
+  }
+
   function buildRibbonShapesPropsHtml(node, obj) {
     let html = '';
 
@@ -9167,6 +9354,10 @@
       /* Eine eigene Hülle: in der schmalen Seitenleiste stünden Beschriftungen sonst
          mittig und die Felder halb so breit wie der Platz. */
       return '<div class="props-table-fields">' + html + '</div>';
+    }
+
+    if (obj.type === 'webseite') {
+      return webseitePropsHtml(obj);
     }
 
     if (obj.type === 'timeline') {
@@ -11011,6 +11202,9 @@
     } else if (type === 'timeline') {
       node.setAttr('tlW', Math.max(40, w));
       drawTimeline(node);
+    } else if (type === 'webseite') {
+      node.setAttr('wsW', Math.max(40, w));
+      drawWebseite(node);
     } else { node.width(w); }
     if (node.getAttr('fillType') === 'gradient') applyShapeGradientVisual(node);
   }
@@ -11027,6 +11221,9 @@
     } else if (type === 'timeline') {
       node.setAttr('tlH', Math.max(40, h));
       drawTimeline(node);
+    } else if (type === 'webseite') {
+      node.setAttr('wsH', Math.max(40, h));
+      drawWebseite(node);
     } else { node.height(h); }
     if (node.getAttr('fillType') === 'gradient') applyShapeGradientVisual(node);
   }
@@ -11414,6 +11611,39 @@
       bindIconPicker('p_bubbleStyle', 'bubbleStyle');
     } else if (type === 'timeline') {
       on('tlOpenTabBtn', 'click', () => openTimelineTab(node));
+    } else if (type === 'webseite') {
+      const wsSetzen = (fn, neuPruefen) => {
+        const d = normWebseite(node.getAttr('wsData'));
+        fn(d);
+        if (neuPruefen) delete d.pruefung;
+        node.setAttr('wsData', normWebseite(d));
+        drawWebseite(node);
+        refreshCanvas();
+        scheduleSave();
+      };
+      on('p_wsUrl', 'change', (e) => {
+        const neu = wsUrlRichtig(e.target.value);
+        if (e.target.value.trim() !== '' && !neu) {
+          e.target.setAttribute('aria-invalid', 'true');
+          e.target.classList.add('is-invalid');
+          const z = document.getElementById('p_wsZustand');
+          if (z) { z.textContent = wsText('stateNein', 'blockiert') + ': ' + wsText('grundUngueltig', 'ungültige Adresse'); z.className = 'sf-ws-zustand sf-ws-zustand--nein'; }
+          return;
+        }
+        if (neu === normWebseite(node.getAttr('wsData')).url) return;
+        wsSetzen((d) => { d.url = neu; }, true);
+        refreshPropsPanel();
+        if (neu) wsPruefen(node);
+      });
+      on('p_wsPruefen', 'click', () => wsPruefen(node));
+      on('p_wsZoom', 'change', (e) => { wsSetzen((d) => { d.zoom = e.target.value; }); refreshPropsPanel(); });
+      on('p_wsX', 'change', (e) => { wsSetzen((d) => { d.ausschnitt.x = e.target.value; }); refreshPropsPanel(); });
+      on('p_wsY', 'change', (e) => { wsSetzen((d) => { d.ausschnitt.y = e.target.value; }); refreshPropsPanel(); });
+      on('p_wsTakt', 'change', (e) => { wsSetzen((d) => { d.takt = e.target.value; }); refreshPropsPanel(); });
+      on('p_wsInteraktiv', 'change', (e) => wsSetzen((d) => { d.interaktiv = e.target.checked; }));
+      on('p_wsFormulare', 'change', (e) => { wsSetzen((d) => { d.sandbox.formulare = e.target.checked; }); refreshPropsPanel(); });
+      on('p_wsPopups', 'change', (e) => { wsSetzen((d) => { d.sandbox.popups = e.target.checked; }); refreshPropsPanel(); });
+      wsVorschauFuellen(node);
     } else if (type === 'table') {
       function tabelleNeu() {
         drawTable(node);
@@ -11871,6 +12101,13 @@
         id, type: 'timeline', rotation: 0, opacity: 1,
         x: Math.round((SF.meta.width - tw) / 2), y: Math.round((SF.meta.height - th) / 2), w: tw, h: th,
       }, window.SfTimeline.create(I, (SF.brandColors || []).map((c) => c && c.hex)));
+    } else if (type === 'webseite') {
+      /* Webseite (4.13.0): Feld über 60 % der Folie, Adresse im Reiter Format. */
+      const ww = Math.round(SF.meta.width * 0.6), wh = Math.round(SF.meta.height * 0.6);
+      obj = Object.assign({
+        id, type: 'webseite', rotation: 0, opacity: 1,
+        x: Math.round((SF.meta.width - ww) / 2), y: Math.round((SF.meta.height - wh) / 2), w: ww, h: wh,
+      }, normWebseite({}));
     } else if (type === 'ellipse') {
       obj = { id, type: 'ellipse', x: centerX, y: centerY, w: 200, h: 200, fillType: 'solid', fill: '#3a6c8d', stroke: 'transparent', strokeWidth: 0, rotation: 0, opacity: 1 };
     } else if (type === 'rect') {
@@ -11885,6 +12122,7 @@
       obj = { id, type: 'rect', x: centerX, y: centerY, w: 240, h: 140, fillType: 'solid', fill: '#87b42b', stroke: 'transparent', strokeWidth: 0, rotation: 0, opacity: 1 };
     }
     insertNode(createNode(obj));
+    if (type === 'webseite') setSideTab('format');
   }
 
   function addTextPreset(templateId) {
@@ -13594,6 +13832,7 @@
     const inField = (e) => !!(window.HubShortcuts && window.HubShortcuts.isEditable(e.target));
     SFS.register('undo', () => { undo(); return true; });
     SFS.register('tool:timeline', () => { if (!SF.canEdit) return 'native'; addShape('timeline'); return true; });
+    SFS.register('tool:webseite', () => { if (!SF.canEdit) return 'native'; addShape('webseite'); return true; });
     SFS.register('redo', () => { redo(); return true; });
     /* Im Filmstreifen und im Raster beziehen sich Kopieren/Ausschneiden/Einfügen/Duplizieren auf ganze Folien. */
     SFS.register('copy', () => {

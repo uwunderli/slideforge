@@ -12033,3 +12033,20 @@ select.sf-fsel-native { display: none !important; }
 .props-layers-list li.dragging { cursor: grabbing; opacity: .6; }
 .props-layer-item { user-select: none; }
 .props-layer-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Webseiten-Objekt (4.13.0): Eigenschaften im Reiter Format, Zustand der Prüfung, Live-Vorschau (nicht bedienbar). Farben aus den Tokens. */
+.sf-ws-fields input[type=url] { width: 100%; }
+.sf-ws-fields input[type=url].is-invalid { border-color: var(--danger); }
+.sf-ws-pruefung { display: flex; align-items: center; gap: 8px; margin: 6px 0 8px; }
+.sf-ws-zustand { flex: 1; min-width: 0; font-size: 0.78rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.sf-ws-zustand--ja { color: var(--success, var(--accent-view)); }
+.sf-ws-zustand--nein { color: var(--danger); }
+.sf-ws-zustand--unbekannt { color: var(--warning, var(--text)); }
+.sf-ws-vorschau {
+  position: relative; width: 100%; height: 120px; overflow: hidden; margin: 0 0 8px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface);
+}
+.sf-ws-vorschau-frame { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
+.sf-ws-paar { display: flex; gap: 6px; }
+.sf-ws-paar > * { flex: 1; min-width: 0; }
+.sf-ws-fields .hub-toggle { margin: 6px 0; }

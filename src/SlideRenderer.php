@@ -8,6 +8,14 @@ class SlideRenderer
 {
     /** @var array<string, array{mime:string, b64:string}> Eingebettete Medien für HTML-Export (Blob-Hydration) */
     private static array $inlineMedia = [];
+    /** Webseiten-Objekt (4.13.0): in Vorschaubildern/Geister-Folie Platzhalter statt iframe; Signage (Render-Haken) nie interaktiv. */
+    private static bool $wsPlatzhalter = false;
+    private static bool $wsNieInteraktiv = false;
+
+    public static function setWebseiteNieInteraktiv(bool $an): void
+    {
+        self::$wsNieInteraktiv = $an;
+    }
 
     public static function resetInlineMedia(): void
     {
@@ -1933,6 +1941,10 @@ JS;
                 break;
             }
         }
+        /* Webseite (4.13.0): Laufzeit-Skript setzt src der iframes (ohne Skript kommt es mit runtimeJs des Render-Hakens). */
+        if ($withScript && Webseite::inFolien($slidesList)) {
+            $html .= '<script>' . Webseite::runtimeJs() . "</script>\n";
+        }
         /* Bildfilter (4.9.0) und Ausschnitt am Hintergrund: Regeln je Inhalt (hgRevealRegel). */
         $bfRegeln = [];
         foreach ($slidesList as $slide) {
@@ -2384,6 +2396,11 @@ JS;
         } elseif ($type === 'timeline') {
             /* Zeitstrahl (3.12.48): SVG aus TimelineRenderer, gleiche Berechnung wie die Bühne (sf-timeline.js). */
             $content = TimelineRenderer::render($obj, (float)$w, (float)$h);
+        } elseif ($type === 'webseite') {
+            /* Webseite (4.13.0): iframe mit sandbox, src setzt Webseite::runtimeJs; Vorschaubilder nur Platzhalter. */
+            $content = self::$wsPlatzhalter
+                ? Webseite::platzhalter(Webseite::normalize($obj), '')
+                : Webseite::render($obj, (float)$w, (float)$h, self::$wsNieInteraktiv);
         } else {
             $fillType = $obj['fillType'] ?? 'solid';
             if ($fillType === 'gradient') {
@@ -2625,8 +2642,14 @@ JS;
         $objects = $slide['objects'] ?? [];
         $plan = self::buildSlideFragmentPlan($objects);
         $html = '<div style="position:relative; width:100%; height:100%; box-sizing:border-box; overflow:hidden;">';
-        foreach (array_values($objects) as $objIndex => $obj) {
-            $html .= self::renderObject($obj, $publicToken, $plan, $objIndex);
+        $vorher = self::$wsPlatzhalter;
+        self::$wsPlatzhalter = true;
+        try {
+            foreach (array_values($objects) as $objIndex => $obj) {
+                $html .= self::renderObject($obj, $publicToken, $plan, $objIndex);
+            }
+        } finally {
+            self::$wsPlatzhalter = $vorher;
         }
         $html .= '</div>';
 
@@ -2718,6 +2741,9 @@ JS;
             }
             return '<div style="' . $box . $rectStyle . '"></div>';
         }
+        if ($type === 'webseite') {
+            return Webseite::schema($box);
+        }
         if ($type === 'timeline') {
             /* Zeitstrahl schematisch: Strich in der Mitte mit drei Punkten. */
             $dot = 'position:absolute;top:50%;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:rgba(220,235,248,0.96);';
@@ -2755,8 +2781,14 @@ JS;
         if ($bfEbenen !== '') {
             $html = str_replace($bgStyle, 'background:#161a12;', $html) . $bfEbenen;
         }
-        foreach (array_values($objects) as $objIndex => $obj) {
-            $html .= self::renderObject($obj, $publicToken, $plan, $objIndex);
+        $vorher = self::$wsPlatzhalter;
+        self::$wsPlatzhalter = true;
+        try {
+            foreach (array_values($objects) as $objIndex => $obj) {
+                $html .= self::renderObject($obj, $publicToken, $plan, $objIndex);
+            }
+        } finally {
+            self::$wsPlatzhalter = $vorher;
         }
         $html .= '</div>';
         return $html;

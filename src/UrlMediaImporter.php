@@ -2,7 +2,7 @@
 /**
  * Importiert ein Medium von einer frei eingegebenen Adresse in eine Präsentation.
  *
- * Eine Host-Positivliste ist hier nicht anwendbar. Stattdessen prüft diese Klasse
+ * Eine Host-Positivliste ist hier nicht anwendbar. Stattdessen prüft AussenAbruf (4.13.0)
  * jede Adresse einzeln, damit der Knopf kein Werkzeug wird, mit dem man vom
  * Server aus ins interne Netz greift.
  */
@@ -27,11 +27,6 @@ class UrlMediaImporter
             return ['ok' => false, 'error' => 'invalid_url'];
         }
 
-        $resolved = self::resolveSafely($url);
-        if ($resolved === null) {
-            return ['ok' => false, 'error' => 'blocked_url'];
-        }
-
         $tmp = tempnam(sys_get_temp_dir(), 'sf_url_');
         if ($tmp === false) {
             return ['ok' => false, 'error' => 'temp_failed'];
@@ -39,8 +34,17 @@ class UrlMediaImporter
 
         // Grösszügigste Grenze zum Laden; die endgültige Prüfung erfolgt
         // typabhängig, sobald der echte MIME-Typ bekannt ist.
+        // Abruf über AussenAbruf (4.13.0): nur https:443, öffentliche Adressen, jede Weiterleitung neu geprüft, Verbindung an die geprüfte IP.
         $hardLimit = max(MAX_IMAGE_SIZE, MAX_VIDEO_SIZE, MAX_AUDIO_SIZE);
-        if (!self::download($resolved, $tmp, $hardLimit)) {
+        $abruf = AussenAbruf::laden($url, [
+            'schemata' => ['https'], 'ports' => [443], 'zeit' => self::TIMEOUT_SECONDS,
+            'weiterleitungen' => self::MAX_REDIRECTS, 'maxBytes' => $hardLimit, 'datei' => $tmp,
+        ]);
+        if (!$abruf['ok'] && in_array($abruf['fehler'], ['gesperrt', 'ungueltig'], true)) {
+            @unlink($tmp);
+            return ['ok' => false, 'error' => 'blocked_url'];
+        }
+        if (!$abruf['ok'] || $abruf['status'] < 200 || $abruf['status'] >= 300) {
             @unlink($tmp);
             return ['ok' => false, 'error' => 'download_failed'];
         }
@@ -124,149 +128,5 @@ class UrlMediaImporter
     {
         $head = (string)@file_get_contents($path, false, null, 0, 512);
         return stripos($head, '<svg') !== false;
-    }
-
-    /**
-     * Prüft die Adresse und folgt Umleitungen selbst, damit jede Zwischenstation
-     * erneut geprüft wird. CURLOPT_FOLLOWLOCATION würde die Prüfung umgehen:
-     * eine erlaubte Adresse könnte auf 127.0.0.1 oder 169.254.169.254 zeigen.
-     */
-    private static function resolveSafely(string $url): ?string
-    {
-        for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
-            if (!self::isPublicHttpsUrl($url)) {
-                return null;
-            }
-            $location = self::redirectTarget($url);
-            if ($location === null) {
-                return $url;
-            }
-            $url = self::absolutize($url, $location);
-            if ($url === null) {
-                return null;
-            }
-        }
-        return null;
-    }
-
-    private static function isPublicHttpsUrl(string $url): bool
-    {
-        $parts = parse_url($url);
-        if (!is_array($parts)) {
-            return false;
-        }
-        if (strtolower((string)($parts['scheme'] ?? '')) !== 'https') {
-            return false;
-        }
-        // Zugangsdaten in der Adresse sind ein Umgehungsmuster.
-        if (isset($parts['user']) || isset($parts['pass'])) {
-            return false;
-        }
-        $host = strtolower(trim((string)($parts['host'] ?? '')));
-        if ($host === '') {
-            return false;
-        }
-        $port = (int)($parts['port'] ?? 443);
-        if ($port !== 443) {
-            return false;
-        }
-
-        foreach (self::hostAddresses($host) as $ip) {
-            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-                return false;
-            }
-        }
-        return self::hostAddresses($host) !== [];
-    }
-
-    /** @return list<string> */
-    private static function hostAddresses(string $host): array
-    {
-        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-            return [$host];
-        }
-        $ips = [];
-        $v4 = @gethostbynamel($host);
-        if (is_array($v4)) {
-            $ips = $v4;
-        }
-        foreach (@dns_get_record($host, DNS_AAAA) ?: [] as $rec) {
-            if (!empty($rec['ipv6'])) {
-                $ips[] = (string)$rec['ipv6'];
-            }
-        }
-        return array_values(array_unique($ips));
-    }
-
-    /** Gibt das Location-Ziel zurück, wenn die Adresse umleitet, sonst null. */
-    private static function redirectTarget(string $url): ?string
-    {
-        if (!function_exists('curl_init')) {
-            return null;
-        }
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_NOBODY => true,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_TIMEOUT => self::TIMEOUT_SECONDS,
-            CURLOPT_USERAGENT => 'SlideForge/' . ASSET_VERSION,
-        ]);
-        curl_exec($ch);
-        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $location = (string)curl_getinfo($ch, CURLINFO_REDIRECT_URL);
-        curl_close($ch);
-
-        if ($code >= 300 && $code < 400 && $location !== '') {
-            return $location;
-        }
-        return null;
-    }
-
-    private static function absolutize(string $base, string $location): ?string
-    {
-        if (preg_match('#^https?://#i', $location) === 1) {
-            return $location;
-        }
-        $parts = parse_url($base);
-        if (!is_array($parts) || empty($parts['host'])) {
-            return null;
-        }
-        $prefix = 'https://' . $parts['host'];
-        return $prefix . '/' . ltrim($location, '/');
-    }
-
-    private static function download(string $url, string $destination, int $maxBytes): bool
-    {
-        if (!function_exists('curl_init')) {
-            return false;
-        }
-        $fh = @fopen($destination, 'wb');
-        if ($fh === false) {
-            return false;
-        }
-
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_FILE => $fh,
-            CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_TIMEOUT => self::TIMEOUT_SECONDS,
-            CURLOPT_USERAGENT => 'SlideForge/' . ASSET_VERSION,
-            CURLOPT_NOPROGRESS => false,
-            CURLOPT_PROGRESSFUNCTION => function ($ch, $expected, $loaded) use ($maxBytes) {
-                // Abbruch, sobald die Grenze überschritten wird — auch wenn der
-                // Server keine Content-Length meldet.
-                return ($expected > $maxBytes || $loaded > $maxBytes) ? 1 : 0;
-            },
-        ]);
-        $ok = curl_exec($ch);
-        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-        fclose($fh);
-
-        if ($ok === false || $code < 200 || $code >= 300) {
-            return false;
-        }
-        return true;
     }
 }
