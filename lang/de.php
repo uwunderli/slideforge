@@ -502,7 +502,7 @@ return [
     'props.layers_title' => 'Ebenen',
     'props.objects_title' => 'Objekte',
     'props.layers_empty' => 'Keine Objekte auf dieser Folie.',
-    'props.layers_hint' => 'Oben = vorderste Ebene. Ziehen am Griff sortiert; Klick wählt aus.',
+    'props.layers_hint' => 'Oben = vorderste Ebene. Zeile ziehen sortiert; Klick wählt aus.',
     'props.layers_drag' => 'Ziehen zum Sortieren',
 
     'editor.duration_label' => 'Präsentationsdauer (Min.)',

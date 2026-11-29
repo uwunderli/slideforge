@@ -12027,3 +12027,9 @@ select.sf-fsel-native { display: none !important; }
 .canvas-area.sf-format-pinsel * {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M14 3h7v6h-7z' fill='%23fff'/%3E%3Cpath d='M14 6H9v4h3v3' stroke='%23fff' stroke-width='3.2'/%3E%3Cpath d='M14 6H9v4h3v3'/%3E%3Cpath d='M10.5 13h3v4l-1.5 4-1.5-4z' fill='%23fff'/%3E%3C/svg%3E") 12 21, copy !important;
 }
+
+/* 4.11.1: ganze Ebenen-Zeile ziehbar */
+.props-layers-list li[draggable="true"] { cursor: grab; }
+.props-layers-list li.dragging { cursor: grabbing; opacity: .6; }
+.props-layer-item { user-select: none; }
+.props-layer-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

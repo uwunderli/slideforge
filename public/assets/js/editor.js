@@ -6649,10 +6649,6 @@
     let dragLi = null;
 
     listEl.addEventListener('dragstart', (e) => {
-      if (!e.target.closest('.props-layer-drag-handle')) {
-        e.preventDefault();
-        return;
-      }
       dragLi = e.target.closest('li[data-layer-id]');
       if (!dragLi) return;
       dragLi.classList.add('dragging');
@@ -7929,12 +7925,14 @@
       nodes.forEach((node) => {
         const id = node.id();
         const active = SF.selectedNodes.includes(node);
-        html += '<li data-layer-id="' + escapeHtml(id) + '">' +
-          '<span class="props-layer-drag-handle" draggable="true" title="' + escapeHtml(I.layersDrag || 'Ziehen zum Sortieren') + '" aria-hidden="true">⠿</span>' +
-          '<button type="button" class="props-layer-item' + (active ? ' active' : '') + '" data-layer-id="' + escapeHtml(id) + '">' +
+        // 4.11.1 (Urs 29.11.: «auf der ganzen Fläche fassen»): die ganze Zeile ist ziehbar; Eintrag als div[role=button],
+        // weil Firefox aus einem <button> heraus kein Ziehen beginnt.
+        html += '<li data-layer-id="' + escapeHtml(id) + '" draggable="true">' +
+          '<span class="props-layer-drag-handle" title="' + escapeHtml(I.layersDrag || 'Ziehen zum Sortieren') + '" aria-hidden="true">⠿</span>' +
+          '<div role="button" tabindex="0" class="props-layer-item' + (active ? ' active' : '') + '" data-layer-id="' + escapeHtml(id) + '">' +
           '<span class="props-layer-icon" aria-hidden="true">' + layerIconHtml(node) + '</span>' +
           '<span class="props-layer-name">' + escapeHtml(layerItemLabel(node)) + '</span>' +
-          '</button></li>';
+          '</div></li>';
       });
       html += '</ul>';
     }
@@ -7942,7 +7940,10 @@
     html += '</div></div>';
     panel.innerHTML = html;
 
-    panel.querySelectorAll('button.props-layer-item').forEach((btn) => {
+    panel.querySelectorAll('.props-layer-item').forEach((btn) => {
+      btn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); btn.click(); }
+      });
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         const node = findNodeById(btn.dataset.layerId);

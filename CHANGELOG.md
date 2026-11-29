@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.11.1] - 2026-11-29
+### Changed
+- **Ebenen:** Die ganze Zeile lässt sich zum Sortieren ziehen, nicht nur der Griff (Urs 29.11.); Klick wählt weiter aus, Enter/Leertaste ebenso.
+
 ## [4.11.0] - 2026-11-29
 ### Added
 - **Ausschnitt des Hintergrundbilds** (Urs 29.11., Hochformat-Foto als 16:9-Hintergrund: «Können wir das im Hintergrund nun so machen, dass ich das schieben kann?»): Feld `background.ausschnitt {x, y, zoom}` (Fokuspunkt in % wie `background-position`, Zoom 100–400 % über «cover» hinaus; 50/50/100 = bisher, Feld entfällt). Medien › Hintergrund: Rahmen in Folienform über der Vorschau (Maus/Touch/Pfeiltasten), Schieber «Zoom», «Mitte», «Auf der Folie verschieben». Bühne: Doppelklick auf eine leere Stelle startet das Verschieben (Ziehen, Mausrad zoomt, Pfeile 1 %, Umschalt 10 %, Esc/Enter/«Fertig»). Gleich in Präsentation, Zuschauer, Abspielen, Signage (reveal.js-Regel an `.slide-background`), Vorschaubildern, Geister-Folie, FileForge-Vorschaubild (CfsThumb) und «Neu speichern» (nimmt den Ausschnitt in Folienform). Video-Hintergründe: `object-position` + Zoom (nur über die Bühne einstellbar). Formel in `SlideRenderer::ausschnittOf`.

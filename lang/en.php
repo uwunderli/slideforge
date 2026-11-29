@@ -450,7 +450,7 @@ return [
     'props.layers_title' => 'Layers',
     'props.objects_title' => 'Objects',
     'props.layers_empty' => 'No objects on this slide.',
-    'props.layers_hint' => 'Top = frontmost layer. Drag the handle to reorder; click to select.',
+    'props.layers_hint' => 'Top = frontmost layer. Drag a row to reorder; click to select.',
     'props.layers_drag' => 'Drag to reorder',
 
     'editor.duration_label' => 'Presentation duration (min.)',
