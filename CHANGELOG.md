@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.9.1] - 2026-11-29
+### Security
+- **Controller V1:** SVG-Dateien aus dem PPTX-Import werden wie beim Hochladen bereinigt (SvgHelper::sanitize), sonst weggelassen; `asset.php` liefert SVG mit einschränkender CSP (sandbox) und alle Dateien mit `nosniff` aus, damit auch ältere Dateien direkt geöffnet nichts ausführen.
+
 ## [4.9.0] - 2026-11-29
 ### Added
 - **Bildfilter, nicht-destruktiv** (Urs 29.11.: «Hier einen Tab für die Medienbearbeitung?»): Reiter «Medien» mit Unterreitern «Übersicht» (bisherige Medienliste) und «Bearbeiten». «Bearbeiten» wirkt auf das markierte Bild, ohne Markierung auf das Hintergrundbild der Folie, sonst Hinweis. Schnellfilter (Schwarzweiss, Sepia, Warm, Kalt, Verblasst), Helligkeit, Kontrast, Sättigung (je −100…100), Unschärfe (0–20 px), Überlagerung (Farbe mit Markenfarben, Deckkraft), «Zurücksetzen». Live auf der Bühne, Rückgängig über die normale Speicherkette; der Unterreiter wird je Person gemerkt (`editor_ui.mediaSubtab`).

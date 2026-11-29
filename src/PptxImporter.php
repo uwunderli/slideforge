@@ -256,6 +256,15 @@ class PptxImporter
             $warnings[] = t('import.pptx_unsupported_media', ['ext' => $ext]);
             return null;
         }
+        if ($ext === 'svg') {
+            // 4.9.1 (Controller V1): SVG wie beim Hochladen bereinigen (Skripte, Ereignisse, fremde Verweise), sonst weglassen
+            $clean = SvgHelper::sanitize($data);
+            if ($clean === null) {
+                $warnings[] = t('import.pptx_unsupported_media', ['ext' => $ext]);
+                return null;
+            }
+            $data = $clean;
+        }
         $filename = 'pptx_img' . $mediaIndex . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
         $mediaIndex++;
         $assetsDir = Presentation::dir($presentationId) . '/assets';

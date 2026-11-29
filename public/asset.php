@@ -37,6 +37,11 @@ $mimeMap = [
     'mp4' => 'video/mp4', 'webm' => 'video/webm',
 ];
 $mime = $mimeMap[$ext] ?? 'application/octet-stream';
+header('X-Content-Type-Options: nosniff');
+if ($ext === 'svg') {
+    // 4.9.1 (Controller V1): direkt geöffnete SVG führt nichts aus, auch ältere, nicht bereinigte Dateien
+    header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
+}
 
 $tintColor = SvgHelper::normalizeHex((string)($_GET['color'] ?? ''));
 if ($ext === 'svg' && $tintColor !== null) {
