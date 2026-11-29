@@ -539,9 +539,32 @@ class PptxImporter
                     }
                 }
             }
+            // 4.5.3 (Canva «WILKOMMEN» sass zu hoch): Zeilenabstand aus a:lnSpc und Ausrichtung im Rahmen (bodyPr anchor b/ctr).
+            // SF-Texte sitzen oben im Rahmen: bei unten/mittig den Rahmen auf die Texthöhe verkleinern und verschieben.
+            $lineHeight = 1.2;
+            $lnSpc = $txBody->getElementsByTagName('lnSpc')->item(0);
+            if ($lnSpc) {
+                foreach ($lnSpc->childNodes as $c) {
+                    $v = $c instanceof DOMElement ? (int)$c->getAttribute('val') : 0;
+                    if (($c->localName ?? '') === 'spcPct' && $v > 0) $lineHeight = $v / 100000;
+                    if (($c->localName ?? '') === 'spcPts' && $v > 0 && $sz > 0) $lineHeight = ($v / 100 / 0.75) / $sz;
+                }
+                $lineHeight = round(max(0.5, min(3.0, $lineHeight)), 2);
+            }
+            $bodyPr = $txBody->getElementsByTagName('bodyPr')->item(0);
+            $anchor = $bodyPr instanceof DOMElement ? $bodyPr->getAttribute('anchor') : '';
+            if ($anchor === 'b' || $anchor === 'ctr') {
+                // Näherung: Zeilen × Zeilenabstand, dazu ¼ Schriftgrösse für Ober-/Unterlänge (an Canva «Begrüssung» abgeglichen)
+                $textH = max(1, substr_count($text, "\n") + 1) * $sz * $lineHeight + 0.25 * $sz;
+                if ($textH < $h) {
+                    $y += $anchor === 'b' ? $h - $textH : ($h - $textH) / 2;
+                    $h = $textH;
+                }
+            }
             $objects[] = [
                 'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'text',
                 'x' => round($x), 'y' => round($y), 'w' => round($w), 'h' => round($h), 'rotation' => round($rot, 1), 'opacity' => 1,
+                'lineHeight' => $lineHeight,
                 'text' => $text, 'fontFamily' => $fontFamily, 'fontSize' => (int)$sz,
                 'fontWeight' => $bold ? 'bold' : 'normal', 'italic' => $italic, 'underline' => $underline, 'strikethrough' => $strike,
                 'color' => '#' . $color, 'align' => $align,

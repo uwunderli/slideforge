@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.5.3] - 2026-11-29
+### Fixed
+- **PPTX-Import:** Zeilenabstand (a:lnSpc) wird übernommen; Texte, die im Rahmen unten oder mittig ausgerichtet sind (bodyPr anchor), sitzen an der richtigen Höhe (Canva «WILKOMMEN» sass rund 50 px zu hoch).
+
 ## [4.5.2] - 2026-11-29
 ### Fixed
 - **PPTX-Import aus Canva** (an Urs’ «Begrüssung.pptx» von Hand nachgeprüft): Bildrahmen werden nicht mehr zusätzlich als blaue Fläche über das Bild gelegt, unsichtbare Hilfsbilder (Deckkraft 0) fallen weg, Deckkraft von Bildern wird übernommen, fett/kursiv aus «true» und aus Schriftnamen wie «Arimo Bold» erkannt, dieselbe Bilddatei wird nur einmal abgelegt.
