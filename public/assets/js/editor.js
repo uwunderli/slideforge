@@ -3429,7 +3429,9 @@
     });
     document.getElementById('slideBgMediaModalLibrary')?.addEventListener('click', async () => {
       const kind = SF.slideBgMediaModalKind === 'video' ? 'video' : 'image';
-      const src = await chooseLibraryMedia(kind === 'video' ? ['video'] : ['bild']);
+      const L = SF.mediathekConfig?.i18n || {};
+      const src = await chooseLibraryMedia(kind === 'video' ? ['video'] : ['bild'],
+        { aktionen: [{ id: 'hintergrund', label: L.actionBackground || 'Als Hintergrund', icon: 'bild', primaer: true }] });
       if (!src) return;
       await uploadAsset(kind, src);
     });
@@ -10556,7 +10558,9 @@
   /**
    * Medien-Bibliothek (4.2, MediaForge über den Hub-Baustein HubMedia): gewählt wird als die angemeldete Person, die App bekommt nur
    * `mf:<id>`; upload.php holt die Datei über den AppCall-Haken von MediaForge und legt eine Kopie in assets/ (kein Hotlink).
-   * Fehlt MediaForge, zeigt HubMedia.choose selbst die Meldung (Ergebnis null). → {mediaRef, kind} oder null
+   * Fehlt MediaForge, zeigt HubMedia.choose selbst die Meldung (Ergebnis null). → {mediaRef, kind, name, mime, aktion} oder null
+   * 4.7.2 (Urs 29.11.): `extra.aktionen` = Knöpfe im Wähler (Hub 2.42.0, MediaForge 1.4.0); `aktion` = id des gedrückten Knopfs,
+   * ohne aktionen 'waehlen' (ältere Hub/MF melden die Standard-Aktion bzw. nichts → 'waehlen').
    */
   async function chooseLibraryMedia(arten, extra) {
     if (!SF.canEdit) return null;
@@ -10575,7 +10579,15 @@
     if (!r || !r.ref) return null;
     const mime = String(r.mime || '');
     const kind = r.art === 'video' || mime.startsWith('video/') ? 'video' : 'image';
-    return { mediaRef: r.ref, kind, name: r.name || '', mime };
+    return { mediaRef: r.ref, kind, name: r.name || '', mime, aktion: typeof r.aktion === 'string' && r.aktion ? r.aktion : 'waehlen' };
+  }
+
+  /** Knöpfe im Wähler (4.7.2): «Einfügen» (primaer), mit `mitHintergrund` dazu «Als Hintergrund» (nur bei Bild-/Video-Arten). */
+  function libraryActions(mitHintergrund) {
+    const L = SF.mediathekConfig?.i18n || {};
+    const a = [{ id: 'einfuegen', label: L.actionInsert || 'Einfügen', icon: 'uebernehmen', primaer: true }];
+    if (mitHintergrund) a.push({ id: 'hintergrund', label: L.actionBackground || 'Als Hintergrund', icon: 'bild' });
+    return a;
   }
 
   /* 4.4.0 (Urs 29.11.): Bild der Präsentation (z. B. aus einem PPTX-Import) in die Medienverwaltung speichern. Die Sammlungen, in die
@@ -10668,11 +10680,15 @@
     } });
   }
 
-  /** Menüband «Medien-Bibliothek»: Bild, Video oder Clipart wählen und als Objekt einfügen. */
+  /** Menüband «Medien-Bibliothek»: Bild, Video oder Clipart wählen und als Objekt einfügen oder (4.7.2) als Folienhintergrund setzen. */
   async function pickLibraryMedia() {
     replaceTargetNode = null;
-    const src = await chooseLibraryMedia(['bild', 'video', 'clipart']);
+    const src = await chooseLibraryMedia(['bild', 'video', 'clipart'], { aktionen: libraryActions(true) });
     if (!src) return;
+    if (src.aktion === 'hintergrund' && (src.kind === 'image' || src.kind === 'video')) {
+      await uploadAsset(src.kind, src);   // gleicher Weg wie der Hintergrund-Dialog (mediaRef → Verwendung beim Speichern)
+      return;
+    }
     await uploadObjectAsset(src.kind, src);
   }
 
@@ -10729,7 +10745,7 @@
   async function pickStockSvg(stock) {
     replaceTargetNode = null;
     const L = SF.mediathekConfig?.i18n || {};
-    const src = await chooseLibraryMedia(['clipart'], { stock, title: stock === 'iconify' ? (L.chooseIcon || 'Icon wählen') : (L.chooseClipart || 'Clipart wählen') });
+    const src = await chooseLibraryMedia(['clipart'], { stock, aktionen: libraryActions(false), title: stock === 'iconify' ? (L.chooseIcon || 'Icon wählen') : (L.chooseClipart || 'Clipart wählen') });
     if (!src) return;
     if (src.kind !== 'image') { await uploadObjectAsset(src.kind, src); return; }
     setSaveStatus(SF.mediathekConfig?.i18n?.importing || 'Medium wird übernommen …');

@@ -1236,6 +1236,8 @@ return [
     'mediathek.choose' => 'Choose media',
     'mediathek.choose_icon' => 'Choose icon',
     'mediathek.choose_clipart' => 'Choose clipart',
+    'mediathek.action_insert' => 'Insert',
+    'mediathek.action_background' => 'As background',
     'mediathek.open_from_bg' => 'From the media library …',
     'mediathek.importing' => 'Adding media …',
     'mediathek.error' => 'The media could not be added.',

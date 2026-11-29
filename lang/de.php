@@ -1359,6 +1359,8 @@ return [
     'mediathek.choose' => 'Medium wählen',
     'mediathek.choose_icon' => 'Icon wählen',
     'mediathek.choose_clipart' => 'Clipart wählen',
+    'mediathek.action_insert' => 'Einfügen',
+    'mediathek.action_background' => 'Als Hintergrund',
     'mediathek.open_from_bg' => 'Aus der Medien-Bibliothek …',
     'mediathek.importing' => 'Medium wird übernommen …',
     'mediathek.error' => 'Das Medium liess sich nicht übernehmen.',

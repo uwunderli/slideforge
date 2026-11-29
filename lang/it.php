@@ -1157,6 +1157,8 @@ return [
     'mediathek.choose' => 'Scegli un media',
     'mediathek.choose_icon' => 'Scegli un\'icona',
     'mediathek.choose_clipart' => 'Scegli una clipart',
+    'mediathek.action_insert' => 'Inserisci',
+    'mediathek.action_background' => 'Come sfondo',
     'mediathek.open_from_bg' => 'Dalla mediateca …',
     'mediathek.importing' => 'Ripresa del media …',
     'mediathek.error' => 'Non è stato possibile riprendere il media.',

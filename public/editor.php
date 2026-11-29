@@ -626,6 +626,8 @@ $bootstrap = [
             'choose' => t('mediathek.choose'),
             'chooseIcon' => t('mediathek.choose_icon'),
             'chooseClipart' => t('mediathek.choose_clipart'),
+            'actionInsert' => t('mediathek.action_insert'),
+            'actionBackground' => t('mediathek.action_background'),
             'importing' => t('mediathek.importing'),
             'error' => t('mediathek.error'),
         ],

@@ -1164,6 +1164,8 @@ return [
     'mediathek.choose' => 'Choisir un média',
     'mediathek.choose_icon' => 'Choisir une icône',
     'mediathek.choose_clipart' => 'Choisir un clipart',
+    'mediathek.action_insert' => 'Insérer',
+    'mediathek.action_background' => 'Comme arrière-plan',
     'mediathek.open_from_bg' => 'Depuis la médiathèque …',
     'mediathek.importing' => 'Reprise du média …',
     'mediathek.error' => 'Le média n\'a pas pu être repris.',

@@ -1157,6 +1157,8 @@ return [
     'mediathek.choose' => 'Tscherner in medium',
     'mediathek.choose_icon' => 'Tscherner in icon',
     'mediathek.choose_clipart' => 'Tscherner ina clipart',
+    'mediathek.action_insert' => 'Inserir',
+    'mediathek.action_background' => 'Sco fund',
     'mediathek.open_from_bg' => 'Da la mediateca …',
     'mediathek.importing' => 'Il medium vegn surpiglià …',
     'mediathek.error' => 'Il medium n\'ha betg pudì vegnir surpiglià.',

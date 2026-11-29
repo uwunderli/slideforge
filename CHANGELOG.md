@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.7.2] - 2026-11-29
+### Added
+- **Knöpfe im Medien-Wähler** (Urs 29.11.; braucht Hub 2.42.0 und MediaForge 1.4.0): Menüband «Medien-Bibliothek» zeigt im Wähler «Einfügen» (hervorgehoben) und «Als Hintergrund»; «Als Hintergrund» setzt Bild oder Video als Folienhintergrund auf dem gleichen Weg wie der Hintergrund-Dialog (Verweis `mediaRef`, Verwendung beim Speichern). Icons und Cliparts zeigen nur «Einfügen». Der Hintergrund-Dialog (Bild/Video aus der Bibliothek) zeigt nur «Als Hintergrund». Ältere Hub/MediaForge: wie bisher ein Knopf «Wählen» = Einfügen.
+
 ## [4.7.1] - 2026-11-29
 ### Added
 - **Effekt gleich abspielen beim Wählen** (Urs 29.11.: «Kannst du das so machen, dass wenn ich einen Effekt anwähle, der gleich mal abspielt?»): Einblenden und Ausblenden führen den gewählten Effekt (auch nach Änderung der Dauer) sofort einmal auf der Bühne vor, wie ▶. Schnelle Wahl nacheinander: nur die letzte (250 ms), eine laufende Vorführung bricht ab.
