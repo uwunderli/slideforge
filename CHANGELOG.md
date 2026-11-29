@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.16.1] - 2026-11-29
+### Fixed
+- **PPTX-Import: Textformat je Lauf** (Urs 29.11. «Importfehler», Canva «Programm - Erwachsene»: ganzer Text in der Schrift des ersten Laufs, Fliesstext 69 px fett grün, lief aus dem Kasten). Grösse, Farbe, fett/kursiv/unterstrichen/durchgestrichen je Lauf als Auszeichnung (`[size]`, `[color]`, `__`, `*`, `++`, `~~`); Grundformat des Textobjekts = Lauf mit den meisten Zeichen. Vererbung aus lstStyle, Layout-/Master-Platzhalter (auch Lage), Master `txStyles` bzw. `defaultTextStyle`; `normAutofit` fontScale/lnSpcReduction; Ausrichtung und Zeilenabstand vom Hauptabsatz (vorher galt das `algn` des letzten Absatzes, `just` wurde links); Prozent-Zeilenabstand × 1.2; leere Absätze behalten ihre Höhe; Innenabstände (lIns/tIns/rIns/bIns); Schriftnamen «… Italics»/«… Regular»; Theme-Farben und -Schriften aus clrMap/Theme; Aufzählung → «- ».
+- **PPTX-Import: Formen ohne Füllung** wurden blaue Flächen (#3A6C8D), z. B. leere Canva-Textrahmen über Kästen: jetzt keine Füllung (bzw. Formvorlage `fillRef`), ohne Text weggelassen. Verläufe mit allen Farbpunkten, Deckkraft und Winkel; Text in gefüllten Formen geht nicht mehr verloren.
+
 ## [4.16.0] - 2026-11-29
 ### Added
 - **Datenfeld-Quelle «Termin dieses Eintrags»** (`df.quelle = 'termin'`, SignForge-Plan 0.3.6, Urs 29.11.: «Morgen BibleStudy», «Heute Mitgliederversammlung»). Einstellung **Vorlage** (`df.termin.vorlage`, Vorgabe `{wann} {zeit} · {titel}`, höchstens 300 Zeichen, mehrzeilig), Platzhalter `{wann} {zeit} {ende} {titel} {ort} {datum}`. SlideForge holt keine Daten: den Termin liefert der Gastgeber (SignForge) über `window.SF_DATENFELD_URL?objekt=<id>` als `{termin:{titel, beginn, ende, ort, ganztag}|null, fehler}`; `termin:null` → Feld leer, bei Fehler bleibt der alte Stand. Abruf im Takt (Vorgabe 5 Min.).
