@@ -1031,6 +1031,9 @@
         case 'notes_to_path':
           openNotesOutline();
           break;
+        case 'format_painter':
+          formatPinselKlick(e);
+          break;
         case 'apply_transition_selected':
           applyTransitionSelectedFromRibbon();
           break;
@@ -6018,6 +6021,7 @@
     if (!SF.canEdit) return;
     node.on('click tap', (e) => {
       e.cancelBubble = true;
+      if (formatPinselZiel(node)) return;   // 4.10.0: Pinsel-Modus überträgt das Format statt zu wählen
       if (e.evt.shiftKey) toggleSelectNode(node);
       else if (e.evt.ctrlKey || e.evt.metaKey) selectDeeperAtPointer(node);
       else selectNodes([node]);
@@ -10468,16 +10472,172 @@
   }
 
   function copyAnimationFromNode(node) {
+    /* 4.10.0: Felder aus der gemeinsamen Liste FORMAT_FELDER.anim (gleiche Quelle wie «Format übertragen»). */
+    const w = formatWerte(node, FORMAT_FELDER.anim);
     SF.animationClipboard = {
-      animType: node.getAttr('animType') || 'none',
+      animType: w.animType || 'none',
       animOrder: node.getAttr('animOrder') || 1,
-      animAutoAdvance: node.getAttr('animAutoAdvance') || 0,
-      animDuration: node.getAttr('animDuration') || 0,
-      animPerLine: !!node.getAttr('animPerLine'),
-      animExit: nodeExit(node),
-      textAnim: nodeTextAnim(node),
+      animAutoAdvance: w.animAutoAdvance || 0,
+      animDuration: w.animDuration || 0,
+      animPerLine: !!w.animPerLine,
+      animExit: w.animExit || null,
+      textAnim: w.textAnim || null,
     };
     setSaveStatus(I.propsCopied || 'Kopiert');
+  }
+
+  /* ---------- Format übertragen (4.10.0, Urs 29.11.: «nicht einfach nur "Format", sondern auch alle Effekte und
+     Einstellungen») ----------
+     Eine Feldliste je Art. Übertragen wird alles ausser Inhalt, Position/Grösse, Drehung, Kennung, Bildquelle, Ebene und
+     Platz in der Reihenfolge (animOrder bleibt beim Ziel; kommt ein Einblenden neu dazu, ans Ende). Zwischen verschiedenen
+     Arten nur die gemeinsamen Felder (Schnittmenge). Inline-Auszeichnungen im Text des Ziels (einzelne farbige Wörter) bleiben;
+     übertragen wird die Grundformatierung des Objekts. «Animation kopieren» liest dieselbe Liste (FORMAT_FELDER.anim). */
+  const FORMAT_FELDER = {
+    anim: ['animType', 'animDuration', 'animAutoAdvance', 'animExit', 'animPerLine', 'textAnim'],
+    alle: ['opacity'],
+    text: ['fontFamily', 'fontSize', 'fontWeight', 'italic', 'underline', 'strikethrough', 'uppercase', 'smallCaps',
+      'lineHeight', 'letterSpacing', 'color', 'align', 'textStil', 'textForm'],
+    flaeche: ['fillType', 'fill', 'gradColor1', 'gradColor2', 'gradAngle', 'gradAlpha1', 'gradAlpha2', 'gradStops'],
+    kontur: ['stroke', 'strokeWidth'],
+    bild: ['bildFilter', 'bildStil'],
+  };
+  /** Felder, die ein Objekt dieser Art trägt (für die Schnittmenge zwischen Quelle und Ziel). */
+  function formatFelderFuer(type) {
+    const f = FORMAT_FELDER;
+    const basis = f.alle.concat(f.anim.filter((k) => k !== 'animPerLine' && k !== 'textAnim'));
+    if (type === 'text') return basis.concat(['animPerLine', 'textAnim'], f.text);
+    if (type === 'rect' || type === 'ellipse' || type === 'shape') return basis.concat(f.flaeche, f.kontur);
+    if (type === 'image') return basis.concat(f.bild, f.kontur);
+    return basis;   // Tabelle, Zeitstrahl, Video, Ton, Gruppe: Deckkraft und Animationen
+  }
+  /** Werte der genannten Felder aus dem Objekt (tiefe Kopie). Fehlende Effekte als null, damit sie beim Ziel wegfallen. */
+  function formatWerte(node, felder) {
+    const obj = nodeToObject(node);
+    const w = {};
+    (felder || []).forEach((k) => {
+      if (obj[k] !== undefined && obj[k] !== null) w[k] = JSON.parse(JSON.stringify(obj[k]));
+    });
+    (felder || []).forEach((k) => { if (!(k in w)) w[k] = null; });
+    return w;
+  }
+
+  SF.formatClipboard = null;   // {type, werte}
+  SF.formatPinsel = null;      // null | 'einmal' | 'dauer'
+
+  /** Format des markierten Objekts aufnehmen (Kürzel bzw. Klick auf den Pinsel). */
+  function formatAufnehmen() {
+    const node = SF.selectedNode || (SF.selectedNodes && SF.selectedNodes[0]);
+    if (!node) {
+      setSaveStatus(I.formatNoSource || 'Zuerst ein Objekt markieren', true);
+      return false;
+    }
+    const type = node.getAttr('objType');
+    SF.formatClipboard = { type: type, werte: formatWerte(node, formatFelderFuer(type)) };
+    setSaveStatus(I.formatCopied || 'Format kopiert');
+    return true;
+  }
+
+  /** Format auf ein Objekt anwenden; nur die Felder, die Quelle und Ziel gemeinsam haben. */
+  function formatAnwendenAuf(node, c) {
+    const type = node.getAttr('objType');
+    const erlaubt = formatFelderFuer(type);
+    const w = {};
+    Object.keys(c.werte).forEach((k) => {
+      if (erlaubt.indexOf(k) !== -1) w[k] = c.werte[k] === null ? null : JSON.parse(JSON.stringify(c.werte[k]));
+    });
+    const hat = (k) => Object.prototype.hasOwnProperty.call(w, k);
+    if (hat('opacity')) node.opacity(Math.max(0, Math.min(1, Number(w.opacity))));
+    /* Animationen: Platz in der Reihenfolge bleibt; kommt ein Einblenden neu dazu, ans Ende (wie beim Wählen im Reiter). */
+    if (hat('animType')) {
+      let anim = w.animType || 'none';
+      if (anim === 'text' && type !== 'text') anim = 'fade-in';   // Klick-Schritt ohne Text: gewöhnliches Einblenden
+      const warOhne = !hatEinblenden(node) && !taOhneKlick(node);
+      node.setAttr('animType', anim);
+      let ta = null;
+      if (type === 'text' && hat('textAnim')) {
+        ta = normTextAnim(w.textAnim, anim);
+        node.setAttr('textAnim', ta || undefined);
+      }
+      if (warOhne && (anim !== 'none' || taMitAnfang(ta))) node.setAttr('animOrder', hoechsterSchritt(node, 'in') + 1);
+    }
+    if (hat('animDuration')) node.setAttr('animDuration', w.animDuration || 0);
+    if (hat('animAutoAdvance')) node.setAttr('animAutoAdvance', w.animAutoAdvance || 0);
+    if (hat('animPerLine')) node.setAttr('animPerLine', !!w.animPerLine);
+    if (hat('animExit')) {
+      const ex = normExit(w.animExit);
+      const alt = nodeExit(node);
+      if (!ex) node.setAttr('animExit', undefined);
+      else node.setAttr('animExit', Object.assign({}, ex, { order: alt ? alt.order : hoechsterSchritt(node, 'exit') + 1 }));
+      exitNachEinblenden(node);
+    }
+    if (type === 'text' && hat('fontFamily')) {
+      applyTextTemplateToNode(node, w);
+      refreshTextCase(node);
+      loadFontFamily(w.fontFamily).then(() => refreshCanvas()).catch(() => {});
+    }
+    if (type === 'text' && hat('textStil')) node.setAttr('textStil', normTextStil(w.textStil) || undefined);
+    if (type === 'text' && hat('textForm')) node.setAttr('textForm', normTextForm(w.textForm) || undefined);
+    if (hat('fillType')) setShapeFill(node, w);
+    if (hat('stroke')) {
+      const s = w.stroke && w.stroke !== 'transparent' ? w.stroke : undefined;
+      node.stroke(s);
+      node.strokeWidth(s ? (w.strokeWidth || 0) : 0);
+    }
+    if (type === 'image' && (hat('bildFilter') || hat('bildStil'))) {
+      if (hat('bildFilter')) node.setAttr('bildFilter', normBildFilter(w.bildFilter) || undefined);
+      if (hat('bildStil')) node.setAttr('bildStil', normBildStil(w.bildStil) || undefined);
+      bildFilterPlanen(node);
+    }
+    updateAnimationBadge(node);
+  }
+
+  /** Format auf die Ziele anwenden: ein Rückgängig-Schritt je Übertragung, Statusmeldung «Format übertragen». */
+  function formatEinfuegen(ziele) {
+    const c = SF.formatClipboard;
+    const liste = (ziele || []).filter((n) => n && n.getAttr && n.getAttr('objType'));
+    if (!c || !liste.length || !SF.canEdit) return false;
+    liste.forEach((n) => formatAnwendenAuf(n, c));
+    if (SF.transformer) SF.transformer.forceUpdate();
+    refreshCanvas();
+    pushHistory();
+    scheduleSave();
+    setSaveStatus(I.formatApplied || 'Format übertragen');
+    refreshPropsPanel();
+    return true;
+  }
+
+  /** Pinsel-Modus: Knopf gedrückt, Mauszeiger Pinsel über der Folienfläche; bleibt beim Folienwechsel. */
+  function formatPinselSetzen(modus) {
+    SF.formatPinsel = modus || null;
+    document.getElementById('canvasArea')?.classList.toggle('sf-format-pinsel', !!SF.formatPinsel);
+    document.querySelectorAll('[data-ribbon-command="format_painter"]').forEach((b) => {
+      b.classList.toggle('active', !!SF.formatPinsel);
+      b.setAttribute('aria-pressed', SF.formatPinsel ? 'true' : 'false');
+    });
+    if (!SF.formatPinsel) return;
+    setSaveStatus(modus === 'dauer'
+      ? (I.formatPainterHoldHint || 'Format übertragen: auf Objekte klicken, Esc beendet')
+      : (I.formatPainterHint || 'Format übertragen: auf ein Objekt klicken'));
+  }
+
+  /** Klick auf den Pinsel im Menüband: einfacher Klick = einmal, Doppelklick = Dauer-Modus bis Esc oder erneuter Klick. */
+  function formatPinselKlick(e) {
+    if (!SF.canEdit) return;
+    if (e && e.detail >= 2) {
+      if (SF.formatClipboard) formatPinselSetzen('dauer');
+      return;
+    }
+    if (SF.formatPinsel) { formatPinselSetzen(null); return; }
+    if (formatAufnehmen()) formatPinselSetzen('einmal');
+  }
+
+  /** Klick auf ein Objekt im Pinsel-Modus (aus bindNodeEvents). true = erledigt. */
+  function formatPinselZiel(node) {
+    if (!SF.formatPinsel || !SF.formatClipboard) return false;
+    selectNodes([node]);
+    formatEinfuegen([node]);
+    if (SF.formatPinsel === 'einmal') formatPinselSetzen(null);
+    return true;
   }
 
   function pasteAnimationToNode(node) {
@@ -12819,6 +12979,17 @@
     SFS.register('group', () => { groupSelectedNodes(); return true; });
     SFS.register('ungroup', () => { ungroupSelected(); return true; });
     SFS.register('find_replace', () => { openFindReplace(); return true; });
+    /* Format übertragen (4.10.0): Kürzel des Pinsels = Format kopieren (wie Office Ctrl+Shift+C), «Format einfügen» wendet auf
+       alle markierten Objekte an. In Eingabefeldern und beim Bearbeiten an Ort bleibt die Taste beim Browser. */
+    const formatKey = (fn) => (e) => {
+      if (!SF.canEdit || inField(e) || SF.inlineEdit || slideShortcutContext() || SF.editorViewMode === 'grid') return 'native';
+      return fn() ? true : 'native';
+    };
+    SFS.register('format_painter', formatKey(() => formatAufnehmen()));
+    SFS.register('format_paste', formatKey(() => {
+      if (!SF.formatClipboard) { setSaveStatus(I.formatNothing || 'Kein Format kopiert', true); return true; }
+      return formatEinfuegen(SF.selectedNodes.length ? SF.selectedNodes.slice() : (SF.selectedNode ? [SF.selectedNode] : [])) || true;
+    }));
     /* Texteditor T4 (3.12.37): Ctrl+B/I/U (Vorgaben im Katalog) — im Bearbeiten an Ort auf die Markierung
        (ohne Markierung aufs Objekt), auf der Folienfläche aufs gewählte Textobjekt; sonst dem Feld/Browser lassen. */
     const textFormatKey = (rbId) => (e) => {
@@ -13013,6 +13184,13 @@
         if (dir && !inInput) { e.preventDefault(); gridArrowMove(dir); return; }
       }
       if (inInput) return;
+      /* Pinsel-Modus beenden (4.10.0, Vorgabe Esc, Katalog format_painter_end). */
+      if (SF.formatPinsel && scopeCmd(e, 'stage') === 'format_painter_end') {
+        e.preventDefault();
+        formatPinselSetzen(null);
+        setSaveStatus('');
+        return;
+      }
       /* Folienfläche (3.12.20, Urs 27.11.: «Wenn ich in der Folie bin macht ctrl+a die Markierung für alle Elemente»):
          alle Objekte wählen, Vorgabe Ctrl+A (scope 'stage'; im Filmstreifen/Raster wählt Ctrl+A die Folien). */
       if (stagePlayContext() && scopeCmd(e, 'stage') === 'objects_select_all') {

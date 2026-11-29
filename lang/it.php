@@ -1930,4 +1930,16 @@ return [
     'shortcut.stage_layer_front' => 'Area diapositiva: porta in primo piano',
     'shortcut.stage_layer_back' => 'Area diapositiva: porta in fondo',
     'shortcut.stage_layer_hint' => 'Sposta gli oggetti selezionati nell’ordine dei livelli.',
+    // 4.10.0 Format übertragen
+    'format.painter' => 'Copia formato',
+    'format.paste' => 'Incolla formato',
+    'format.paste_hint' => 'Applica il formato copiato (effetti e animazioni compresi) a tutti gli oggetti selezionati.',
+    'format.painter_end' => 'Termina copia formato',
+    'format.painter_end_hint' => 'Termina la modalità pennello (dopo un doppio clic su «Copia formato»).',
+    'format.copied' => 'Formato copiato',
+    'format.applied' => 'Formato applicato',
+    'format.no_source' => 'Seleziona prima un oggetto',
+    'format.nothing' => 'Nessun formato copiato',
+    'format.hint_once' => 'Copia formato: clicca su un oggetto',
+    'format.hint_hold' => 'Copia formato: clicca sugli oggetti, Esc termina',
 ];

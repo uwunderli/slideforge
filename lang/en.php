@@ -1924,4 +1924,16 @@ return [
     'shortcut.stage_layer_front' => 'Slide area: bring to front',
     'shortcut.stage_layer_back' => 'Slide area: send to back',
     'shortcut.stage_layer_hint' => 'Move the selected objects in the layer order.',
+    // 4.10.0 Format übertragen
+    'format.painter' => 'Format painter',
+    'format.paste' => 'Paste format',
+    'format.paste_hint' => 'Apply the copied format (including effects and animations) to all selected objects.',
+    'format.painter_end' => 'End format painter',
+    'format.painter_end_hint' => 'Ends the painter mode (after double-clicking «Format painter»).',
+    'format.copied' => 'Format copied',
+    'format.applied' => 'Format applied',
+    'format.no_source' => 'Select an object first',
+    'format.nothing' => 'No format copied',
+    'format.hint_once' => 'Format painter: click an object',
+    'format.hint_hold' => 'Format painter: click objects, Esc ends',
 ];

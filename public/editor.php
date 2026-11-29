@@ -535,6 +535,12 @@ $bootstrap = [
         'animationCopy' => t('props.animation_copy'),
         'animationPaste' => t('props.animation_paste'),
         'propsCopied' => t('props.copied'),
+        'formatCopied' => t('format.copied'),
+        'formatApplied' => t('format.applied'),
+        'formatNoSource' => t('format.no_source'),
+        'formatNothing' => t('format.nothing'),
+        'formatPainterHint' => t('format.hint_once'),
+        'formatPainterHoldHint' => t('format.hint_hold'),
         'deleteObject' => t('props.delete_object'),
         'optAnim' => [
             'none' => t('opt.anim_none'), 'fade-in' => t('opt.anim_fade_in'), 'fade-out' => t('opt.anim_fade_out'),

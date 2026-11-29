@@ -1961,4 +1961,16 @@ return [
     'shortcut.stage_play_next' => 'Folienfläche: abspielen, weiter',
     'shortcut.stage_play_prev' => 'Folienfläche: abspielen, zurück',
     'shortcut.stage_play_hint' => 'Ohne markiertes Objekt: Effekte und Folienübergänge wie in der Präsentation abspielen. Klick oder andere Taste beendet.',
+    // 4.10.0 Format übertragen
+    'format.painter' => 'Format übertragen',
+    'format.paste' => 'Format einfügen',
+    'format.paste_hint' => 'Das kopierte Format (samt Effekten und Animationen) auf alle markierten Objekte anwenden.',
+    'format.painter_end' => 'Format übertragen beenden',
+    'format.painter_end_hint' => 'Beendet den Pinsel-Modus (nach Doppelklick auf «Format übertragen»).',
+    'format.copied' => 'Format kopiert',
+    'format.applied' => 'Format übertragen',
+    'format.no_source' => 'Zuerst ein Objekt markieren',
+    'format.nothing' => 'Kein Format kopiert',
+    'format.hint_once' => 'Format übertragen: auf ein Objekt klicken',
+    'format.hint_hold' => 'Format übertragen: auf Objekte klicken, Esc beendet',
 ];

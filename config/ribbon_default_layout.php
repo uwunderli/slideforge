@@ -28,6 +28,7 @@ function ribbon_default_layout(): array
                         ['id' => 'copy', 'gridSpan' => ['cols' => 1, 'rows' => 1], 'showLabel' => false],
                         ['id' => 'duplicate', 'gridSpan' => ['cols' => 1, 'rows' => 1], 'showLabel' => false],
                         ['id' => 'paste', 'gridSpan' => ['cols' => 1, 'rows' => 1], 'showLabel' => false],
+                        ['id' => 'format_painter', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                         ['id' => 'separator', 'gridSpan' => ['cols' => 1, 'rows' => 2]],
                         ['id' => 'ungroup', 'gridSpan' => ['cols' => 1, 'rows' => 1], 'showLabel' => false],
                         ['id' => 'group', 'gridSpan' => ['cols' => 1, 'rows' => 1], 'showLabel' => false],

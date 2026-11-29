@@ -1909,4 +1909,16 @@ return [
     'shortcut.stage_layer_front' => 'Surfatscha: cumplettamain enavant',
     'shortcut.stage_layer_back' => 'Surfatscha: cumplettamain enavos',
     'shortcut.stage_layer_hint' => 'Spustar ils objects selecziunads en la successiun dals plauns.',
+    // 4.10.0 Format übertragen
+    'format.painter' => 'Transferir il format',
+    'format.paste' => 'Encollar il format',
+    'format.paste_hint' => 'Applitgar il format copià (inclus effects ed animaziuns) a tut ils objects selecziunads.',
+    'format.painter_end' => 'Terminar il transferiment dal format',
+    'format.painter_end_hint' => 'Termina il modus pinel (suenter in clic dubel sin «Transferir il format»).',
+    'format.copied' => 'Format copià',
+    'format.applied' => 'Format transferì',
+    'format.no_source' => 'Selecziunar l’emprim in object',
+    'format.nothing' => 'Nagin format copià',
+    'format.hint_once' => 'Transferir il format: cliccar sin in object',
+    'format.hint_hold' => 'Transferir il format: cliccar sin objects, Esc termina',
 ];

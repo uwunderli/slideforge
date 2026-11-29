@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.10.0] - 2026-11-29
+### Added
+- **Format übertragen (Pinsel)** (Urs 29.11.: «nicht einfach nur "Format", sondern auch alle Effekte und Einstellungen»): Start › Bearbeiten, Befehl `format_painter`. Klick nimmt das Format des markierten Objekts auf, der nächste Klick auf ein Objekt (auch auf einer anderen Folie) überträgt es; Doppelklick = Dauer-Modus bis Esc oder erneuter Klick. Kürzel (einstellbar): Ctrl+Shift+C Format kopieren, Ctrl+Shift+V Format einfügen (auf alle markierten Objekte), Esc beendet den Pinsel.
+- Übertragen wird alles ausser Inhalt, Position/Grösse, Drehung, Kennung, Bildquelle, Ebene und Platz in der Reihenfolge: Text (Schrift, Grösse, Farbe, fett/kursiv/unterstrichen/durchgestrichen, GROSS/Kapitälchen, Ausrichtung, Zeilen-/Zeichenabstand, Schrift-Stil, Text im Bogen, Text-Animation), Formen (Füllung/Verlauf, Kontur), Bilder (Bildfilter, Bild-Stil, Rahmen), bei allen Deckkraft, Ein-/Ausblenden, Dauer, Automatisch. Zwischen verschiedenen Arten nur die gemeinsamen Felder. Inline-Auszeichnungen im Ziel bleiben. Ein Rückgängig-Schritt je Übertragung.
+### Changed
+- «Animation kopieren» liest die Felder aus derselben Liste (`FORMAT_FELDER`).
+
 ## [4.9.4] - 2026-11-29
 ### Fixed
 - **Transparente Bilder mit Bildfilter ohne Farbkasten** (Urs 29.11., Logo-PNG): Die Überlagerung lag ohne Bild-Stil als Fläche über dem ganzen Rahmen (Bühne `fillRect` ohne `source-atop`, HTML/Vorschaubilder als `rect`), nur die Panel-Vorschau maskierte sie. Jetzt überall nur auf den Bildpixeln (Bühne `source-atop`, HTML CSS `mask` mit demselben Bild); «Neu speichern» ebenso.

@@ -1934,4 +1934,16 @@ return [
     'shortcut.stage_layer_front' => 'Surface : mettre au premier plan',
     'shortcut.stage_layer_back' => 'Surface : mettre à l’arrière-plan',
     'shortcut.stage_layer_hint' => 'Déplacer les objets sélectionnés dans l’ordre des plans.',
+    // 4.10.0 Format übertragen
+    'format.painter' => 'Reproduire la mise en forme',
+    'format.paste' => 'Coller la mise en forme',
+    'format.paste_hint' => 'Appliquer la mise en forme copiée (effets et animations compris) à tous les objets sélectionnés.',
+    'format.painter_end' => 'Terminer la reproduction de mise en forme',
+    'format.painter_end_hint' => 'Termine le mode pinceau (après un double-clic sur « Reproduire la mise en forme »).',
+    'format.copied' => 'Mise en forme copiée',
+    'format.applied' => 'Mise en forme appliquée',
+    'format.no_source' => 'Sélectionnez d’abord un objet',
+    'format.nothing' => 'Aucune mise en forme copiée',
+    'format.hint_once' => 'Reproduire la mise en forme : cliquez sur un objet',
+    'format.hint_hold' => 'Reproduire la mise en forme : cliquez sur des objets, Échap termine',
 ];

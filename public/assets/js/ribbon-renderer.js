@@ -27,6 +27,8 @@
     group: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
     ungroup: '<rect x="2" y="2" width="8" height="8" rx="1"/><rect x="14" y="2" width="8" height="8" rx="1"/><rect x="2" y="14" width="8" height="8" rx="1"/><rect x="14" y="14" width="8" height="8" rx="1"/><path d="M10 6h4M6 10v4M18 10v4M10 18h4"/>',
     spellcheck: '<path d="M4 20h16"/><path d="M6 16l6-10 6 10"/><path d="M8.5 13h7"/><path d="M16 18l2 2 4-4"/>',
+    /* Format übertragen (4.10.0): Pinsel wie Office — Bürste oben, Stiel nach unten */
+    format_painter: '<rect x="5" y="3" width="13" height="6" rx="1"/><path d="M18 6h2v5h-8v3"/><path d="M10.5 14h3v6a1.5 1.5 0 0 1-3 0z"/>',
     find_replace: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L21 21"/><path d="M4 21h7"/><path d="M8 18l-2.5 3"/>',
     notes_to_path: '<path d="M4 6h6"/><path d="M4 12h9"/><path d="M4 18h12"/><path d="M17 9l3 3-3 3"/>',
     slides: {
