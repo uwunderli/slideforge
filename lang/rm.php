@@ -1576,6 +1576,7 @@ return [
     'ff.group' => 'Datoteca',
     'ff.save' => 'Memorisar',
     'ff.save_copy' => 'Memorisar sco …',
+    'ff.save_copy_only' => 'Memorisar ina copia …',
     'ff.save_template' => 'Sco model',
     'ribbon.show_on_device' => 'Mussar sin l\'apparat',
     'ribbon.props_selection' => 'Selecziun',

@@ -318,6 +318,39 @@ final class Workspace
         }
     }
 
+    /**
+     * «Kopie speichern» (Urs 29.11.2026): neue .cfs im gewählten Ordner aus dem aktuellen Stand; die Arbeitskopie bleibt bei
+     * der bisherigen Datei (kein Umhängen, kein neuer Eintrag). Grosse Medien werden eingebettet wie bei createFrom.
+     *
+     * @return array{ok:bool,error:string,ref?:string,name?:string}
+     */
+    public static function saveCopyOnly(string $id, string $person, string $dirRef, string $name): array
+    {
+        $w = self::forPresentation($id) ?? self::local($id, $person);
+        $loc = FfFile::parseRef($dirRef);
+        if ($w === null || $loc === null || !$loc['dir']) {
+            return ['ok' => false, 'error' => 'bad_request'];
+        }
+        $c = ['ok' => false, 'error' => 'bad_request'];
+        $lock = self::lock((string)$w['key']);
+        try {
+            $tmp = self::tmp('.cfs');
+            try {
+                $p = CfsFile::pack($id, $tmp, null);
+                $c = $p['ok'] ? FfFile::create($person, $loc['repo'], $loc['path'], self::cfsName($name), $tmp) : ['ok' => false, 'error' => $p['error']];
+            } finally {
+                @unlink($tmp);
+            }
+        } finally {
+            self::unlock($lock);
+        }
+        if (empty($c['ok'])) {
+            return ['ok' => false, 'error' => (string)$c['error']];
+        }
+        self::touchRecent($person, (string)$c['ref'], '', (string)$c['name']);
+        return ['ok' => true, 'error' => '', 'ref' => (string)$c['ref'], 'name' => (string)$c['name']];
+    }
+
     /** @param array<string,mixed> $w @return array{ok:bool,error:string,saved?:bool,oid?:string,ref?:string,name?:string} */
     private static function createFrom(array $w, string $person, string $repo, string $dir, string $name, string $sig): array
     {

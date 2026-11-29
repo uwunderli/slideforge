@@ -11,6 +11,7 @@ declare(strict_types=1);
  *   POST {action:create, dir, name, template?}         → {ok, id}           neue .cfs im Ordner (dir = ff-Verweis eines Ordners)
  *   POST {action:save, id}                             → {ok, saved, error?} error: changed | read_only | need_copy | …
  *   POST {action:save_copy, id, dir, name}             → {ok, name}
+ *   POST {action:save_copy_only, id, dir, name}        → {ok, name}         «Kopie speichern»: neue Datei, Arbeitskopie bleibt (4.4.2)
  *   POST {action:save_template, id, name}              → {ok, name}         Kopie in den Vorlagen-Ordner der Person
  *   POST {action:status, id}                           → {ok, status}
  *   POST {action:template_dir, ref, label}             → {ok}               Vorlagen-Ordner der Person ('' = keiner)
@@ -145,6 +146,14 @@ switch ($action) {
             $meldeMedien($id);
         }
         $r['ok'] ? $out(['ok' => true, 'name' => $r['name'], 'status' => Workspace::status($id, $person)]) : $fail($r['error']);
+
+    case 'save_copy_only':
+        $id = $needPresentation(false);
+        $r = Workspace::saveCopyOnly($id, $person, $s('dir'), $s('name'));
+        if ($r['ok']) {
+            $meldeMedien($id, (string)$r['ref'], (string)preg_replace('/\.cfs\z/i', '', (string)$r['name']));
+        }
+        $r['ok'] ? $out(['ok' => true, 'name' => $r['name']]) : $fail($r['error']);
 
     case 'save_template':
         $id = $needPresentation(false);

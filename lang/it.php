@@ -1597,6 +1597,7 @@ return [
     'ff.group' => 'File',
     'ff.save' => 'Salva',
     'ff.save_copy' => 'Salva con nome …',
+    'ff.save_copy_only' => 'Salva una copia …',
     'ff.save_template' => 'Come modello',
     'ribbon.show_on_device' => 'Mostra sul dispositivo',
     'ribbon.props_selection' => 'Selezione',

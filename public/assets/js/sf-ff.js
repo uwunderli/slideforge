@@ -533,6 +533,23 @@
         });
       }).catch(pickError);
     }
+    // «Kopie speichern» (Urs 29.11.2026): neue Datei im gewählten Ordner, weitergearbeitet wird in der bisherigen.
+    function saveCopyOnly() {
+      var dir;
+      choose(['dir'], [], 'Kopie speichern: Ordner wählen').then(function (r) {
+        if (!r || !r.ref) return null;
+        dir = r.ref;
+        return ask('Name der Kopie', stem(st.name) + ' (Kopie)');
+      }).then(function (name) {
+        if (!dir || name == null || String(name).trim() === '') return;
+        show('Speichert Kopie …', 'busy');
+        var flush = global.SFEditor && global.SFEditor.flush ? global.SFEditor.flush() : Promise.resolve();
+        return Promise.resolve(flush).then(function () { return post({ action: 'save_copy_only', id: cfg.id, dir: dir, name: String(name).trim() }); }).then(function (j) {
+          idle();
+          j.ok ? toast('success', 'Kopie gespeichert: ' + j.name) : toast('error', j.message || 'Kopie nicht gespeichert.');
+        });
+      }).catch(pickError);
+    }
     function saveTemplate() {
       ask('Name der Vorlage', stem(st.name)).then(function (name) {
         if (name == null || String(name).trim() === '') return;
@@ -544,11 +561,11 @@
     }
 
     document.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-ribbon-command="ff_save"], [data-ribbon-command="ff_save_copy"], [data-ribbon-command="ff_save_template"]');
+      var b = e.target.closest('[data-ribbon-command="ff_save"], [data-ribbon-command="ff_save_copy"], [data-ribbon-command="ff_save_copy_only"], [data-ribbon-command="ff_save_template"]');
       if (!b || b.disabled) return;
       e.preventDefault();
       var c = b.getAttribute('data-ribbon-command');
-      if (c === 'ff_save') save(true); else if (c === 'ff_save_copy') saveCopy(); else saveTemplate();
+      if (c === 'ff_save') save(true); else if (c === 'ff_save_copy') saveCopy(); else if (c === 'ff_save_copy_only') saveCopyOnly(); else saveTemplate();
     }, true);
     // Auf Gerät zeigen (27.11.2026): Anzeige-Geräte des Hubs; das Gerät folgt dem Presenter/Tablet (Zuschauer-Ansicht).
     document.addEventListener('click', function (e) {

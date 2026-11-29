@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.5.1] - 2026-11-29
+### Neu
+- **«Kopie speichern …»** (Urs 29.11.): Neuer Befehl im Menüband Start › Datei nach «Speichern unter …» (en «Save a copy …», fr «Enregistrer une copie …», it «Salva una copia …»). Er legt den aktuellen Stand als neue Datei in einem frei gewählten Ordner ab (Vorgabename «<Name> (Kopie)»), gearbeitet wird aber in der bisherigen Datei weiter; deren Speicherstand ändert sich nicht. Die Kopie erscheint unter «Zuletzt geöffnet». Ohne Vorgabe-Kürzel, im Anpassen-Dialog einstellbar. Unterschied: «Speichern unter …» wechselt in die neue Datei, «Kopie speichern …» nicht.
+
 ## [4.5.0] - 2026-11-29
 ### Neu
 - **Text-Animationen wie in Canva, Häppchen 1** (Urs 29.11.): Bei Textobjekten im Reiter Effekte › Einblenden der Abschnitt «Text-Animation» mit den Effekten «Schreibmaschine» (Teile erscheinen nacheinander), «Aufstieg» (Teile steigen auf bzw. fallen herein und blenden ein) und «Verschiebung» (Teile gleiten seitlich herein). Einstellungen: Animieren «Beide | Anfang | Ende», Schreibstil «Zeichen | Wort | Zeile» (Zeile = sichtbare Zeile nach dem Umbruch), Richtung (Aufstieg nach oben/unten, Verschiebung nach rechts/links), Geschwindigkeit (Regler 1–10) und «Bei Klicken einblenden» (bestehender Klick-Schritt, Reihenfolge und «Automatisch starten» wie bisher; ohne Klick läuft der Anfang beim Zeigen der Folie). «Ende» läuft im Ausblende-Schritt; fehlt er, kommt einer nach dem Einblenden dazu. Formatierung (Läufe, Farben, Grössen, Unterstreichen) und Zeilenumbruch bleiben erhalten. Neues Objektfeld `textAnim {effekt, wann, tempo, einheit, richtung}`; Klick-Schritt als `animType` `text`. Wiedergabe, Zuschauer-Ansicht, Referenten-Ansicht, Abspielen im Editor, HTML-Export und Signage-Render-Haken nutzen dieselbe Ausgabe (SlideRenderer); Druck/PDF, Vorschaubilder und Geist-Vorschau zeigen den Endzustand. Alte Präsentationen bleiben unverändert. Kein PPTX-Export der Text-Animation.

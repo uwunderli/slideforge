@@ -17,6 +17,7 @@ function ribbon_default_layout(): array
                     ['id' => 'g_file', 'labelKey' => 'ff.group', 'items' => [
                         ['id' => 'ff_save', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                         ['id' => 'ff_save_copy', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
+                        ['id' => 'ff_save_copy_only', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                         ['id' => 'ff_save_template', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                     ]],
                     ['id' => 'g_edit', 'labelKey' => 'ribbon.group_edit', 'items' => [

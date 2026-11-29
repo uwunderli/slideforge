@@ -343,6 +343,7 @@ return [
     'ff.group' => 'Datei',
     'ff.save' => 'Speichern',
     'ff.save_copy' => 'Speichern unter …',
+    'ff.save_copy_only' => 'Kopie speichern …',
     'ff.save_template' => 'Als Vorlage',
     'ribbon.show_on_device' => 'Auf Gerät zeigen',
     'ribbon.group_undo' => 'Rückgängig',

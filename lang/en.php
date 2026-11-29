@@ -337,6 +337,7 @@ return [
     'ff.group' => 'File',
     'ff.save' => 'Save',
     'ff.save_copy' => 'Save as …',
+    'ff.save_copy_only' => 'Save a copy …',
     'ff.save_template' => 'As template',
     'ribbon.show_on_device' => 'Show on device',
     'ribbon.group_undo' => 'Undo',

@@ -1601,6 +1601,7 @@ return [
     'ff.group' => 'Fichier',
     'ff.save' => 'Enregistrer',
     'ff.save_copy' => 'Enregistrer sous …',
+    'ff.save_copy_only' => 'Enregistrer une copie …',
     'ff.save_template' => 'En tant que modèle',
     'ribbon.show_on_device' => 'Afficher sur l\'appareil',
     'ribbon.props_selection' => 'Sélection',
