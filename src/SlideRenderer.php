@@ -938,7 +938,9 @@ class SlideRenderer
 
     /**
      * Klasse und CSS-Regel für den reveal.js-Hintergrund einer Folie (Bildfilter 4.9.0, Ausschnitt): reveal.js zeichnet
-     * data-background-image/-video in .slide-background und trägt die Klassen der <section> dorthin mit. Klasse nach Inhalt
+     * data-background-image/-video in .slide-background und trägt die Klassen der <section> dorthin mit (geprüft 4.11.2 im
+     * Quelltext reveal.js 5.1.0, js/controllers/backgrounds.js createBackground: className der section ohne present|past|future,
+     * bei jedem Neuaufbau der Hintergründe; der Hash ist hex und enthält nie «present»). Klasse nach Inhalt
      * (sf-bf-<hash>), damit gleiche Einstellungen dieselbe Regel teilen. Unschärfe mit --slide-scale von reveal.js, weil der
      * Hintergrund nicht mit der Folie skaliert wird. null = nichts zu tun.
      *
@@ -2369,24 +2371,10 @@ JS;
      */
     public static function renderSlideGhostHtml(array $slide, ?string $publicToken = null): string
     {
-        $bg = $slide['background'] ?? null;
-        $bgStyle = 'background:#161a12;';
-        if ($bg) {
-            if (($bg['type'] ?? '') === 'color' || ($bg['type'] ?? '') === 'gradient') {
-                $bgWert = ($bg['type'] ?? '') === 'gradient' ? self::cssGradient($bg['value'] ?? '') : self::color($bg['value'] ?? '#161a12', '#161a12');
-                $bgStyle = 'background:' . h($bgWert ?? '#161a12') . ';';
-            } elseif (($bg['type'] ?? '') === 'image' && !empty($bg['value'])) {
-                $src = self::assetUrl((string)$bg['value'], $publicToken);
-                $bgStyle = 'background-image:url(\'' . h(self::cssUrl($src)) . '\'); background-size:cover; background-position:center;';
-            }
-        }
+        /* Ohne Hintergrund (4.11.2): den zeichnet reveal.js unter der Folie (.slide-background, auch Bildfilter/Ausschnitt). */
         $objects = $slide['objects'] ?? [];
         $plan = self::buildSlideFragmentPlan($objects);
-        $html = '<div style="position:relative; width:100%; height:100%; box-sizing:border-box; ' . $bgStyle . ' overflow:hidden;">';
-        $bfEbenen = is_array($bg) ? self::hgBildEbenen($bg, $publicToken) : '';
-        if ($bfEbenen !== '') {
-            $html = str_replace($bgStyle, 'background:#161a12;', $html) . $bfEbenen;
-        }
+        $html = '<div style="position:relative; width:100%; height:100%; box-sizing:border-box; overflow:hidden;">';
         foreach (array_values($objects) as $objIndex => $obj) {
             $html .= self::renderObject($obj, $publicToken, $plan, $objIndex);
         }

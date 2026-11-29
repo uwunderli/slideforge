@@ -1534,6 +1534,9 @@
     try {
       mainFrame.contentWindow?.postMessage({ type: 'sf-present-boot-done' }, '*');
     } catch (e) { /* ignore */ }
+    // 4.11.2: Automatik (Schritte mit «Automatisch starten nach», Auto-Weiter der Folie) gleich ab Start, nicht erst nach
+    // dem ersten Klick — sonst blieb Folie 1 stehen. Nur wer führt, sonst liefen zwei Steuerungen gegeneinander.
+    if (isPresentLeader) enablePresentAutoAdvance();
     scheduleRemotePoll();
   }
 

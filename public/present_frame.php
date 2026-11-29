@@ -52,8 +52,8 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;}
 }
 .sf-present-stack{position:relative;width:100%;height:100%;background:#000;}
 .sf-present-stack .reveal.sf-present-live{position:absolute;inset:0;z-index:2;}
-.sf-present-stack.sf-ghost-on .reveal.sf-present-live{background:transparent!important;}
-.sf-present-stack.sf-ghost-on .reveal.sf-present-live .slide-background{display:none!important;}
+/* 4.11.2: Hintergrund bleibt bei reveal.js (.slide-background), die Geister-Folie zeigt nur Objekte. Vorher war
+   .slide-background im Geister-Modus (Vorgabe an) ganz ausgeblendet: Folien ohne Geister-Vorschau waren schwarz. */
 .sf-slide-ghost{
   position:absolute;left:0;top:0;width:100%;height:100%;
   pointer-events:none;z-index:1;overflow:hidden;

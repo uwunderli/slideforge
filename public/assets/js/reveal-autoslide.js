@@ -1,7 +1,8 @@
 /**
  * Auto-Weiter für Fragment-/Folien-Zeiten (eigener Timer).
  * Nutzt data-sf-slide-autoslide / data-sf-fragment-autoslide — nicht reveal.js data-autoslide.
- * Nach Present-Boot: kein Auto, bis die Steuerung einmal manuell weitergeht.
+ * Referenten-Ansicht: gesperrt bis zum Ende des Starts (sf-present-boot-done); danach gibt present.js Auto-Weiter frei
+ * (4.11.2: gleich beim Start, wenn diese Ansicht führt — vorher erst nach dem ersten Klick, darum lief Folie 1 nie von selbst).
  */
 (function (global) {
   'use strict';
@@ -39,10 +40,7 @@
   function enableAutoAdvance() {
     allowAutoAdvance = true;
     setPaused(false);
-    if (installedReveal) {
-      tryFirstStepAuto(installedReveal);
-      tryWholeSlideAuto(installedReveal);
-    }
+    if (installedReveal) planen(installedReveal, null);
   }
 
   function isLiveFragment(el) {
@@ -60,56 +58,99 @@
     return parseInt(raw, 10) || 0;
   }
 
-  function canAutoAdvance(Reveal) {
-    const slide = Reveal.getCurrentSlide && Reveal.getCurrentSlide();
-    if (!slide) return false;
-    const frags = liveFragments(slide);
-    if (!frags.length) return true;
-    const avail = Reveal.availableFragments && Reveal.availableFragments();
-    return !!(avail && avail.next);
+  function slideAutoMs(slide) {
+    if (!slide) return 0;
+    return parseInt(slide.getAttribute('data-sf-slide-autoslide') || slide.getAttribute('data-autoslide') || '0', 10) || 0;
   }
 
-  function scheduleWithMs(Reveal, ms) {
-    clearAutoTimer();
-    if (autoSlidePaused || !allowAutoAdvance) return;
-    if (ms <= 0) return;
-    if (!canAutoAdvance(Reveal)) return;
+  /* Dauer eines Effekt-Schritts (4.11.2): längste CSS-Übergangs-/Animationszeit (Verzögerung + Dauer) der gezeigten
+     Fragmente und ihrer Teile (Text-Animation je Zeichen/Wort). Endlose Schleifen (Betonung) zählen nicht. Höchstens 60 s. */
+  function zeitenMs(dauern, verz, anzahl) {
+    const d = String(dauern || '').split(',');
+    const v = String(verz || '').split(',');
+    const n = String(anzahl || '').split(',');
+    let max = 0;
+    for (let i = 0; i < d.length; i++) {
+      const anz = n.length ? n[i % n.length].trim() : '1';
+      if (anz === 'infinite') continue;
+      const ms = (parseFloat(d[i]) || 0) * (d[i].indexOf('ms') > 0 ? 1 : 1000) * (parseFloat(anz) || 1)
+        + (parseFloat(v[i % v.length]) || 0) * ((v[i % v.length] || '').indexOf('ms') > 0 ? 1 : 1000);
+      if (ms > max) max = ms;
+    }
+    return max;
+  }
+
+  function stepDauerMs(els) {
+    let max = 0;
+    let gezaehlt = 0;
+    (els || []).forEach(function (el) {
+      if (!el || !el.querySelectorAll) return;
+      const alle = [el].concat(Array.from(el.querySelectorAll('*')));
+      for (let i = 0; i < alle.length && gezaehlt < 2000; i++, gezaehlt++) {
+        const cs = getComputedStyle(alle[i]);
+        max = Math.max(max,
+          zeitenMs(cs.transitionDuration, cs.transitionDelay, ''),
+          cs.animationName && cs.animationName !== 'none' ? zeitenMs(cs.animationDuration, cs.animationDelay, cs.animationIterationCount) : 0);
+      }
+    });
+    return Math.min(60000, Math.round(max));
+  }
+
+  function setTimer(Reveal, ms) {
     autoTimer = setTimeout(function () {
       autoTimer = null;
       if (autoSlidePaused || !allowAutoAdvance) return;
       if (!Reveal || typeof Reveal.next !== 'function') return;
       try { Reveal.next(); } catch (e) { /* ignore */ }
-    }, ms);
-    // Folie ohne Effekte: dieser Zeitgeber wechselt die Folie (mit Effekten geht er nur zum nächsten Schritt).
-    const slide = Reveal.getCurrentSlide && Reveal.getCurrentSlide();
-    if (slide && !liveFragments(slide).length) {
-      api.wechsel = { slide: slide, at: Date.now() + ms };
-      melden('sf-folienwechsel', { slide: slide, ms: ms });
-    }
+    }, Math.max(0, ms));
   }
 
-  function tryFirstStepAuto(Reveal) {
-    if (!allowAutoAdvance || autoSlidePaused) return;
+  /* Folienwechsel in ms ankündigen (4.6.0) und auslösen. */
+  function wechselIn(Reveal, slide, ms) {
+    setTimer(Reveal, ms);
+    api.wechsel = { slide: slide, at: Date.now() + ms };
+    melden('sf-folienwechsel', { slide: slide, ms: ms });
+  }
+
+  /*
+   * Nächsten Schritt planen. gezeigt = eben gezeigte Fragmente (null = Folienstart).
+   * Ohne Auto-Weiter der Folie wie bisher: nur Schritte mit eigener Zeit (animAutoAdvance) laufen von selbst.
+   * Mit Auto-Weiter (autoAdvance > 0, 4.11.2, wie PowerPoint «Nach: n s»): alle Schritte laufen ohne Klick nacheinander —
+   * ein Schritt mit eigener Zeit nach dieser Zeit, sonst sobald der vorherige fertig ist; die Folie wechselt autoAdvance
+   * nach dem Ende des letzten Schritts. Klick/Pfeil plant neu (überspringt), Pause löscht den Zeitgeber.
+   */
+  function planen(Reveal, gezeigt) {
+    clearAutoTimer();
+    if (autoSlidePaused || !allowAutoAdvance) return;
     const slide = Reveal.getCurrentSlide && Reveal.getCurrentSlide();
     if (!slide) return;
     const frags = liveFragments(slide);
-    if (!frags.length) return;
-    if (frags.some(function (f) { return f.classList.contains('visible'); })) return;
-    const ms = parseInt(slide.getAttribute('data-sf-first-autoadvance') || '0', 10) || 0;
-    scheduleWithMs(Reveal, ms);
-  }
-
-  function tryWholeSlideAuto(Reveal) {
-    if (!allowAutoAdvance || autoSlidePaused) return;
-    const slide = Reveal.getCurrentSlide && Reveal.getCurrentSlide();
-    if (!slide || liveFragments(slide).length) return;
-    const ms = parseInt(
-      slide.getAttribute('data-sf-slide-autoslide')
-        || slide.getAttribute('data-autoslide')
-        || '0',
-      10
-    ) || 0;
-    scheduleWithMs(Reveal, ms);
+    const folieMs = slideAutoMs(slide);
+    if (!frags.length) {
+      if (folieMs > 0) wechselIn(Reveal, slide, folieMs);
+      return;
+    }
+    const avail = Reveal.availableFragments && Reveal.availableFragments();
+    const weiter = !!(avail && avail.next);
+    let eigen = 0;
+    let dauer = 0;
+    if (gezeigt) {
+      gezeigt.forEach(function (f) { eigen = Math.max(eigen, fragmentAutoMs(f)); });
+      dauer = stepDauerMs(gezeigt);
+    } else {
+      eigen = parseInt(slide.getAttribute('data-sf-first-autoadvance') || '0', 10) || 0;
+    }
+    if (weiter) {
+      if (gezeigt === null && frags.some(function (f) { return f.classList.contains('visible'); })) {
+        // Mitten in der Folie (zurück geblättert): nur mit Auto-Weiter fortsetzen.
+        if (folieMs > 0) setTimer(Reveal, 0);
+        return;
+      }
+      if (eigen > 0) setTimer(Reveal, eigen);
+      else if (folieMs > 0) setTimer(Reveal, dauer);
+      return;
+    }
+    if (folieMs > 0) wechselIn(Reveal, slide, dauer + folieMs);
   }
 
   function stripNativeAutoslideAttrs(root) {
@@ -147,9 +188,10 @@
 
     Reveal.on('fragmentshown', function (event) {
       afterPaint(function () {
-        const frag = event && event.fragment;
-        const ms = isLiveFragment(frag) ? fragmentAutoMs(frag) : 0;
-        scheduleWithMs(Reveal, ms);
+        const liste = (event && (event.fragments || (event.fragment ? [event.fragment] : []))) || [];
+        const live = Array.from(liste).filter(isLiveFragment);
+        if (!live.length) return;
+        planen(Reveal, live);
       });
     });
     Reveal.on('fragmenthidden', clearAutoTimer);
@@ -157,16 +199,12 @@
       clearAutoTimer();
       afterPaint(function () {
         // Kein allowAutoAdvance hier — Boot-/slide(0)-Events würden sonst Folie 1 wegschieben.
-        tryFirstStepAuto(Reveal);
-        tryWholeSlideAuto(Reveal);
+        planen(Reveal, null);
       });
     });
     Reveal.on('ready', function () {
       stripNativeAutoslideAttrs(document);
-      afterPaint(function () {
-        tryFirstStepAuto(Reveal);
-        tryWholeSlideAuto(Reveal);
-      });
+      afterPaint(function () { planen(Reveal, null); });
     });
 
     window.addEventListener('message', function (e) {
