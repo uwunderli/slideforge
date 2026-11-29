@@ -113,6 +113,19 @@ class PptxImporter
         return $map;
     }
 
+    /** Ziel der ersten Beziehung, deren Type auf `$typEnde` endet ('' = keine). */
+    private static function relZielNachTyp(ZipArchive $zip, string $relsPath, string $typEnde): string
+    {
+        $raw = $zip->getFromName($relsPath);
+        if ($raw === false) return '';
+        foreach (self::loadXml($raw)->getElementsByTagName('Relationship') as $rel) {
+            if (str_ends_with($rel->getAttribute('Type'), $typEnde) && $rel->getAttribute('TargetMode') !== 'External') {
+                return $rel->getAttribute('Target');
+            }
+        }
+        return '';
+    }
+
     private static function slideRelsPath(string $slidePath): string
     {
         $dir = dirname($slidePath);
@@ -131,6 +144,24 @@ class PptxImporter
         $slideDir = dirname($slidePath);
 
         $background = self::parseBackground($dom, $zip, $rels, $slideDir, $presentationId, $mediaIndex, $warnings);
+        // 4.3.1 (Urs 29.11.: «Beim Import fehlen die Hintergrundbilder»): Hat die Folie keinen eigenen Hintergrund, gilt der des Layouts,
+        // sonst der des Masters (PowerPoint-Vererbung; Canva legt ihn oft dort ab).
+        $teil = $slidePath;
+        foreach (['/slideLayout', '/slideMaster'] as $typ) {
+            if ($background !== null) {
+                break;
+            }
+            $ziel = self::relZielNachTyp($zip, self::slideRelsPath($teil), $typ);
+            if ($ziel === '') {
+                break;
+            }
+            $teil = self::resolvePath(dirname($teil), $ziel);
+            $rawTeil = $zip->getFromName($teil);
+            if ($rawTeil === false) {
+                break;
+            }
+            $background = self::parseBackground(self::loadXml($rawTeil), $zip, self::readRels($zip, self::slideRelsPath($teil)), dirname($teil), $presentationId, $mediaIndex, $warnings);
+        }
 
         $spTreeList = $dom->getElementsByTagName('spTree');
         $objects = [];
@@ -216,7 +247,8 @@ class PptxImporter
             return null;
         }
         $ext = strtolower(pathinfo($mediaPath, PATHINFO_EXTENSION)) ?: 'png';
-        if (!in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'webp'], true)) {
+        if ($ext === 'jpe' || $ext === 'jfif') $ext = 'jpg';
+        if (!in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'], true)) {
             $warnings[] = t('import.pptx_unsupported_media', ['ext' => $ext]);
             return null;
         }
@@ -247,6 +279,7 @@ class PptxImporter
         foreach ($spTree->childNodes as $node) {
             $local = $node->localName ?? '';
             if ($local === 'sp') {
+                self::parseSpBild($node, $groupOffX, $groupOffY, $scaleX, $scaleY, $zip, $rels, $slideDir, $presentationId, $mediaIndex, $objects, $warnings, $slideNum);
                 self::parseSp($node, $groupOffX, $groupOffY, $scaleX, $scaleY, $objects, $warnings, $slideNum);
             } elseif ($local === 'pic') {
                 self::parsePic($node, $groupOffX, $groupOffY, $scaleX, $scaleY, $zip, $rels, $slideDir, $presentationId, $mediaIndex, $objects, $warnings, $slideNum);
@@ -254,6 +287,16 @@ class PptxImporter
                 self::parseCxnSp($node, $groupOffX, $groupOffY, $scaleX, $scaleY, $objects);
             } elseif ($local === 'grpSp') {
                 self::parseGroup($node, $groupOffX, $groupOffY, $scaleX, $scaleY, $zip, $rels, $slideDir, $presentationId, $mediaIndex, $objects, $warnings, $slideNum);
+            } elseif ($local === 'AlternateContent') {
+                // 4.3.1: Canva/neuere PowerPoint verpacken Bilder und Formen in mc:AlternateContent — Fallback lesen, sonst die erste Wahl
+                $teil = null;
+                foreach ($node->childNodes as $c) {
+                    if (($c->localName ?? '') === 'Fallback') { $teil = $c; break; }
+                    if (($c->localName ?? '') === 'Choice' && $teil === null) { $teil = $c; }
+                }
+                if ($teil) {
+                    self::walkShapes($teil, $groupOffX, $groupOffY, $scaleX, $scaleY, $zip, $rels, $slideDir, $presentationId, $mediaIndex, $objects, $warnings, $slideNum);
+                }
             } elseif (in_array($local, ['graphicFrame', 'contentPart'], true)) {
                 $warnings[] = t('import.pptx_unsupported_object', ['n' => $slideNum, 'type' => $local === 'graphicFrame' ? t('import.pptx_type_table_chart') : $local]);
             }
@@ -345,6 +388,33 @@ class PptxImporter
             return;
         }
         [$x, $y, $w, $h, $rot] = self::resolveGeometry(self::xfrmOf($pic), $groupOffX, $groupOffY, $scaleX, $scaleY);
+        $objects[] = [
+            'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'image',
+            'x' => round($x), 'y' => round($y), 'w' => round($w), 'h' => round($h), 'rotation' => round($rot, 1), 'opacity' => 1,
+            'src' => $url,
+        ];
+    }
+
+    /** 4.3.1: Form mit Bildfüllung (spPr/blipFill, z. B. Canva-Bildrahmen und Hintergrundbilder) als Bild-Objekt unter die Form legen. */
+    private static function parseSpBild(DOMNode $sp, float $groupOffX, float $groupOffY, float $scaleX, float $scaleY, ZipArchive $zip, array $rels, string $slideDir, string $presentationId, int &$mediaIndex, array &$objects, array &$warnings, int $slideNum): void
+    {
+        $blip = null;
+        foreach ($sp->childNodes as $c) {
+            if (($c->localName ?? '') !== 'spPr') continue;
+            foreach ($c->childNodes as $c2) {
+                if (($c2->localName ?? '') === 'blipFill') {
+                    $blip = $c2->getElementsByTagName('blip')->item(0);
+                }
+            }
+        }
+        if (!$blip) return;
+        $rId = $blip->getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed');
+        $url = self::importMedia($zip, $rels, $rId, $slideDir, $presentationId, $mediaIndex, $warnings);
+        if (!$url) {
+            $warnings[] = t('import.pptx_image_failed', ['n' => $slideNum]);
+            return;
+        }
+        [$x, $y, $w, $h, $rot] = self::resolveGeometry(self::xfrmOf($sp), $groupOffX, $groupOffY, $scaleX, $scaleY);
         $objects[] = [
             'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'image',
             'x' => round($x), 'y' => round($y), 'w' => round($w), 'h' => round($h), 'rotation' => round($rot, 1), 'opacity' => 1,

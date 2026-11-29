@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.3.1] - 2026-11-29
+### Fixed
+- **PPTX-Import: Hintergrundbilder** (Urs 29.11.): Hintergrund aus Layout bzw. Master, wenn die Folie keinen eigenen hat; Formen mit Bildfüllung (z. B. Canva-Bildrahmen) werden als Bild übernommen; Bilder und Formen in `mc:AlternateContent` (Canva) werden gelesen; SVG-, JPE- und JFIF-Bilder werden nicht mehr verworfen.
+
 ## [4.3.0] - 2026-11-29
 ### Geändert
 - **Icons und Cliparts aus der Medien-Bibliothek:** Die Knöpfe «Icons» und «Cliparts» (Menüband Einfügen) öffnen den Hub-Dialog «Medium wählen» mit Vorauswahl Iconify bzw. OpenClipart (`HubMedia.choose`, `stock`, braucht Hub 2.41.0 und MediaForge 0.9.3). Übernahme wie bei der Medien-Bibliothek (Kopie in der Präsentation, `mediaRef`, Verwendung beim Speichern). Ein Icon aus Iconify bleibt einfärbbar: Startfarbe ist die erste Markenfarbe, ändern in den Eigenschaften («Iconfarbe»). Gespeicherte Menübänder bleiben gültig (Kennungen `media:iconify`/`media:openclipart` unverändert).
