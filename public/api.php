@@ -79,7 +79,7 @@ if (!$perm) {
 $canEdit = in_array($perm, ['owner', 'edit'], true);
 
 // Alle verändernden Aktionen brauchen Edit-Recht + gültiges CSRF-Token
-$mutating = ['save_slide', 'save_slide_label', 'add_slide', 'delete_slide', 'restore_slides', 'duplicate_slide', 'reorder_slides', 'apply_slide_template', 'apply_layout_from_set', 'apply_transition_slides', 'apply_transition_all', 'notes_outline_to_path', 'notes_outline_style', 'clip_copy_slides', 'clip_paste_slides', 'insert_presentation_file', 'find_replace', 'import_slide_to_layout_set', 'save_layout_set_settings', 'save_logos_zones_accordion', 'set_display_options', 'save_meta', 'delete_media_asset', 'cleanup_unused_media', 'remove_image_background', 'mf_ziele', 'mf_ablegen'];
+$mutating = ['save_slide', 'save_slide_label', 'add_slide', 'delete_slide', 'restore_slides', 'duplicate_slide', 'reorder_slides', 'apply_slide_template', 'apply_layout_from_set', 'apply_transition_slides', 'apply_transition_all', 'apply_background_slides', 'notes_outline_to_path', 'notes_outline_style', 'clip_copy_slides', 'clip_paste_slides', 'insert_presentation_file', 'find_replace', 'import_slide_to_layout_set', 'save_layout_set_settings', 'save_logos_zones_accordion', 'set_display_options', 'save_meta', 'delete_media_asset', 'cleanup_unused_media', 'remove_image_background', 'mf_ziele', 'mf_ablegen'];
 if (in_array($action, $mutating, true)) {
     if (!$canEdit) {
         json_fail('Keine Bearbeitungsrechte.', 403);
@@ -441,6 +441,22 @@ switch ($action) {
         }
         $result = Presentation::applyTransitionToSlides($id, $indices, $transition, $autoAdvance);
         json_ok(['slides' => $result['slides']]);
+        break;
+
+    case 'apply_background_slides':
+        /* Hintergrund auf mehrere ausgewählte Folien (Urs 29.11. «Mehrfachzuweisung ermöglichen»): ganzer Hintergrund
+           (Bild/Video) oder nur Bildfilter/Ausschnitt. Folien über ihre Kennung; Recht = Bearbeiten wie alle Schreibwege. */
+        $ids = array_values(array_filter(is_array($body['ids'] ?? null) ? $body['ids'] : [], 'is_string'));
+        if ($ids === [] || count($ids) > Presentation::MAX_RESTORE_SLIDES) {
+            json_fail('Keine Folien ausgewählt.', 400);
+        }
+        $bgNeu = is_array($body['background'] ?? null) ? $body['background'] : null;
+        $felder = is_array($body['felder'] ?? null) ? $body['felder'] : null;
+        if ($bgNeu === null && $felder === null) {
+            json_fail('Kein Hintergrund angegeben.', 400);
+        }
+        [$result, $geaendert] = Presentation::applyBackgroundToSlides($id, $ids, $bgNeu, $felder);
+        json_ok(['slides' => $result['slides'], 'changed' => $geaendert]);
         break;
 
     case 'list_slide_templates':

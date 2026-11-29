@@ -509,6 +509,73 @@ class Presentation
         return $result;
     }
 
+    /**
+     * Hintergrund auf mehrere Folien (Urs 29.11. «Mehrfachzuweisung ermöglichen»), Folien über ihre Kennung.
+     * $background: ganzer Hintergrund, nur Bild/Video mit Quelle (type, value, optional mediaRef); Filter und Ausschnitt entfallen.
+     * $felder: nur `bildFilter` (Bild-Hintergründe) und/oder `ausschnitt` (Bild/Video); null = entfernen, fehlender Schlüssel =
+     * unverändert; Werte normalisiert wie im Renderer (SlideRenderer::bildFilterOf/ausschnittOf).
+     *
+     * @return array{0:array,1:list<string>} Folien und Kennungen der geänderten Folien
+     */
+    public static function applyBackgroundToSlides(string $id, array $ids, ?array $background, ?array $felder): array
+    {
+        $neu = null;
+        if ($background !== null) {
+            $typ = $background['type'] ?? '';
+            $wert = $background['value'] ?? '';
+            if (!in_array($typ, ['image', 'video'], true) || !is_string($wert) || $wert === '' || strlen($wert) > 2048) {
+                return [Storage::read(self::dir($id) . '/slides.json', ['slides' => []]), []];
+            }
+            $neu = ['type' => $typ, 'value' => $wert];
+            if (is_string($background['mediaRef'] ?? null) && $background['mediaRef'] !== '' && strlen($background['mediaRef']) <= 256) {
+                $neu['mediaRef'] = $background['mediaRef'];
+            }
+        }
+        $setzeFilter = $felder !== null && array_key_exists('bildFilter', $felder);
+        $setzeAus = $felder !== null && array_key_exists('ausschnitt', $felder);
+        $filter = $setzeFilter ? SlideRenderer::bildFilterOf($felder['bildFilter']) : null;
+        $aus = $setzeAus ? SlideRenderer::ausschnittOf($felder['ausschnitt']) : null;
+        $gewollt = array_flip($ids);
+        $geaendert = [];
+        $result = Storage::update(self::dir($id) . '/slides.json', function ($data) use ($gewollt, $neu, $setzeFilter, $setzeAus, $filter, $aus, &$geaendert) {
+            foreach ($data['slides'] ?? [] as $i => $slide) {
+                $sid = is_string($slide['id'] ?? null) ? $slide['id'] : '';
+                if ($sid === '' || !isset($gewollt[$sid])) {
+                    continue;
+                }
+                if ($neu !== null) {
+                    $data['slides'][$i]['background'] = $neu;
+                    $geaendert[] = $sid;
+                    continue;
+                }
+                $bg = is_array($slide['background'] ?? null) ? $slide['background'] : [];
+                $typ = $bg['type'] ?? '';
+                if (!in_array($typ, ['image', 'video'], true) || empty($bg['value'])) {
+                    continue;
+                }
+                if ($setzeFilter && $typ === 'image') {
+                    if ($filter !== null) {
+                        $bg['bildFilter'] = $filter;
+                    } else {
+                        unset($bg['bildFilter']);
+                    }
+                }
+                if ($setzeAus) {
+                    if ($aus !== null) {
+                        $bg['ausschnitt'] = $aus;
+                    } else {
+                        unset($bg['ausschnitt']);
+                    }
+                }
+                $data['slides'][$i]['background'] = $bg;
+                $geaendert[] = $sid;
+            }
+            return $data;
+        }, ['slides' => []]);
+        self::updateMeta($id, []);
+        return [$result, $geaendert];
+    }
+
     /** Übergang und optional Auto-Weiter für alle Folien (Editor-Raster). */
     public static function applyTransitionToAll(string $id, string $transition, ?int $autoAdvance = null): array
     {

@@ -734,7 +734,7 @@
     'add_slide', 'duplicate_slide', 'delete_slide', 'reorder_slides',
     'apply_slide_template', 'apply_layout_from_set', 'import_slide_to_layout_set',
     'clip_paste_slides', 'find_replace', 'notes_outline_style', 'insert_presentation_file',
-    'restore_slides', 'mf_ablegen',
+    'restore_slides', 'mf_ablegen', 'apply_background_slides',
   ];
   /* Verlauf der Folien-Aktionen (siehe deckBegin/deckStep). */
   SF.deckUndo = [];
@@ -1895,6 +1895,10 @@
       SF.layer.add(SF.transformer);
 
       initMarqueeSelection();
+      /* Ausschnitt des Hintergrunds: Doppelklick auf eine leere Stelle der Folie startet das Verschieben auf der Bühne. */
+      SF.stage.on('dblclick dbltap', (e) => {
+        if (e.target === SF.stage || e.target === SF.bgRect) hgModusStarten();
+      });
     }
 
     resizeStageToFit();
@@ -3237,6 +3241,7 @@
   }
 
   function loadSlideIntoStage(index, skipHistoryReset) {
+    hgModusBeenden();   // Verschieben des Hintergrunds gehört zur bisherigen Folie
     SF.currentIndex = index;
     const slide = SF.slides[index];
     if (!slide) return;
@@ -3326,11 +3331,11 @@
       SF.bgRect.fill('rgba(0,0,0,0)');
       if (bgLayer) {
         const bf = bg.value ? normBildFilter(bg.bildFilter) : null;
-        if (bf) {
-          /* Bildfilter (4.9.0): Bild und Überlagerung als eigene Ebenen, CSS-Filter wie im HTML-Rendering;
+        if (bf || hgAusschnitt(bg)) {
+          /* Bildfilter (4.9.0) und Ausschnitt: Bild und Überlagerung als eigene Ebenen, CSS wie im HTML-Rendering;
              die Unschärfe folgt dem Zoom der Bühne (--sf-zoom, applyStageScale). */
           bgLayer.style.background = 'none';
-          bgFilterEbenen(bgLayer, bg, bf);
+          bgFilterEbenen(bgLayer, bg);
         } else {
           bgLayer.style.background = bg.value ? "center / cover no-repeat url('" + bg.value + "')" : 'none';
         }
@@ -3343,6 +3348,7 @@
         const video = document.createElement('video');
         video.src = bg.value;
         video.muted = true; video.loop = true; video.autoplay = true; video.playsInline = true;
+        ausschnittAufElement(video, hgAusschnitt(bg), 'objectPosition');
         bgLayer.appendChild(video);
       }
     } else if (bg.type === 'none') {
@@ -3359,7 +3365,9 @@
     if (SF.activeMediaSubtab === 'hintergrund' && !SF.bfHgSetzen) renderBildBearbeiten();
   }
 
-  function bgFilterEbenen(bgLayer, bg, bf) {
+  function bgFilterEbenen(bgLayer, bg) {
+    const bf = normBildFilter(bg.bildFilter);
+    const ha = hgAusschnitt(bg);
     let bild = bgLayer.querySelector('.stage-bg-bild');
     if (!bild || bild.dataset.src !== bg.value) {
       bgLayer.innerHTML = '';
@@ -3369,9 +3377,11 @@
       bild.style.background = "center / cover no-repeat url('" + bg.value + "')";
       bgLayer.appendChild(bild);
     }
-    bild.style.filter = bildFilterCss(bf, 'calc(' + bf.unschaerfe + 'px * var(--sf-zoom, 1))');
+    ausschnittAufElement(bild, ha, 'backgroundPosition');
+    /* Unschärfe in Folienpixeln: vor der Skalierung durch den Zoom des Ausschnitts teilen (SlideRenderer::hgUnschaerfe). */
+    bild.style.filter = bf ? bildFilterCss(bf, 'calc(' + (Math.round(bf.unschaerfe * 10000 / (ha ? ha.zoom : 100)) / 100) + 'px * var(--sf-zoom, 1))') : 'none';
     let ueber = bgLayer.querySelector('.stage-bg-ueber');
-    const farbe = bfUeber(bf);
+    const farbe = bf ? bfUeber(bf) : null;
     if (farbe) {
       if (!ueber) {
         ueber = document.createElement('div');
@@ -3544,8 +3554,11 @@
     setSaveStatus(src.mediaRef ? (SF.mediathekConfig?.i18n?.importing || 'Medium wird übernommen …') : 'Übernimmt ' + (kind === 'video' ? 'Video' : 'Bild') + ' aus FileForge…');
     try {
       const json = await storeMediaAsset(kind, src);
-      SF.currentBackground = { type: kind, value: json.url };
-      if (src.mediaRef) SF.currentBackground.mediaRef = src.mediaRef;
+      const neu = { type: kind, value: json.url };
+      if (src.mediaRef) neu.mediaRef = src.mediaRef;
+      /* Mehrere Folien ausgewählt: auf alle (ein Rückgängig-Schritt). */
+      if (hgAufAuswahl({ background: neu })) { closeSlideBgMediaModal(); return; }
+      SF.currentBackground = neu;
       applyBackgroundVisual(SF.currentBackground);
       populateBackgroundControls(SF.currentBackground);
       updateCurrentTabSwatch();
@@ -3660,6 +3673,7 @@
   function applySlideBgMediaFromLibrary(url) {
     const kind = SF.slideBgMediaModalKind === 'video' ? 'video' : 'image';
     if (!url) return;
+    if (hgAufAuswahl({ background: { type: kind, value: url } })) { closeSlideBgMediaModal(); return; }
     setBgType(kind);
     SF.currentBackground = { type: kind, value: url };
     applyBackgroundVisual(SF.currentBackground);
@@ -4435,6 +4449,41 @@
     const neutral = !out.helligkeit && !out.kontrast && !out.saettigung && !out.unschaerfe
       && !out.ueberlagerung.deckkraft && out.schnellfilter === 'keiner';
     return neutral ? null : out;
+  }
+
+  /* Ausschnitt des Hintergrunds (Urs 29.11. «Das ist ein Hochbild … so machen, dass ich das schieben kann»): Feld
+     `background.ausschnitt {x, y, zoom}`; Regeln und Formel wie SlideRenderer::ausschnittOf (dort beschrieben):
+     x/y Fokuspunkt in % wie background-position, zoom 100–400 % über «cover» hinaus; 50/50/100 → null (Feld entfällt). */
+  function normAusschnitt(a) {
+    if (!a || typeof a !== 'object' || Array.isArray(a)) return null;
+    const zahl = (v, min, max, vorgabe) => {
+      if (!(typeof v === 'number' || (typeof v === 'string' && v.trim() !== ''))) return vorgabe;
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : vorgabe;
+    };
+    const out = { x: zahl(a.x, 0, 100, 50), y: zahl(a.y, 0, 100, 50), zoom: zahl(a.zoom, 100, 400, 100) };
+    return (out.x === 50 && out.y === 50 && out.zoom === 100) ? null : out;
+  }
+
+  /** Ausschnitt eines Hintergrunds (nur Bild/Video mit Quelle), sonst null. */
+  function hgAusschnitt(bg) {
+    if (!bg || (bg.type !== 'image' && bg.type !== 'video') || !bg.value) return null;
+    return normAusschnitt(bg.ausschnitt);
+  }
+
+  /** Fokuspunkt und Zoom auf eine Ebene W×H mit «cover» legen (posEig: backgroundPosition bzw. objectPosition). */
+  function ausschnittAufElement(el, a, posEig) {
+    const pos = a ? a.x + '% ' + a.y + '%' : '';
+    el.style[posEig] = pos || (posEig === 'backgroundPosition' ? 'center' : '');
+    el.style.transform = a && a.zoom !== 100 ? 'scale(' + (a.zoom / 100) + ')' : '';
+    el.style.transformOrigin = a && a.zoom !== 100 ? pos : '';
+  }
+
+  /** Gezeigte Bildgrösse in Folienpixeln (Formel s = max(W/w, H/h) · zoom/100); w/h = Eigenmasse. */
+  function ausschnittMasse(w, h, a) {
+    const W = (SF.meta && SF.meta.width) || 1920, H = (SF.meta && SF.meta.height) || 1080;
+    const s = Math.max(W / w, H / h) * ((a ? a.zoom : 100) / 100);
+    return { W: W, H: H, s: s, dw: w * s, dh: h * s };
   }
 
   function bfOps(f) {
@@ -6872,11 +6921,17 @@
 
   /** Vorschau oben im Panel (4.9.3, Urs 29.11. «Zeig noch das Bild an, das gerade bearbeitet wird»): Breite des Panels,
       höchstens 110 px hoch (4.9.4), contain auf Karo; Filter, Überlagerung und Bild-Stil live mit derselben CSS-Kette wie die Bühne. */
-  function bfVorschauHtml(q) {
-    return '<div class="sf-bf-vs">'
+  function bfVorschauHtml(q, mitRahmen) {
+    /* Ausschnitt (Hintergrund): Rahmen in Folienform über dem Bild, mit Maus/Touch/Pfeilen verschiebbar (wireHgAusschnitt). */
+    const rahmen = mitRahmen
+      ? '<div class="sf-ha-rahmen" hidden tabindex="' + (SF.canEdit ? '0' : '-1') + '" role="group" aria-label="'
+        + escapeHtml(I.ha_frame_aria || 'Ausschnitt: ziehen oder mit den Pfeiltasten verschieben') + '"></div>'
+      : '';
+    return '<div class="sf-bf-vs' + (mitRahmen ? ' sf-bf-vs--hg' : '') + '">'
       + '<div class="sf-bf-vs-flaeche"><div class="sf-bf-vs-huelle">'
       + '<img class="sf-bf-vs-bild" src="' + escapeHtml(q.src) + '" alt="" decoding="async">'
       + '<div class="sf-bf-vs-ueber" hidden></div>'
+      + rahmen
       + '</div></div>'
       + '<div class="sf-bf-vs-info"><span class="sf-bf-vs-name" title="' + escapeHtml(q.name) + '">' + escapeHtml(q.name) + '</span>'
       + '<span class="sf-bf-vs-masse"></span></div></div>';
@@ -6916,6 +6971,7 @@
       const m = panel.querySelector('.sf-bf-vs-masse');
       if (m && img.naturalWidth) m.textContent = img.naturalWidth + ' × ' + img.naturalHeight + ' px';
       bfVorschauAktualisieren(panel, ziel);
+      if (ziel.art === 'hg') hgRahmenAktualisieren();
     };
     if (img.complete && img.naturalWidth) fertig();
     else img.addEventListener('load', fertig, { once: true });
@@ -7014,7 +7070,8 @@
       ? (I.bf_target_image || 'Markiertes Bild')
       : (I.bf_target_bg_n || 'Hintergrund der Folie {n}').replace('{n}', String((SF.currentIndex || 0) + 1));
     let html = '<div class="props-hint sf-bf-ziel">' + escapeHtml(titel) + '</div>'
-      + bfVorschauHtml(q)
+      + bfVorschauHtml(q, ziel.art === 'hg')
+      + (ziel.art === 'hg' ? hgAusschnittHtml(aus) : '')
       + '<div class="options-subtitle" id="bf_schnell_titel">' + escapeHtml(I.bf_quick || 'Schnellfilter') + '</div>'
       + '<div class="sf-ts-grid sf-bf-grid" id="bf_schnell" role="radiogroup" aria-labelledby="bf_schnell_titel">'
       + Object.keys(BF_SCHNELL).map((k) => bfKachelHtml(k, k === f.schnellfilter, q.src, aus)).join('') + '</div>'
@@ -7067,6 +7124,8 @@
       anwenden();
     });
     document.getElementById('bf_reset')?.addEventListener('click', () => {
+      /* Mehrere Folien ausgewählt: Filter auf allen zurücksetzen (ein Rückgängig-Schritt). */
+      if (ziel.art === 'hg' && hgAuswahlIds()) { hgAufAuswahl({ felder: { bildFilter: null } }); return; }
       bildFilterSetzen(ziel, null);
       renderBildBearbeiten();
     });
@@ -7081,11 +7140,13 @@
       const c = SF.bildFilterClipboard;
       if (!c) return;
       const neu = () => (c.f ? JSON.parse(JSON.stringify(c.f)) : null);
+      if (ziel.art === 'hg' && hgAuswahlIds()) { hgAufAuswahl({ felder: { bildFilter: neu() } }); return; }
       if (ziel.art === 'hg') bildFilterSetzen(ziel, neu());
       else SF.selectedNodes.filter((n) => n && n.getAttr('objType') === 'image').forEach((n) => bildFilterSetzen({ art: 'bild', node: n }, neu()));
       renderBildBearbeiten();
     });
     if (ziel.art === 'bild') wireBildStil(panel, ziel);
+    if (ziel.art === 'hg') wireHgAusschnitt(panel);
     wireNeuSpeichern(panel, ziel);
   }
 
@@ -7173,28 +7234,40 @@
     const svg = /\.svg($|[?#&])/i.test(String(roh)) || /image\/svg/i.test(String(roh));
     let nw = img.naturalWidth || img.width;
     let nh = img.naturalHeight || img.height;
-    /* Folienmasse des Ziels: Bild = Rahmen; Hintergrund = «cover» über die Folie. */
+    /* Folienmasse des Ziels: Bild = Rahmen; Hintergrund = «cover» über die Folie. Hintergrund mit Ausschnitt: nur der
+       gewählte Ausschnitt in Folienform (Quellrechteck nach SlideRenderer::ausschnittOf: W/s × H/s ab (w − W/s)·x/100). */
     let fw, fh;
+    let quelle = null;
     if (ziel.art === 'bild') {
       fw = Math.max(1, ziel.node.width() * Math.abs(ziel.node.scaleX() || 1));
       fh = Math.max(1, ziel.node.height() * Math.abs(ziel.node.scaleY() || 1));
     } else {
       const sw = (SF.meta && SF.meta.width) || 1920, sh = (SF.meta && SF.meta.height) || 1080;
-      const cov = (nw && nh) ? Math.max(sw / nw, sh / nh) : 1;
-      fw = (nw || sw) * cov; fh = (nh || sh) * cov;
+      const ha = hgAusschnitt(SF.currentBackground);
+      if (ha && nw && nh) {
+        const g = ausschnittMasse(nw, nh, ha);
+        const cw = Math.min(nw, sw / g.s), ch = Math.min(nh, sh / g.s);
+        quelle = [(nw - cw) * ha.x / 100, (nh - ch) * ha.y / 100, cw, ch];
+        fw = sw; fh = sh;
+      } else {
+        const cov = (nw && nh) ? Math.max(sw / nw, sh / nh) : 1;
+        fw = (nw || sw) * cov; fh = (nh || sh) * cov;
+      }
     }
     if (!nw || !nh) { nw = Math.round(fw); nh = Math.round(fh); }   // SVG ohne Eigenmasse: Grösse auf der Folie
+    const bw = quelle ? quelle[2] : nw, bh = quelle ? quelle[3] : nh;
     /* SVG: mindestens 2× und mindestens so gross wie auf der Folie (kleine Icons sonst unscharf). */
     let mass = 1;
-    if (svg) mass = Math.max(2, fw / nw, fh / nh);
-    mass = Math.min(mass, 4096 / Math.max(nw, nh));
-    const w = Math.max(1, Math.round(nw * mass)), h = Math.max(1, Math.round(nh * mass));
+    if (svg) mass = Math.max(2, fw / bw, fh / bh);
+    mass = Math.min(mass, 4096 / Math.max(bw, bh));
+    const w = Math.max(1, Math.round(bw * mass)), h = Math.max(1, Math.round(bh * mass));
     const kx = w / fw, ky = h / fh, kb = Math.sqrt(kx * ky);
     const a = document.createElement('canvas');
     a.width = w; a.height = h;
     const ca = a.getContext('2d');
     if (f) ca.filter = bildFilterCss(f, (Math.round(f.unschaerfe * kb * 100) / 100) + 'px');
-    ca.drawImage(img, 0, 0, w, h);
+    if (quelle) ca.drawImage(img, quelle[0], quelle[1], quelle[2], quelle[3], 0, 0, w, h);
+    else ca.drawImage(img, 0, 0, w, h);
     ca.filter = 'none';
     const ue = f ? bfUeber(f) : null;
     if (ue) {
@@ -7327,13 +7400,335 @@
       const bgLayer = document.getElementById('stageBgLayer');
       SF.bfHgSetzen = true;   // applyBackgroundVisual baut das Panel dann nicht neu (Schieber behält den Fokus)
       try {
-        if (norm && bgLayer && bgLayer.querySelector('.stage-bg-bild')) bgFilterEbenen(bgLayer, bg, norm);
+        if ((norm || hgAusschnitt(bg)) && bgLayer && bgLayer.querySelector('.stage-bg-bild')) bgFilterEbenen(bgLayer, bg);
         else applyBackgroundVisual(bg);
       } finally {
         SF.bfHgSetzen = false;
       }
     }
     scheduleSave();
+  }
+
+  /* ---------- Ausschnitt des Hintergrunds (Urs 29.11.) ----------
+     Bedienung: Rahmen in Folienform in der Vorschau (Medien › Hintergrund) ziehen, Schieber «Zoom», «Mitte»; auf der Bühne
+     Doppelklick auf eine leere Stelle oder «Auf der Folie verschieben»: Ziehen verschiebt, Mausrad zoomt, Pfeile 1 % (Umschalt 10 %),
+     Esc/Enter/«Fertig» beendet. Formel: SlideRenderer::ausschnittOf. */
+  const HA_VORGABE = { x: 50, y: 50, zoom: 100 };
+
+  function hgAusschnittJetzt() {
+    return hgAusschnitt(SF.currentBackground) || Object.assign({}, HA_VORGABE);
+  }
+
+  function hgAusschnittHtml(aus) {
+    const a = hgAusschnittJetzt();
+    const mehrere = SF.canEdit && hgAuswahlIds();
+    return '<div class="options-subtitle">' + escapeHtml(I.ha_title || 'Ausschnitt') + '</div>'
+      + '<div class="sf-arrow-sliders">' + bfRegler('ha_zoom', I.ha_zoom || 'Zoom', 100, 400, a.zoom, '%') + '</div>'
+      + '<div class="props-transfer-row sf-ha-knoepfe">'
+      + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="ha_mitte"' + aus + '>' + escapeHtml(I.ha_center || 'Mitte') + '</button>'
+      + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="ha_buehne"' + aus + '>' + escapeHtml(I.ha_on_stage || 'Auf der Folie verschieben') + '</button>'
+      + '</div>'
+      + (mehrere ? '<button type="button" class="hub-btn hub-btn--sm sf-ha-alle" id="ha_alle">'
+        + escapeHtml(I.ha_apply_selected || 'Auf alle ausgewählten Folien anwenden') + '</button>' : '')
+      + '<p class="props-video-note">' + escapeHtml(I.ha_note || 'Rahmen in der Vorschau ziehen. Doppelklick auf eine leere Stelle der Folie verschiebt direkt auf der Folie.') + '</p>';
+  }
+
+  /** Lage des Bilds in der Vorschau (contain) und des Rahmens, in Pixeln der Vorschau. */
+  function hgRahmenGeometrie(img, a) {
+    const nw = img.naturalWidth, nh = img.naturalHeight;
+    if (!nw || !nh || !img.clientWidth || !img.clientHeight) return null;
+    const k = Math.min(img.clientWidth / nw, img.clientHeight / nh);
+    const bw = nw * k, bh = nh * k;
+    const g = ausschnittMasse(nw, nh, a);
+    const fw = Math.min(bw, g.W / g.s * k), fh = Math.min(bh, g.H / g.s * k);
+    return {
+      ox: img.offsetLeft + (img.clientWidth - bw) / 2, oy: img.offsetTop + (img.clientHeight - bh) / 2,
+      bw: bw, bh: bh, fw: fw, fh: fh,
+    };
+  }
+
+  function hgRahmenAktualisieren() {
+    const r = document.querySelector('#propsMediaBgPanel .sf-ha-rahmen');
+    if (!r) return;
+    const img = r.parentElement.querySelector('.sf-bf-vs-bild');
+    const a = hgAusschnittJetzt();
+    const geo = img ? hgRahmenGeometrie(img, a) : null;
+    if (!geo) { r.hidden = true; return; }
+    r.hidden = false;
+    r.style.left = (geo.ox + (geo.bw - geo.fw) * a.x / 100) + 'px';
+    r.style.top = (geo.oy + (geo.bh - geo.fh) * a.y / 100) + 'px';
+    r.style.width = geo.fw + 'px';
+    r.style.height = geo.fh + 'px';
+    r.title = 'x ' + a.x + ' % · y ' + a.y + ' % · ' + (I.ha_zoom || 'Zoom') + ' ' + a.zoom + ' %';
+    const z = document.getElementById('ha_zoom');
+    if (z && document.activeElement !== z && parseInt(z.value, 10) !== a.zoom) {
+      z.value = String(a.zoom);
+      z.dispatchEvent(new Event('input', { bubbles: true }));   // Anzeige des Schiebers; hgAusschnittSetzen bleibt ohne Änderung
+    }
+  }
+
+  function wireHgAusschnitt(panel) {
+    const r = panel.querySelector('.sf-ha-rahmen');
+    const huelle = r ? r.parentElement : null;
+    const img = huelle ? huelle.querySelector('.sf-bf-vs-bild') : null;
+    if (huelle && img) {
+      let zug = null;
+      huelle.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        const a = hgAusschnittJetzt();
+        const geo = hgRahmenGeometrie(img, a);
+        if (!geo) return;
+        e.preventDefault();
+        const box = huelle.getBoundingClientRect();
+        let x = a.x, y = a.y;
+        if (e.target !== r) {
+          /* Klick neben den Rahmen: Rahmen dorthin mitten, dann weiterziehen. */
+          const px = e.clientX - box.left - geo.ox - geo.fw / 2, py = e.clientY - box.top - geo.oy - geo.fh / 2;
+          if (geo.bw - geo.fw > 0.5) x = px / (geo.bw - geo.fw) * 100;
+          if (geo.bh - geo.fh > 0.5) y = py / (geo.bh - geo.fh) * 100;
+          hgAusschnittSetzen({ x: x, y: y, zoom: a.zoom });
+          x = Math.max(0, Math.min(100, x)); y = Math.max(0, Math.min(100, y));
+        }
+        zug = { id: e.pointerId, cx: e.clientX, cy: e.clientY, x: x, y: y, zoom: a.zoom, geo: geo };
+        try { huelle.setPointerCapture(e.pointerId); } catch (err) { /* ohne Capture weiter */ }
+        r.focus({ preventScroll: true });
+      });
+      huelle.addEventListener('pointermove', (e) => {
+        if (!zug || e.pointerId !== zug.id) return;
+        const g = zug.geo;
+        const x = g.bw - g.fw > 0.5 ? zug.x + (e.clientX - zug.cx) / (g.bw - g.fw) * 100 : zug.x;
+        const y = g.bh - g.fh > 0.5 ? zug.y + (e.clientY - zug.cy) / (g.bh - g.fh) * 100 : zug.y;
+        hgAusschnittSetzen({ x: x, y: y, zoom: zug.zoom });
+      });
+      const ende = (e) => { if (zug && e.pointerId === zug.id) zug = null; };
+      huelle.addEventListener('pointerup', ende);
+      huelle.addEventListener('pointercancel', ende);
+      r.addEventListener('keydown', (e) => {
+        const d = e.shiftKey ? 10 : 1;
+        const a = hgAusschnittJetzt();
+        if (e.key === 'ArrowLeft') a.x -= d;
+        else if (e.key === 'ArrowRight') a.x += d;
+        else if (e.key === 'ArrowUp') a.y -= d;
+        else if (e.key === 'ArrowDown') a.y += d;
+        else return;
+        e.preventDefault();
+        hgAusschnittSetzen(a);
+      });
+      if (window.ResizeObserver) new ResizeObserver(() => hgRahmenAktualisieren()).observe(img);
+    }
+    document.getElementById('ha_zoom')?.addEventListener('input', (e) => {
+      const a = hgAusschnittJetzt();
+      a.zoom = parseInt(e.target.value, 10) || 100;
+      hgAusschnittSetzen(a);
+    });
+    document.getElementById('ha_mitte')?.addEventListener('click', () => {
+      const a = hgAusschnittJetzt();
+      hgAusschnittSetzen({ x: 50, y: 50, zoom: a.zoom });
+    });
+    document.getElementById('ha_buehne')?.addEventListener('click', () => hgModusStarten());
+    document.getElementById('ha_alle')?.addEventListener('click', () => {
+      const bg = SF.currentBackground || {};
+      hgAufAuswahl({ felder: { bildFilter: normBildFilter(bg.bildFilter), ausschnitt: hgAusschnitt(bg) } });
+    });
+  }
+
+  /** Ausschnitt setzen (live auf der Bühne), über die normale Speicherkette sichern (Rückgängig über pushHistory beim Speichern). */
+  function hgAusschnittSetzen(a) {
+    const bg = Object.assign({}, SF.currentBackground);
+    if (bg.type !== 'image' && bg.type !== 'video') return;
+    const norm = normAusschnitt(a);
+    const alt = hgAusschnitt(SF.currentBackground);
+    if (JSON.stringify(norm) === JSON.stringify(alt)) { hgRahmenAktualisieren(); return; }
+    if (norm) bg.ausschnitt = norm;
+    else delete bg.ausschnitt;
+    SF.currentBackground = bg;
+    const bgLayer = document.getElementById('stageBgLayer');
+    SF.bfHgSetzen = true;   // Panel nicht neu bauen (Fokus und Zug im Rahmen bleiben)
+    try {
+      const video = bg.type === 'video' && bgLayer ? bgLayer.querySelector('video') : null;
+      if (video) ausschnittAufElement(video, norm, 'objectPosition');
+      else if (bgLayer && bgLayer.querySelector('.stage-bg-bild')) bgFilterEbenen(bgLayer, bg);
+      else applyBackgroundVisual(bg);
+    } finally {
+      SF.bfHgSetzen = false;
+    }
+    scheduleSave();
+    hgRahmenAktualisieren();
+  }
+
+  /** Eigenmasse des Hintergrunds (Bild: geladen, Video: Metadaten der Bühne); null, wenn unbekannt. */
+  function hgMasse(bg) {
+    if (!bg || !bg.value) return Promise.resolve(null);
+    const c = SF.hgMasseCache;
+    if (c && c.src === bg.value) return Promise.resolve(c);
+    const merken = (w, h) => (w && h ? (SF.hgMasseCache = { src: bg.value, w: w, h: h }) : null);
+    if (bg.type === 'video') {
+      const v = document.querySelector('#stageBgLayer video');
+      if (!v) return Promise.resolve(null);
+      if (v.videoWidth) return Promise.resolve(merken(v.videoWidth, v.videoHeight));
+      return new Promise((ok) => v.addEventListener('loadedmetadata', () => ok(merken(v.videoWidth, v.videoHeight)), { once: true }));
+    }
+    return bfBildLaden(bg.value).then((img) => merken(img.naturalWidth, img.naturalHeight)).catch(() => null);
+  }
+
+  const haModus = { flaeche: null, leiste: null, zug: null, masse: null };
+
+  async function hgModusStarten() {
+    if (!SF.canEdit || haModus.flaeche || play.el || SF.editorViewMode === 'grid') return;
+    const bg = SF.currentBackground;
+    if (!bg || (bg.type !== 'image' && bg.type !== 'video') || !bg.value) return;
+    const wrap = document.getElementById('stageWrap');
+    const host = document.getElementById('canvasArea');
+    if (!wrap || !host) return;
+    deselect();
+    const flaeche = document.createElement('div');
+    flaeche.className = 'sf-ha-flaeche';
+    flaeche.tabIndex = 0;
+    flaeche.setAttribute('role', 'application');
+    flaeche.setAttribute('aria-label', I.ha_stage_aria || 'Hintergrund verschieben: ziehen oder Pfeiltasten, Mausrad zoomt, Esc oder Enter beendet');
+    const leiste = document.createElement('div');
+    leiste.className = 'sf-ha-leiste';
+    leiste.innerHTML = '<span class="sf-ha-leiste-text">' + escapeHtml(I.ha_stage_hint || 'Ziehen verschiebt, Mausrad zoomt') + '</span>'
+      + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" data-ha="mitte">' + escapeHtml(I.ha_center || 'Mitte') + '</button>'
+      + '<button type="button" class="hub-btn hub-btn--primary hub-btn--sm" data-ha="fertig">' + escapeHtml(I.ha_done || 'Fertig') + '</button>';
+    wrap.appendChild(flaeche);
+    host.appendChild(leiste);
+    haModus.flaeche = flaeche;
+    haModus.leiste = leiste;
+    haModus.masse = null;
+    hgMasse(bg).then((m) => { if (haModus.flaeche === flaeche) haModus.masse = m; });
+    leiste.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ha]');
+      if (!b) return;
+      if (b.dataset.ha === 'fertig') hgModusBeenden();
+      else { const a = hgAusschnittJetzt(); hgAusschnittSetzen({ x: 50, y: 50, zoom: a.zoom }); flaeche.focus({ preventScroll: true }); }
+    });
+    flaeche.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const a = hgAusschnittJetzt();
+      haModus.zug = { id: e.pointerId, cx: e.clientX, cy: e.clientY, a: a };
+      try { flaeche.setPointerCapture(e.pointerId); } catch (err) { /* ohne Capture weiter */ }
+      flaeche.classList.add('is-ziehen');
+      flaeche.focus({ preventScroll: true });
+    });
+    flaeche.addEventListener('pointermove', (e) => {
+      const z = haModus.zug;
+      if (!z || e.pointerId !== z.id || !haModus.masse) return;
+      /* Bild folgt dem Zeiger: Versatz in Folienpixeln durch den Überstand (gezeigt − Folie) ergibt die Prozent. */
+      const zoom = SF.currentZoom || 1;
+      const g = ausschnittMasse(haModus.masse.w, haModus.masse.h, z.a);
+      const ux = g.dw - g.W, uy = g.dh - g.H;
+      hgAusschnittSetzen({
+        x: ux > 0.5 ? z.a.x - (e.clientX - z.cx) / zoom / ux * 100 : z.a.x,
+        y: uy > 0.5 ? z.a.y - (e.clientY - z.cy) / zoom / uy * 100 : z.a.y,
+        zoom: z.a.zoom,
+      });
+    });
+    const ende = (e) => {
+      if (haModus.zug && e.pointerId === haModus.zug.id) haModus.zug = null;
+      flaeche.classList.remove('is-ziehen');
+    };
+    flaeche.addEventListener('pointerup', ende);
+    flaeche.addEventListener('pointercancel', ende);
+    flaeche.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const a = hgAusschnittJetzt();
+      a.zoom += e.deltaY < 0 ? 10 : -10;
+      hgAusschnittSetzen(a);
+    }, { passive: false });
+    document.addEventListener('keydown', hgModusTaste, true);
+    document.addEventListener('pointerdown', hgModusDraussen, true);
+    flaeche.focus({ preventScroll: true });
+  }
+
+  /** Tasten im Modus (vor den Editor-Kürzeln): Pfeile verschieben das Bild wie Ziehen, +/− zoomen, Esc/Enter beenden. */
+  function hgModusTaste(e) {
+    if (!haModus.flaeche) return;
+    if (haModus.leiste && haModus.leiste.contains(e.target)) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hgModusBeenden(); }
+      return;   // Eingabe/Leertaste auf den Knöpfen der Leiste
+    }
+    const d = e.shiftKey ? 10 : 1;
+    const a = hgAusschnittJetzt();
+    if (e.key === 'Escape' || e.key === 'Enter') { hgModusBeenden(); }
+    else if (e.key === 'ArrowLeft') { a.x += d; hgAusschnittSetzen(a); }
+    else if (e.key === 'ArrowRight') { a.x -= d; hgAusschnittSetzen(a); }
+    else if (e.key === 'ArrowUp') { a.y += d; hgAusschnittSetzen(a); }
+    else if (e.key === 'ArrowDown') { a.y -= d; hgAusschnittSetzen(a); }
+    else if (e.key === '+' || e.key === '=') { a.zoom += 10; hgAusschnittSetzen(a); }
+    else if (e.key === '-') { a.zoom -= 10; hgAusschnittSetzen(a); }
+    else if (e.key === 'Tab') return;
+    else if (e.ctrlKey || e.metaKey) return;   // Ctrl+Z, Ctrl+S … bleiben
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  function hgModusDraussen(e) {
+    if (!haModus.flaeche) return;
+    if (haModus.flaeche.contains(e.target) || (haModus.leiste && haModus.leiste.contains(e.target))) return;
+    hgModusBeenden();
+  }
+
+  function hgModusBeenden() {
+    if (!haModus.flaeche) return;
+    document.removeEventListener('keydown', hgModusTaste, true);
+    document.removeEventListener('pointerdown', hgModusDraussen, true);
+    haModus.flaeche.remove();
+    if (haModus.leiste) haModus.leiste.remove();
+    haModus.flaeche = null;
+    haModus.leiste = null;
+    haModus.zug = null;
+  }
+
+  /* ---------- Hintergrund auf mehrere Folien (Urs 29.11. «Mehrfachzuweisung ermöglichen») ----------
+     Gleiche Auswahl wie Raster/Folienleiste (gridSelectedIndices, shortcutSlideIndices). Nur bei mehr als einer gewählten Folie;
+     sonst bleibt alles bei der aktuellen Folie. Ein Rückgängig-Schritt (Folien-Verlauf, nur der Hintergrund wird zurückgesetzt). */
+  function hgAuswahlIds() {
+    const idx = shortcutSlideIndices();
+    if (idx.length < 2) return null;
+    const ids = slideIdsAt(idx);
+    return ids.length > 1 ? ids : null;
+  }
+
+  /** daten: { background } setzt den ganzen Hintergrund (Bild/Video), { felder: { bildFilter?, ausschnitt? } } nur diese Felder
+      (null = entfernen). true = auf mehrere Folien angewendet; false = keine Mehrfachauswahl (Aufrufer macht die aktuelle Folie). */
+  function hgAufAuswahl(daten) {
+    const ids = hgAuswahlIds();
+    if (!ids) return false;
+    deckUi('apply_background_slides', async () => {
+      const vorher = await deckBegin();
+      const res = await api('apply_background_slides', Object.assign({ ids: ids }, daten));
+      SF.slides = res.slides;
+      if (vorher) {
+        SF.deckUndo.push({ before: vorher.slides, beforeCurrent: vorher.current, after: cloneSlides(SF.slides), afterCurrent: currentSlideId(), nurHg: ids });
+        if (SF.deckUndo.length > DECK_HISTORY_MAX) SF.deckUndo.shift();
+        SF.deckRedo = [];
+      }
+      hgAktuelleFolieNeuZeigen();
+      await renderSlideFilmstrip();
+      if (SF.editorViewMode === 'grid') renderSlideGrid();
+      mitlaufMelden(true);
+      if (daten.background && typeof SF.refreshMediaLibrary === 'function') SF.refreshMediaLibrary();   // Verwendung in der Übersicht
+      const n = Array.isArray(res.changed) ? res.changed.length : ids.length;
+      const text = (I.hg_multi_done || 'Hintergrund auf {n} Folien gesetzt').replace('{n}', String(n));
+      setSaveStatus(text);
+      if (window.CfStatus) CfStatus.show('ok', text);
+    });
+    return true;
+  }
+
+  /** Hintergrund der offenen Folie aus SF.slides übernehmen, ohne die Folie neu zu laden (die Mehrfachauswahl bleibt). */
+  function hgAktuelleFolieNeuZeigen() {
+    const slide = SF.slides[SF.currentIndex];
+    if (!slide) return;
+    SF.currentBackground = slide.background || { type: 'color', value: '#111111' };
+    applyBackgroundVisual(SF.currentBackground);
+    if (SF.canEdit) populateBackgroundControls(SF.currentBackground);
+    updateCurrentTabSwatch();
+    resetHistoryForCurrentSlide();
+    if (SF.activeSideTab === 'media' && SF.activeMediaSubtab === 'hintergrund') renderBildBearbeiten();
   }
 
   function setPosSubtab(subId, opts) {
@@ -12242,6 +12637,7 @@
     function setMediaBackground(url, kind) {
       if (!SF.canEdit || !url) return;
       if (kind !== 'image' && kind !== 'video') return;
+      if (hgAufAuswahl({ background: { type: kind, value: url } })) return;
       setBgType(kind);
       SF.currentBackground = { type: kind, value: url };
       applyBackgroundVisual(SF.currentBackground);
@@ -13443,7 +13839,12 @@
       const now = cloneSlides(SF.slides);
       const nowById = new Map(now.map((s) => [s.id, s]));
       const target = dir < 0 ? entry.before : entry.after;
-      const list = target.map((s) => nowById.get(s.id) || s);
+      /* Hintergrund auf mehrere Folien (nurHg): nur der Hintergrund dieser Folien kommt aus dem Verlauf, der übrige Inhalt bleibt. */
+      const list = target.map((s) => {
+        const jetzt = nowById.get(s.id);
+        if (entry.nurHg && jetzt && entry.nurHg.indexOf(s.id) !== -1) return Object.assign({}, jetzt, { background: s.background });
+        return jetzt || s;
+      });
       const res = await api('restore_slides', { slides: list });
       /* Der heutige Stand wird zum Gegenstück, damit Wiederholen auch spätere
          Bearbeitungen zurückbringt. */

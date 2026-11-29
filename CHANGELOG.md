@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.11.0] - 2026-11-29
+### Added
+- **Ausschnitt des Hintergrundbilds** (Urs 29.11., Hochformat-Foto als 16:9-Hintergrund: «Können wir das im Hintergrund nun so machen, dass ich das schieben kann?»): Feld `background.ausschnitt {x, y, zoom}` (Fokuspunkt in % wie `background-position`, Zoom 100–400 % über «cover» hinaus; 50/50/100 = bisher, Feld entfällt). Medien › Hintergrund: Rahmen in Folienform über der Vorschau (Maus/Touch/Pfeiltasten), Schieber «Zoom», «Mitte», «Auf der Folie verschieben». Bühne: Doppelklick auf eine leere Stelle startet das Verschieben (Ziehen, Mausrad zoomt, Pfeile 1 %, Umschalt 10 %, Esc/Enter/«Fertig»). Gleich in Präsentation, Zuschauer, Abspielen, Signage (reveal.js-Regel an `.slide-background`), Vorschaubildern, Geister-Folie, FileForge-Vorschaubild (CfsThumb) und «Neu speichern» (nimmt den Ausschnitt in Folienform). Video-Hintergründe: `object-position` + Zoom (nur über die Bühne einstellbar). Formel in `SlideRenderer::ausschnittOf`.
+- **Hintergrund auf mehrere Folien** (Urs 29.11. «Mehrfachzuweisung ermöglichen»): Sind in Raster oder Folienleiste mehrere Folien ausgewählt, wirken «Als Hintergrund» (Medien › Übersicht, Hintergrund-Dialog, Wähler-Aktion), «Filter einfügen» und «Zurücksetzen» im Reiter Hintergrund auf alle; neu «Auf alle ausgewählten Folien anwenden» (Filter + Ausschnitt der aktuellen Folie). Ein Rückgängig-Schritt, Meldung «Hintergrund auf N Folien gesetzt». API `apply_background_slides` (Bearbeiten + CSRF).
+### Changed
+- Unschärfe des Bildfilters am Hintergrund bleibt bei Zoom in Folienpixeln (`blur(unschaerfe · 100/zoom)` vor der Skalierung).
+
 ## [4.10.0] - 2026-11-29
 ### Added
 - **Format übertragen (Pinsel)** (Urs 29.11.: «nicht einfach nur "Format", sondern auch alle Effekte und Einstellungen»): Start › Bearbeiten, Befehl `format_painter`. Klick nimmt das Format des markierten Objekts auf, der nächste Klick auf ein Objekt (auch auf einer anderen Folie) überträgt es; Doppelklick = Dauer-Modus bis Esc oder erneuter Klick. Kürzel (einstellbar): Ctrl+Shift+C Format kopieren, Ctrl+Shift+V Format einfügen (auf alle markierten Objekte), Esc beendet den Pinsel.

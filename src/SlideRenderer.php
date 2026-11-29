@@ -848,21 +848,126 @@ class SlideRenderer
         return implode(' ', $teile);
     }
 
-    /** Hintergrundbild mit Bildfilter als zwei Ebenen (Vorschaubilder, Geister-Folie): Bild gefiltert, darüber die Überlagerung. */
-    private static function bildFilterHgEbenen(array $bg, ?string $publicToken): string
+    /**
+     * Ausschnitt des Hintergrundbilds (Urs 29.11.: «Das ist ein Hochbild. Können wir das im Hintergrund nun so machen, dass ich
+     * das schieben kann?»): Feld `background.ausschnitt {x, y, zoom}` bei Bild- und Video-Hintergründen. x/y = Fokuspunkt in %
+     * (0–100, Bedeutung wie CSS background-position/object-position in %), zoom in % (100–400) = Vergrösserung über «cover» hinaus.
+     * Normalisierung (editor.js normAusschnitt gleich): ganze Zahlen, begrenzt, fehlend 50/50/100; 50/50/100 = heutiges Verhalten
+     * (cover, Mitte) → null, das Feld entfällt.
+     * Formel (Bühne, HTML/reveal.js, Vorschaubilder, Geister-Folie, «Neu speichern», CfsThumb rechnen gleich):
+     *   Folie W×H, Bild w×h, s0 = max(W/w, H/h) («cover»), s = s0 · zoom/100, gezeigt w·s × h·s,
+     *   links = (W − w·s) · x/100, oben = (H − h·s) · y/100 (≤ 0).
+     *   CSS ohne Bildmasse: Ebene W×H mit background-size:cover; background-position:x% y% (Video: object-fit:cover;
+     *   object-position:x% y%), dazu transform:scale(zoom/100) mit transform-origin:x% y%. Skalieren um den Punkt P = W·x/100
+     *   ergibt genau «links»: P + ((W − w·s0)·x/100 − P)·z = (W − w·s0·z)·x/100 (y gleich).
+     *   Quellausschnitt (Leinwand, GD): Breite W/s, Höhe H/s, links (w − W/s)·x/100, oben (h − H/s)·y/100.
+     *   Unschärfe des Bildfilters bleibt in Folienpixeln: blur(unschaerfe · 100/zoom) vor der Skalierung.
+     */
+    public static function ausschnittOf($a): ?array
     {
+        if (!is_array($a) || array_is_list($a) && $a !== []) {
+            return null;
+        }
+        $zahl = static function ($v, int $min, int $max, int $vorgabe): int {
+            if (!(is_int($v) || is_float($v) || (is_string($v) && is_numeric(trim($v))))) {
+                return $vorgabe;
+            }
+            $n = (float)$v;
+            return is_finite($n) ? (int)max($min, min($max, round($n))) : $vorgabe;
+        };
+        $out = [
+            'x' => $zahl($a['x'] ?? 50, 0, 100, 50),
+            'y' => $zahl($a['y'] ?? 50, 0, 100, 50),
+            'zoom' => $zahl($a['zoom'] ?? 100, 100, 400, 100),
+        ];
+        return $out['x'] === 50 && $out['y'] === 50 && $out['zoom'] === 100 ? null : $out;
+    }
+
+    /** Ausschnitt eines Hintergrunds (nur Bild/Video mit Quelle), sonst null. */
+    private static function hgAusschnitt($bg): ?array
+    {
+        if (!is_array($bg) || !in_array($bg['type'] ?? '', ['image', 'video'], true) || empty($bg['value'])) {
+            return null;
+        }
+        return self::ausschnittOf($bg['ausschnitt'] ?? null);
+    }
+
+    /** CSS für die Bild-Ebene (W×H, background-size:cover): Fokuspunkt und Zoom; leer ohne Ausschnitt. */
+    private static function ausschnittCss(?array $a, string $posEigenschaft = 'background-position'): string
+    {
+        if ($a === null) {
+            return '';
+        }
+        $pos = $a['x'] . '% ' . $a['y'] . '%';
+        $css = $posEigenschaft . ':' . $pos . ';';
+        if ($a['zoom'] !== 100) {
+            $css .= 'transform:scale(' . self::num($a['zoom'] / 100) . ');transform-origin:' . $pos . ';';
+        }
+        return $css;
+    }
+
+    /** Länge der Unschärfe in Ebenen-Pixeln: Folienpixel geteilt durch den Zoom (die Ebene wird danach skaliert). */
+    private static function hgUnschaerfe(array $f, ?array $a): string
+    {
+        return self::num($f['unschaerfe'] * 100 / ($a['zoom'] ?? 100)) . 'px';
+    }
+
+    /**
+     * Hintergrundbild mit Bildfilter und/oder Ausschnitt als Ebenen (Vorschaubilder, Geister-Folie): Bild (gefiltert, Ausschnitt),
+     * darüber die Überlagerung. Leer, wenn weder Filter noch Ausschnitt.
+     */
+    private static function hgBildEbenen(array $bg, ?string $publicToken): string
+    {
+        if (($bg['type'] ?? '') !== 'image' || empty($bg['value'])) {
+            return '';
+        }
         $f = self::bildFilterOf($bg['bildFilter'] ?? null);
-        if ($f === null || ($bg['type'] ?? '') !== 'image' || empty($bg['value'])) {
+        $a = self::hgAusschnitt($bg);
+        if ($f === null && $a === null) {
             return '';
         }
         $src = self::assetUrl((string)$bg['value'], $publicToken);
-        $html = '<div style="position:absolute; inset:0; background-image:url(\'' . h(self::cssUrl($src)) . '\'); background-size:cover; background-position:center; filter:'
-            . h(self::bildFilterCss($f)) . ';"></div>';
-        $ue = self::bildFilterUeber($f);
+        $html = '<div style="position:absolute; inset:0; background-image:url(\'' . h(self::cssUrl($src)) . '\'); background-size:cover; background-position:center;'
+            . h(self::ausschnittCss($a)) . ($f !== null ? ' filter:' . h(self::bildFilterCss($f, self::hgUnschaerfe($f, $a))) . ';' : '') . '"></div>';
+        $ue = $f !== null ? self::bildFilterUeber($f) : null;
         if ($ue !== null) {
             $html .= '<div style="position:absolute; inset:0; background:' . h($ue) . ';"></div>';
         }
         return $html;
+    }
+
+    /**
+     * Klasse und CSS-Regel für den reveal.js-Hintergrund einer Folie (Bildfilter 4.9.0, Ausschnitt): reveal.js zeichnet
+     * data-background-image/-video in .slide-background und trägt die Klassen der <section> dorthin mit. Klasse nach Inhalt
+     * (sf-bf-<hash>), damit gleiche Einstellungen dieselbe Regel teilen. Unschärfe mit --slide-scale von reveal.js, weil der
+     * Hintergrund nicht mit der Folie skaliert wird. null = nichts zu tun.
+     *
+     * @return array{0:string,1:string}|null
+     */
+    private static function hgRevealRegel($bg): ?array
+    {
+        $bf = is_array($bg) && ($bg['type'] ?? '') === 'image' ? self::bildFilterOf($bg['bildFilter'] ?? null) : null;
+        $a = self::hgAusschnitt($bg);
+        if ($bf === null && $a === null) {
+            return null;
+        }
+        $kl = 'sf-bf-' . substr(md5((string)json_encode([$bf, $a])), 0, 10);
+        $sel = '.reveal .slide-background.' . $kl;
+        $inhalt = '';
+        if ($bf !== null) {
+            $inhalt .= 'filter:' . self::bildFilterCss($bf, 'calc(' . self::hgUnschaerfe($bf, $a) . ' * var(--slide-scale, 1))') . ';';
+        }
+        $regel = '';
+        if ($a !== null) {
+            $inhalt .= self::ausschnittCss($a);
+            $regel .= $sel . '{overflow:hidden;}' . $sel . ' .slide-background-content video{object-position:' . $a['x'] . '% ' . $a['y'] . '%;}';
+        }
+        $regel .= $sel . ' .slide-background-content{' . $inhalt . '}';
+        $ue = $bf !== null ? self::bildFilterUeber($bf) : null;
+        if ($ue !== null) {
+            $regel .= $sel . '::after{content:"";position:absolute;inset:0;background:' . $ue . ';pointer-events:none;}';
+        }
+        return [$kl, $regel];
     }
 
     /**
@@ -1585,24 +1690,13 @@ JS;
                 break;
             }
         }
-        /* Bildfilter am Hintergrundbild (4.9.0): reveal.js zeichnet data-background-image in .slide-background und trägt die
-           Klassen der <section> dorthin mit. Klasse nach Inhalt (sf-bf-<hash>), damit gleiche Filter dieselbe Regel teilen.
-           Unschärfe mit --slide-scale von reveal.js, weil der Hintergrund nicht mit der Folie skaliert wird. */
+        /* Bildfilter (4.9.0) und Ausschnitt am Hintergrund: Regeln je Inhalt (hgRevealRegel). */
         $bfRegeln = [];
         foreach ($slidesList as $slide) {
-            $bg = $slide['background'] ?? null;
-            $bf = is_array($bg) && ($bg['type'] ?? '') === 'image' ? self::bildFilterOf($bg['bildFilter'] ?? null) : null;
-            if ($bf === null) {
-                continue;
+            $r = self::hgRevealRegel($slide['background'] ?? null);
+            if ($r !== null) {
+                $bfRegeln[$r[0]] = $r[1];
             }
-            $kl = 'sf-bf-' . substr(md5((string)json_encode($bf)), 0, 10);
-            $regel = '.reveal .slide-background.' . $kl . ' .slide-background-content{filter:'
-                . self::bildFilterCss($bf, 'calc(' . $bf['unschaerfe'] . 'px * var(--slide-scale, 1))') . ';}';
-            $ue = self::bildFilterUeber($bf);
-            if ($ue !== null) {
-                $regel .= '.reveal .slide-background.' . $kl . '::after{content:"";position:absolute;inset:0;background:' . $ue . ';pointer-events:none;}';
-            }
-            $bfRegeln[$kl] = $regel;
         }
         if ($bfRegeln) {
             $html .= '<style>' . implode('', $bfRegeln) . "</style>\n";
@@ -1630,10 +1724,9 @@ JS;
                 $attrs .= ' data-sf-slide-disabled="1"';
                 $klassen[] = 'sf-slide-present-disabled';
             }
-            $bgS = $slide['background'] ?? null;
-            $bfS = is_array($bgS) && ($bgS['type'] ?? '') === 'image' ? self::bildFilterOf($bgS['bildFilter'] ?? null) : null;
-            if ($bfS !== null) {
-                $klassen[] = 'sf-bf-' . substr(md5((string)json_encode($bfS)), 0, 10);
+            $hgR = self::hgRevealRegel($slide['background'] ?? null);
+            if ($hgR !== null) {
+                $klassen[] = $hgR[0];
             }
             if ($klassen) {
                 $attrs .= ' class="' . h(implode(' ', $klassen)) . '"';
@@ -2290,7 +2383,7 @@ JS;
         $objects = $slide['objects'] ?? [];
         $plan = self::buildSlideFragmentPlan($objects);
         $html = '<div style="position:relative; width:100%; height:100%; box-sizing:border-box; ' . $bgStyle . ' overflow:hidden;">';
-        $bfEbenen = is_array($bg) ? self::bildFilterHgEbenen($bg, $publicToken) : '';
+        $bfEbenen = is_array($bg) ? self::hgBildEbenen($bg, $publicToken) : '';
         if ($bfEbenen !== '') {
             $html = str_replace($bgStyle, 'background:#161a12;', $html) . $bfEbenen;
         }
@@ -2420,7 +2513,7 @@ JS;
         $objects = $slide['objects'] ?? [];
         $plan = self::buildSlideFragmentPlan($objects);
         $html = '<div style="position:relative; width:100%; height:100%; box-sizing:border-box; ' . $bgStyle . ' overflow:hidden;">';
-        $bfEbenen = is_array($bg) ? self::bildFilterHgEbenen($bg, $publicToken) : '';
+        $bfEbenen = is_array($bg) ? self::hgBildEbenen($bg, $publicToken) : '';
         if ($bfEbenen !== '') {
             $html = str_replace($bgStyle, 'background:#161a12;', $html) . $bfEbenen;
         }

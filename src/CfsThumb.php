@@ -33,7 +33,7 @@ final class CfsThumb
         $col = self::color($img, (string)($bg['value'] ?? ''), [22, 26, 18]);
         imagefilledrectangle($img, 0, 0, $w, $h, $col);
         if (($bg['type'] ?? '') === 'image') {
-            self::blit($img, $dir, (string)($bg['value'] ?? ''), 0, 0, $w, $h);
+            self::blit($img, $dir, (string)($bg['value'] ?? ''), 0, 0, $w, $h, SlideRenderer::ausschnittOf($bg['ausschnitt'] ?? null));
         }
         $line = imagecolorallocatealpha($img, 220, 235, 248, 10);
         $fill = imagecolorallocatealpha($img, 148, 194, 220, 90);
@@ -89,7 +89,8 @@ final class CfsThumb
     }
 
     /** Bild einer Präsentation (asset.php?id=…&file=…) in das Rechteck ziehen (füllend). */
-    private static function blit(GdImage $img, string $dir, string $src, int $x, int $y, int $w, int $h): bool
+    /** $ausschnitt: Hintergrund-Ausschnitt (SlideRenderer::ausschnittOf, Formel dort), null = cover, Mitte. */
+    private static function blit(GdImage $img, string $dir, string $src, int $x, int $y, int $w, int $h, ?array $ausschnitt = null): bool
     {
         if (preg_match('/asset\.php\?id=([a-f0-9]+)&(?:amp;)?file=([^"&\s]+)/', $src, $m) !== 1) {
             return false;
@@ -114,10 +115,12 @@ final class CfsThumb
         }
         $sw = imagesx($s);
         $sh = imagesy($s);
-        $scale = max($w / max(1, $sw), $h / max(1, $sh));
+        $scale = max($w / max(1, $sw), $h / max(1, $sh)) * (($ausschnitt['zoom'] ?? 100) / 100);
         $cw = (int)round($w / $scale);
         $ch = (int)round($h / $scale);
-        imagecopyresampled($img, $s, $x, $y, intdiv(max(0, $sw - $cw), 2), intdiv(max(0, $sh - $ch), 2), $w, $h, min($cw, $sw), min($ch, $sh));
+        $fx = ($ausschnitt['x'] ?? 50) / 100;
+        $fy = ($ausschnitt['y'] ?? 50) / 100;
+        imagecopyresampled($img, $s, $x, $y, (int)round(max(0, $sw - $cw) * $fx), (int)round(max(0, $sh - $ch) * $fy), $w, $h, min($cw, $sw), min($ch, $sh));
         imagedestroy($s);
         return true;
     }

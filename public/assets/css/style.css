@@ -7990,6 +7990,50 @@ body.hub-split-resizing {
 .props-media-edit .sf-bf-vs-info { display: flex; justify-content: space-between; gap: 8px; font-size: 0.72rem; color: var(--text-muted); min-width: 0; }
 .props-media-edit .sf-bf-vs-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .props-media-edit .sf-bf-vs-masse { flex: 0 0 auto; }
+/* Ausschnitt des Hintergrunds (Urs 29.11.): Rahmen in Folienform über der Vorschau, aussen abgedunkelt; editor.js wireHgAusschnitt. */
+.props-media-edit .sf-bf-vs--hg .sf-bf-vs-huelle { overflow: hidden; touch-action: none; cursor: crosshair; }
+.props-media-edit .sf-bf-vs--hg .sf-bf-vs-bild { max-height: 160px; }
+.props-media-edit .sf-ha-rahmen {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--accent, #3a6c8d);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+  cursor: move;
+  touch-action: none;
+}
+.props-media-edit .sf-ha-rahmen:focus-visible { outline: 2px solid var(--focus-ring, var(--accent, #3a6c8d)); outline-offset: 2px; }
+.props-media-edit .sf-ha-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; }
+.props-media-edit .sf-ha-alle { align-self: flex-start; }
+/* Verschieben auf der Bühne: Fläche über der Folie fängt Zeiger und Mausrad; Leiste oben wie die Abspielen-Anzeige. */
+.stage-wrap .sf-ha-flaeche {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  cursor: grab;
+  touch-action: none;
+  outline: 2px dashed var(--accent, #3a6c8d);
+  outline-offset: -2px;
+}
+.stage-wrap .sf-ha-flaeche.is-ziehen { cursor: grabbing; }
+.sf-ha-leiste {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 32px);
+  padding: 2px 2px 2px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 0.78rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+.sf-ha-leiste-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .props-media-edit .sf-ts-grid { margin: 0; gap: 4px; }
 /* 4.9.4 (Urs 29.11. «Ein wenig gross»): Kacheln im Reiter Medien kompakter, Vorschaubildchen 40 px hoch. */
 .props-media-edit .sf-ts-grid .sf-ts-tile { min-height: 0; padding: 3px 3px 2px; gap: 1px; }
