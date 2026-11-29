@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.11.5] - 2026-11-29
+### Fixed
+- **Objekt nach Effekt-Vorschau unsichtbar:** Lief die Vorschau eines Effekts auf der Bühne (z. B. «Beim Wählen abspielen», Einblenden startet bei Deckkraft 0), konnte das automatische Speichern den Zwischenstand sichern; das Objekt war danach dauerhaft unsichtbar. Gespeichert wird jetzt immer der Stand vor der Vorschau.
+
 ## [4.11.4] - 2026-11-29
 ### Fixed
 - **Controller A2:** Führt die Fernbedienung, schaltet die Referenten-Ansicht Auto-Weiter nicht mehr bei jeder Abfrage ab.

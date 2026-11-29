@@ -5297,7 +5297,18 @@
     return { fillType: 'solid', fill: node.fill() || '#cccccc' };
   }
 
+  /* 4.11.5 (Urs 29.11.: «Das Logo wird plötzlich nicht mehr recht angezeigt»): Läuft gerade die Effekt-Vorschau auf der Bühne
+     (playEffectOnStage, z. B. «Beim Wählen abspielen»), stehen x/y/Deckkraft/Massstab nur vorübergehend auf Tween-Werten.
+     Gespeichert wird immer der Bearbeitungsstand vor der Vorschau — sonst landete z. B. Deckkraft 0 in der Datei. */
   function nodeToObject(node) {
+    const b = node && node._sfPlayBase;
+    if (!b) return nodeToObjectRoh(node);
+    const jetzt = { x: node.x(), y: node.y(), opacity: node.opacity(), scaleX: node.scaleX(), scaleY: node.scaleY() };
+    node.setAttrs(b);
+    try { return nodeToObjectRoh(node); } finally { node.setAttrs(jetzt); }
+  }
+
+  function nodeToObjectRoh(node) {
     const type = node.getAttr('objType');
     const base = {
       id: node.id(),
@@ -10082,6 +10093,7 @@
       default: return;
     }
     node._sfPlaying = true;
+    node._sfPlayBase = base;
     const hadTransformer = SF.transformer && SF.transformer.nodes().includes(node);
     if (hadTransformer) SF.transformer.visible(false);
     removeAnimationBadge(node);
@@ -10093,6 +10105,7 @@
       clearTimeout(nachUhr);
       if (tween) { tween.destroy(); tween = null; }
       node._sfPlayStop = null;
+      node._sfPlayBase = null;
       node.setAttrs(base);
       node._sfPlaying = false;
       if (hadTransformer && SF.transformer) SF.transformer.visible(true);
