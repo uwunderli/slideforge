@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Wiedergabe** (Präsentation, Zuschauer-Ansicht/Abspielen, Vorschau): SVG inline, Nachladen im Takt per `public/kalender.php` (Rechte wie asset.php); bei Fehler bleibt der alte Stand. Vorschaubilder nur aus dem Zwischenspeicher.
 - Format übertragen nimmt `kalFormat` mit. PPTX/ODP: Kalender wird weggelassen.
 
+### Security
+- **Controller B1 (Kalender aus OfficeForge):** `kalender_of_liste` und `kalender_daten` mit frei gesendetem `objekt` (Vorschau ungespeicherter Einstellungen) nur mit Recht Bearbeiten + CSRF; mit Leserecht nur das gespeicherte Objekt (`objektId`). Der Editor sendet `objekt` nur mit Bearbeiten-Recht. OfficeForge 2.90.2 liefert dem App-Aufrufer nur Kalender, die Menschen dem Systembenutzer freigegeben haben.
+
 ## [4.13.2] - 2026-11-29
 ### Security
 - **Controller Befund 1 (4.13.0 Webseite):** Host der Adresse streng geprüft (keine Zugangsdaten, kein «\\»/«%», nur a–z 0–9 . -), damit PHP und Browser denselben Host lesen; das Laufzeit-Skript vergleicht mit allen eigenen Hosts und dem serverseitig gelesenen Host und nimmt allow-same-origin sonst weg; die Editor-Vorschau bekommt nie allow-same-origin.

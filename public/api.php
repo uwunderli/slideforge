@@ -79,7 +79,12 @@ if (!$perm) {
 $canEdit = in_array($perm, ['owner', 'edit'], true);
 
 // Alle verändernden Aktionen brauchen Edit-Recht + gültiges CSRF-Token
-$mutating = ['save_slide', 'save_slide_label', 'add_slide', 'delete_slide', 'restore_slides', 'duplicate_slide', 'reorder_slides', 'apply_slide_template', 'apply_layout_from_set', 'apply_transition_slides', 'apply_transition_all', 'apply_background_slides', 'notes_outline_to_path', 'notes_outline_style', 'clip_copy_slides', 'clip_paste_slides', 'insert_presentation_file', 'find_replace', 'import_slide_to_layout_set', 'save_layout_set_settings', 'save_logos_zones_accordion', 'set_display_options', 'save_meta', 'delete_media_asset', 'cleanup_unused_media', 'remove_image_background', 'mf_ziele', 'mf_ablegen', 'webseite_pruefen'];
+$mutating = ['save_slide', 'save_slide_label', 'add_slide', 'delete_slide', 'restore_slides', 'duplicate_slide', 'reorder_slides', 'apply_slide_template', 'apply_layout_from_set', 'apply_transition_slides', 'apply_transition_all', 'apply_background_slides', 'notes_outline_to_path', 'notes_outline_style', 'clip_copy_slides', 'clip_paste_slides', 'insert_presentation_file', 'find_replace', 'import_slide_to_layout_set', 'save_layout_set_settings', 'save_logos_zones_accordion', 'set_display_options', 'save_meta', 'delete_media_asset', 'cleanup_unused_media', 'remove_image_background', 'mf_ziele', 'mf_ablegen', 'webseite_pruefen', 'kalender_of_liste'];
+// 4.14.0 (Controller B1): Kalender-Vorschau mit frei gesendeten Einstellungen (`objekt`) nur wie ein Bearbeiten-Schritt (Recht Bearbeiten + CSRF);
+// mit Leserecht nur das gespeicherte Objekt der Präsentation (objektId).
+if ($action === 'kalender_daten' && is_array($body['objekt'] ?? null)) {
+    $mutating[] = 'kalender_daten';
+}
 if (in_array($action, $mutating, true)) {
     if (!$canEdit) {
         json_fail('Keine Bearbeitungsrechte.', 403);
@@ -104,9 +109,11 @@ switch ($action) {
         break;
 
     case 'kalender_daten':
-        /* Kalender-Objekt (4.13), nur lesend (Leserecht genügt, oben geprüft): Einträge im Zeitraum und das SVG für den Editor.
-           `objekt` = aktuelle, evtl. noch nicht gespeicherte Einstellungen aus dem Editor; sonst das gespeicherte Objekt. Abruf der
-           Quelle nur auf dem Server, mit den harten Grenzen in KalenderQuelle. */
+        /* Kalender-Objekt (4.13), nur lesend: Einträge im Zeitraum und das SVG für den Editor.
+           Ohne `objekt`: das gespeicherte Objekt dieser Präsentation (objektId), Leserecht genügt (oben geprüft).
+           Mit `objekt` (aktuelle, evtl. ungespeicherte Einstellungen aus dem Editor): nur mit Recht Bearbeiten + CSRF (oben, $mutating,
+           Controller B1). Abruf der Quelle nur auf dem Server, mit den harten Grenzen in KalenderQuelle; OF-Kalender nur, was OF dem
+           Systembenutzer freigibt (OF calendar-events.php). */
         $objektId = (string)($body['objektId'] ?? '');
         $objekt = is_array($body['objekt'] ?? null) ? $body['objekt'] : null;
         if ($objekt === null) {
@@ -134,7 +141,8 @@ switch ($action) {
         break;
 
     case 'kalender_of_liste':
-        /* Geteilte OfficeForge-Kalender mit Feldern (4.13, App-Kontext/Systembenutzer, Entscheid Urs 29.11.). */
+        /* OfficeForge-Kalender mit Feldern (4.13, App-Kontext/Systembenutzer, Entscheid Urs 29.11.): OF liefert nur, was Menschen dem
+           Systembenutzer freigegeben haben. Nur für die Auswahl im Editor: Recht Bearbeiten + CSRF (oben, $mutating, Controller B1). */
         $ol = KalenderQuelle::ofKalender(true);
         json_ok(['kalender' => $ol['kalender'], 'fehler' => KalenderQuelle::fehlerText($ol['fehler'])]);
         break;

@@ -5236,7 +5236,10 @@
       kalStatusZeigen(group);
       try {
         const w = Math.round(group.getAttr('kalW') || 1200), h = Math.round(group.getAttr('kalH') || 600);
-        const r = await apiSend('kalender_daten', { objektId: group.id(), objekt: window.SfKalender.normalize(group.getAttr('kalData')), svg: 1, w: w, h: h });
+        // Ungespeicherte Einstellungen (`objekt`) nur mit Bearbeiten-Recht (Server prüft); sonst das gespeicherte Objekt
+        const q = { objektId: group.id(), svg: 1, w: w, h: h };
+        if (SF.canEdit) q.objekt = window.SfKalender.normalize(group.getAttr('kalData'));
+        const r = await apiSend('kalender_daten', q);
         if (seq !== group._kalSeq) return;
         group._kalStatus = { laedt: false, stand: r.stand || alt.stand || '', fehler: r.fehler || '', anzahl: r.anzahl };
         if (r.svg) {
