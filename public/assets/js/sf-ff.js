@@ -619,10 +619,11 @@
     var tplEl = document.getElementById('sfTemplateDir');
     var state = { templateDir: null };
 
-    function openTarget(ref, share) {
+    /* folie (4.14.2, SignForge «Folie bearbeiten»): Kennung der Folie (`id` aus der .cfs, sonst `i<Position>`), geht an editor.php. */
+    function openTarget(ref, share, folie) {
       if (global.HubPageBusy && global.HubPageBusy.show) global.HubPageBusy.show({ title: 'Öffnet …' });
       post({ action: 'open', ref: ref || '', share: share || '' }).then(function (j) {
-        if (j.ok) { location.href = 'editor.php?id=' + encodeURIComponent(j.id); return; }
+        if (j.ok) { location.href = 'editor.php?id=' + encodeURIComponent(j.id) + (folie ? '&folie=' + encodeURIComponent(folie) : ''); return; }
         if (global.HubPageBusy && global.HubPageBusy.hide) global.HubPageBusy.hide();
         toast('error', j.message || 'Nicht geöffnet.');
         if (j.error === 'gone') reload();   // 4.9.2: Eintrag serverseitig vorgemerkt (ausgegraut) oder beim 2. Befund entfernt
@@ -728,12 +729,13 @@
       }).catch(pickError);
     }
     reload();
-    // Aus FileForge «Öffnen mit» (hooks/open.php → index.php?open=<ref>): hier im Browser laden, ohne Zeitfenster des App-Aufrufs
+    // Aus FileForge «Öffnen mit» (hooks/open.php → index.php?open=<ref>): hier im Browser laden, ohne Zeitfenster des App-Aufrufs.
+    // SignForge «Folie bearbeiten» hängt &folie=<Kennung> an; Rechte prüft «open» wie immer (FileForge entscheidet).
     var q = new URLSearchParams(location.search);
     if (q.get('open')) {
-      var ref = q.get('open');
+      var ref = q.get('open'), folie = q.get('folie') || '';
       if (global.history && global.history.replaceState) global.history.replaceState(null, '', location.pathname);
-      openTarget(ref, '');
+      openTarget(ref, '', /^[A-Za-z0-9_-]{1,64}$/.test(folie) ? folie : '');
     }
     return actions;
   }

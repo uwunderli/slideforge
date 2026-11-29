@@ -2109,7 +2109,16 @@
   }
 
   function initialSlideIndexFromUrl() {
-    const raw = new URLSearchParams(window.location.search).get('slide');
+    const q = new URLSearchParams(window.location.search);
+    // 4.14.2 (SignForge «Folie bearbeiten»): folie=<id der Folie>, sonst i<Position> (wie SignForge eine Folie ohne id führt).
+    const folie = q.get('folie');
+    if (folie) {
+      const i = (SF.slides || []).findIndex((s) => s && s.id === folie);
+      if (i >= 0) return i;
+      const m = /^i(\d{1,5})$/.exec(folie);
+      if (m) return parseInt(m[1], 10);
+    }
+    const raw = q.get('slide');
     if (raw === null || raw === '') return 0;
     const idx = parseInt(raw, 10);
     return Number.isFinite(idx) && idx >= 0 ? idx : 0;
