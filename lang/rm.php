@@ -1930,7 +1930,7 @@ return [
     'format.painter_end_hint' => 'Termina il modus pinel (suenter in clic dubel sin «Transferir il format»).',
     // 4.18.0 Video bearbeiten
     'media_edit.target_video' => 'Video selecziunà',
-    'media_edit.vid_no_still' => 'Il maletg fix vegn creà …',
+    'media_edit.vid_still_failed' => 'Il maletg fix na pudeva betg vegnir creà',
     'media_edit.vid_stage_aria' => 'Spustar il retagl dal video: trair u tasts da flizza, la rodella zoomescha, Esc u Enter terminescha',
     'video.timeline' => 'Lingia da temp',
     'video.position' => 'Posiziun',

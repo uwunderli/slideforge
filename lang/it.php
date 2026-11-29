@@ -1951,7 +1951,7 @@ return [
     'format.painter_end_hint' => 'Termina la modalità pennello (dopo un doppio clic su «Copia formato»).',
     // 4.18.0 Video bearbeiten
     'media_edit.target_video' => 'Video selezionato',
-    'media_edit.vid_no_still' => 'Creazione del fotogramma …',
+    'media_edit.vid_still_failed' => 'Impossibile creare il fotogramma',
     'media_edit.vid_stage_aria' => 'Sposta ritaglio video: trascina o tasti freccia, la rotellina ingrandisce, Esc o Invio termina',
     'video.timeline' => 'Linea temporale',
     'video.position' => 'Posizione',

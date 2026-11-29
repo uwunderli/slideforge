@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **In/Out**: Felder `vIn`/`vOut` (Sekunden), Zeitleiste mit Vorschau-Video in den Video-Eigenschaften (Reiter Format), Anzeige und Eingabe mm:ss,f, «In hier»/«Out hier»/«Zurücksetzen». Wiedergabe startet bei In, hält bei Out an bzw. springt mit «Wiederholen» zurück zu In. Standbild = Bild bei In.
   - **Tempo** `vTempo` 0,25–2 (Stufen 0,25/0,5/0,75/1/1,25/1,5/2 und frei), über playbackRate; der Ton bleibt an (Tonhöhe vom Browser korrigiert).
   - **Menüband**: Einfügen › Video mit «Ausschnitt bearbeiten», «In hier», «Out hier» (aktiv bei markiertem Video, Kürzel im Dialog «Ribbon anpassen» einstellbar, ohne Vorgabe).
+### Fixed (Nachtrag nach Controller-Prüfung)
+- **Bedienleiste bei Ausschnitt/Filter** (B1): Das Video liegt in einem eigenen Rahmen, Zoom und Filter wirken nur auf das Bild. Mit Ausschnitt oder Filter gibt es statt der Browser-Leiste (sie wurde mitgezoomt, mitgefiltert und aus dem Rahmen geschoben) eine eigene kleine Leiste (Abspielen/Anhalten, Zeit ab In) über dem Rahmen; Klick aufs Video schaltet Abspielen/Anhalten. Ohne Bedienleiste-Option und in Signage (SignForge) keine Leiste.
+- **Standbild fehlgeschlagen** (B2): Statt «Standbild wird erstellt …» erscheint eine Fehlermeldung (Statuszeile, Medien › Bild mit Mouseover); Vorschau und Ausschnitt-Rahmen nehmen dann das Video selbst, «Ausschnitt bearbeiten» öffnet trotzdem (Masse aus den Video-Metadaten).
 
 ## [4.17.3] - 2026-11-29
 ### Fixed

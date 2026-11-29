@@ -1976,7 +1976,7 @@ return [
     'format.painter_end_hint' => 'Ends the painter mode (after double-clicking «Format painter»).',
     // 4.18.0 Video bearbeiten
     'media_edit.target_video' => 'Selected video',
-    'media_edit.vid_no_still' => 'Creating still image …',
+    'media_edit.vid_still_failed' => 'Still image could not be created',
     'media_edit.vid_stage_aria' => 'Move video crop: drag or arrow keys, mouse wheel zooms, Esc or Enter ends',
     'video.timeline' => 'Timeline',
     'video.position' => 'Position',

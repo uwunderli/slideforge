@@ -1955,7 +1955,7 @@ return [
     'format.painter_end_hint' => 'Termine le mode pinceau (après un double-clic sur « Reproduire la mise en forme »).',
     // 4.18.0 Video bearbeiten
     'media_edit.target_video' => 'Vidéo sélectionnée',
-    'media_edit.vid_no_still' => 'Création de l\'image fixe …',
+    'media_edit.vid_still_failed' => 'Impossible de créer l\'image fixe',
     'media_edit.vid_stage_aria' => 'Déplacer le cadrage de la vidéo : glisser ou flèches, la molette zoome, Échap ou Entrée termine',
     'video.timeline' => 'Ligne de temps',
     'video.position' => 'Position',

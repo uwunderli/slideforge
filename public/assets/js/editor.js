@@ -3697,12 +3697,26 @@
     return versuch;
   }
 
+  /* 4.18.0 Nachtrag B2: Video-Knoten, deren Standbild nicht erstellt werden konnte (Format, Zeitüberschreitung, fremde Quelle). */
+  const VID_STILL_FEHLER = new WeakSet();
+
   /** neu = true (4.18.0, In geändert): vorhandenes Standbild ersetzen; das alte bleibt sichtbar, bis das neue da ist. */
   function standbildFuerKnoten(node, neu) {
     const src = node.getAttr('src');
     const vIn = normVideoZeit({ vIn: node.getAttr('vIn') }).vIn;
     videoStandbild(src, vIn).then((url) => {
-      if (!url || node.getAttr('src') !== src || !node.getLayer()) return;
+      if (node.getAttr('src') !== src || !node.getLayer()) return;
+      if (!url) {
+        /* Fehler sichtbar: Statuszeile, Hinweis in Medien › Bild (mit Mouseover); Ausschnitt geht über die Video-Vorschau. */
+        if (!src) return;
+        VID_STILL_FEHLER.add(node);
+        if (SF.selectedNode === node) {
+          setSaveStatus(I.vid_still_failed || 'Standbild konnte nicht erstellt werden', true);
+          if (SF.activeSideTab === 'media' && SF.activeMediaSubtab === 'bild') renderBildBearbeiten();
+        }
+        return;
+      }
+      VID_STILL_FEHLER.delete(node);
       if (neu ? normVideoZeit({ vIn: node.getAttr('vIn') }).vIn !== vIn : node.getAttr('poster')) return;
       if (node.getAttr('poster') === url) return;
       node.setAttr('poster', url);
@@ -7761,8 +7775,9 @@
     if (ziel.art === 'video') {
       /* Standbild (poster) als Vorschau; Breite = Objektrahmen. */
       const e = VID_BILD.get(ziel.node);
+      const still = (e && e.img && e.img.src) || ziel.node.getAttr('poster') || '';
       return {
-        src: (e && e.img && e.img.src) || ziel.node.getAttr('poster') || '',
+        src: still || ziel.node.getAttr('src') || '', video: !still,
         name: bfDateiname(ziel.node.getAttr('src') || ''), breite: vidRahmen(ziel.node).W,
       };
     }
@@ -7796,7 +7811,10 @@
       : '';
     return '<div class="sf-bf-vs' + (mitRahmen ? ' sf-bf-vs--hg' : '') + '">'
       + '<div class="sf-bf-vs-flaeche"><div class="sf-bf-vs-huelle">'
-      + '<img class="sf-bf-vs-bild" src="' + escapeHtml(q.src) + '" alt="" decoding="async">'
+      + (q.video
+        /* 4.18.0 Nachtrag B2: Video ohne Standbild → Vorschau direkt aus dem Video (erstes Bild bzw. bei In). */
+        ? '<video class="sf-bf-vs-bild" src="' + escapeHtml(q.src) + '" muted playsinline preload="metadata" aria-hidden="true"></video>'
+        : '<img class="sf-bf-vs-bild" src="' + escapeHtml(q.src) + '" alt="" decoding="async">')
       + '<div class="sf-bf-vs-ueber" hidden></div>'
       + rahmen
       + '</div></div>'
@@ -7813,7 +7831,7 @@
     const f = bfZielFilter(ziel);
     const st = ziel.art === 'bild' ? normBildStil(ziel.node.getAttr('bildStil')) : null;
     const q = bfQuelle(ziel);
-    const nw = img.naturalWidth, nh = img.naturalHeight;
+    const nw = img.naturalWidth || img.videoWidth, nh = img.naturalHeight || img.videoHeight;
     /* Massstab Folienpixel → Vorschau: gezeigte Bildbreite (contain) durch die Breite auf der Folie. */
     let k = 0.15;
     if (nw && nh && img.clientWidth && img.clientHeight) {
@@ -7824,7 +7842,7 @@
     ueber.hidden = !farbe;
     if (farbe) {
       ueber.style.background = farbe;
-      const maske = 'url("' + String(q.src).replace(/["\\\n\r]/g, '') + '") center / contain no-repeat';
+      const maske = q.video ? 'none' : 'url("' + String(q.src).replace(/["\\\n\r]/g, '') + '") center / contain no-repeat';
       ueber.style.webkitMask = maske;
       ueber.style.mask = maske;
     }
@@ -7834,13 +7852,27 @@
   function bfVorschauVerdrahten(panel, ziel) {
     const img = panel.querySelector('.sf-bf-vs-bild');
     if (!img) return;
+    const istVideo = img.tagName === 'VIDEO';
     const fertig = () => {
       const m = panel.querySelector('.sf-bf-vs-masse');
-      if (m && img.naturalWidth) m.textContent = img.naturalWidth + ' × ' + img.naturalHeight + ' px';
+      const nw = img.naturalWidth || img.videoWidth, nh = img.naturalHeight || img.videoHeight;
+      if (m && nw) m.textContent = nw + ' × ' + nh + ' px';
       bfVorschauAktualisieren(panel, ziel);
       if (ziel.art === 'hg') hgRahmenAktualisieren();
       if (ziel.art === 'video') hgRahmenAktualisieren(vidZugriff(ziel.node));
     };
+    if (istVideo) {
+      /* Bild bei In zeigen; Fehler sichtbar statt still (B2). */
+      const vIn = ziel.node ? normVideoZeit({ vIn: ziel.node.getAttr('vIn') }).vIn : 0;
+      img.addEventListener('loadedmetadata', () => { if (vIn) { try { img.currentTime = vIn; } catch (e) { /* egal */ } } }, { once: true });
+      img.addEventListener('loadeddata', fertig, { once: true });
+      img.addEventListener('error', () => {
+        const m = panel.querySelector('.sf-bf-vs-masse');
+        if (m) { m.textContent = I.vz_load_failed || 'Video nicht lesbar'; m.title = m.textContent; }
+      }, { once: true });
+      if (img.readyState >= 2) fertig();
+      return;
+    }
     if (img.complete && img.naturalWidth) fertig();
     else img.addEventListener('load', fertig, { once: true });
   }
@@ -7851,7 +7883,9 @@
     const css = bildFilterCss(Object.assign({}, BF_LEER, { schnellfilter: k }));
     return '<button type="button" class="format-toggle-btn sf-ts-tile sf-bf-tile' + (aktiv ? ' active' : '') + '" role="radio" data-bf-q="' + escapeHtml(k)
       + '" aria-checked="' + (aktiv ? 'true' : 'false') + '" tabindex="' + (aktiv ? '0' : '-1') + '" title="' + escapeHtml(name) + '"' + aus + '>'
-      + '<span class="sf-bf-mini" aria-hidden="true"><img src="' + escapeHtml(src) + '" alt="" decoding="async" style="filter:' + escapeHtml(css) + '"></span>'
+      + '<span class="sf-bf-mini" aria-hidden="true">' + (src
+        ? '<img src="' + escapeHtml(src) + '" alt="" decoding="async" style="filter:' + escapeHtml(css) + '">'
+        : '<span class="sf-bf-muster" style="filter:' + escapeHtml(css) + '"></span>') + '</span>'
       + '<span class="sf-ts-name">' + escapeHtml(name) + '</span></button>';
   }
 
@@ -7940,12 +7974,16 @@
         : (I.bf_target_bg_n || 'Hintergrund der Folie {n}').replace('{n}', String((SF.currentIndex || 0) + 1)));
     const vid = ziel.art === 'video';
     let html = '<div class="props-hint sf-bf-ziel">' + escapeHtml(titel) + '</div>'
-      + (vid && !q.src ? '<div class="props-empty" role="status">' + escapeHtml(I.vid_no_still || 'Standbild wird erstellt …') + '</div>' : bfVorschauHtml(q, ziel.art !== 'bild'))
+      + (vid && q.video && VID_STILL_FEHLER.has(ziel.node)
+        ? '<div class="props-empty sf-vid-fehler" role="alert" title="' + escapeHtml(I.vid_still_failed || 'Standbild konnte nicht erstellt werden') + '">'
+          + escapeHtml(I.vid_still_failed || 'Standbild konnte nicht erstellt werden') + '</div>'
+        : '')
+      + bfVorschauHtml(q, ziel.art !== 'bild')
       + (ziel.art === 'hg' ? hgAusschnittHtml(aus) : '')
       + (vid ? hgAusschnittHtml(aus, vidZugriff(ziel.node)) : '')
       + '<div class="options-subtitle" id="bf_schnell_titel">' + escapeHtml(I.bf_quick || 'Schnellfilter') + '</div>'
       + '<div class="sf-ts-grid sf-bf-grid" id="bf_schnell" role="radiogroup" aria-labelledby="bf_schnell_titel">'
-      + Object.keys(BF_SCHNELL).map((k) => bfKachelHtml(k, k === f.schnellfilter, q.src, aus)).join('') + '</div>'
+      + Object.keys(BF_SCHNELL).map((k) => bfKachelHtml(k, k === f.schnellfilter, q.video ? '' : q.src, aus)).join('') + '</div>'
       + '<div class="sf-arrow-sliders sf-bf-regler-liste">'
       + bfRegler('bf_hell', I.bf_brightness || 'Helligkeit', -100, 100, f.helligkeit, '')
       + bfRegler('bf_kontr', I.bf_contrast || 'Kontrast', -100, 100, f.kontrast, '')
@@ -8343,7 +8381,7 @@
 
   /** Lage des Bilds in der Vorschau (contain) und des Rahmens, in Pixeln der Vorschau. */
   function hgRahmenGeometrie(img, a, rahmen) {
-    const nw = img.naturalWidth, nh = img.naturalHeight;
+    const nw = img.naturalWidth || img.videoWidth, nh = img.naturalHeight || img.videoHeight;
     if (!nw || !nh || !img.clientWidth || !img.clientHeight) return null;
     const k = Math.min(img.clientWidth / nw, img.clientHeight / nh);
     const bw = nw * k, bh = nh * k;
@@ -8496,6 +8534,21 @@
 
   const haModus = { flaeche: null, leiste: null, zug: null, masse: null, zg: null };
 
+  /** Eigenmasse eines Videos aus den Metadaten (Nachtrag B2, Video ohne Standbild); null bei Fehler oder nach 15 s. */
+  function vidMetaMasse(src) {
+    if (!src) return Promise.resolve(null);
+    return new Promise((ok) => {
+      const v = document.createElement('video');
+      let fertig = false;
+      const ende = (m) => { if (fertig) return; fertig = true; clearTimeout(uhr); try { v.removeAttribute('src'); v.load(); } catch (e) { /* egal */ } ok(m); };
+      const uhr = setTimeout(() => ende(null), 15000);
+      v.muted = true; v.preload = 'metadata';
+      v.addEventListener('loadedmetadata', () => ende(v.videoWidth && v.videoHeight ? { w: v.videoWidth, h: v.videoHeight } : null), { once: true });
+      v.addEventListener('error', () => ende(null), { once: true });
+      v.src = src;
+    });
+  }
+
   /** zg (4.18.0): Ausschnitt-Zugriff (hgZugriff/vidZugriff); ohne = Hintergrund der Folie. */
   async function hgModusStarten(zg) {
     if (!SF.canEdit || haModus.flaeche || play.el || SF.editorViewMode === 'grid') return;
@@ -8503,7 +8556,6 @@
     const bg = SF.currentBackground;
     if (zg.art === 'hg' && (!bg || (bg.type !== 'image' && bg.type !== 'video') || !bg.value)) return;
     const vidMasse = zg.art === 'video' ? (VID_BILD.get(zg.node) || {}).img : null;
-    if (zg.art === 'video' && !vidMasse) return;   // ohne Standbild keine Masse
     const wrap = document.getElementById('stageWrap');
     const host = document.getElementById('canvasArea');
     if (!wrap || !host) return;
@@ -8527,7 +8579,15 @@
     haModus.leiste = leiste;
     haModus.masse = null;
     if (vidMasse) haModus.masse = { w: vidMasse.naturalWidth, h: vidMasse.naturalHeight };
-    else hgMasse(bg).then((m) => { if (haModus.flaeche === flaeche) haModus.masse = m; });
+    else if (zg.art === 'video') {
+      /* Nachtrag B2: ohne Standbild die Masse aus den Metadaten des Videos; scheitert auch das, sichtbar melden und beenden. */
+      vidMetaMasse(zg.node.getAttr('src')).then((m) => {
+        if (haModus.flaeche !== flaeche) return;
+        if (m) { haModus.masse = m; return; }
+        setSaveStatus(I.vz_load_failed || 'Video nicht lesbar', true);
+        hgModusBeenden();
+      });
+    } else hgMasse(bg).then((m) => { if (haModus.flaeche === flaeche) haModus.masse = m; });
     leiste.addEventListener('click', (e) => {
       const b = e.target.closest('[data-ha]');
       if (!b) return;

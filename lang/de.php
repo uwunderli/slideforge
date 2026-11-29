@@ -2013,7 +2013,7 @@ return [
     'format.painter_end_hint' => 'Beendet den Pinsel-Modus (nach Doppelklick auf «Format übertragen»).',
     // 4.18.0 Video bearbeiten
     'media_edit.target_video' => 'Markiertes Video',
-    'media_edit.vid_no_still' => 'Standbild wird erstellt …',
+    'media_edit.vid_still_failed' => 'Standbild konnte nicht erstellt werden',
     'media_edit.vid_stage_aria' => 'Video-Ausschnitt verschieben: ziehen oder Pfeiltasten, Mausrad zoomt, Esc oder Enter beendet',
     'video.timeline' => 'Zeitleiste',
     'video.position' => 'Position',

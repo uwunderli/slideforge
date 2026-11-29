@@ -8059,6 +8059,10 @@ body.hub-split-resizing {
 .sf-vz input[type=number].is-invalid { border-color: var(--danger); }
 .sf-vz-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; }
 .sf-vz-tempi { flex-wrap: wrap; }
+/* 4.18.0 Nachtrag B2: Standbild-Fehler sichtbar; Schnellfilter-Kacheln ohne Standbild zeigen ein Farbmuster. */
+.props-media-edit .sf-vid-fehler { color: var(--danger); border-color: var(--danger); }
+.sf-bf-mini .sf-bf-muster { display: block; width: 100%; height: 100%; background: linear-gradient(135deg, #3a6c8d, #87b42b 50%, #d9a441); }
+.props-media-edit video.sf-bf-vs-bild { display: block; max-width: 100%; }
 .props-media-edit .sf-ts-grid { margin: 0; gap: 4px; }
 /* 4.9.4 (Urs 29.11. «Ein wenig gross»): Kacheln im Reiter Medien kompakter, Vorschaubildchen 40 px hoch. */
 .props-media-edit .sf-ts-grid .sf-ts-tile { min-height: 0; padding: 3px 3px 2px; gap: 1px; }

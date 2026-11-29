@@ -2437,7 +2437,12 @@ JS;
                 $trigger = 'manual';
             }
             $mediaId = 'data-media-id="' . h(is_scalar($obj['id'] ?? '') ? (string)($obj['id'] ?? '') : '') . '"';
-            $extraAttrs = ' preload="auto"' . (!empty($obj['hideControls']) ? '' : ' controls')
+            /* 4.18.0 Nachtrag (Controller B1): mit Ausschnitt oder Filter keine native Bedienleiste (sie würde mitgezoomt,
+               mitgefiltert und aus dem Rahmen geschoben) — stattdessen eigene Leiste über dem Rahmen (videoLeisteHtml). */
+            $vBearbeitet = $type === 'video'
+                && (self::ausschnittOf($obj['ausschnitt'] ?? null) !== null || self::bildFilterOf($obj['bildFilter'] ?? null) !== null);
+            $nativControls = empty($obj['hideControls']) && !$vBearbeitet;
+            $extraAttrs = ' preload="auto"' . ($nativControls ? ' controls' : '')
                 . (!empty($obj['loop']) ? ' loop' : '') . ' ' . $mediaId
                 . ' data-play-trigger="' . h($trigger) . '"';
             if ($trigger === 'timed') {
@@ -2466,8 +2471,15 @@ JS;
                 $zeitAttr = ($vz['in'] > 0 ? ' data-v-in="' . self::num($vz['in']) . '"' : '')
                     . ($vz['out'] !== null ? ' data-v-out="' . self::num($vz['out']) . '"' : '')
                     . ($vz['tempo'] !== 1.0 ? ' data-v-tempo="' . self::num($vz['tempo']) . '"' : '');
-                $content = '<video' . $srcAttr . ($poster !== '' ? ' poster="' . h($poster) . '"' : '') . ' playsinline' . $extraAttrs . $zeitAttr
-                    . ' style="' . h(self::videoBildCss($va, $vf)) . '"></video>' . self::videoUeberHtml($vf);
+                /* Rahmen-Container (overflow:hidden): Ausschnitt-Transform und Filter nur auf dem inneren <video>; Überlagerung
+                   und eigene Leiste liegen daneben und werden nicht transformiert. Eigene Leiste nur dort, wo sonst controls
+                   stünden, nicht in Signage (Render-Haken, nie interaktiv). */
+                $leiste = $vBearbeitet && empty($obj['hideControls']) && !self::$wsNieInteraktiv;
+                $content = '<div class="sf-vid-rahmen" style="position:absolute;inset:0;overflow:hidden;">'
+                    . '<video' . $srcAttr . ($poster !== '' ? ' poster="' . h($poster) . '"' : '') . ' playsinline' . $extraAttrs . $zeitAttr
+                    . ($leiste ? ' data-sf-vleiste' : '')
+                    . ' style="' . h(self::videoBildCss($va, $vf)) . '"></video>' . self::videoUeberHtml($vf) . '</div>'
+                    . ($leiste ? self::videoLeisteHtml() : '');
             } else {
                 $content = '<audio' . $srcAttr . $extraAttrs . ' style="width:100%; height:100%; display:block;"></audio>';
             }
@@ -2941,6 +2953,16 @@ JS;
         return $css;
     }
 
+    /** Eigene Bedienleiste (4.18.0 Nachtrag B1): Abspielen/Pause und Zeit, unten im Objekt, nicht transformiert; videoJs verdrahtet. */
+    private static function videoLeisteHtml(): string
+    {
+        $tx = static fn(string $k, string $vorgabe): string => function_exists('t') ? (t($k) !== $k ? t($k) : $vorgabe) : $vorgabe;
+        return '<div class="sf-vleiste" data-sf-vleiste-bar data-l-play="' . h($tx('video.play', 'Abspielen')) . '" data-l-pause="' . h($tx('video.pause', 'Anhalten')) . '">'
+            . '<button type="button" class="sf-vleiste-knopf" aria-label="' . h($tx('video.play', 'Abspielen')) . '">'
+            . '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="sf-vl-play" d="M8 5v14l11-7z"/><path class="sf-vl-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>'
+            . '<span class="sf-vleiste-zeit">0:00</span></div>';
+    }
+
     /** Überlagerung des Bildfilters als Fläche über dem Video (Video ist deckend, keine Maske nötig); Klicks gehen durch. */
     private static function videoUeberHtml(?array $f): string
     {
@@ -2975,12 +2997,34 @@ document.addEventListener("play",function(e){var v=e.target;if(!ist(v))return;va
 if(c<w.a-0.05||(w.b!==null&&c>=w.b-0.01))stellen(v,w.a);lauf(v);},true);
 document.addEventListener("timeupdate",function(e){if(ist(e.target))pruefen(e.target);},true);
 document.addEventListener("seeked",function(e){var v=e.target;if(!ist(v)||!v.paused)return;var w=werte(v);if(v.currentTime<w.a-0.05)stellen(v,w.a);},true);
-function alle(){var l=document.querySelectorAll("video[data-v-in],video[data-v-out],video[data-v-tempo]");for(var i=0;i<l.length;i++){if(l[i].readyState>=1)bereit(l[i]);}}
+function alle(){var l=document.querySelectorAll("video[data-v-in],video[data-v-out],video[data-v-tempo]");for(var i=0;i<l.length;i++){if(l[i].readyState>=1)bereit(l[i]);}leisten();}
+/* Eigene Leiste (Nachtrag B1): Video mit Ausschnitt/Filter ohne native controls. */
+function zt(t){t=Math.max(0,Math.floor(t||0));var m=Math.floor(t/60),s=t%60;return m+":"+(s<10?"0":"")+s;}
+function leisteVon(v){var o=v.closest(".sf-object")||v.parentNode.parentNode;return o?o.querySelector("[data-sf-vleiste-bar]"):null;}
+function stand(v){var b=leisteVon(v);if(!b)return;var w=ist(v)?werte(v):{a:0,b:null},d=isFinite(v.duration)?v.duration:0,e=w.b!==null?w.b:d;
+b.classList.toggle("sf-laeuft",!v.paused);var k=b.querySelector("button");if(k)k.setAttribute("aria-label",b.getAttribute(v.paused?"data-l-play":"data-l-pause")||"");
+var z=b.querySelector(".sf-vleiste-zeit");if(z)z.textContent=zt(v.currentTime-w.a)+(e>w.a?" / "+zt(e-w.a):"");}
+function leisten(){if(document.getElementById("sf-vleiste-css"))return;if(!document.querySelector("[data-sf-vleiste-bar]"))return;var st=document.createElement("style");st.id="sf-vleiste-css";
+st.textContent=".sf-vleiste{position:absolute;left:8px;bottom:8px;z-index:3;display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 3px;border-radius:999px;background:rgba(20,22,26,.72);color:#fff;font:600 13px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;transition:opacity .2s}"
++".sf-object:not(:hover)>*>.sf-vleiste.sf-laeuft,.sf-object:not(:hover) .sf-vleiste.sf-laeuft{opacity:0}.sf-vleiste:focus-within{opacity:1!important}"
++".sf-vleiste-knopf{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:inherit;cursor:pointer}"
++".sf-vleiste-knopf:focus-visible{outline:2px solid #fff;outline-offset:2px}.sf-vleiste-knopf svg{width:16px;height:16px;fill:currentColor}"
++".sf-vleiste .sf-vl-pause,.sf-vleiste.sf-laeuft .sf-vl-play{display:none}.sf-vleiste.sf-laeuft .sf-vl-pause{display:inline}";
+(document.head||document.documentElement).appendChild(st);}
+["play","pause","timeupdate","loadedmetadata","seeked"].forEach(function(n){document.addEventListener(n,function(e){var v=e.target;if(v&&v.tagName==="VIDEO"&&v.hasAttribute("data-sf-vleiste"))stand(v);},true);});
+function zuVideo(t){if(!t||!t.closest)return null;var v=t.closest("video[data-sf-vleiste]");if(v)return v;var k=t.closest("[data-sf-vleiste-bar]");if(!k)return null;
+var o=k.closest(".sf-object")||k.parentNode;return o?o.querySelector("video[data-sf-vleiste]"):null;}
+document.addEventListener("pointerdown",function(e){var v=zuVideo(e.target);if(v)v.__sfWarPausiert=v.paused;},true);
+document.addEventListener("click",function(e){var t=e.target;if(!t||!t.closest)return;var v2=zuVideo(t);if(!v2)return;
+if(t.closest("[data-sf-vleiste-bar]")){e.preventDefault();e.stopPropagation();}
+var war=v2.__sfWarPausiert!==undefined?v2.__sfWarPausiert:v2.paused;v2.__sfWarPausiert=undefined;
+/* «Bei Klick» startet die Medien-Laufzeit selbst; hier nur anhalten bzw. sonst umschalten. */
+if(v2.getAttribute("data-play-trigger")==="click"&&war)return;if(war){var p=v2.play();if(p&&p.catch)p.catch(function(){});}else v2.pause();},false);
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",alle);else alle();})();
 JS;
     }
 
-    /** Ob ein Video-Objekt (auch in Gruppen) In/Out/Tempo trägt. */
+    /** Ob ein Video-Objekt (auch in Gruppen) In/Out/Tempo, Ausschnitt oder Filter trägt (dann braucht es videoJs). */
     private static function objectsHaveVideoZeit(array $objects): bool
     {
         foreach ($objects as $o) {
@@ -2992,8 +3036,9 @@ JS;
             }
             if (($o['type'] ?? '') === 'video') {
                 $vz = self::videoZeitOf($o);
-                if ($vz['in'] > 0 || $vz['out'] !== null || $vz['tempo'] !== 1.0) {
-                    return true;
+                if ($vz['in'] > 0 || $vz['out'] !== null || $vz['tempo'] !== 1.0
+                    || self::ausschnittOf($o['ausschnitt'] ?? null) !== null || self::bildFilterOf($o['bildFilter'] ?? null) !== null) {
+                    return true;   // Nachtrag B1: eigene Leiste braucht das Skript auch ohne Zeitfelder
                 }
             }
         }
