@@ -1183,8 +1183,6 @@ return [
 
     'mediathek.title' => 'Mediateca',
     'mediathek.choose' => 'Scegli un media',
-    'mediathek.choose_icon' => 'Scegli un\'icona',
-    'mediathek.choose_clipart' => 'Scegli una clipart',
     'mediathek.action_insert' => 'Inserisci',
     'mediathek.action_background' => 'Come sfondo',
     'mediathek.open_from_bg' => 'Dalla mediateca …',
@@ -1197,7 +1195,6 @@ return [
     'ribbon.error_unknown_action' => 'Azione sconosciuta.',
 
 
-    'iconify.title' => 'Icone',
 
 
     'fromurl.title' => 'Da URL',
@@ -1216,7 +1213,6 @@ return [
     'fromurl.error_not_found' => 'Presentazione non trovata.',
     'fromurl.error_edit' => 'Nessuna autorizzazione per modificare.',
 
-    'openclipart.title' => 'Clipart',
 
     'media.translating' => 'Traduzione…',
     'media.error_auth' => 'Non autenticato.',

@@ -26,11 +26,13 @@ final class MfMedium
      * Medium als die Person in `$dest` laden. Fragt zuerst `info` (Recht, Grösse; legt zugleich die Server-Adresse von MediaForge
      * für den signierten Download ab), dann `read`.
      *
-     * @return array{ok:bool,error:string,name:string,mime:string,size:int}
+     * `quelle` (4.12.1): Herkunft des Mediums laut MediaForge (`herkunft.quelle`, z. B. iconify bei Stock-Icons), sonst ''.
+     *
+     * @return array{ok:bool,error:string,name:string,mime:string,size:int,quelle:string}
      */
     public static function read(string $person, string $ref, string $dest, int $maxBytes): array
     {
-        $fail = static fn(string $e): array => ['ok' => false, 'error' => $e, 'name' => '', 'mime' => '', 'size' => 0];
+        $fail = static fn(string $e): array => ['ok' => false, 'error' => $e, 'name' => '', 'mime' => '', 'size' => 0, 'quelle' => ''];
         if (!self::validRef($ref)) {
             return $fail('bad_request');
         }
@@ -49,7 +51,8 @@ final class MfMedium
             return $fail($e === 'too_large' ? 'too_large' : (in_array($e, ['not_found', 'forbidden', 'person_required'], true) ? 'no_access' : 'unreachable'));
         }
         return ['ok' => true, 'error' => '', 'name' => rawurldecode((string)($r['headers']['x-mf-name'] ?? '')),
-            'mime' => (string)($r['headers']['x-mf-mime'] ?? ''), 'size' => (int)$r['size']];
+            'mime' => (string)($r['headers']['x-mf-mime'] ?? ''), 'size' => (int)$r['size'],
+            'quelle' => is_string($j['medium']['herkunft']['quelle'] ?? null) ? (string)$j['medium']['herkunft']['quelle'] : ''];
     }
 
     /** Alle `mf:`-Verweise der Präsentation (Objekte samt Gruppen, Hintergründe), ohne Doppelte. @return list<string> */

@@ -1262,8 +1262,6 @@ return [
 
     'mediathek.title' => 'Media library',
     'mediathek.choose' => 'Choose media',
-    'mediathek.choose_icon' => 'Choose icon',
-    'mediathek.choose_clipart' => 'Choose clipart',
     'mediathek.action_insert' => 'Insert',
     'mediathek.action_background' => 'As background',
     'mediathek.open_from_bg' => 'From the media library …',
@@ -1276,7 +1274,6 @@ return [
     'ribbon.error_unknown_action' => 'Unknown action.',
 
 
-    'iconify.title' => 'Icons',
 
 
     'fromurl.title' => 'From URL',
@@ -1295,7 +1292,6 @@ return [
     'fromurl.error_not_found' => 'Presentation not found.',
     'fromurl.error_edit' => 'No permission to edit.',
 
-    'openclipart.title' => 'Clipart',
 
     'media.translating' => 'Translating…',
     'media.error_auth' => 'Not signed in.',

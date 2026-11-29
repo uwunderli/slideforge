@@ -11,6 +11,13 @@ class RibbonLayout
      */
     public const KNOWN_MAX = 2000;
 
+    /**
+     * Ganz entfernte Befehle: gespeicherte Menübänder, «known» und Kürzel der Personen verlieren sie still beim Laden und Speichern
+     * (Positionen fallen über den Katalog ohnehin weg; hier auch Kürzel und das Zurückschreiben versteckter Knöpfe).
+     * 4.11.7: Icons/Cliparts — Stock Iconify/OpenClipart geht über «Medien-Bibliothek».
+     */
+    public const REMOVED_IDS = ['media:iconify', 'media:openclipart'];
+
     /** @param array<string,bool> $context */
     public static function buildContext(array $vars): array
     {
@@ -455,7 +462,8 @@ class RibbonLayout
         }
         $out = [];
         foreach ($raw as $id) {
-            if (is_string($id) && $id !== '' && strlen($id) <= 120 && preg_match('/^[\w:.\-]+$/', $id)) {
+            if (is_string($id) && $id !== '' && strlen($id) <= 120 && preg_match('/^[\w:.\-]+$/', $id)
+                && !in_array($id, self::REMOVED_IDS, true)) {
                 $out[] = $id;
             }
         }
@@ -478,7 +486,7 @@ class RibbonLayout
             if (!is_string($k) || $k === '' || strlen($k) > 120 || !preg_match('/^(tab:|ribbon:)?[\w:.\-]+$/', $k)) {
                 continue;
             }
-            if (!is_string($v) || strlen($v) > 40) {
+            if (!is_string($v) || strlen($v) > 40 || in_array($k, self::REMOVED_IDS, true)) {
                 continue;
             }
             if ($v !== '' && !preg_match('/^((Ctrl|Mod|Alt|Shift)\+)*[^\s+]{1,12}$/u', $v)) {
@@ -1222,7 +1230,7 @@ class RibbonLayout
                 $prev = null;
                 foreach (is_array($sg['items'] ?? null) ? $sg['items'] : [] as $item) {
                     $id = is_array($item) ? (string)($item['id'] ?? '') : (string)$item;
-                    if ($id === '' || $id === 'separator' || $id === 'row_separator') {
+                    if ($id === '' || $id === 'separator' || $id === 'row_separator' || in_array($id, self::REMOVED_IDS, true)) {
                         continue;
                     }
                     if (isset($present[$id]) || isset($visible[$id])) {

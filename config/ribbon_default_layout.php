@@ -79,8 +79,6 @@ function ribbon_default_layout(): array
                     ]],
                     ['id' => 'g_media_online', 'labelKey' => 'ribbon.group_media_online', 'items' => [
                         ['id' => 'media:mediathek', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
-                        ['id' => 'media:iconify', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
-                        ['id' => 'media:openclipart', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                         ['id' => 'media:fromurl', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                     ]],
                     /* Nur im Folien-Set-Editor sichtbar (visibleWhen layoutSetMode). */

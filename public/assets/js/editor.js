@@ -961,8 +961,6 @@
         const action = mediaBtn.dataset.mediaAction;
         if (action === 'image' || action === 'audio' || action === 'video') pickObjectMedia(action);
         else if (action === 'mediathek') pickLibraryMedia();
-        else if (action === 'iconify') pickStockSvg('iconify');
-        else if (action === 'openclipart') pickStockSvg('openclipart');
         else if (action === 'fromurl') openInsertFromUrl();
         else if (action === 'insert_presentation') insertPresentationFile();
         return;
@@ -12793,6 +12791,17 @@
       const centerX = Math.round(SF.meta.width / 2) - defaultSize.w / 2;
       const centerY = Math.round(SF.meta.height / 2) - defaultSize.h / 2;
       const id = 'o' + Math.random().toString(16).slice(2, 10);
+      if (kind === 'image' && src.mediaRef && json.iconify) {
+        /* 4.12.1: Icon aus Stock Iconify (Medien-Bibliothek; MediaForge meldet herkunft.quelle iconify, upload.php `iconify`) bleibt
+           einfärbbar wie früher über den Knopf «Icons»: `iconId` = Verweis, `iconColor` = erste Markenfarbe (asset.php color=, SvgHelper). */
+        const color = defaultIconColor();
+        const node = await insertImageObjectAtCenter(json.url, {
+          sizeOptions: { maxW: 128, maxH: 128, minLongest: 128, fallback: { w: 128, h: 128 } },
+          objProps: { mediaRef: src.mediaRef, iconId: src.mediaRef, iconColor: color },
+        });
+        loadImageAsync(node, json.url, color);   // eingefärbt neu laden (vorgeladen war das Original)
+        return;
+      }
       if (kind === 'image') {
         await insertImageObjectAtCenter(json.url, src.mediaRef ? { objProps: { mediaRef: src.mediaRef } } : {});
         return;
@@ -12802,41 +12811,6 @@
       insertNode(createNode(obj));
     } catch (e) {
       replaceTargetNode = null;
-      setSaveStatus(e.message || 'Die Datei liess sich nicht übernehmen.', true);
-      console.error(e);
-    }
-  }
-
-  /**
-   * 4.3: Menüband «Icons» und «Cliparts» öffnen die Medien-Bibliothek mit Vorauswahl Iconify bzw. OpenClipart (HubMedia.choose
-   * `stock`); die eigenen Such-Dialoge sind weg. Übernahme wie bei der Medien-Bibliothek (upload.php `media_ref`, Verweis
-   * `mediaRef`, Verwendung beim Speichern). Ein SVG aus Iconify bleibt einfärbbar: `iconId` = Verweis, `iconColor` = erste
-   * Markenfarbe; die Farbe ändert man danach in den Eigenschaften (asset.php `color=`, SvgHelper::tintSvg).
-   */
-  async function pickStockSvg(stock) {
-    replaceTargetNode = null;
-    const L = SF.mediathekConfig?.i18n || {};
-    const src = await chooseLibraryMedia(['clipart'], { stock, aktionen: libraryActions(false), title: stock === 'iconify' ? (L.chooseIcon || 'Icon wählen') : (L.chooseClipart || 'Clipart wählen') });
-    if (!src) return;
-    if (src.kind !== 'image') { await uploadObjectAsset(src.kind, src); return; }
-    setSaveStatus(SF.mediathekConfig?.i18n?.importing || 'Medium wird übernommen …');
-    try {
-      const json = await storeMediaAsset('image', src);
-      const isSvg = src.mime === 'image/svg+xml' || /\.svg$/i.test(String(json.filename || json.url || ''));
-      if (stock === 'iconify' && isSvg) {
-        const color = defaultIconColor();
-        const node = await insertImageObjectAtCenter(json.url, {
-          sizeOptions: { maxW: 128, maxH: 128, minLongest: 128, fallback: { w: 128, h: 128 } },
-          objProps: { mediaRef: src.mediaRef, iconId: src.mediaRef, iconColor: color },
-        });
-        loadImageAsync(node, json.url, color);   // eingefärbt neu laden (vorgeladen war das Original)
-        return;
-      }
-      await insertImageObjectAtCenter(json.url, {
-        sizeOptions: { maxW: 480, maxH: 480, minLongest: 128, fallback: { w: 256, h: 256 } },
-        objProps: { mediaRef: src.mediaRef },
-      });
-    } catch (e) {
       setSaveStatus(e.message || 'Die Datei liess sich nicht übernehmen.', true);
       console.error(e);
     }

@@ -1183,8 +1183,6 @@ return [
 
     'mediathek.title' => 'Mediateca',
     'mediathek.choose' => 'Tscherner in medium',
-    'mediathek.choose_icon' => 'Tscherner in icon',
-    'mediathek.choose_clipart' => 'Tscherner ina clipart',
     'mediathek.action_insert' => 'Inserir',
     'mediathek.action_background' => 'Sco fund',
     'mediathek.open_from_bg' => 'Da la mediateca …',
@@ -1197,7 +1195,6 @@ return [
     'ribbon.error_unknown_action' => 'Acziun nunconuschenta.',
 
 
-    'iconify.title' => 'Icons',
 
 
     'fromurl.title' => 'Da URL',
@@ -1216,7 +1213,6 @@ return [
     'fromurl.error_not_found' => 'Preschentaziun betg chattada.',
     'fromurl.error_edit' => 'Nagina permissiun per modifitgar.',
 
-    'openclipart.title' => 'Cliparts',
 
     'media.translating' => 'Translaziun…',
     'media.error_auth' => 'Betg connectà.',

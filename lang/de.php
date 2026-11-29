@@ -1385,8 +1385,6 @@ return [
 
     'mediathek.title' => 'Medien-Bibliothek',
     'mediathek.choose' => 'Medium wählen',
-    'mediathek.choose_icon' => 'Icon wählen',
-    'mediathek.choose_clipart' => 'Clipart wählen',
     'mediathek.action_insert' => 'Einfügen',
     'mediathek.action_background' => 'Als Hintergrund',
     'mediathek.open_from_bg' => 'Aus der Medien-Bibliothek …',
@@ -1399,7 +1397,6 @@ return [
     'ribbon.error_unknown_action' => 'Unbekannte Aktion.',
 
 
-    'iconify.title' => 'Icons',
 
 
     'fromurl.title' => 'Von URL',
@@ -1418,7 +1415,6 @@ return [
     'fromurl.error_not_found' => 'Präsentation nicht gefunden.',
     'fromurl.error_edit' => 'Keine Berechtigung zum Bearbeiten.',
 
-    'openclipart.title' => 'Cliparts',
 
     'media.translating' => 'Übersetze…',
     'media.error_auth' => 'Nicht angemeldet.',

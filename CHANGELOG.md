@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.12.1] - 2026-11-29
+### Removed
+- **Menüband-Knöpfe «Icons» und «Cliparts»** (Einfügen › Online-Medien, Befehle `media:iconify`/`media:openclipart`): Sie öffneten seit 4.3.0 nur die Medien-Bibliothek mit Vorauswahl Stock Iconify bzw. OpenClipart; dasselbe geht über «Medien-Bibliothek» › Stock. Handler, Symbole und Sprachschlüssel sind weg. Gespeicherte Menübänder, «known»-Listen und Tastenkürzel verlieren die beiden Kennungen still (`RibbonLayout::REMOVED_IDS`). Die Gruppe «Online-Medien» behält «Medien-Bibliothek» und «Von URL». Bestehende Iconify-Objekte bleiben einfärbbar («Iconfarbe»).
+### Changed
+- **Icons aus «Medien-Bibliothek» › Stock Iconify** sind beim Einfügen einfärbbar wie früher über «Icons» (`iconId`/`iconColor`, Startfarbe erste Markenfarbe, 128 px): MediaForge meldet die Herkunft (`herkunft.quelle` iconify im Info-Haken), `MfMedium::read` reicht sie als `quelle` weiter, upload.php antwortet bei SVG mit `iconify`. «Als Hintergrund» unverändert.
+
 ## [4.12.0] - 2026-11-29
 ### Fixed
 - **Auto-Weiter zählte ab Folienstart statt ab Ende der Effekte:** Bei Folien ohne Klick-Schritte (nur Texte «Mit/Nach vorherigem») wechselte die Folie nach der Auto-Zeit ab Folienstart, und das Ende eines «Beide»-Textes startete «zum Wechsel», oft mitten im eigenen Anfang (Urs: 3 s gingen nicht, 5 s schon). Jetzt wechselt die Folie die Auto-Zeit nach dem Ende aller Einblendungen ohne Klick (samt Verzögerungen und Ausblenden ohne Klick); auch der erste Klick-Schritt wartet auf die Texte ab Folienstart. Ein Ende «zum Wechsel» beginnt nie vor dem Ende des eigenen Anfangs.

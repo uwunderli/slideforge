@@ -50,6 +50,7 @@ if (!is_dir($assetsDir)) {
 $gerechnet = $kind === 'image' && isset($_FILES['file']) && is_array($_FILES['file']);
 $ffRef = (string)($_POST['ref'] ?? '');
 $mfRef = (string)($_POST['media_ref'] ?? '');
+$mfQuelle = '';   // 4.12.1: Herkunft laut MediaForge (iconify → SVG einfärbbar)
 if (!$gerechnet && ($mfRef !== '' ? !MfMedium::validRef($mfRef) : FfFile::parseRef($ffRef) === null)) {
     upload_fail('Keine Datei gewählt.');
 }
@@ -70,6 +71,7 @@ if ($gerechnet) {
 } else {
     if ($mfRef !== '') {
         $r = MfMedium::read((string)$me['id'], $mfRef, $tmpFf, $maxSize);
+        $mfQuelle = (string)($r['quelle'] ?? '');
         if (!$r['ok']) {
             $mfMsg = [
                 'too_large' => str_replace('{mb}', (string)round($maxSize / 1024 / 1024), t('mediathek.error_too_large')),
@@ -156,6 +158,7 @@ if ($mime === 'image/svg+xml') {
         'ok' => true,
         'filename' => $filename,
         'url' => 'asset.php?id=' . urlencode($id) . '&file=' . urlencode($filename),
+        'iconify' => $mfRef !== '' && $mfQuelle === 'iconify',
     ]);
     exit;
 }
