@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.17.2] - 2026-11-29
+### Fixed
+- **Bildrahmen auf der Bühne** (Urs 29.11., «Programm - Erwachsene.pptx» Folie 2: grüner Rahmen nur in der Miniatur): Konva.Image zeichnete den Rahmen vor dem Bild, das Bild deckte die innere Hälfte zu, die äussere lag ausserhalb der Folie. Neu zeichnet die Bühne das Bild zuerst und den Rahmen darüber, mittig auf der Kante (wie SlideRenderer und PowerPoint); der Rahmen wächst mit dem Zoom wie in Miniatur, Präsentation und Render-Haken.
+- **Namen in Ebenen-Liste, Effekt-Reihenfolge und Start-Auswahl**: Textobjekte heissen nach ihrem reinen Text (Auszeichnung wie `[size=…]`, `[color=…]`, `**`, `++`, `~~` weg, Zeilen als Leerzeichen; Dynamisches Textfeld mit den Werten wie auf der Bühne). Bilder aus dem Import (`pptx_img2_966512` u. ä.) heissen «Bild» bzw. «Bild n» statt «2 966512».
+
 ## [4.17.1] - 2026-11-29
 ### Fixed
 - **PPTX-Import Linien/Rahmen** (Urs 29.11., «Programm - Erwachsene.pptx» Folie 2: grüner Rahmen fehlte): `a:ln` an Bildern (`p:pic`, Formen mit Bildfüllung), Formen und Verbindungen wird übernommen — auch über `p:style/a:lnRef` aus den Linienstilen des Themes (phClr = Farbe des lnRef). Breite EMU → Folienpixel (mit Gruppenmassstab, vorher bei Verbindungen in Punkten), Farbe srgbClr/schemeClr über clrMap/Theme, Deckkraft als `#RRGGBBAA`, `noFill` = keine Linie. Formen ohne Füllung, aber mit Linie, fallen nicht mehr weg; Textrahmen mit Linie bekommen eine Fläche ohne Füllung mit Rahmen. Strichart (prstDash), Linienenden und abgerundete Ecken kennt SF nicht: Linie durchgezogen, eckig.

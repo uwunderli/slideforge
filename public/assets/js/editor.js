@@ -4818,7 +4818,32 @@
       const bw = shape.width(), bh = shape.height();
       ctx.drawImage(e.c, -e.fx * bw, -e.fy * bh, bw * (1 + 2 * e.fx), bh * (1 + 2 * e.fy));
     }
-    Konva.Image.prototype._sceneFunc.call(shape, ctx);
+    bildSzene(ctx, shape);
+  }
+
+  /** sceneFunc aller Bild-Knoten (4.17.2): Bild zuerst, Rahmen darüber, mittig auf der Kante — wie SlideRenderer (rect nach image)
+      und PowerPoint. Konva.Image zeichnet den Strich vor dem Bild, das Bild deckte so die innere Hälfte zu; lag die äussere
+      Hälfte ausserhalb der Folie, war vom Rahmen auf der Bühne nichts zu sehen (Fall Urs 29.11., PPTX-Rahmen 30 px). */
+  function bildSzene(ctx, shape) {
+    const w = shape.width(), h = shape.height();
+    if (shape.hasFill()) {
+      ctx.beginPath();
+      ctx.rect(0, 0, w, h);
+      ctx.closePath();
+      ctx.fillShape(shape);
+    }
+    const img = shape.image();
+    if (img) {
+      const cw = shape.cropWidth(), ch = shape.cropHeight();
+      if (cw && ch) ctx.drawImage(img, shape.cropX(), shape.cropY(), cw, ch, 0, 0, w, h);
+      else ctx.drawImage(img, 0, 0, w, h);
+    }
+    if (shape.hasStroke()) {
+      ctx.beginPath();
+      ctx.rect(0, 0, w, h);
+      ctx.closePath();
+      ctx.strokeShape(shape);
+    }
   }
 
   /* Verlaufsfarbe mit Deckkraft (0–100) als rgba; gleiche Rechnung in SlideRenderer::gradStop (3.12.23). */
@@ -5433,7 +5458,7 @@
         width: obj.w || 400, height: obj.h || 260,
         stroke: (obj.stroke && obj.stroke !== 'transparent') ? obj.stroke : undefined,
         strokeWidth: obj.strokeWidth || 0,
-        strokeScaleEnabled: false,
+        sceneFunc: bildSzene,
       }));
       node.setAttr('objType', 'image');
       node.setAttr('src', obj.src || '');
@@ -7181,10 +7206,12 @@
     const px = base.match(/^px(\d+)_/i);
     if (px) return 'Pixabay ' + px[1];
 
-    if (/^[a-f0-9]{8,}$/i.test(base)) return I.typeImage || 'Bild';
+    if (/^[a-f0-9]{8,}$/i.test(base)) return '';
+    /* 4.17.2: Namen aus dem Import (pptx_img2_966512, odp_img…, pdfpage3_…) tragen nur Nummer und Kennung — kein sprechender Name. */
+    if (/^(?:pptx_img|odp_img|pdfpage)\d*_[a-f0-9]+$/i.test(base)) return '';
 
     const plain = base.replace(/^img_|^pptx_img|^odp_img|^pdfpage\d+_/i, '').replace(/[-_]+/g, ' ').trim();
-    if (!plain) return I.typeImage || 'Bild';
+    if (!plain) return '';
     return plain.replace(/\b\w/g, (c) => c.toUpperCase());
   }
 
@@ -7195,7 +7222,7 @@
       return (I.typeGroup || 'Gruppe') + ' (' + count + ')';
     }
     if (obj.type === 'text') {
-      const preview = (obj.text || '').replace(/\s+/g, ' ').trim();
+      const preview = textObjektKlartext(obj.text, obj.dyn).replace(/\s+/g, ' ').trim();
       if (!preview) return I.typeText;
       return preview.length > 30 ? preview.slice(0, 30) + '…' : preview;
     }
@@ -7209,8 +7236,25 @@
         const label = humanizeAssetFilename(filename);
         if (label) return label.length > 36 ? label.slice(0, 36) + '…' : label;
       }
+      /* Ohne sprechenden Dateinamen: «Bild n» = n-tes Objekt dieser Art auf der Folie (Ebenen von unten). */
+      const gleiche = getTopLevelNodes().filter((n) => n.getAttr('objType') === obj.type);
+      const nr = gleiche.indexOf(node) + 1;
+      if (nr > 0 && gleiche.length > 1) return layerTypeLabel(obj) + ' ' + nr;
     }
     return layerTypeLabel(obj);
+  }
+
+  /** Reiner Text eines Textobjekts für Namen (Ebenen, Effekte, Bezug): Auszeichnung weg (SfMarkup.plainText, gleiche Regeln
+      wie Markdown.php), beim Dynamischen Textfeld die Marken als Wert wie auf der Bühne (SfDynText.vorschau). 4.17.2. */
+  function textObjektKlartext(text, dyn) {
+    let t = String(text || '');
+    if (window.SfMarkup) {
+      try { t = window.SfMarkup.plainText(t); } catch (e) { /* Rohtext bleibt */ }
+    }
+    if (dyn && window.SfDynText) {
+      try { t = window.SfDynText.vorschau(t); } catch (e) { /* Marken bleiben stehen */ }
+    }
+    return t;
   }
 
   function layerIconHtml(node) {
