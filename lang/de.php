@@ -834,6 +834,8 @@ return [
     'props.anim_step' => 'Schritt (Klick-Nr.)',
     'props.anim_step_short' => 'Schritt',
     'props.fx_order' => 'Reihenfolge',
+    'props.fx_text' => 'Text',
+    'props.ta_im_reiter_text' => 'Dieser Text hat eine Text-Animation (Reiter «Text»).',
     'props.fx_pick_object' => 'Objekt wählen',
     'props.fx_pick_object_hint' => 'Objekt wählen, um Ein- und Ausblenden zu bearbeiten.',
     'props.arrow_head' => 'Spitze',

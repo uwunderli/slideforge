@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.5.4] - 2026-11-29
+### Changed
+- **Effekte: eigener Reiter «Text»** (Urs 29.11.: «einen 4. Tab "Text" bei den Animationen»): Die Text-Animation (Schreibmaschine, Aufstieg, Verschiebung) steht jetzt im Reiter «Text» neben Einblenden, Ausblenden und Reihenfolge; nur bei Textobjekten wählbar. Im Reiter Einblenden steht ein Hinweis, wenn ein Text eine Text-Animation hat.
+
 ## [4.5.3] - 2026-11-29
 ### Fixed
 - **PPTX-Import:** Zeilenabstand (a:lnSpc) wird übernommen; Texte, die im Rahmen unten oder mittig ausgerichtet sind (bodyPr anchor), sitzen an der richtigen Höhe (Canva «WILKOMMEN» sass rund 50 px zu hoch).

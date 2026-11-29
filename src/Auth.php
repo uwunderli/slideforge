@@ -710,7 +710,7 @@ class Auth
             $formatSubtab = $defaults['formatSubtab'];
         }
         $fxSubtab = (string)($ui['fxSubtab'] ?? $defaults['fxSubtab']);
-        if (!in_array($fxSubtab, ['in', 'out', 'order'], true)) {
+        if (!in_array($fxSubtab, ['in', 'out', 'text', 'order'], true)) {
             $fxSubtab = $defaults['fxSubtab'];
         }
         return [

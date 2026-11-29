@@ -1675,6 +1675,8 @@ return [
     'props.anim_step' => 'Étape (n° de clic)',
     'props.anim_step_short' => 'Étape',
     'props.fx_order' => 'Ordre',
+    'props.fx_text' => 'Texte',
+    'props.ta_im_reiter_text' => 'Ce texte a une animation de texte (onglet « Texte »).',
     'props.fx_pick_object' => 'Choisir un objet',
     'props.fx_pick_object_hint' => 'Choisissez un objet pour modifier son apparition et sa disparition.',
     'props.arrow_head' => 'Pointe',

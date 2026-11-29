@@ -1671,6 +1671,8 @@ return [
     'props.anim_step' => 'Passo (clic n°)',
     'props.anim_step_short' => 'Passo',
     'props.fx_order' => 'Ordine',
+    'props.fx_text' => 'Testo',
+    'props.ta_im_reiter_text' => "Questo testo ha un'animazione del testo (scheda «Testo»).",
     'props.fx_pick_object' => 'Scegli oggetto',
     'props.fx_pick_object_hint' => 'Scegli un oggetto per modificarne l\'entrata e l\'uscita.',
     'props.arrow_head' => 'Punta',

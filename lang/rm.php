@@ -1650,6 +1650,8 @@ return [
     'props.anim_step' => 'Pass (clic #)',
     'props.anim_step_short' => 'Pass',
     'props.fx_order' => 'Urden',
+    'props.fx_text' => 'Text',
+    'props.ta_im_reiter_text' => 'Quest text ha ina animaziun da text (tab «Text»).',
     'props.fx_pick_object' => 'Tscherner in object',
     'props.fx_pick_object_hint' => 'Tscherner in object per modifitgar l\'entrada e la sortida.',
     'props.arrow_head' => 'Piz',

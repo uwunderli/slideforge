@@ -38,7 +38,7 @@
     activePosSubtab: (boot.editorUi && boot.editorUi.posSubtab) || 'layout',
     activeFormatSubtab: (boot.editorUi && boot.editorUi.formatSubtab) || 'text',
     /* Effekte-Untertab bei gewähltem Objekt (3.12.5): in | out | order, serverseitig in editor_ui.fxSubtab */
-    activeFxSubtab: ['in', 'out', 'order'].indexOf(boot.editorUi && boot.editorUi.fxSubtab) !== -1 ? boot.editorUi.fxSubtab : 'in',
+    activeFxSubtab: ['in', 'out', 'text', 'order'].indexOf(boot.editorUi && boot.editorUi.fxSubtab) !== -1 ? boot.editorUi.fxSubtab : 'in',
     layersPanelOpen: true,
     objectPanelOpen: boot.editorUi && typeof boot.editorUi.objectOpen === 'boolean'
       ? !!boot.editorUi.objectOpen
@@ -7699,7 +7699,9 @@
     const ta = isText ? normTextAnim(obj.textAnim) : null;
     const taIn = taMitAnfang(ta);
     let html = taIn ? '' : fieldIconPicker('p_anim', I.effect, ANIMATIONS, obj.animType || 'none', 'effect-icon-grid anim-icon-grid');
-    if (isText) html += buildTextAnimHtml(ta, obj);
+    if (taIn) {
+      html += '<div class="props-video-note">' + escapeHtml(I.taImReiterText || 'Dieser Text hat eine Text-Animation (Reiter «Text»).') + '</div>';
+    }
     html += propsTransferRowHtml('copyAnimationBtn', 'pasteAnimationBtn', I.animationCopy, I.animationPaste, !!SF.animationClipboard, ['files', 'inbox']);
     if ((obj.animType || 'none') !== 'none') {
       html += effektSchrittHtml('p_animOrder', obj.animOrder || 1);
@@ -8386,7 +8388,8 @@
     const panel = document.getElementById('propsEffectsPanel');
     if (!panel) return;
     const einzeln = !!(node && SF.selectedNodes.length === 1 && !isObjectGroup(node));
-    const aktiv = einzeln ? SF.activeFxSubtab : 'order';
+    let aktiv = einzeln ? SF.activeFxSubtab : 'order';
+    if (aktiv === 'text' && !isText) aktiv = 'in';   // 4.5.4: Reiter Text nur bei Textobjekten
     let inhalt = '';
     let ex = null;
     if (aktiv === 'order') {
@@ -8399,6 +8402,9 @@
       } else {
         inhalt = propsPanelEmptyHtml();
       }
+    } else if (aktiv === 'text') {
+      const ta = normTextAnim(obj.textAnim);
+      inhalt = fxPlayOneHtml('in', I.textAnim || 'Text-Animation', !!ta) + buildTextAnimHtml(ta, obj);
     } else if (aktiv === 'in') {
       const hatEin = (obj.animType || 'none') !== 'none' || (isText && taMitAnfang(normTextAnim(obj.textAnim)));
       inhalt = fxPlayOneHtml('in', I.animIn || 'Einblenden', hatEin) + buildEffectPropsHtml(node, obj, isText);
@@ -8406,7 +8412,7 @@
       ex = nodeExit(node);
       inhalt = fxPlayOneHtml('out', I.animOut || 'Ausblenden', !!ex) + buildExitPropsHtml(node);
     }
-    panel.innerHTML = fxTabsHtml(aktiv, einzeln)
+    panel.innerHTML = fxTabsHtml(aktiv, einzeln, isText)
       + '<div class="props-fx-tabpanel" id="fxTabPanel" role="tabpanel" aria-labelledby="fxTab_' + aktiv + '">'
       + '<div class="props-fx-body">' + inhalt + '</div></div>';
     if (aktiv === 'order' && SF.canEdit) {
@@ -8424,15 +8430,16 @@
   const FX_TABS = [
     { id: 'in', icon: 'sun', label: () => I.animIn || 'Einblenden' },
     { id: 'out', icon: 'moon', label: () => I.animOut || 'Ausblenden' },
+    { id: 'text', icon: 'pencil', label: () => I.fxText || 'Text' },   // 4.5.4 (Urs 29.11.): eigener Reiter für Text-Animationen
     { id: 'order', icon: 'list', label: () => I.fxOrder || 'Reihenfolge' },
   ];
 
-  function fxTabsHtml(aktiv, einzeln) {
+  function fxTabsHtml(aktiv, einzeln, isText) {
     const pick = I.fxPickObject || 'Objekt wählen';
     return '<div class="props-pos-subtabs props-fx-subtabs" role="tablist" aria-label="' + escapeHtml(I.tabEffect || I.sideTabEffects || 'Effekte') + '">'
       + FX_TABS.map((t) => {
         const an = t.id === aktiv;
-        const aus = !einzeln && t.id !== 'order';
+        const aus = (!einzeln && t.id !== 'order') || (t.id === 'text' && !isText);
         return '<button type="button" class="props-pos-subtab props-fx-subtab' + (an ? ' active' : '') + '" role="tab" id="fxTab_' + t.id
           + '" data-fx-subtab="' + t.id + '" aria-selected="' + (an ? 'true' : 'false') + '" aria-controls="fxTabPanel" tabindex="' + (an ? '0' : '-1') + '"'
           + (aus ? ' disabled aria-disabled="true" title="' + escapeHtml(pick) + '"' : '') + '>'
@@ -8445,7 +8452,7 @@
     const leiste = panel.querySelector('.props-fx-subtabs');
     if (!leiste) return;
     const wechsle = (id) => {
-      if (['in', 'out', 'order'].indexOf(id) === -1 || id === SF.activeFxSubtab) return;
+      if (['in', 'out', 'text', 'order'].indexOf(id) === -1 || id === SF.activeFxSubtab) return;
       SF.activeFxSubtab = id;
       persistEditorUi({});
       refreshPropsPanel();

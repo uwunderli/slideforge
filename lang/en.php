@@ -1722,6 +1722,8 @@ return [
     'props.anim_step' => 'Step (click #)',
     'props.anim_step_short' => 'Step',
     'props.fx_order' => 'Order',
+    'props.fx_text' => 'Text',
+    'props.ta_im_reiter_text' => 'This text has a text animation (tab “Text”).',
     'props.fx_pick_object' => 'Select object',
     'props.fx_pick_object_hint' => 'Select an object to edit its entrance and exit.',
     'props.arrow_head' => 'Head',
