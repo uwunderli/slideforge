@@ -295,6 +295,10 @@
   function taMitAnfang(ta) {
     return !!ta && ta.effekt !== 'keiner' && ta.wann !== 'ende';
   }
+  /** Text-Animation mit Ende (Ausblenden der Teile, 4.27.1): Bezug «Nach «X» ausgeblendet» möglich. */
+  function taMitEnde(ta) {
+    return !!ta && ta.effekt !== 'keiner' && ta.wann !== 'anfang';
+  }
   /** Text mit Anfang ohne Klick («mit/nach vorherigem», 4.7.0): hat einen Platz in der Reihenfolge, aber keinen Klick-Schritt. */
   function taOhneKlick(node) {
     return !hatEinblenden(node) && taMitAnfang(nodeTextAnim(node));
@@ -11617,6 +11621,8 @@
   function effektNummernAnwenden(zeilen, gezogen) {
     const stelle = {};
     zeilen.forEach((z, i) => { stelle[effektSchluessel(z.id, z.teil)] = i; });
+    // Ende einer Text-Animation ohne eigene Zeile (4.27.1): «X ausgeblendet» steht an der Stelle von X.
+    zeilen.forEach((z, i) => { const k = effektSchluessel(z.id, 'aus'); if (z.teil === 'ein' && !(k in stelle)) stelle[k] = i; });
     zeilen.forEach((z, i) => {
       if (!z.bezug) return;
       if (!(z.bezug in stelle) || stelle[z.bezug] > i) {
@@ -11672,7 +11678,9 @@
       id: e.node.id(), teil: e.teil, alt: e.nr, ohneKlick: e.ohneKlick, bezug: e.bezug ? effektSchluessel(e.bezug.id, e.bezug.teil) : '',
     }));
     const von = zeilen.findIndex((z) => effektSchluessel(z.id, z.teil) === eigen);
-    const ziel = zeilen.findIndex((z) => effektSchluessel(z.id, z.teil) === effektSchluessel(bezug.id, bezug.teil));
+    let ziel = zeilen.findIndex((z) => effektSchluessel(z.id, z.teil) === effektSchluessel(bezug.id, bezug.teil));
+    // Ende einer Text-Animation hat keine eigene Zeile (4.27.1): Ziel ist die Zeile von X.
+    if (ziel < 0 && bezug.teil === 'aus') ziel = zeilen.findIndex((z) => effektSchluessel(z.id, z.teil) === effektSchluessel(bezug.id, 'ein'));
     if (von >= 0 && ziel >= 0 && von < ziel) {
       const [z] = zeilen.splice(von, 1);
       zeilen.splice(ziel, 0, z);   // ziel ist nach dem Herausnehmen um eins nach vorne gerückt: direkt hinter dem Bezug
@@ -11683,7 +11691,8 @@
 
   /**
    * Auswahl «Start» (4.12.0) für Einblenden (Text) und Ausblenden: Beim Klicken | Mit vorherigem | Nach vorherigem, dazu je animiertem
-   * Objekt der Folie (ausser sich selbst) «Mit «X»», «Nach «X»» und bei Objekten mit Ausblenden «Nach «X» ausgeblendet».
+   * Objekt der Folie (ausser sich selbst) «Mit «X»», «Nach «X»» und bei Objekten mit Ausblenden oder Text-Animation mit Ende
+   * (4.27.1) «Nach «X» ausgeblendet».
    * Wert 'start' bzw. 'start:id:teil'. ohne = zusätzlicher erster Wert (Ende ohne Platz).
    */
   function startOptionen(node, mitKlick, ohne) {
@@ -11699,7 +11708,7 @@
         opts.push({ value: escapeHtml('mit:' + id + ':ein'), label: escapeHtml(startOptionText('mit', { id: id, teil: 'ein' })) });
         opts.push({ value: escapeHtml('nach:' + id + ':ein'), label: escapeHtml(startOptionText('nach', { id: id, teil: 'ein' })) });
       }
-      if (nodeExit(e.node)) opts.push({ value: escapeHtml('nach:' + id + ':aus'), label: escapeHtml(startOptionText('nach', { id: id, teil: 'aus' })) });
+      if (nodeExit(e.node) || taMitEnde(nodeTextAnim(e.node))) opts.push({ value: escapeHtml('nach:' + id + ':aus'), label: escapeHtml(startOptionText('nach', { id: id, teil: 'aus' })) });
     });
     return opts;
   }

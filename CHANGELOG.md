@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.27.1] - 2026-11-30
+
+### Behoben
+- Effekte › Start: «Nach «X» ausgeblendet» steht jetzt auch zur Wahl, wenn X eine Text-Animation mit Ende hat (Animieren «Ende» oder «Beide»), nicht nur bei einem Ausblenden-Effekt. So laufen mehrere Texte der Reihe nach durch: der nächste beginnt erst, wenn der vorherige ausgeblendet ist. Urs 30.11.: «Die drei Texte sollen der Reihe nach durchlaufen, aber nicht gleichzeitig.» Das Ende braucht dafür eine Anzeigedauer; ohne sie blendet der Text erst vor dem Folienwechsel aus, und der Bezug gilt wie «nach vorherigem».
+- Reihenfolge: ein solcher Bezug bleibt beim Verschieben erhalten (er zählt an der Stelle von X).
+
 ## [4.27.0] - 2026-11-30
 
 ### Neu

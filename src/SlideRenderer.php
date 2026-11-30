@@ -1942,6 +1942,8 @@ class SlideRenderer
      * dessen Ende, «klick» beginnt eine neue Abfolge; dazu je die Verzögerung (data-sf-ta-vz). Ergebnis in --sf-ta-vz (Startzeit des
      * Anfangs) und --sf-ta-bd (Beginn der Betonung = Ende des Anfangs). Die Anzeigedauer zählt ab dem Ende des so verschobenen Anfangs.
      * --sf-ta-n = höchste Teil-Nummer (Ende umgekehrt: letzter Teil zuerst).
+     * Bezug «Nach «X» ausgeblendet» auf eine Text-Animation mit Ende (4.27.1, data-sf-ta-aus): Ende = Ende des Anfangs + Anzeigedauer
+     * + Länge des Endes; ohne Anzeigedauer gibt es keine feste Zeit (Ende erst vor dem Folienwechsel), dann gilt «nach vorherigem».
      * Öffentlich für den Render-Haken (runtimeJs, wie transitionJs()).
      */
     public static function textAnimJs(): string
@@ -1978,6 +1980,9 @@ function ausLaenge(el){if(el.classList.contains("sf-exit-ta")){var b=el.querySel
 function bezugZeit(s,z,id,teil,g){var k=id+":"+teil,el;if(z[k])return z[k];
 el=s.querySelector(teil==="aus"?'.fragment[data-sf-aus="'+id+'"]':'.fragment[data-sf-ein="'+id+'"]');
 if(el&&live(el)&&el.getAttribute("data-fragment-index")===g)return {s:0,e:teil==="aus"?ausLaenge(el):(el.classList.contains("sf-ta")?laenge(el):tMs(el))};
+if(teil==="aus"){el=s.querySelector('.sf-ta-out[data-sf-ta-aus="'+id+'"][data-sf-ta-dauer]');
+if(el&&live(el)&&!platz(el)&&!el.classList.contains("sf-ta-in")&&(el.classList.contains("fragment")?el.getAttribute("data-fragment-index"):"0")===g){
+var du=parseInt(el.getAttribute("data-sf-ta-dauer"),10)||0;return {s:du,e:du+laenge(el)};}}
 return null;}
 function ordnen(s){var bs=Array.prototype.slice.call(s.querySelectorAll(".sf-ta")),g=null,ps=0,pe=0,z={},ende={};
 bs.forEach(function(box){box.style.setProperty("--sf-ta-n",String(hoechste(box)));});
@@ -1991,6 +1996,8 @@ t=(b?(st==="nach"?b.e:b.s):(st==="nach"?pe:(st==="klick"?0:ps)))+vz;lg=aus?ausLa
 ps=t;pe=t+lg;ende[g]=Math.max(ende[g]||0,pe);
 if(aus){box._sfAusT=t;z[box.getAttribute("data-sf-aus")+":aus"]={s:t,e:pe};return;}
 if(box.hasAttribute("data-sf-ein"))z[box.getAttribute("data-sf-ein")+":ein"]={s:t,e:pe};
+var du=parseInt(box.getAttribute("data-sf-ta-dauer"),10)||0;
+if(du>0&&box.hasAttribute("data-sf-ta-aus")&&!platz(box))z[box.getAttribute("data-sf-ta-aus")+":aus"]={s:pe+du,e:pe+du+laenge(box)};
 box.style.setProperty("--sf-ta-vz",t+"ms");
 if(box.classList.contains("sf-ta-bet"))box.style.setProperty("--sf-ta-bd",pe+"ms");});
 s._sfTaEnde=ende;}
@@ -2476,6 +2483,11 @@ JS;
                 }
                 if (!empty($ta['dauer'])) {
                     $fragmentAttr .= ' data-sf-ta-dauer="' . (int)round($ta['dauer'] * 1000) . '"';
+                }
+                // Ende der Text-Animation als Bezug «Nach «X» ausgeblendet» (4.27.1): textAnimJs (ordnen/bezugZeit) rechnet
+                // Ende des Anfangs + Anzeigedauer, dieselbe Zeit, zu der stellen() sf-ta-gehen setzt.
+                if ($taOut && $bid !== '') {
+                    $fragmentAttr .= ' data-sf-ta-aus="' . h($bid) . '"';
                 }
                 if ($taIn && isset($ta['bezug'])) {
                     $fragmentAttr .= ' data-sf-bezug="' . h($ta['bezug']['id']) . '" data-sf-bezug-teil="' . h($ta['bezug']['teil']) . '"';
