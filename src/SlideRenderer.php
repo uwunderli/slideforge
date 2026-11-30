@@ -785,9 +785,25 @@ class SlideRenderer
             . 'function hg(s,a){var b=s&&s.slideBackgroundElement,v=s&&s.getAttribute(a);if(b&&v)b.setAttribute("data-background-transition",v);}'
             . 'function wechsel(e){var p=e&&e.previousSlide,n=e&&e.currentSlide;if(p&&n&&p!==n){'
             . 'var l=Array.prototype.slice.call(document.querySelectorAll(".reveal .slides>section")),vor=l.indexOf(n)>l.indexOf(p);'
-            . 'hg(p,vor?"data-sf-out":"data-sf-in");hg(n,vor?"data-sf-in":"data-sf-out");}mark();}'
+            . 'hg(p,vor?"data-sf-out":"data-sf-in");hg(n,vor?"data-sf-in":"data-sf-out");blende(p,n,vor);}else stopp();mark();}'
+            /* 4.20.6 (Urs 30.11.: «Der Übergang ist chaotisch. Das grosse Logo sollte weg sein, wenn der neue Slide kommt!»):
+               beim Überblenden (fade) zuerst den Inhalt der alten Folie ausblenden (erste Hälfte), dann den der neuen einblenden
+               (zweite Hälfte). Nur die Kinder der Folie (Objekte), nicht der Hintergrund: der überblendet weiter durchgehend.
+               Web Animations statt CSS-Klassen: braucht kein Stylesheet (Geräte-Wiedergabe mit CSP) und wirkt auch, wenn der
+               SignForge-Player die alte Folie per sg-raus (opacity:1 !important) stehen lässt. Gilt in Präsentation, Presenter und
+               Gerät; andere Übergänge unverändert. Teilschlüsselbilder: Anfangs- bzw. Endwert ist der eigene (verborgene Fragmente
+               bleiben verborgen). Die alte Folie bleibt bis zum nächsten Wechsel ausgeblendet (sg-raus endet später als die Dauer). */
+            . 'var anim=[];function stopp(){anim.forEach(function(a){try{a.cancel();}catch(x){}});anim=[];}'
+            . 'function dauer(n){var m=0;String(getComputedStyle(n).transitionDuration||"").split(",").forEach(function(x){x=x.trim();'
+            . 'var v=parseFloat(x);if(isFinite(v)){v=/ms$/.test(x)?v:v*1000;if(v>m)m=v;}});return m;}'
+            . 'function kinder(s,k,d,f){Array.prototype.forEach.call(s.children,function(c){if(!c.animate)return;'
+            . 'try{anim.push(c.animate(k,{duration:d,fill:f}));}catch(x){}});}'
+            . 'function blende(p,n,vor){stopp();var R=window.Reveal,c=R&&R.getConfig?R.getConfig():{};'
+            . 'var t=n.hasAttribute("data-transition")?n.getAttribute(vor?"data-sf-in":"data-sf-out"):c.transition;'
+            . 'if(t!=="fade")return;var d=dauer(n);if(!(d>40))return;'
+            . 'kinder(p,[{opacity:0,offset:0.5},{opacity:0}],d,"forwards");kinder(n,[{opacity:0},{opacity:0,offset:0.5}],d,"none");}'
             . 'function init(){var R=window.Reveal;if(!R||!R.on)return;'
-            . 'R.on("ready",mark);R.on("slidechanged",wechsel);if(R.isReady&&R.isReady())mark();}'
+            . 'R.on("ready",mark);R.on("slidechanged",wechsel);R.on("overviewshown",stopp);if(R.isReady&&R.isReady())mark();}'
             . 'if(document.readyState==="complete")init();else window.addEventListener("load",init);})();';
     }
 
@@ -2019,10 +2035,17 @@ var sg=parseInt(s.getAttribute("data-sg-dauer"),10)||0;if(sg>0&&fr){wechselIn(sg
 if(A||fr)return;var a=parseInt(s.getAttribute("data-sf-slide-autoslide")||s.getAttribute("data-autoslide")||"0",10)||0;
 if(a>0)wechselIn(a+ende(s,0),s);}
 function zeigen(){var s=folie();if(!s)return;if(s!==aktiv){wechselAb();
-if(aktiv){aktiv.querySelectorAll(".sf-ta-out").forEach(uhrWeg);aktiv.querySelectorAll(".sf-aus").forEach(ausWeg);}
+if(aktiv)abgang(aktiv,s);
 s.querySelectorAll(".sf-aus").forEach(ausWeg);
 s.querySelectorAll(".sf-ta-out").forEach(function(box){uhrWeg(box);box.classList.remove("sf-ta-gehen");});
 aktiv=s;selbst(s);}stellen(s);}
+/* 4.20.6: Die verlassene Folie behält ihre Ausblende-Zustände (vorher ausWeg: schon ausgeblendete Objekte wie das grosse Logo
+kamen während des Übergangs zurück). Vorwärts spielen noch nicht gelaufene Ausblende-Effekte jetzt ab (Gerät: Wechsel vor ihrer Zeit);
+rückwärts wie bisher zurückgesetzt. Beim Wiederbetreten setzt zeigen() alles zurück. */
+function abgang(a,s){var l=Array.prototype.slice.call(document.querySelectorAll(".reveal .slides>section")),vor=l.indexOf(s)>l.indexOf(a);
+a.querySelectorAll(".sf-ta-out").forEach(function(box){uhrWeg(box);if(vor&&live(box)&&!platz(box))gehen(box);});
+a.querySelectorAll(".sf-aus").forEach(function(el){if(!vor||!live(el)){ausWeg(el);return;}
+if(el._sfAusUhr){clearTimeout(el._sfAusUhr);el._sfAusUhr=0;}el._sfAusLauf=0;el.classList.add("sf-aus-los");});}
 function schritt(){cur();stellen(folie());}
 window.addEventListener("sf-folienwechsel",function(e){var d=e.detail||{};if(d.slide&&d.slide===folie())wechselIn(d.ms,d.slide);});
 window.addEventListener("sf-folienwechsel-ab",function(e){var d=e.detail||{};if(!d.slide||d.slide===wFolie)wechselAb();});

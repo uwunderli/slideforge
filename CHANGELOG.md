@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.20.6] - 2026-11-30
+### Fixed
+- Folienübergang «Überblenden» (Urs 30.11.: «Der Übergang ist chaotisch»): der Inhalt der alten Folie blendet in der ersten Hälfte aus, der Inhalt der neuen in der zweiten Hälfte ein; der Hintergrund überblendet durchgehend. Gilt in Präsentation, Presenter und Geräte-Wiedergabe (SignForge), andere Übergänge unverändert.
+- Ausblende-Effekte ohne Klick: beim Verlassen der Folie kamen schon ausgeblendete Objekte während des Übergangs zurück; jetzt bleiben sie weg, und vorwärts spielen noch nicht gelaufene Ausblende-Effekte beim Wechsel ab.
+
 ## [4.20.5] - 2026-11-30
 ### Fixed
 - Speichern mit grossen Videos (Biel 30.11.: HTTP 413 bei 125 MB): Grösse der .cfs wird vorab gerechnet (CfsFile::groesse). Über Grenze − 10 MB werden Videos aus der Medienverwaltung (mf:-Verweis) auf die Abspielfassung von MediaForge 1.9.0 verkleinert (gleicher Dateiname, nur .mp4); bleibt es über der Grenze, Meldung «Nicht gespeichert … wäre X MB, höchstens Y MB» mit den drei grössten Medien und Folie, ohne Hochladen. Grenze `paket_max_mb` in data/config.json, Vorgabe 100.

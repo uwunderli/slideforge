@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **30.11. 4.20.6 gebaut** (`entwickler/slideforge-uebergang` ab 4.20.5 9631136, Worktree `gemeinde/wt-sf-uebergang`, ASSET 854): Überblenden nacheinander (Inhalt alt aus, dann neu ein, Hintergrund durchgehend; transitionJs blende), Ausblende-Objekte kommen beim Verlassen nicht mehr zurück (textAnimJs abgang). Nicht im Browser geprüft. Nicht ausgeliefert.
+
 - **Live 30.11.: SF 4.20.5 Biel (9de61e9, Tag v4.20.5, Rauchprobe ok).** Server Biel: Upload-Grenze 500 MB dauerhaft (ha-bkb). Offen: Filmstreifen-Kachel Folie 3 ohne Verlauf (Urs-Antwort ausstehend).
 
 - **30.11. 4.20.5 gebaut** (`entwickler/slideforge-paket` ab 4.20.4 c7ad965, Worktree `gemeinde/wt-sf-paket`, ASSET 853): Paketgrösse vorab + Meldung Top 3 (Grenze `paket_max_mb`, Vorgabe 100), MF-Videos auf Abspielfassung verkleinern (Aufräumen Schritt 2 und beim Speichern über 90 MB), Übersicht «Original (x MB)»; Hintergrund-Übergang wie Folie. **Offen:** .webm/Videos ohne mf:-Verweis bleiben gross; Grenze nginx/PHP anheben separat. Nicht im Browser geprüft. Nicht ausgeliefert.
