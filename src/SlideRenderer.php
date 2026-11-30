@@ -764,6 +764,10 @@ class SlideRenderer
             . $s . '[data-transition~=none-in].future,' . $s . '[data-transition~=none-out].past,'
             . $s . '[data-sf-enter=none].present'
             . '{transform:none;transition:none;}'
+            /* 4.20.8: Hintergrund in der Folie (hgRahmenJs) – liegt unter den Objekten, bewegt/blendet mit der Folie, kein eigener Übergang. */
+            . $s . '>.slide-background.sf-hg-in-folie{display:block!important;position:absolute!important;left:0!important;top:0!important;'
+            . 'width:100%!important;height:100%!important;margin:0!important;opacity:1!important;visibility:inherit!important;'
+            . 'transform:none!important;transition:none!important;z-index:0!important;pointer-events:none;}'
             . '</style>'
             . ($withScript ? '<script>' . self::transitionJs() . '</script>' : '');
     }
@@ -785,25 +789,12 @@ class SlideRenderer
             . 'function hg(s,a){var b=s&&s.slideBackgroundElement,v=s&&s.getAttribute(a);if(b&&v)b.setAttribute("data-background-transition",v);}'
             . 'function wechsel(e){var p=e&&e.previousSlide,n=e&&e.currentSlide;if(p&&n&&p!==n){'
             . 'var l=Array.prototype.slice.call(document.querySelectorAll(".reveal .slides>section")),vor=l.indexOf(n)>l.indexOf(p);'
-            . 'hg(p,vor?"data-sf-out":"data-sf-in");hg(n,vor?"data-sf-in":"data-sf-out");blende(p,n,vor);}else stopp();mark();}'
-            /* 4.20.6 (Urs 30.11.: «Der Übergang ist chaotisch. Das grosse Logo sollte weg sein, wenn der neue Slide kommt!»):
-               beim Überblenden (fade) zuerst den Inhalt der alten Folie ausblenden (erste Hälfte), dann den der neuen einblenden
-               (zweite Hälfte). Nur die Kinder der Folie (Objekte), nicht der Hintergrund: der überblendet weiter durchgehend.
-               Web Animations statt CSS-Klassen: braucht kein Stylesheet (Geräte-Wiedergabe mit CSP) und wirkt auch, wenn der
-               SignForge-Player die alte Folie per sg-raus (opacity:1 !important) stehen lässt. Gilt in Präsentation, Presenter und
-               Gerät; andere Übergänge unverändert. Teilschlüsselbilder: Anfangs- bzw. Endwert ist der eigene (verborgene Fragmente
-               bleiben verborgen). Die alte Folie bleibt bis zum nächsten Wechsel ausgeblendet (sg-raus endet später als die Dauer). */
-            . 'var anim=[];function stopp(){anim.forEach(function(a){try{a.cancel();}catch(x){}});anim=[];}'
-            . 'function dauer(n){var m=0;String(getComputedStyle(n).transitionDuration||"").split(",").forEach(function(x){x=x.trim();'
-            . 'var v=parseFloat(x);if(isFinite(v)){v=/ms$/.test(x)?v:v*1000;if(v>m)m=v;}});return m;}'
-            . 'function kinder(s,k,d,f){Array.prototype.forEach.call(s.children,function(c){if(!c.animate)return;'
-            . 'try{anim.push(c.animate(k,{duration:d,fill:f}));}catch(x){}});}'
-            . 'function blende(p,n,vor){stopp();var R=window.Reveal,c=R&&R.getConfig?R.getConfig():{};'
-            . 'var t=n.hasAttribute("data-transition")?n.getAttribute(vor?"data-sf-in":"data-sf-out"):c.transition;'
-            . 'if(t!=="fade")return;var d=dauer(n);if(!(d>40))return;'
-            . 'kinder(p,[{opacity:0,offset:0.5},{opacity:0}],d,"forwards");kinder(n,[{opacity:0},{opacity:0,offset:0.5}],d,"none");}'
+            . 'hg(p,vor?"data-sf-out":"data-sf-in");hg(n,vor?"data-sf-in":"data-sf-out");}mark();}'
+            /* 4.20.8 (Urs 30.11.: «dass ALLES im gleichen Übergang angezeigt wird und nicht nur der Hintergrund»): blende() aus 4.20.6
+               (Inhalt erst aus, dann ein, Hintergrund getrennt) entfällt. Der Hintergrund liegt jetzt in der Folie (hgRahmenJs),
+               die ganze Folie macht den Übergang als eine Einheit. */
             . 'function init(){var R=window.Reveal;if(!R||!R.on)return;'
-            . 'R.on("ready",mark);R.on("slidechanged",wechsel);R.on("overviewshown",stopp);if(R.isReady&&R.isReady())mark();}'
+            . 'R.on("ready",mark);R.on("slidechanged",wechsel);if(R.isReady&&R.isReady())mark();}'
             . 'if(document.readyState==="complete")init();else window.addEventListener("load",init);})();';
     }
 
@@ -3110,6 +3101,11 @@ JS;
      * object-fit:cover beziehen sich damit auf die Folie. Übersicht und Druckansicht bleiben unverändert.
      * 4.20.5: overflow hidden im Folienkasten, damit ein schiebender Hintergrund (Übergang wie die Folie) nicht in den Rand ragt;
      * nur Position/Grösse inline, die Klassen past/present/future von reveal.js bleiben unberührt.
+     * 4.20.8 (Urs 30.11.: «dass ALLES im gleichen Übergang angezeigt wird»): der Hintergrund jeder Folie (section.slideBackgroundElement)
+     * wird als erstes Kind in die Folie gelegt (CSS sf-hg-in-folie in transitionCss) und macht damit jeden Übergang mit der Folie
+     * als Einheit. In .backgrounds bleibt ein leerer Platzhalter, weil reveal.js dort nach Position zählt; Hintergrund-Videos startet
+     * reveal.js über die Folie (startEmbeddedContent: closest .slide-background). Gleiches Video auf beiden Folien (data-background-hash):
+     * tausch() reicht das laufende Video weiter wie reveal.js. Druckansicht unverändert.
      * 4.20.7 (Urs 30.11.: «Der grüne Rahmen sollte den Rand bilden»): Kasten = gemessener Kasten von .slides
      * (getBoundingClientRect, gleiche Fläche wie der Inhalt, auch mit margin/zoom); Rechnung nur noch als Rückfall.
      */
@@ -3126,9 +3122,17 @@ w*=s;h*=s;var W=re.clientWidth,H=re.clientHeight,x=(W-w)/2,y=(H-h)/2;
 var sl=r.getSlidesElement?r.getSlidesElement():null;if(sl&&sl.getBoundingClientRect){var a=re.getBoundingClientRect(),b=sl.getBoundingClientRect();
 if(b.width>0&&b.height>0){x=b.left-a.left-re.clientLeft;y=b.top-a.top-re.clientTop;w=b.width;h=b.height;}}
 st.left=x+"px";st.top=y+"px";st.width=w+"px";st.height=h+"px";st.overflow="hidden";}
-function spaeter(){if(window.requestAnimationFrame)requestAnimationFrame(setzen);else setTimeout(setzen,0);}
+function einbetten(){var r=window.Reveal;if(!r||!r.getSlides||(r.isPrintView&&r.isPrintView()))return;
+r.getSlides().forEach(function(s){var b=s.slideBackgroundElement;
+Array.prototype.forEach.call(s.querySelectorAll(":scope>.slide-background"),function(x){if(x!==b)x.parentNode.removeChild(x);});
+if(!b||b.parentNode===s)return;var p=document.createElement("div");p.className="slide-background sf-hg-platz";p.setAttribute("aria-hidden","true");
+if(b.parentNode)b.parentNode.replaceChild(p,b);b.classList.add("sf-hg-in-folie");b.style.setProperty("--slide-scale","1");s.insertBefore(b,s.firstChild);});}
+function tausch(e){var a=e&&e.previousSlide&&e.previousSlide.slideBackgroundElement,b=e&&e.currentSlide&&e.currentSlide.slideBackgroundElement;
+if(!a||!b||a===b)return;var h=a.getAttribute("data-background-hash");if(!h||h!==b.getAttribute("data-background-hash"))return;
+var va=a.querySelector("video"),vb=b.querySelector("video");if(!va||!vb)return;var pa=va.parentNode,pb=vb.parentNode;pb.appendChild(va);pa.appendChild(vb);}
+function spaeter(){einbetten();if(window.requestAnimationFrame)requestAnimationFrame(setzen);else setTimeout(setzen,0);}
 window.sfHgRahmen=spaeter;
-function an(){var r=window.Reveal;if(!r||!r.on)return false;
+function an(){var r=window.Reveal;if(!r||!r.on)return false;r.on("slidechanged",tausch);
 ["ready","resize","overviewshown","overviewhidden","slidechanged"].forEach(function(n){r.on(n,spaeter);});
 if(r.isReady&&r.isReady())spaeter();return true;}
 if(!an()){var v=function(){if(!window.__sfHgRahmenAn&&an())window.__sfHgRahmenAn=1;};document.addEventListener("DOMContentLoaded",v);window.addEventListener("load",v);}

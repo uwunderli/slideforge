@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.20.8] - 2026-11-30
+### Changed
+- Folienübergang als Einheit (Urs 30.11.: «dass ALLES im gleichen Übergang angezeigt wird und nicht nur der Hintergrund»): der Hintergrund (Bild, Video, Farbe) liegt in der Folie und macht jeden Übergang (Überblenden, Schieben, Zoom …) zusammen mit allen Objekten. Das getrennte Aus- und Einblenden des Inhalts aus 4.20.6 entfällt.
+
 ## [4.20.7] - 2026-11-30
 ### Fixed
 - Hintergrund im Folienrahmen: hgRahmenJs nimmt den gemessenen Kasten von `.slides` (getBoundingClientRect), damit Hintergrund und Inhalt genau dieselbe Fläche belegen (Urs 30.11.: «Der grüne Rahmen sollte den Rand bilden»).
