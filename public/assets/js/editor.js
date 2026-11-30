@@ -967,6 +967,7 @@
         else if (action === 'mediathek') pickLibraryMedia();
         else if (action === 'fromurl') openInsertFromUrl();
         else if (action === 'qrcode') openInsertQrCode();
+        else if (action === 'bible') openInsertBible();
         else if (action === 'insert_presentation') insertPresentationFile();
         return;
       }
@@ -4649,6 +4650,131 @@
     }
     await insertImageObjectAtCenter(data.url);
     SF.refreshMediaLibrary?.();
+  }
+
+  /* 4.29.0: Bibelvers einfügen (Einfügen › Medien › «Bibelvers»). Text aus der hinterlegten EPUB-Bibel (Einstellungen › Bibeln,
+     public/bible.php), eingefügt als normales Textobjekt in der Auszeichnung: Verse in einem Absatz, Versnummern klein ([size]),
+     darunter eine Leerzeile und die Stellenangabe. Dialog: Hub-Schwebedialog wie «In Medien speichern» (sf-dev, Lab-Felder). */
+  function bibleFetch(params) {
+    return fetch('bible.php?' + new URLSearchParams(params).toString(), {
+      headers: { 'X-CSRF-Token': SF.csrfToken }, credentials: 'same-origin',
+    }).then((r) => r.json().catch(() => ({ ok: false })));
+  }
+
+  /** Auszeichnungszeichen aus dem Bibeltext nehmen, damit sie nicht als fett/kursiv/Code gelesen werden. */
+  function bibleTextClean(t) {
+    return String(t || '').replace(/[*`]/g, '').replace(/~~/g, '~').replace(/\+\+/g, '+').replace(/\s+/g, ' ').trim();
+  }
+
+  async function openInsertBible() {
+    if (!SF.canEdit || !window.HubFloatDialog) return;
+    let list = [];
+    const res = await bibleFetch({ op: 'list' }).catch(() => null);
+    if (!res || !res.ok) {
+      await SFDialog.alert((res && res.error) || I.bibleFailed || 'Der Bibeltext konnte nicht geladen werden.');
+      return;
+    }
+    list = Array.isArray(res.translations) ? res.translations : [];
+    if (!list.length) {
+      await SFDialog.alert(I.bibleNone || 'Noch keine Bibel hinterlegt – in den Einstellungen › Bibeln eine EPUB hochladen.');
+      return;
+    }
+    let zuletzt = '';
+    try { zuletzt = localStorage.getItem('sf.bible.tr') || ''; } catch (_) { zuletzt = ''; }
+    if (!list.some((b) => b.code === zuletzt)) zuletzt = list[0].code;
+    const options = list.map((b) => '<option value="' + escapeHtml(b.code) + '"' + (b.code === zuletzt ? ' selected' : '') + '>' +
+      escapeHtml(b.name) + ' (' + escapeHtml(String(b.code).toUpperCase()) + ')</option>').join('');
+    const html = '<form class="sf-dev sf-bible" novalidate><div class="sf-dev__stack">' +
+      '<label class="hub-admin-field"><span>' + escapeHtml(I.bibleTranslation || 'Übersetzung') + '</span><select name="tr">' + options + '</select></label>' +
+      '<label class="hub-admin-field"><span>' + escapeHtml(I.bibleReference || 'Stelle') + '</span><input type="text" name="ref" maxlength="120" autocomplete="off" placeholder="' +
+      escapeHtml(I.biblePlaceholder || 'z. B. Joh 3,16 oder Psalm 23') + '"><span class="hub-admin-field-hint">' + escapeHtml(I.bibleHint || '') + '</span></label>' +
+      toggleRow('name="nums"', true, I.bibleVerseNumbers || 'Versnummern') +
+      toggleRow('name="showref"', true, I.bibleShowRef || 'Stellenangabe darunter') +
+      '<div class="sf-bible__vorschau" aria-live="polite" aria-label="' + escapeHtml(I.biblePreview || 'Vorschau') + '"></div>' +
+      '<div class="sf-dev__msg" hidden></div></div></form>' +
+      '<div class="hub-dialog-actions" data-hub-dialog-footer>' +
+      '<button type="button" class="hub-btn hub-btn--ghost sf-bible__cancel">' + escapeHtml(I.bibleCancel || 'Abbrechen') + '</button>' +
+      '<button type="button" class="hub-btn hub-btn--primary sf-bible__ok" data-hub-primary disabled>' + escapeHtml(I.bibleInsert || 'Einfügen') + '</button></div>';
+    HubFloatDialog.open(I.bibleTitle || 'Bibelvers einfügen', html, { id: 'sfBible', width: 520, bind: (body, dlg) => {
+      const host = dlg || body;
+      const form = body.querySelector('form');
+      const refIn = form.elements.ref;
+      const trSel = form.elements.tr;
+      const msg = form.querySelector('.sf-dev__msg');
+      const vorschau = form.querySelector('.sf-bible__vorschau');
+      const okBtn = host.querySelector('.sf-bible__ok');
+      const cancelBtn = host.querySelector('.sf-bible__cancel');
+      let passage = null;
+      let abfrage = 0;
+      function zeigen() {
+        if (!passage) { vorschau.innerHTML = ''; return; }
+        const nums = form.elements.nums.checked;
+        const verse = passage.verses.map((v) => (nums ? '<sup>' + escapeHtml(String(v.v)) + '</sup>' : '') + escapeHtml(v.text)).join(' ');
+        vorschau.innerHTML = '<div>' + verse + '</div>' + (form.elements.showref.checked
+          ? '<div class="sf-bible__ref">' + escapeHtml(passage.ref + ' (' + String(passage.translation).toUpperCase() + ')') + '</div>' : '');
+      }
+      async function laden() {
+        const ref = String(refIn.value).trim();
+        passage = null;
+        if (okBtn) okBtn.disabled = true;
+        zeigen();
+        if (!ref) { mfSaveMsg(msg, ''); return; }
+        const nr = ++abfrage;
+        mfSaveMsg(msg, I.bibleLoading || 'Lädt…', 'busy');
+        const r = await bibleFetch({ op: 'passage', tr: trSel.value, ref }).catch(() => null);
+        if (nr !== abfrage) return;
+        if (!r || !r.ok || !Array.isArray(r.verses) || !r.verses.length) {
+          refIn.setAttribute('aria-invalid', 'true');
+          mfSaveMsg(msg, (r && r.error) || I.bibleFailed || 'Der Bibeltext konnte nicht geladen werden.', 'error');
+          return;
+        }
+        refIn.removeAttribute('aria-invalid');
+        mfSaveMsg(msg, '');
+        passage = r;
+        refIn.value = r.ref;
+        zeigen();
+        if (okBtn) okBtn.disabled = false;
+      }
+      function einfuegen() {
+        if (!passage) { laden(); return; }
+        insertBiblePassage(passage, form.elements.nums.checked, form.elements.showref.checked);
+        HubFloatDialog.close('sfBible');
+      }
+      trSel.addEventListener('change', () => {
+        try { localStorage.setItem('sf.bible.tr', trSel.value); } catch (_) { /* privat/gesperrt */ }
+        if (String(refIn.value).trim()) laden();
+      });
+      refIn.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        if (passage && String(refIn.value).trim() === passage.ref) einfuegen(); else laden();
+      });
+      refIn.addEventListener('input', () => { if (passage) { passage = null; if (okBtn) okBtn.disabled = true; zeigen(); } });
+      form.elements.nums.addEventListener('change', zeigen);
+      form.elements.showref.addEventListener('change', zeigen);
+      form.addEventListener('submit', (e) => { e.preventDefault(); laden(); });
+      if (okBtn) okBtn.addEventListener('click', einfuegen);
+      if (cancelBtn) cancelBtn.addEventListener('click', () => HubFloatDialog.close('sfBible'));
+      refIn.focus();
+    } });
+  }
+
+  /** Passage als neues Textobjekt auf die aktuelle Folie (gleich wie addShape('text'), Grösse nach Textlänge geschätzt). */
+  function insertBiblePassage(passage, nums, showRef) {
+    const fs = 48;
+    const klein = Math.round(fs * 0.6);
+    const body = passage.verses.map((v) => (nums ? '[size=' + klein + ']' + v.v + '[/size] ' : '') + bibleTextClean(v.text)).join(' ');
+    const refText = bibleTextClean(passage.ref + ' (' + String(passage.translation).toUpperCase() + ')');
+    const text = body + (showRef ? '\n\n[size=' + Math.round(fs * 0.7) + ']' + refText + '[/size]' : '');
+    const W = SF.meta.width, H = SF.meta.height;
+    const w = Math.round(W * 0.8);
+    const proZeile = Math.max(10, Math.floor(w / (fs * 0.5)));
+    const zeilen = Math.ceil(body.replace(/\[\/?size(=\d+)?\]/g, '').length / proZeile) + (showRef ? 2 : 0);
+    const h = Math.min(Math.round(H * 0.9), Math.max(70, Math.round(zeilen * fs * 1.25)));
+    const id = 'o' + Math.random().toString(16).slice(2, 10);
+    const obj = { id, type: 'text', x: Math.round((W - w) / 2), y: Math.max(20, Math.round((H - h) / 2)), w, h, text,
+      fontFamily: 'Open Sans', fontSize: fs, fontWeight: 'normal', color: '#ffffff', align: 'left', rotation: 0, opacity: 1 };
+    insertNode(createNode(obj));
   }
 
   async function openInsertFromUrl() {

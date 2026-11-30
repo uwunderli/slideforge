@@ -11,7 +11,7 @@ Auth::requireLogin();
 $me = Auth::currentUser();
 $isAdmin = Auth::isAdmin();
 
-$allowedTabs = ['general', 'spellcheck'];
+$allowedTabs = ['general', 'spellcheck', 'bibles'];
 $activeTab = (string)($_GET['tab'] ?? '');
 if (!$isAdmin || !in_array($activeTab, $allowedTabs, true)) {
     redirect('templates.php?tab=slides');
@@ -22,7 +22,10 @@ $msg = '';
 $error = '';
 $ajax = ($_POST['ajax'] ?? '') === '1';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+/* 4.29.0: Zu grosse Uploads leert PHP das ganze POST (post_max_size) — dann nicht als CSRF-Fehler melden. */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST === [] && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+    $error = 'Die Datei ist zu gross für den Server (Grenze post_max_size).';
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $action = $_POST['action'] ?? '';
 
@@ -110,6 +113,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'api_key' => ($_POST['lt_api_key'] ?? '') !== '' ? $_POST['lt_api_key'] : ($existing['api_key'] ?? ''),
             ]]);
             $msg = t('admin.languagetool_saved');
+        }
+    }
+
+    /* 4.29.0: Bibel aus einer DRM-freien EPUB hochladen (Volltext auf dem eigenen Server, Urs 30.11.). */
+    if ($action === 'upload_bible') {
+        try {
+            $code = BibleVerseIndex::cleanCode((string)($_POST['bible_code'] ?? ''));
+            $name = trim((string)($_POST['bible_name'] ?? ''));
+            if ($code === '') {
+                throw new RuntimeException('Kürzel: nur Kleinbuchstaben a–z und Ziffern, höchstens 16 Zeichen (z. B. lu17).');
+            }
+            if ($name === '') {
+                throw new RuntimeException('Bitte einen Namen angeben (z. B. «Lutherbibel 2017»).');
+            }
+            $file = $_FILES['bible_epub'] ?? null;
+            $err = is_array($file) ? (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) : UPLOAD_ERR_NO_FILE;
+            if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
+                throw new RuntimeException('Die Datei ist zu gross (Grenze des Servers).');
+            }
+            if ($err !== UPLOAD_ERR_OK || !is_uploaded_file((string)$file['tmp_name'])) {
+                throw new RuntimeException('Keine EPUB-Datei erhalten.');
+            }
+            if ((int)$file['size'] > 50 * 1024 * 1024) {
+                throw new RuntimeException('Die Datei ist grösser als 50 MB.');
+            }
+            if (strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION)) !== 'epub') {
+                throw new RuntimeException('Bitte eine .epub-Datei wählen.');
+            }
+            @set_time_limit(300);
+            $res = BibleVerseIndex::buildFromEpub((string)$file['tmp_name'], $code, $name);
+            $msg = $name . ' (' . strtoupper($code) . '): ' . $res['books'] . ' Bücher, ' . $res['verses'] . ' Verse übernommen.';
+        } catch (Throwable $e) {
+            $error = $e->getMessage();
+        }
+    }
+
+    if ($action === 'delete_bible') {
+        $code = BibleVerseIndex::cleanCode((string)($_POST['bible_code'] ?? ''));
+        if ($code !== '' && BibleVerseIndex::delete($code)) {
+            $msg = 'Übersetzung ' . strtoupper($code) . ' gelöscht.';
+        } else {
+            $error = 'Übersetzung nicht gefunden.';
         }
     }
 
@@ -204,6 +249,51 @@ require __DIR__ . '/includes/header.php';
           <input type="password" name="lt_api_key" data-sf-secret placeholder="<?= !empty($languagetool['api_key']) ? h($keepPh) : h(t('admin.languagetool_optional')) ?>" data-keep-ph="<?= h($keepPh) ?>" autocomplete="new-password"></label>
       </div>
       <span class="sf-set__state" data-sf-save-state aria-live="polite"></span>
+    </form>
+
+  <?php elseif ($activeTab === 'bibles'): ?>
+    <?php $bibles = BibleVerseIndex::translations(); ?>
+    <div class="section-header" style="margin-top:8px;"><h2>Bibeln</h2></div>
+    <p class="muted small">Übersetzungen für «Einfügen › Bibelvers» im Editor. Der Text wird aus einer DRM-freien EPUB auf diesem Server gespeichert; die Lizenz ist Sache der Gemeinde.</p>
+    <?php if ($bibles === []): ?>
+      <p class="muted small">Noch keine Bibel hinterlegt.</p>
+    <?php else: ?>
+      <table class="data-table sf-set__bibles">
+        <thead><tr><th scope="col">Name</th><th scope="col">Kürzel</th><th scope="col">Verse</th><th scope="col"><span class="sr-only">Löschen</span></th></tr></thead>
+        <tbody>
+        <?php foreach ($bibles as $b): ?>
+          <tr>
+            <td><?= h($b['name']) ?></td>
+            <td><?= h(strtoupper($b['code'])) ?></td>
+            <td><?= h(number_format($b['verses'], 0, '.', '\'')) ?></td>
+            <td>
+              <form method="post" class="inline-form" data-sf-confirm="<?= h('«' . $b['name'] . '» löschen? Der gespeicherte Text und das Versverzeichnis dieser Übersetzung werden entfernt.') ?>" data-sf-confirm-danger>
+                <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
+                <input type="hidden" name="action" value="delete_bible">
+                <input type="hidden" name="bible_code" value="<?= h($b['code']) ?>">
+                <button type="submit" class="hub-btn hub-btn--danger hub-btn--sm">Löschen</button>
+              </form>
+            </td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+    <?php endif; ?>
+
+    <div class="section-header" style="margin-top:20px;"><h2>EPUB hochladen</h2></div>
+    <p class="muted small">Bibel als EPUB ohne Kopierschutz, höchstens 50 MB. Gleiches Kürzel ersetzt die bisherige Übersetzung.</p>
+    <form method="post" enctype="multipart/form-data" class="sf-set__form">
+      <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
+      <input type="hidden" name="action" value="upload_bible">
+      <div class="sf-set__grid">
+        <label class="hub-admin-field"><span>Kürzel</span>
+          <input type="text" name="bible_code" required pattern="[a-z0-9]{1,16}" maxlength="16" placeholder="lu17" autocomplete="off"></label>
+        <label class="hub-admin-field"><span>Name</span>
+          <input type="text" name="bible_name" required maxlength="80" placeholder="Lutherbibel 2017" autocomplete="off"></label>
+      </div>
+      <label class="hub-admin-field"><span>EPUB-Datei</span>
+        <input type="file" name="bible_epub" accept=".epub,application/epub+zip" required></label>
+      <button type="submit" class="hub-btn hub-btn--primary">Hochladen</button>
     </form>
 
   <?php endif; ?>

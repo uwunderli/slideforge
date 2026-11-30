@@ -77,6 +77,7 @@ function ribbon_default_layout(): array
                         ['id' => 'media:audio', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                         ['id' => 'media:video', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                         ['id' => 'media:qrcode', 'gridSpan' => ['cols' => 2, 'rows' => 2]],   // 4.25.0
+                        ['id' => 'media:bible', 'gridSpan' => ['cols' => 2, 'rows' => 2]],    // 4.29.0
                     ]],
                     /* 4.18.0: Video bearbeiten (aktiv bei markiertem Video). */
                     ['id' => 'g_video', 'labelKey' => 'ribbon.group_video', 'items' => [

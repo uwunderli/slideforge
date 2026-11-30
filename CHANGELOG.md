@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.29.0] - 2026-11-30
+
+### Neu
+- Einfügen › Medien › «Bibelvers»: Übersetzung wählen, Stelle eingeben (Kurzformen wie «Joh 3,16», «1Kor 13,4-7», ganze Kapitel «Psalm 23»), Vorschau, als Textobjekt einfügen (Versnummern klein, Stellenangabe darunter, beides abschaltbar; höchstens 60 Verse).
+- Einstellungen › Bibeln (nur Admin): EPUB-Bibel ohne Kopierschutz hochladen (Kürzel, Name, bis 50 MB), Liste mit Anzahl Versen, Löschen. Der Volltext liegt in `data/bibles/<kürzel>.text.json` (Urs 30.11.: Lizenz ist Sache der Gemeinde); das Versverzeichnis für den Logos-Import entsteht dabei wie bisher.
+
 ## [4.28.4] - 2026-11-30
 
 ### Geändert
