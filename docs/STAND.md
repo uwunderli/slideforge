@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **Live 30.11.: SF 4.20.1 Biel (2406ee1, Tag v4.20.1, Rauchprobe ok).** Offen: Urs prüft Video mit In/Out (Ursache Sitzungssperre nur aus dem Code).
+
 - **30.11. 4.20.1 gebaut** (`entwickler/slideforge-hgvideo-fix2` ab 4.20.0 8f48f86, Worktree `gemeinde/wt-sf-hgvideo-fix2`, ASSET 849): Hintergrund-Video In/Out schwarz → asset.php gibt die Sitzungssperre frei (Sprung-Anfrage wartete); Medien-Warten max. 20 s; Meldung «Video ohne Bild» (Codec) in Präsentation und Bühne. Nicht im Browser geprüft. Nicht ausgeliefert.
 
 - **Live 30.11.: SF 4.20.0 Biel (a30f43c, Tag v4.20.0, Rauchprobe ok).** Offen: Spiegeln in Medien-Vorschau/Ausschnitt-Ziehen, Format übertragen, ODP.
