@@ -52,8 +52,51 @@ $messages = [
     'empty' => 'Nicht gespeichert: Die Präsentation hat keine Folien. Die Datei in FileForge bleibt unverändert.',
     'no_template_dir' => 'Lege zuerst in den Einstellungen einen Ordner für Vorlagen fest.',
 ];
-$fail = static function (string $error, int $code = 200) use ($out, $messages): never {
-    $out(['ok' => false, 'error' => $error, 'message' => $messages[$error] ?? 'FileForge ist nicht erreichbar.'], $code);
+/**
+ * 4.20.4: Meldung genau machen statt pauschal «FileForge ist nicht erreichbar» (Biel 30.11.: Speichern mit vielen Videos).
+ * Grösse und Dauer kommen vom letzten Hochladen (FfFile::$letztesHochladen), sofern es eines gab.
+ */
+$meldung = static function (string $error) use ($messages): string {
+    if (isset($messages[$error])) {
+        return $messages[$error];
+    }
+    $u = FfFile::$letztesHochladen;
+    $mb = $u !== [] ? number_format($u['size'] / 1048576, 0, '.', '\'') . ' MB' : '';
+    $s = $u !== [] ? (string)max(1, (int)round($u['ms'] / 1000)) . ' s' : '';
+    $wie = $u !== [] ? ' (Datei ' . $mb . ', nach ' . $s . ')' : '';
+    if ($error === 'timeout') {
+        return 'FileForge hat nicht innert ' . (int)(FfFile::UPLOAD_TIMEOUT / 60) . ' Minuten geantwortet' . $wie . '. Die Präsentation ist vermutlich zu gross für die Verbindung.';
+    }
+    if ($error === 'unreachable') {
+        return 'Die Verbindung zu FileForge brach ohne Antwort ab' . $wie . '.';
+    }
+    if ($error === 'http_413') {
+        return 'Die Präsentation ist zu gross für den Server vor FileForge (HTTP 413' . ($mb !== '' ? ', Datei ' . $mb : '') . ').';
+    }
+    if (in_array($error, ['hash_mismatch', 'bad_hash', 'read_failed'], true)) {
+        return 'Die Datei kam nicht vollständig bei FileForge an' . $wie . '. Vermutlich begrenzt der Server die Grösse eines Hochladens.';
+    }
+    if (in_array($error, ['no_app_call', 'no_app_key', 'target_unknown_or_denied'], true)) {
+        return 'Die Verbindung zu FileForge über den Hub fehlt (' . $error . ').';
+    }
+    if (in_array($error, ['not_writable', 'not_found', 'file_unreadable'], true)) {
+        return 'Die Präsentation liess sich auf dem Server der FolienSchmiede nicht packen (' . $error . ', Speicherplatz?).';
+    }
+    if (preg_match('/^http_(\d{3})\z/', $error, $m) === 1) {
+        return 'FileForge antwortet mit Fehler ' . $m[1] . $wie . '.';
+    }
+    return 'FileForge meldet einen Fehler (' . ($error !== '' ? $error : 'ohne Angabe') . ')' . $wie . '.';
+};
+$fail = static function (string $error, int $code = 200) use ($out, $meldung): never {
+    $out(['ok' => false, 'error' => $error, 'message' => $meldung($error)], $code);
+};
+/* 4.20.4: Speichern misslungen → Hub-Log `speichern.fehler` (nur Kennungen und Zahlen), dann die genaue Meldung. */
+$speicherFehler = static function (string $aktion, string $id, string $error) use ($fail): never {
+    $u = FfFile::$letztesHochladen;
+    $erwartet = in_array($error, ['changed', 'read_only', 'need_copy', 'empty', 'exists', 'no_access', 'resting'], true);
+    HubApp::log('speichern.fehler', ['aktion' => $aktion, 'praesentation' => $id, 'fehler' => $error,
+        'status' => (int)($u['status'] ?? 0), 'bytes' => (int)($u['size'] ?? 0), 'ms' => (int)($u['ms'] ?? 0)], $erwartet ? 'warning' : 'error');
+    $fail($error);
 };
 
 $templateDir = static function () use ($me): ?array {
@@ -138,7 +181,7 @@ switch ($action) {
         if ($r['ok'] && !empty($r['saved'])) {
             $meldeMedien($id);
         }
-        $r['ok'] ? $out(['ok' => true, 'saved' => !empty($r['saved']), 'status' => Workspace::status($id, $person)]) : $fail($r['error']);
+        $r['ok'] ? $out(['ok' => true, 'saved' => !empty($r['saved']), 'status' => Workspace::status($id, $person)]) : $speicherFehler('save', $id, (string)$r['error']);
 
     case 'save_copy':
         $id = $needPresentation(false);
@@ -146,7 +189,7 @@ switch ($action) {
         if ($r['ok']) {
             $meldeMedien($id);
         }
-        $r['ok'] ? $out(['ok' => true, 'name' => $r['name'], 'status' => Workspace::status($id, $person)]) : $fail($r['error']);
+        $r['ok'] ? $out(['ok' => true, 'name' => $r['name'], 'status' => Workspace::status($id, $person)]) : $speicherFehler('save_copy', $id, (string)$r['error']);
 
     case 'save_copy_only':
         $id = $needPresentation(false);
@@ -154,7 +197,7 @@ switch ($action) {
         if ($r['ok']) {
             $meldeMedien($id, (string)$r['ref'], (string)preg_replace('/\.cfs\z/i', '', (string)$r['name']));
         }
-        $r['ok'] ? $out(['ok' => true, 'name' => $r['name']]) : $fail($r['error']);
+        $r['ok'] ? $out(['ok' => true, 'name' => $r['name']]) : $speicherFehler('save_copy_only', $id, (string)$r['error']);
 
     case 'save_template':
         $id = $needPresentation(false);
@@ -171,7 +214,7 @@ switch ($action) {
         if (!empty($c['ok']) && (string)($c['ref'] ?? '') !== '') {
             $meldeMedien($id, (string)$c['ref'], (string)preg_replace('/\.cfs\z/i', '', (string)$c['name']));
         }
-        !empty($c['ok']) ? $out(['ok' => true, 'name' => $c['name']]) : $fail((string)$c['error']);
+        !empty($c['ok']) ? $out(['ok' => true, 'name' => $c['name']]) : $speicherFehler('save_template', $id, (string)$c['error']);
 
     case 'status':
         $id = $needPresentation(false);

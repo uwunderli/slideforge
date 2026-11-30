@@ -34,7 +34,8 @@
   function post(data) {
     return fetch(API, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': csrf },
       body: JSON.stringify(Object.assign({ csrf_token: csrf }, data)) })
-      .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+      // 4.20.4: Antwort ohne JSON (z. B. Zeitgrenze des Webservers 504, 413) mit Status melden statt «Nicht gespeichert.»
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'http_' + r.status, message: r.status === 504 || r.status === 502 ? 'Der Server der FolienSchmiede hat nicht rechtzeitig geantwortet (HTTP ' + r.status + '). Die Präsentation ist vermutlich zu gross.' : 'Der Server antwortet mit Fehler ' + r.status + '.' }; }); })
       .catch(function () { return { ok: false, message: 'Keine Verbindung.' }; });
   }
   // ------------------------------------------------- Anzeige-Geräte (27.11.2026; Gruppe «Geräte» im Presenter 3.4.0)

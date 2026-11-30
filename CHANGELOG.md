@@ -6,7 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [4.20.3] - 2026-11-30
+## [4.20.4] - 2026-11-30
+### Fixed
+- Speichern nach FileForge: statt pauschal «FileForge ist nicht erreichbar» die genaue Ursache (Zeitgrenze, Verbindung ohne Antwort, HTTP 413 zu gross, unvollständig angekommen, Fehler N von FileForge, Hub-Verbindung fehlt, Packen misslungen) mit Dateigrösse und Dauer; Antwort ohne JSON (502/504) mit Status.
+- Hub-Log `speichern.fehler` (Aktion, Präsentation, Fehler, HTTP-Status, Byte, ms) bei jedem misslungenen Speichern.
+
 ### Changed
 - Effekte › Text: «Richtung» der Text-Animation als Symbol-Schaltflächen (Pfeile hoch/runter/links/rechts) wie «Animieren» und «Schreibstil» statt Dropdown (Urs 30.11.).
 

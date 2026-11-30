@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **30.11. 4.20.4 gebaut** (`entwickler/slideforge-speichern` ab 4.20.3 2cbca2c, Worktree `gemeinde/wt-sf-speichern`, ASSET 852): Speichern-Fehler genau (statt «FileForge ist nicht erreichbar») + Hub-Log `speichern.fehler` mit Byte/ms/Status. **Offen:** Ursache Biel 09:19 nicht belegt (Anfrage erreichte FF-Haken nicht; Verdacht Grenze nginx/PHP vor FF), unbenutzte Medien werden mit ins .cfs gepackt. Nicht im Browser geprüft. Nicht ausgeliefert.
+
 - **Live 30.11.: SF 4.20.3 Biel (c8769c6, Tag v4.20.3, Rauchprobe ok).** Offen: Filmstreifen-Kachel Folie 3 ohne weissen Verlauf (Ursache unbekannt, Urs gefragt, was der Verlauf ist).
 
 - **30.11. 4.20.3 gebaut** (gleicher Zweig/Worktree auf b73e105, ASSET 851): Richtung der Text-Animation als Schaltflächen. **Offen:** Filmstreifen-Kachel Folie 3 «Café 47» ohne Überlagerung, Ursache aus dem Code nicht gefunden (braucht slides.json von Biel). Nicht im Browser geprüft. Nicht ausgeliefert.

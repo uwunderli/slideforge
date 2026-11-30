@@ -138,10 +138,40 @@ final class FfFile
             . '</div>';
     }
 
+    /** Zeitgrenze für ein Hochladen an FileForge (Sekunden). */
+    public const UPLOAD_TIMEOUT = 1800;
+
+    /**
+     * Angaben zum letzten Hochladen (4.20.4, für die genaue Meldung und `speichern.fehler`): Grösse in Byte, Dauer in ms,
+     * HTTP-Status (0 = keine Antwort) und der rohe Fehler. Leer, solange nichts hochgeladen wurde.
+     * @var array{size:int,ms:int,status:int,error:string}|array{}
+     */
+    public static array $letztesHochladen = [];
+
+    /**
+     * Signiert an FileForge streamen und den Fehler genau machen: keine Antwort nach Ablauf der Zeitgrenze → `timeout`,
+     * keine Antwort vorher → `unreachable`, sonst `http_<Status>` bzw. der Fehler von FileForge.
+     * @return array{ok:bool,status:int,json:?array<string,mixed>,error:string}
+     */
+    private static function hochladen(string $path, string $file, string $person): array
+    {
+        $size = (int)@filesize($file);
+        $t0 = microtime(true);
+        $r = HubApp::stream('fileforge', $path, $file, $person, self::UPLOAD_TIMEOUT);
+        $ms = (int)round((microtime(true) - $t0) * 1000);
+        if (empty($r['ok']) && (string)$r['error'] === 'unreachable' && $ms >= (self::UPLOAD_TIMEOUT - 5) * 1000) {
+            $r['error'] = 'timeout';
+        }
+        $j = is_array($r['json']) ? $r['json'] : [];
+        self::$letztesHochladen = ['size' => $size, 'ms' => $ms, 'status' => (int)$r['status'],
+            'error' => empty($r['ok']) || empty($j['ok']) ? (string)(($j['error'] ?? '') !== '' ? $j['error'] : $r['error']) : ''];
+        return $r;
+    }
+
     /** Neue Fassung ablegen, nur wenn FileForge noch `$expectOid` hat. 409 → `changed`. @return array{ok:bool,error:string,oid:string} */
     public static function replace(string $person, string $ref, string $share, string $file, string $expectOid): array
     {
-        $r = HubApp::stream('fileforge', '/hooks/app-file.php?action=replace&' . self::target($ref, $share) . '&expectOid=' . rawurlencode($expectOid), $file, $person, 1800);
+        $r = self::hochladen('/hooks/app-file.php?action=replace&' . self::target($ref, $share) . '&expectOid=' . rawurlencode($expectOid), $file, $person);
         $j = is_array($r['json']) ? $r['json'] : [];
         if (empty($r['ok']) || empty($j['ok'])) {
             $e = (string)($j['error'] ?? '');
@@ -155,7 +185,7 @@ final class FfFile
     {
         // repo 'own' = eigene Ablage der Person; mkdirs legt fehlende Ordner an (FileForge ≥ 1.18.1)
         $q = 'action=create&repo=' . rawurlencode($repo) . '&dir=' . rawurlencode($dir) . '&name=' . rawurlencode($name) . ($mkdirs ? '&mkdirs=1' : '');
-        $r = HubApp::stream('fileforge', '/hooks/app-file.php?' . $q, $file, $person, 1800);
+        $r = self::hochladen('/hooks/app-file.php?' . $q, $file, $person);
         $j = is_array($r['json']) ? $r['json'] : [];
         if (empty($r['ok']) || empty($j['ok'])) {
             return ['ok' => false, 'error' => (string)($j['error'] ?? $r['error']), 'ref' => '', 'name' => '', 'oid' => ''];
