@@ -32,7 +32,7 @@ define('DEFAULT_SLIDE_HEIGHT', 1080);
 
 // Maximale Upload-Grössen für Hintergrund-Bilder/Videos
 define('MAX_IMAGE_SIZE', 15 * 1024 * 1024);  // 15 MB
-define('MAX_VIDEO_SIZE', 60 * 1024 * 1024);  // 60 MB
+define('MAX_VIDEO_SIZE', 500 * 1024 * 1024);  // 500 MB (4.28.4, Urs 30.11.: Hintergrund-Video aus MediaForge «zu gross (max. 60 MB)»; wie MediaForge, über 100 MB als FileForge-Verweis in der .cfs)
 define('MAX_AUDIO_SIZE', 60 * 1024 * 1024);  // 60 MB (WAV ist unkomprimiert und wird schnell gross)
 
 // App-Name (für Titel etc.)
@@ -45,7 +45,7 @@ define('DEMO_MODE', false);
 // Versionsnummer für CSS/JS-Cache-Busting: bei jedem Deployment mit
 // geänderten assets/-Dateien hochzählen, damit Browser nicht die alte
 // gecachte Version von style.css / editor.js weiterverwenden.
-define('ASSET_VERSION', '878');
+define('ASSET_VERSION', '879');
 
 /** Seed-Ordnername des Standard-Folien-Sets (seed/layout-sets/<name>/). */
 define('DEFAULT_LAYOUT_SET_SEED', 'schlicht');

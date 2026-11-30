@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.28.4] - 2026-11-30
+
+### Geändert
+- Videos bis 500 MB statt 60 MB (Hintergrund-Video aus MediaForge meldete «Das Medium ist zu gross (max. 60 MB)»); wie MediaForge. Über 100 MB liegen sie beim Speichern als FileForge-Verweis neben der .cfs.
+
 ## [4.28.3] - 2026-11-30
 
 ### Neu

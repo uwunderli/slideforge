@@ -1,6 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
-- **30.11. 4.28.3** Spiegeln für Formen mit Verlauf, bei Gitwart.
+- **30.11. 4.28.4** Videos bis 500 MB, bei Gitwart.
+- **30.11. 4.28.3 live Biel** (main e161495, Tag v4.28.3, Sicherung slideforge-20261130T155335) Spiegeln für Formen mit Verlauf.
 - **30.11. 4.28.2 live Biel** (main bd43bc7, Tag v4.28.2, Sicherung slideforge-20261130T154652) PPTX-Import: gespiegelter Verlauf.
 - **30.11. 4.28.1 live Biel** (main 73e9d3e, Tag v4.28.1, Sicherung slideforge-20261130T151540) Listenpunkte in der Text-Animation.
 - **30.11. 4.28.0 live Biel** (main e73b31b, Tag v4.28.0, Sicherung slideforge-20261130T150539) Speichern unter mit Namensfeld/Überschreiben über HubFiles ohne iframe (Hub 2.46.0, FF 1.24.0).
