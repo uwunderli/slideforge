@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **Live 30.11.: SF 4.20.8 Biel (45a28b0, Tag v4.20.8), Rauchprobe ok.** Offen: Urs prüft Übergang als Einheit auf laptop-urs.
+
 - **Live Biel 30.11.: SF 4.20.7** (9be7090, Gitwart).
 - **30.11. 4.20.8 gebaut** (`entwickler/slideforge-uebergang2` auf 4.20.7, ASSET 856): Hintergrund in der Folie (hgRahmenJs einbetten, CSS sf-hg-in-folie), ganze Folie macht den Übergang als Einheit, blende() entfernt. Nicht im Browser geprüft, nicht ausgeliefert; zusammen mit SignForge 0.4.2.
 
