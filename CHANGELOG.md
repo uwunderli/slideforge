@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.21.1] - 2026-11-30
+### Fixed
+- Video springt beim Ausblenden der Folie nicht mehr auf den Anfang (Urs 30.11.: «Teilweise spulen die Videos am Ende der Folie wieder zurück»): Auch Video-Objekte (nicht nur der Hintergrund) werden erst zurückgespult, wenn die Folie weg ist — frühestens nach 2.5 s, bei längeren Übergängen nach deren Dauer. Läuft ein Video inzwischen wieder (z. B. SignForge-Vorlauf), wird es nicht gespult.
+
 ## [4.21.0] - 2026-11-30
 ### Added
 - Hintergrund-Video vorbereiten (Urs 30.11.: «ja, das bauen wir so»): Beim Speichern merkt SlideForge für jedes Hintergrund-Video mit Ausschnitt/Zoom, Bildfilter, Spiegeln oder In/Out/Tempo eine fertige Wiedergabe-Datei vor (MP4 H.264, Folienformat bis 1920×1080, ≤ 30 fps, ohne Ton). Gerechnet wird im Hintergrund über den Hub-Takt (Haken-Kette, ein Auftrag zur Zeit, Fortschritt im Task Manager). Präsentation, Presenter und Gerät spielen dann diese Datei ohne Live-Effekte ab; Überlagerung und Objekte bleiben live, der Editor bleibt live. Ändern sich die Einstellungen, gilt bis zur neuen Datei wieder das Live-Rechnen. Medien › Hintergrund zeigt «Vorbereitet ✓ / wird vorbereitet / Fehler» mit «Neu vorbereiten». Die Datei kommt beim nächsten Speichern in die .cfs, solange die Paketgrenze reicht.

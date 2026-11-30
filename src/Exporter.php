@@ -407,16 +407,30 @@ JS : '';
         try { el.currentTime = Math.max(0, media.time); } catch (err) {}
       }
     }
+    /* 4.21.1: längste Übergangszeit (transition-duration + -delay) der gehenden Folie in ms, höchstens 10 s. */
+    function sfUebergangMs(slideEl) {
+      if (!slideEl || !window.getComputedStyle) return 0;
+      var cs = getComputedStyle(slideEl), d = String(cs.transitionDuration || '').split(','), v = String(cs.transitionDelay || '').split(',');
+      var zeit = function (t) { t = String(t || '').trim(); var n = parseFloat(t); return isFinite(n) ? (/ms$/.test(t) ? n : n * 1000) : 0; };
+      var m = 0;
+      d.forEach(function (x, k) { m = Math.max(m, zeit(x) + zeit(v[k % v.length])); });
+      return Math.min(10000, Math.max(0, m));
+    }
     function sfResetMedia(slideEl) {
       if (!slideEl) return;
+      /* 4.20.10: Hintergrund-Video liegt seit 4.20.8 in der Folie. Sofort auf 0 (und videoJs zurück auf In) liess das Bild der
+         gehenden Folie mitten im Übergang springen bzw. kurz leer werden (Gerät: Flackern). Erst zurückspulen, wenn die Folie weg ist.
+         4.21.1 (Urs 30.11.: «Teilweise spulen die Videos am Ende der Folie wieder zurück»): gilt für jedes Video der Folie, nicht nur
+         den Hintergrund (Video-Objekte sprangen mitten im Ausblenden auf In); gewartet wird mindestens 2.5 s und sonst so lange wie der
+         Übergang der gehenden Folie + 0.4 s. Läuft das Video inzwischen wieder (SignForge-Vorlauf, gleicher Hintergrund weitergereicht)
+         oder ist die Folie wieder da, wird nicht gespult. Ton wird wie bisher sofort zurückgestellt (nicht sichtbar). */
+      var warten = Math.max(2500, sfUebergangMs(slideEl) + 400);
       slideEl.querySelectorAll('video, audio').forEach(function (el) {
         el.pause();
-        /* 4.20.10: Hintergrund-Video liegt seit 4.20.8 in der Folie. Sofort auf 0 (und videoJs zurück auf In) liess das Bild der
-           gehenden Folie mitten im Übergang springen bzw. kurz leer werden (Gerät: Flackern). Erst zurückspulen, wenn die Folie weg ist. */
-        if (el.closest && el.closest('.slide-background')) {
+        if (el.tagName === 'VIDEO') {
           setTimeout(function () {
-            if (!slideEl.classList.contains('present')) { try { el.currentTime = 0; } catch (e) {} }
-          }, 2500);
+            if (!slideEl.classList.contains('present') && el.paused) { try { el.currentTime = 0; } catch (e) {} }
+          }, warten);
         } else {
           try { el.currentTime = 0; } catch (e) {}
         }

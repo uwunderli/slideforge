@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **30.11. 4.21.1 gebaut** (`entwickler/slideforge-spulen` ab 4.21.0 0d5870f, Worktree `gemeinde/wt-sf-spulen`, ASSET 863): sfResetMedia spult auch Video-Objekte erst, wenn die Folie weg ist (Übergangsdauer). Gehört zu SignForge 0.5.2. Nicht im Browser geprüft, nicht ausgeliefert.
+
 - **Live 30.11.: SF 4.21.0 Biel (93a8f7d, Tag v4.21.0, Rauchprobe ok, Sicherung slideforge-20261130T104510).** Offen: erste echte Vorbereitung belegen (Hub-Log vorbereiten.*), Job slideforge.aufraeumen nur täglich (Urs gefragt).
 
 - **30.11. 4.21.0 gebaut** (`entwickler/slideforge-vorbereiten` ab 4.20.13 359864d, Worktree `gemeinde/wt-sf-vorbereiten`, ASSET 862): Hintergrund-Video vorbereiten (ffmpeg über Hub-Takt/Haken-Kette, scripts/vorbereiten.php, Feld `vorbereitet` nur im Paket) + In/Out-Marker auf der Zeitleiste. Nie gegen echtes ffmpeg gelaufen, nicht im Browser geprüft, nicht ausgeliefert. Offen: Video-Objekte, Export, Takt-Rückfall nur täglich.
