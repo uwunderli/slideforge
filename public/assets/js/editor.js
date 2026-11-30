@@ -9324,7 +9324,12 @@
   };
 
   function spiegelKnoten() {
-    return (SF.selectedNodes || []).filter((n) => n && (n.getAttr('objType') === 'image' || n.getAttr('objType') === 'video'));
+    return (SF.selectedNodes || []).filter((n) => n && (n.getAttr('objType') === 'image' || n.getAttr('objType') === 'video' || formVerlauf(n)));
+  }
+  /* 4.28.3 (Urs 30.11.: «Wie spiegle ich das?» – «Ja bauen»): Formen mit Verlauf (Rechteck, Ellipse, Form) spiegeln ihren Verlauf
+     (Winkel wie CSS: waagrecht 360 − w, senkrecht 180 − w); kein bleibender Schalter, jeder Klick spiegelt. */
+  function formVerlauf(n) {
+    return ['rect', 'ellipse', 'shape'].indexOf(n.getAttr('objType')) !== -1 && n.getAttr('fillType') === 'gradient';
   }
 
   function spiegelZiele() {
@@ -9345,7 +9350,8 @@
     const k = achse === 'v' ? 'spiegelV' : 'spiegelH';
     if (!ziele) return false;
     if (ziele.hg) return !!(SF.currentBackground && SF.currentBackground[k] === true);
-    return ziele.knoten.length > 0 && ziele.knoten.every((n) => n.getAttr(k) === true);
+    const k2 = ziele.knoten.filter((n) => !formVerlauf(n));
+    return k2.length > 0 && k2.every((n) => n.getAttr(k) === true);
   }
 
   function spiegelUmschalten(achse, ziele) {
@@ -9363,6 +9369,13 @@
       hgBuehneAktualisieren(bg);
     } else {
       ziele.knoten.forEach((n) => {
+        if (formVerlauf(n)) {
+          const w = Number(n.getAttr('gradAngle')) || 0;
+          n.setAttr('gradAngle', Math.round((((achse === 'v' ? 180 - w : 360 - w) % 360) + 360) % 360 * 10) / 10);
+          applyShapeGradientVisual(n);
+          if (n === SF.selectedNode) syncObjectFillModePanels(n, true);   // Winkel im Reiter Format nachziehen
+          return;
+        }
         n.setAttr(k, an ? true : undefined);
         if (n.getAttr('objType') === 'image') bildFilterPlanen(n);
       });

@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.28.3] - 2026-11-30
+
+### Neu
+- «Waagrecht/Senkrecht spiegeln» auch für Formen mit Verlauf (Rechteck, Ellipse, Form; Urs 30.11.: «Wie spiegle ich das?» – «Ja bauen»): jeder Klick spiegelt den Verlauf (Winkel 360 − w bzw. 180 − w).
+
 ## [4.28.2] - 2026-11-30
 
 ### Behoben
