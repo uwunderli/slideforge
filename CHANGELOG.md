@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.20.11] - 2026-11-30
+### Fixed
+- Text-Animation «Anfang» (Urs 30.11., Café 47: «Der ist richtig eingestellt», Text blendet trotzdem aus): Wer einmal «Ende» oder «Beide» gewählt hatte, behielt nach dem Zurückstellen auf «Anfang» den dabei selbst angelegten Ausblende-Schritt (Verblassen bei Klick). Mit Auto-Weiter und auf dem Gerät lief er nach dem Anfang ab. Er wird jetzt beim Ändern der Text-Animation entfernt; bestehende Folien: Text-Animation einmal neu wählen.
+
 ## [4.20.10] - 2026-11-30
 ### Fixed
 - Rahmen von Rechteck und Ellipse (Urs 30.11.: «Grüner Rahmen stimmt noch nicht»): Der Strich liegt in Präsentation und Gerät wie im Editor mittig auf der Kante des Objekts, nicht mehr ganz innen. Ein Rahmen am Folienrand bildet so wieder den Rand.

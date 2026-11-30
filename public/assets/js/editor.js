@@ -11268,6 +11268,10 @@
       if (ex && ex.type === 'fade' && !ex.duration && !ex.auto && ex.start === 'klick') node.setAttr('animExit', undefined);
     } else if (ta && ta.wann !== 'anfang' && !ex) {
       node.setAttr('animExit', { type: 'fade', order: eigenerEinSchritt(node) + 1, duration: 0, auto: 0 });
+    } else if ((!ta || ta.wann === 'anfang') && ex && ex.type === 'fade' && !ex.duration && !ex.auto && ex.start === 'klick') {
+      /* 4.20.11 (Urs 30.11. Café 47: «Anfang» eingestellt, Text blendet trotzdem aus): der oben für Ende/Beide selbst angelegte
+         Ausblende-Schritt blieb beim Zurückstellen auf «Anfang» stehen; ohne Klick (Gerät, Auto-Weiter) lief er nach dem Anfang ab. */
+      node.setAttr('animExit', undefined);
     }
     exitNachEinblenden(node);
   }
