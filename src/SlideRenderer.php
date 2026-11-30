@@ -767,7 +767,10 @@ class SlideRenderer
             /* 4.20.8: Hintergrund in der Folie (hgRahmenJs) – liegt unter den Objekten, bewegt/blendet mit der Folie, kein eigener Übergang. */
             . $s . '>.slide-background.sf-hg-in-folie{display:block!important;position:absolute!important;left:0!important;top:0!important;'
             . 'width:100%!important;height:100%!important;margin:0!important;opacity:1!important;visibility:inherit!important;'
-            . 'transform:none!important;transition:none!important;z-index:0!important;pointer-events:none;}'
+            . 'transform:none!important;transition:none!important;z-index:0!important;pointer-events:none;'
+            /* 4.20.10: abschneiden (Unschärfe/Zoom ragte über die Folie, vorher schnitt .backgrounds) und eigene Ebene
+               (der unscharfe/grosse Hintergrund wird im Übergang nicht in jedem Bild neu gezeichnet). */
+            . 'overflow:hidden!important;contain:paint;will-change:transform;}'
             . '</style>'
             . ($withScript ? '<script>' . self::transitionJs() . '</script>' : '');
     }
@@ -2092,7 +2095,7 @@ JS;
             foreach ($slidesList as $slide) {
                 $hgBg = is_array($slide['background'] ?? null) ? $slide['background'] : [];
                 if (self::objectsHaveVideoZeit(array_values((array)($slide['objects'] ?? [])))
-                    || (($hgBg['type'] ?? '') === 'video' && self::hgVideoZeitAttrs($hgBg) !== '')) {
+                    || (($hgBg['type'] ?? '') === 'video' && !empty($hgBg['value']))) {   // 4.20.10: auch für Standbild/Vorladen
                     $html .= '<script>' . self::videoJs() . "</script>\n";
                     break;
                 }
@@ -2180,7 +2183,8 @@ JS;
             case 'video':
                 return ' data-background-video="' . h(self::safeUrl(self::assetUrl((string)($bg['value'] ?? ''), $publicToken))) . '"'
                     . (($bg['loop'] ?? true) === false ? '' : ' data-background-video-loop') . ' data-background-video-muted'
-                    . self::hgVideoZeitAttrs($bg);
+                    . self::hgVideoZeitAttrs($bg)
+                    . (($pv = self::videoPoster($bg['poster'] ?? null, $publicToken)) !== '' ? ' data-sf-hg-poster="' . h($pv) . '"' : '');
             default:
                 return '';
         }
@@ -2639,6 +2643,11 @@ JS;
             $stroke = self::color($obj['stroke'] ?? 'transparent', 'transparent');
             $strokeWidth = (int)(is_numeric($obj['strokeWidth'] ?? null) ? $obj['strokeWidth'] : 0);
             $selfStyle .= sprintf('background:%s; border:%dpx solid %s;', $fillCss, $strokeWidth, h($stroke));
+            if ($strokeWidth > 0) {
+                /* 4.20.10 (Urs 30.11.: «Grüner Rahmen stimmt noch nicht»): Strich zentriert auf der Objektkante wie im Editor
+                   (Konva Rect/Ellipse, editor.js createNode), nicht ganz innen: Kasten um die halbe Strichbreite nach aussen. */
+                $selfStyle .= sprintf('margin:%spx; width:calc(100%% + %dpx); height:calc(100%% + %dpx);', self::num(-$strokeWidth / 2), $strokeWidth, $strokeWidth);
+            }
             if ($type === 'ellipse') {
                 $selfStyle .= 'border-radius:50%;';
             }
@@ -3153,6 +3162,10 @@ JS;
 function z(v,n){var x=parseFloat(v.getAttribute(n));return isFinite(x)?x:null;}
 /* 4.18.1: Hintergrund-Video (reveal.js baut es selbst): Zeitfelder der <section> (data-sf-hg-v-*) einmal aufs <video> übertragen. */
 function hg(v){if(!v||v.tagName!=="VIDEO"||v.__sfHg||!v.closest||!v.closest(".slide-background"))return;v.__sfHg=1;
+/* 4.20.10: Standbild (Bild bei In) statt Schwarz, bis das Video ein Bild hat; ganz vorladen, damit es beim Wechsel bereit ist. */
+var ps=document.querySelectorAll("section[data-sf-hg-poster]");for(var k=0;k<ps.length;k++){var pb=ps[k].slideBackgroundElement;
+if(pb&&pb.contains(v)){if(!v.getAttribute("poster"))v.setAttribute("poster",ps[k].getAttribute("data-sf-hg-poster"));break;}}
+if(v.preload!=="auto")v.preload="auto";
 var l=document.querySelectorAll("section[data-sf-hg-v-in],section[data-sf-hg-v-out],section[data-sf-hg-v-tempo]");
 for(var i=0;i<l.length;i++){var b=l[i].slideBackgroundElement;if(b&&b.contains(v)){["in","out","tempo"].forEach(function(n){var w=l[i].getAttribute("data-sf-hg-v-"+n);if(w!==null)v.setAttribute("data-v-"+n,w);});return;}}}
 function ist(v){hg(v);return!!(v&&v.tagName==="VIDEO"&&(v.hasAttribute("data-v-in")||v.hasAttribute("data-v-out")||v.hasAttribute("data-v-tempo")));}

@@ -411,7 +411,15 @@ JS : '';
       if (!slideEl) return;
       slideEl.querySelectorAll('video, audio').forEach(function (el) {
         el.pause();
-        try { el.currentTime = 0; } catch (e) {}
+        /* 4.20.10: Hintergrund-Video liegt seit 4.20.8 in der Folie. Sofort auf 0 (und videoJs zurück auf In) liess das Bild der
+           gehenden Folie mitten im Übergang springen bzw. kurz leer werden (Gerät: Flackern). Erst zurückspulen, wenn die Folie weg ist. */
+        if (el.closest && el.closest('.slide-background')) {
+          setTimeout(function () {
+            if (!slideEl.classList.contains('present')) { try { el.currentTime = 0; } catch (e) {} }
+          }, 2500);
+        } else {
+          try { el.currentTime = 0; } catch (e) {}
+        }
         delete el.dataset.sfTimedArmed;
         delete el.dataset.sfTimedAudienceSent;
         var idx = sfPendingMedia.indexOf(el);

@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.20.10] - 2026-11-30
+### Fixed
+- Rahmen von Rechteck und Ellipse (Urs 30.11.: «Grüner Rahmen stimmt noch nicht»): Der Strich liegt in Präsentation und Gerät wie im Editor mittig auf der Kante des Objekts, nicht mehr ganz innen. Ein Rahmen am Folienrand bildet so wieder den Rand.
+- Hintergrund in der Folie: wird an der Folie abgeschnitten (Unschärfe und Zoom ragen nicht mehr hinaus) und im Übergang nicht in jedem Bild neu gezeichnet (Urs 30.11.: «Übergänge ruckeln sehr stark»).
+- Hintergrund-Video: Standbild (Bild bei In) statt Schwarz, bis das Video läuft, und ganz vorgeladen; beim Verlassen der Folie springt das Bild nicht mehr mitten im Übergang auf den Anfang (Urs 30.11.: «Erste Folien eines Sets flackern»).
+
 ## [4.20.9] - 2026-11-30
 ### Fixed
 - Pfeiltasten im Filmstreifen (Urs 30.11.: «Ich konnte doch da mal mit der Pfeiltaste durch die Slides navigieren im Filmstreifen … geht nicht mehr»): Nach einem Klick in den Filmstreifen blättern ↑/↓/←/→ wieder die Folien, auch wenn rechts ein Reiter (z. B. Medien › Hintergrund) offen ist und der Editor den Fokus beim Neuzeichnen verschiebt. In Feldern, Reglern, der Video-Zeitleiste, Reitern und auf der Folienfläche behalten die Pfeile ihre Bedeutung.
