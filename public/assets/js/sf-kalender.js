@@ -90,7 +90,7 @@
       if (spalten.length >= 8) return;
       var f = s && typeof s === 'object' ? String(s.feld || '') : (typeof s === 'string' ? s : '');
       if (!feldGueltig(f)) return;
-      spalten.push({ feld: f, titel: s && typeof s === 'object' ? text(s.titel, 60) : '', breite: s && typeof s === 'object' ? zahl(s.breite, 0, 0, 90) : 0 });
+      spalten.push({ feld: f, titel: s && typeof s === 'object' ? text(s.titel, 60) : '', breite: s && typeof s === 'object' ? zahl(s.breite, 0, 0, 90) : 0, mitName: !!(s && typeof s === 'object' && s.mitName) });
     });
     if (!spalten.length) spalten = ['datum', 'zeit', 'titel', 'ort'].map(function (f) { return { feld: f, titel: '', breite: 0 }; });
     var z = o.zeitraum && typeof o.zeitraum === 'object' ? o.zeitraum : {};
@@ -276,10 +276,11 @@
           + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" data-kal-sp-hoch="' + i + '" title="Nach vorne" aria-label="Spalte ' + (i + 1) + ' nach vorne"' + (i === 0 ? ' disabled' : '') + '>↑</button>'
           + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" data-kal-sp-runter="' + i + '" title="Nach hinten" aria-label="Spalte ' + (i + 1) + ' nach hinten"' + (i === k.spalten.length - 1 ? ' disabled' : '') + '>↓</button>'
           + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" data-kal-sp-weg="' + i + '" title="Entfernen" aria-label="Spalte ' + (i + 1) + ' entfernen"' + (k.spalten.length <= 1 ? ' disabled' : '') + '>✕</button>'
-          + '</div>';
+          + '</div>'
+          + ctx.toggleRow('data-kal-sp-name="' + i + '" id="kal_sp_name_' + i + '"', s.mitName, 'Feldname vor dem Wert', 'sf-kal-sp-name');
       });
       h += '<div style="margin-top:8px;">' + knopf('kal_spAdd', '+ Spalte', (k.spalten.length >= 8 ? ' disabled' : '') + ' style="width:100%;"') + '</div>';
-      h += '<div class="props-video-note">Leere Überschrift = Name des Felds. Breite in % der Fläche, leer = automatisch (passt sich dem Inhalt an).</div>';
+      h += '<div class="props-video-note">Leere Überschrift = Name des Felds; «Feldname vor dem Wert» zeigt z. B. «Thema: Josia». Breite in % der Fläche, leer = automatisch (passt sich dem Inhalt an).</div>';
     }
     return h;
   }
@@ -408,6 +409,10 @@
       if (el.dataset.kalSpFeld !== undefined) {
         var i = Number(el.dataset.kalSpFeld);
         return setze(function (n) { if (n.spalten[i]) n.spalten[i].feld = el.value; }, true);
+      }
+      if (el.dataset.kalSpName !== undefined) {
+        var inn = Number(el.dataset.kalSpName);
+        return setze(function (n) { if (n.spalten[inn]) n.spalten[inn].mitName = !!el.checked; }, false);
       }
       if (el.dataset.kalSpBreite !== undefined) {
         var ib = Number(el.dataset.kalSpBreite);

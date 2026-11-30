@@ -115,7 +115,8 @@ class KalenderRenderer
                 continue;
             }
             $spalten[] = ['feld' => $feld, 'titel' => is_array($s) ? self::text($s['titel'] ?? '', 60) : '',
-                'breite' => is_array($s) ? self::zahl($s['breite'] ?? 0, 0, 0, 90) : 0];   // 4.23.0: Breite in % der Fläche, 0 = automatisch
+                'breite' => is_array($s) ? self::zahl($s['breite'] ?? 0, 0, 0, 90) : 0,
+                'mitName' => is_array($s) && !empty($s['mitName'])];   // 4.24.0: «Thema: Josia»   // 4.23.0: Breite in % der Fläche, 0 = automatisch
             if (count($spalten) >= 8) {
                 break;
             }
@@ -293,6 +294,13 @@ class KalenderRenderer
         return trim(preg_replace('/\s+/u', ' ', $wert) ?? $wert);
     }
 
+    /** Zelleninhalt; mit «Feldname vor dem Wert» (4.24.0, Urs 30.11.) «Überschrift: Wert», leere Werte bleiben leer. */
+    public static function zellText(array $e, array $sp, array $f): string
+    {
+        $t = self::feldText($e, $sp['feld'], $f);
+        return $t !== '' && !empty($sp['mitName']) ? self::spaltenTitel($sp) . ': ' . $t : $t;
+    }
+
     public static function spaltenTitel(array $s): string
     {
         if ($s['titel'] !== '') {
@@ -398,7 +406,7 @@ class KalenderRenderer
             $n = $f !== [] && !empty($f['kopfzeile']) ? mb_strlen(self::spaltenTitel($sp)) * $f['kopfGroesse'] * ($f['kopfFett'] ? 0.58 : 0.53) : 0.0;
             if ($f !== []) {
                 foreach (array_slice($eintraege, 0, 100) as $e) {
-                    $n = max($n, mb_strlen(self::feldText($e, $sp['feld'], $f)) * $f['groesse'] * 0.53);
+                    $n = max($n, mb_strlen(self::zellText($e, $sp, $f)) * $f['groesse'] * 0.53);
                 }
             }
             $bedarf[$i] = $n > 0 ? $n + 2 * $pad + 2 : 0.0;
@@ -489,7 +497,7 @@ class KalenderRenderer
             $s .= self::zeilenHg($f, $e, $i, $y, $w, $zh);
             $x = 0.0;
             foreach ($spalten as $j => $sp) {
-                $s .= self::txt($x + $pad, $y + $zh / 2, self::kuerzen(self::feldText($e, $sp['feld'], $f), $breiten[$j] - 2 * $pad, $f['groesse']), $f['groesse'], $f['farbe']);
+                $s .= self::txt($x + $pad, $y + $zh / 2, self::kuerzen(self::zellText($e, $sp, $f), $breiten[$j] - 2 * $pad, $f['groesse']), $f['groesse'], $f['farbe']);
                 $x += $breiten[$j];
             }
             $y += $zh;
@@ -543,7 +551,7 @@ class KalenderRenderer
             $s .= self::zeilenHg(array_merge($f, ['heute' => false]), $e, $i, $y, $w, $zh);
             $x = $einzug;
             foreach ($spalten as $j => $sp) {
-                $s .= self::txt($x + $pad, $y + $zh / 2, self::kuerzen(self::feldText($e, $sp['feld'], $f), $breiten[$j] - 2 * $pad, $f['groesse']), $f['groesse'], $f['farbe']);
+                $s .= self::txt($x + $pad, $y + $zh / 2, self::kuerzen(self::zellText($e, $sp, $f), $breiten[$j] - 2 * $pad, $f['groesse']), $f['groesse'], $f['farbe']);
                 $x += $breiten[$j];
             }
             $y += $zh;

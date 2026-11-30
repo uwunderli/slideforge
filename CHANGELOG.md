@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [4.24.0] - 2026-11-30
+### Added
+- Kalender-Objekt: Schalter je Spalte «Feldname vor dem Wert» (z. B. «Thema: Josia»), in Tabelle und Agenda-Liste; Name = Überschrift der Spalte.
+
 ## [4.23.0] - 2026-11-30
 ### Added
 - Kalender-Objekt: Breite je Spalte in % (leer = automatisch). Automatische Spalten richten sich nach dem Inhalt: Datum und Zeit werden nicht mehr gekürzt, lange Titel nehmen den Rest.
