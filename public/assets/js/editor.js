@@ -10939,6 +10939,13 @@
       panel.innerHTML = '';
       return;
     }
+    /* 4.21.2 (Urs 30.11. «UI beachten»): Kalender/Datenfeld/Webseite tragen ihren Namen statt «Formen». */
+    const titel = group.querySelector('.ribbon-group-label');
+    if (titel) {
+      if (!titel.dataset.formen) titel.dataset.formen = titel.textContent;
+      const namen = { kalender: I.typeKalender || 'Kalender', datenfeld: I.typeDatenfeld || 'Datenfeld', webseite: (I.ws && I.ws.type) || 'Webseite' };
+      titel.textContent = namen[obj.type] || titel.dataset.formen;
+    }
     group.hidden = false;
     panel.innerHTML = html;
   }

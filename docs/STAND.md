@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **30.11. 4.21.2 gebaut** (`entwickler/slideforge-datenfeld-ui` ab 4.21.1 13bb2b3, Worktree `gemeinde/wt-sf-datenfeld-ui`, ASSET 864): Kalender/Datenfeld-Eigenschaften volle Breite, Titel statt «Formen». UI nicht im Browser geprüft.
 - **30.11. 4.21.1 gebaut** (`entwickler/slideforge-spulen` ab 4.21.0 0d5870f, Worktree `gemeinde/wt-sf-spulen`, ASSET 863): sfResetMedia spult auch Video-Objekte erst, wenn die Folie weg ist (Übergangsdauer). Gehört zu SignForge 0.5.2. Nicht im Browser geprüft, nicht ausgeliefert.
 
 - **Live 30.11.: SF 4.21.0 Biel (93a8f7d, Tag v4.21.0, Rauchprobe ok, Sicherung slideforge-20261130T104510).** Offen: erste echte Vorbereitung belegen (Hub-Log vorbereiten.*), Job slideforge.aufraeumen nur täglich (Urs gefragt).

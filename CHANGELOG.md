@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+
+## [4.21.2] - 2026-11-30
+### Changed
+- Eigenschaften Kalender/Datenfeld: Seitenleiste über die ganze Breite, linksbündig; Überschrift «Kalender»/«Datenfeld»/«Webseite» statt «Formen»; ohne Adresse kein «0 Einträge gefunden» mehr neben dem Fehler.
+
 ## [4.21.1] - 2026-11-30
 ### Fixed
 - Video springt beim Ausblenden der Folie nicht mehr auf den Anfang (Urs 30.11.: «Teilweise spulen die Videos am Ende der Folie wieder zurück»): Auch Video-Objekte (nicht nur der Hintergrund) werden erst zurückgespult, wenn die Folie weg ist — frühestens nach 2.5 s, bei längeren Übergängen nach deren Dauer. Läuft ein Video inzwischen wieder (z. B. SignForge-Vorlauf), wird es nicht gespult.

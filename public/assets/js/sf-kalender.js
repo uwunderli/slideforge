@@ -190,7 +190,7 @@
     if (st.laedt) return '<span class="sf-kal-status-text">Wird geladen …</span>';
     var teile = [];
     if (st.stand) teile.push('Stand ' + st.stand);
-    if (typeof st.anzahl === 'number') teile.push(st.anzahl === 1 ? '1 Eintrag gefunden' : st.anzahl + ' Einträge gefunden');
+    if (typeof st.anzahl === 'number' && !(st.fehler && !st.anzahl)) teile.push(st.anzahl === 1 ? '1 Eintrag gefunden' : st.anzahl + ' Einträge gefunden');
     var html = teile.length ? '<span class="sf-kal-status-text">' + esc(teile.join(' · ')) + '</span>' : '';
     if (st.fehler) html += (html ? '<br>' : '') + '<span class="sf-kal-status-fehler" style="color:var(--danger);">' + esc(st.fehler) + '</span>';
     return html || '<span class="sf-kal-status-text">Noch nicht geladen.</span>';

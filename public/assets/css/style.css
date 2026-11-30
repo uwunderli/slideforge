@@ -8304,6 +8304,43 @@ body.notes-resizing {
   width: auto;
   margin: 0;
 }
+/* Kalender, Datenfeld, dynamischer Text (4.21.2, Urs 30.11. «UI beachten»): die Hülle füllt die Seitenleiste wie
+   die Tabelle; sonst schrumpft sie auf ihren Inhalt und steht mittig. Unterreiter, Felder und Knöpfe über die ganze Breite. */
+.props-object-widgets .ribbon-object-shapes-content > .props-kal,
+.props-object-widgets .ribbon-object-shapes-content > .props-df,
+.props-object-widgets .ribbon-object-shapes-content > .props-dyn,
+.props-kal, .props-df, .props-dyn {
+  display: block;
+  align-self: stretch;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  text-align: left;
+}
+.props-kal > .props-pos-subtabs,
+.props-df > .props-pos-subtabs {
+  padding: 0;
+  margin: 0 0 10px;
+}
+.props-kal .props-table-fields > div + div,
+.props-df .props-table-fields > div + div {
+  margin-top: 8px;
+}
+.props-kal .props-table-fields select,
+.props-kal .props-table-fields input[type=text],
+.props-kal .props-table-fields input[type=url],
+.props-df .props-table-fields select,
+.props-df .props-table-fields input[type=text],
+.props-df .props-table-fields input[type=url] {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.props-kal .props-table-fields .hub-btn,
+.props-df .props-table-fields .hub-btn {
+  justify-content: center;
+}
 .props-table-fields .brand-palette.mini {
   margin: 6px 0 10px;
 }
