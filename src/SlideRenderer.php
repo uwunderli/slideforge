@@ -1517,6 +1517,15 @@ class SlideRenderer
                     continue;
                 }
                 $ta = ($o['id'] ?? null) === $objId ? self::textAnimOf($o) : null;
+                /* 4.27.2 (Urs 30.11.: «in der Vorschau startet es nicht sauber, sondern alle miteinander»): andere Objekte, die erst
+                   eingeblendet werden (Einblenden oder Text-Animation mit Anfang), stehen beim Start noch nicht da — weglassen. */
+                if (($o['id'] ?? null) !== $objId && ($o['type'] ?? '') !== 'group') {
+                    $andere = self::textAnimOf($o);
+                    if (($o['animType'] ?? 'none') !== 'none' || ($andere !== null && ($andere['effekt'] ?? 'keiner') !== 'keiner' && ($andere['wann'] ?? '') !== 'ende')) {
+                        unset($objs[$k]);
+                        continue;
+                    }
+                }
                 unset($o['animExit'], $o['animOrder'], $o['animDuration'], $o['animAutoAdvance'], $o['animPerLine'], $o['textAnim']);
                 $o['animType'] = 'none';
                 if ($ta !== null) {
@@ -1527,13 +1536,13 @@ class SlideRenderer
                     $o['textAnim'] = $ta;
                 }
                 if (($o['type'] ?? '') === 'group' && is_array($o['children'] ?? null)) {
-                    $o['children'] = $ruhig($o['children']);
+                    $o['children'] = array_values($ruhig($o['children']));
                 }
                 $objs[$k] = $o;
             }
             return $objs;
         };
-        $slide['objects'] = $ruhig(is_array($slide['objects'] ?? null) ? $slide['objects'] : []);
+        $slide['objects'] = array_values($ruhig(is_array($slide['objects'] ?? null) ? $slide['objects'] : []));
         return $slide;
     }
 

@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.27.2] - 2026-11-30
+
+### Behoben
+- Vorschau der Text-Animation (Reiter Effekte › Text, Urs 30.11.: «in der Vorschau startet es nicht sauber, sondern alle miteinander»): andere Objekte, die erst eingeblendet werden (Einblenden oder Text-Animation mit Anfang), stehen in der Vorschau nicht mehr von Anfang an da. Die ganze Abfolge zeigt «▶ Abspielen».
+
 ## [4.27.1] - 2026-11-30
 
 ### Behoben
