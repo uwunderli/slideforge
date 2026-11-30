@@ -1940,6 +1940,7 @@ return [
     // 4.18.0 Video bearbeiten
     'media_edit.target_video' => 'Video selecziunà',
     'media_edit.vid_still_failed' => 'Il maletg fix na pudeva betg vegnir creà',
+    'media_edit.vid_no_picture' => 'Video senza maletg: quest navigatur na po betg reproducir il format (p. ex. H.264/H.265 senza codec). Mussà vegn il maletg fix.',
     'media_edit.vid_stage_aria' => 'Spustar il retagl dal video: trair u tasts da flizza, la rodella zoomescha, Esc u Enter terminescha',
     'video.timeline' => 'Lingia da temp',
     'video.position' => 'Posiziun',

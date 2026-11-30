@@ -1986,6 +1986,7 @@ return [
     // 4.18.0 Video bearbeiten
     'media_edit.target_video' => 'Selected video',
     'media_edit.vid_still_failed' => 'Still image could not be created',
+    'media_edit.vid_no_picture' => 'Video without picture: this browser cannot play the format (e.g. H.264/H.265 without codec). Showing the still image.',
     'media_edit.vid_stage_aria' => 'Move video crop: drag or arrow keys, mouse wheel zooms, Esc or Enter ends',
     'video.timeline' => 'Timeline',
     'video.position' => 'Position',

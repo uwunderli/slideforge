@@ -1961,6 +1961,7 @@ return [
     // 4.18.0 Video bearbeiten
     'media_edit.target_video' => 'Video selezionato',
     'media_edit.vid_still_failed' => 'Impossibile creare il fotogramma',
+    'media_edit.vid_no_picture' => 'Video senza immagine: questo browser non riproduce il formato (ad es. H.264/H.265 senza codec). Viene mostrato il fotogramma.',
     'media_edit.vid_stage_aria' => 'Sposta ritaglio video: trascina o tasti freccia, la rotellina ingrandisce, Esc o Invio termina',
     'video.timeline' => 'Linea temporale',
     'video.position' => 'Posizione',

@@ -1965,6 +1965,7 @@ return [
     // 4.18.0 Video bearbeiten
     'media_edit.target_video' => 'Vidéo sélectionnée',
     'media_edit.vid_still_failed' => 'Impossible de créer l\'image fixe',
+    'media_edit.vid_no_picture' => 'Vidéo sans image : ce navigateur ne lit pas ce format (p. ex. H.264/H.265 sans codec). L\'image fixe est affichée.',
     'media_edit.vid_stage_aria' => 'Déplacer le cadrage de la vidéo : glisser ou flèches, la molette zoome, Échap ou Entrée termine',
     'video.timeline' => 'Ligne de temps',
     'video.position' => 'Position',

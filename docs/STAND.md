@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **30.11. 4.20.1 gebaut** (`entwickler/slideforge-hgvideo-fix2` ab 4.20.0 8f48f86, Worktree `gemeinde/wt-sf-hgvideo-fix2`, ASSET 849): Hintergrund-Video In/Out schwarz → asset.php gibt die Sitzungssperre frei (Sprung-Anfrage wartete); Medien-Warten max. 20 s; Meldung «Video ohne Bild» (Codec) in Präsentation und Bühne. Nicht im Browser geprüft. Nicht ausgeliefert.
+
 - **Live 30.11.: SF 4.20.0 Biel (a30f43c, Tag v4.20.0, Rauchprobe ok).** Offen: Spiegeln in Medien-Vorschau/Ausschnitt-Ziehen, Format übertragen, ODP.
 
 - **30.11. 4.20.0 gebaut** (`entwickler/slideforge-spiegeln` ab 4.19.1 f590876, Worktree `gemeinde/wt-sf-spiegeln`, ASSET 848): Spiegeln `spiegeln_h`/`spiegeln_v` (Ctrl+Alt+H/V, Einfügen › Spiegeln, Medien › Bild/Hintergrund; Felder `spiegelH`/`spiegelV` an Bild, Video, Hintergrund; Bühne, SlideRenderer, PPTX flipH/flipV); Menüband S-Zellen wieder klein. **Offen:** Medien-Vorschau/Ausschnitt-Ziehen ungespiegelt, Format übertragen ohne Spiegeln, ODP/PPTX-Hintergrund ohne. Nicht im Browser geprüft. Nicht ausgeliefert.

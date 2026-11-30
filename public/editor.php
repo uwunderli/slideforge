@@ -387,6 +387,7 @@ $bootstrap = [
         'ha_done' => t('media_edit.ha_done'),
         'bf_target_video' => t('media_edit.target_video'),
         'vid_still_failed' => t('media_edit.vid_still_failed'),
+        'vid_no_picture' => t('media_edit.vid_no_picture'),
         'vid_stage_aria' => t('media_edit.vid_stage_aria'),
         'vz_title' => t('video.timeline'),
         'vz_position' => t('video.position'),

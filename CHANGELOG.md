@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.20.1] - 2026-11-30
+### Fixed
+- **Hintergrund-Video mit In/Out schwarz, «Medien werden geladen … (0/1)» hängt** (Urs 30.11., zweiter Anlauf): `asset.php` hielt die Sitzungssperre (`session_start()` in `config.php`) während der ganzen Auslieferung; die Bereichs-Anfrage für den Sprung auf In wartete dahinter. Jetzt `session_write_close()` nach der Rechteprüfung.
+- Präsentation/Vorschau: Warten auf Medien endet nach 20 s mit Hinweis («nicht vollständig geladen»); Video ohne Bild (Codec fehlt, `MEDIA_ERR_SRC_NOT_SUPPORTED` oder `videoWidth` 0) wird gemeldet.
+- Bühne: Hintergrund-Video ohne Bild/nicht lesbar → Standbild als Fläche und Meldung `vid_no_picture` statt Schwarz.
+
 ## [4.20.0] - 2026-11-30
 ### Added
 - **Spiegeln** (Urs 30.11.: «Ja bau das noch ein bei Bilder und bei Video und auch bei den Hintergründen»): Befehle «Waagrecht spiegeln» (`spiegeln_h`, Vorgabe Ctrl+Alt+H) und «Senkrecht spiegeln» (`spiegeln_v`, Ctrl+Alt+V) als Umschalter (aria-pressed) im Menüband Einfügen › Spiegeln (neue Gruppe nach «Video», Kürzel im Dialog «Ribbon anpassen» einstellbar) und als Knöpfe in Medien › Bild (markiertes Bild/Video, bei Mehrfachmarkierung alle Bilder/Videos) und Medien › Hintergrund (Hintergrundbild und -video, bei mehreren gewählten Folien auf alle). Ohne Markierung wirkt das Menüband auf den Hintergrund.

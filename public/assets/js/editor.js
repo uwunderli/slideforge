@@ -3494,6 +3494,18 @@
       /* autoplay lädt auch auf dem iPad das Bild; sofort anhalten und auf In stellen. */
       video.addEventListener('play', () => { video.pause(); hgVideoAufIn(video); });
       video.addEventListener('loadedmetadata', () => hgVideoAufIn(video));
+      /* 4.20.1: Video ohne Bild (Codec fehlt, z. B. Vivaldi/Chromium unter Linux: Dauer bekannt, Bild schwarz) oder nicht
+         lesbar → Video ausblenden, Standbild als Fläche zeigen und es in der Statuszeile sagen, statt Schwarz. */
+      const ohneBild = () => {
+        if (video.dataset.ohneBild === '1' || !video.isConnected) return;
+        video.dataset.ohneBild = '1';
+        video.style.visibility = 'hidden';
+        const p = (SF.currentBackground || {}).poster || video.poster;
+        if (p) { bgLayer.style.background = "center / cover no-repeat url('" + p + "')"; }
+        setSaveStatus(I.vid_no_picture || 'Video ohne Bild: Format wird von diesem Browser nicht abgespielt.', true);
+      };
+      video.addEventListener('error', ohneBild);
+      video.addEventListener('loadeddata', () => { if (!video.videoWidth) ohneBild(); });
       video.src = bg.value;
       bgLayer.appendChild(video);
     }

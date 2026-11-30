@@ -2023,6 +2023,7 @@ return [
     // 4.18.0 Video bearbeiten
     'media_edit.target_video' => 'Markiertes Video',
     'media_edit.vid_still_failed' => 'Standbild konnte nicht erstellt werden',
+    'media_edit.vid_no_picture' => 'Video ohne Bild: Dieser Browser kann das Format nicht abspielen (z. B. H.264/H.265 ohne Codec). Gezeigt wird das Standbild.',
     'media_edit.vid_stage_aria' => 'Video-Ausschnitt verschieben: ziehen oder Pfeiltasten, Mausrad zoomt, Esc oder Enter beendet',
     'video.timeline' => 'Zeitleiste',
     'video.position' => 'Position',

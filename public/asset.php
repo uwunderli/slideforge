@@ -21,6 +21,11 @@ if (!$allowed) {
     http_response_code(403);
     exit;
 }
+/* 4.20.1 (Urs 30.11., Hintergrund-Video mit In/Out schwarz, «Medien werden geladen (0/1)» hängt): Sitzung sofort freigeben.
+   Sonst hält die Anfrage, die das Video ausliefert (bytes=0-, grosse Datei, der Browser liest gedrosselt), die Sperre der
+   Sitzungsdatei bis zum Schluss, und die Bereichs-Anfrage für den Sprung auf In wartet in session_start() (config.php) — das
+   Video bleibt ohne Bild bei In stehen. Ohne In braucht es keinen zweiten Bereich, darum lief es da. */
+session_write_close();
 
 $path = Presentation::dir($id) . '/assets/' . $file;
 $realAssets = realpath(Presentation::dir($id) . '/assets');

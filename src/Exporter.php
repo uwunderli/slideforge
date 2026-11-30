@@ -127,14 +127,19 @@ class Exporter
     /** CSS + HTML für den Medien-Ladehinweis (unten rechts). */
     public static function mediaStatusMarkup(
         string $loading = 'Medien werden geladen… ({ready}/{total})',
-        string $ready = 'Alle Medien bereit.'
+        string $ready = 'Alle Medien bereit.',
+        string $slow = 'Medien nicht vollständig geladen ({ready}/{total}) — es geht trotzdem weiter.',
+        string $noPicture = 'Video ohne Bild: Format wird von diesem Browser nicht abgespielt (z. B. H.264/H.265 ohne Codec).'
     ): string {
         $loading = h($loading);
         $ready = h($ready);
+        $slow = h($slow);
+        $noPicture = h($noPicture);
         return <<<HTML
 <style>
 .sf-media-status{position:fixed;right:18px;bottom:18px;z-index:40;font:12px/1.45 system-ui,sans-serif;color:rgba(255,255,255,.92);background:rgba(0,0,0,.52);padding:7px 12px;border-radius:5px;pointer-events:none;opacity:0;transition:opacity .35s ease;backdrop-filter:blur(4px);max-width:min(280px,calc(100vw - 36px));box-shadow:0 2px 10px rgba(0,0,0,.25)}
-.sf-media-status--loading,.sf-media-status--ready{opacity:1}
+.sf-media-status--loading,.sf-media-status--ready,.sf-media-status--warn{opacity:1}
+.sf-media-status--warn{color:#ffd28a}
 .sf-media-status--ready{color:#b8e6b8}
 .sf-media-status--loading::before{content:'';display:inline-block;width:10px;height:10px;margin-right:8px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:sfMediaSpin .8s linear infinite;vertical-align:-1px}
 @keyframes sfMediaSpin{to{transform:rotate(360deg)}}
@@ -143,7 +148,7 @@ class Exporter
 .sf-media-unlock:hover{filter:brightness(1.08)}
 </style>
 <div id="sf-media-status" class="sf-media-status sf-media-status--hidden" aria-live="polite" aria-atomic="true"
-  data-msg-loading="{$loading}" data-msg-ready="{$ready}"></div>
+  data-msg-loading="{$loading}" data-msg-ready="{$ready}" data-msg-slow="{$slow}" data-msg-nopicture="{$noPicture}"></div>
 <button type="button" id="sf-media-unlock" class="sf-media-unlock" hidden>Klicken für Ton</button>
 HTML;
     }
@@ -208,7 +213,17 @@ JS : '';
       } else if (state === 'ready') {
         sfMediaStatusEl.textContent = sfMediaStatusTpl('ready', total, total);
         sfMediaStatusHideTimer = setTimeout(sfMediaStatusHide, 4500);
+      } else if (state === 'slow' || state === 'nopicture') {
+        sfMediaStatusEl.className = 'sf-media-status sf-media-status--warn';
+        sfMediaStatusEl.textContent = sfMediaStatusTpl(state, ready, total);
+        sfMediaStatusHideTimer = setTimeout(sfMediaStatusHide, 9000);
       }
+    }
+    /* 4.20.1: Video mit Ton/Metadaten, aber ohne Bild (Codec fehlt, z. B. Vivaldi/Chromium unter Linux) bzw. nicht lesbar. */
+    function sfMediaOhneBild(el) {
+      if (!el || el.tagName !== 'VIDEO') return false;
+      if (el.error && el.error.code === 4) return true;   // MEDIA_ERR_SRC_NOT_SUPPORTED
+      return el.readyState >= 2 && !el.videoWidth;
     }
     function sfCollectMedia(slideEl) {
       var list = slideEl ? Array.from(slideEl.querySelectorAll('video, audio')) : [];
@@ -228,8 +243,10 @@ JS : '';
       }
       var cancelled = false;
       var allReadyFired = false;
+      var limitUhr = null;
       function onReadyEvent() { update(); }
       function detach() {
+        clearTimeout(limitUhr);
         els.forEach(function (el) {
           el.removeEventListener('canplay', onReadyEvent);
           el.removeEventListener('loadeddata', onReadyEvent);
@@ -249,7 +266,8 @@ JS : '';
         } else {
           allReadyFired = true;
           detach();
-          sfMediaStatusShow('ready', total, total);
+          if (els.some(sfMediaOhneBild)) sfMediaStatusShow('nopicture', total, total);
+          else sfMediaStatusShow('ready', total, total);
           document.dispatchEvent(new Event('sf-media-all-ready'));
           sfMediaStatusWatch = null;
         }
@@ -261,6 +279,16 @@ JS : '';
         el.addEventListener('sf-hydrated', onReadyEvent);
         el.addEventListener('error', onReadyEvent, { once: true });
       });
+      /* 4.20.1 (Urs 30.11.): das Warten hängt nie ewig. Nach 20 s weiter wie «bereit», mit Hinweis. */
+      limitUhr = setTimeout(function () {
+        if (cancelled || allReadyFired) return;
+        allReadyFired = true;
+        var ready = els.filter(sfMediaIsReady).length;
+        detach();
+        sfMediaStatusShow(els.some(sfMediaOhneBild) ? 'nopicture' : 'slow', ready, els.length);
+        document.dispatchEvent(new Event('sf-media-all-ready'));
+        sfMediaStatusWatch = null;
+      }, 20000);
       update();
     }
     var sfPendingMedia = [];
