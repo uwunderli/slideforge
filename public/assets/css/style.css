@@ -8337,6 +8337,22 @@ body.notes-resizing {
   min-width: 0;
   box-sizing: border-box;
 }
+/* 4.24.1: kompakte Reihen im Kalender-Format (mehrere Felder nebeneinander, Schalter + Farbe in einer Zeile) */
+.props-kal .sf-kal-reihe {
+  display: grid;
+  grid-template-columns: repeat(var(--sf-kal-spalten, 2), minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+.props-kal .sf-kal-reihe > * { min-width: 0; margin: 0; }
+.props-kal .sf-kal-reihe input[type=number] { min-width: 0; }
+.props-kal .sf-kal-sf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.props-kal .sf-kal-sf > .hub-toggle { flex: 1 1 auto; min-width: 0; margin: 0; }
+.props-kal .sf-kal-sf > :not(.hub-toggle):not(label) { flex: 0 0 auto; }
 .props-kal .props-table-fields .hub-btn,
 .props-df .props-table-fields .hub-btn {
   justify-content: center;

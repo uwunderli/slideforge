@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [4.24.1] - 2026-11-30
+### Changed
+- Kalender › Format kompakter: Grösse/Farben nebeneinander, Schalter mit ihrer Farbe in einer Zeile, Rahmen in einer Reihe.
+
 ## [4.24.0] - 2026-11-30
 ### Added
 - Kalender-Objekt: Schalter je Spalte «Feldname vor dem Wert» (z. B. «Thema: Josia»), in Tabelle und Agenda-Liste; Name = Überschrift der Spalte.

@@ -285,36 +285,34 @@
     return h;
   }
 
+  /* 4.24.1 (Urs 30.11. «kompakter, mehrere Einträge auf eine Zeile»): Felder nebeneinander, Schalter mit ihrer Farbe in einer Zeile. */
+  function reihe(n, inhalt) {
+    return '<div class="sf-kal-reihe" style="--sf-kal-spalten:' + n + ';">' + inhalt + '</div>';
+  }
+  function schalterFarbe(ctx, id, an, label, farbId, farbWert) {
+    return '<div class="sf-kal-sf">' + ctx.toggleRow('id="' + id + '"', an, label)
+      + '<label for="' + farbId + '" class="sr-only">Farbe: ' + esc(label) + '</label><input type="color" id="' + farbId + '" value="' + esc(farbWert) + '"></div>';
+  }
   function formatHtml(k, ctx) {
     var f = k.kalFormat;
     var h = kopf('Schrift');
     h += '<div><label for="kal_schrift">Schrift</label><select id="kal_schrift">'
       + (ctx.fonts || ['Open Sans']).concat(ctx.fonts && ctx.fonts.indexOf(f.schrift) === -1 ? [f.schrift] : []).map(function (n) { return opt(n, n, f.schrift); }).join('')
       + '</select></div>';
-    h += feldZahl('kal_groesse', 'Grösse', f.groesse, 8, 200);
-    h += feldFarbe('kal_farbe', 'Schriftfarbe', f.farbe);
+    h += reihe(2, feldZahl('kal_groesse', 'Grösse', f.groesse, 8, 200) + feldFarbe('kal_farbe', 'Farbe', f.farbe));
     h += kopf('Kopfzeile');
-    h += ctx.toggleRow('id="kal_kopfzeile"', f.kopfzeile, 'Kopfzeile zeigen');
-    h += ctx.toggleRow('id="kal_kopfFett"', f.kopfFett, 'Fett');
-    h += feldZahl('kal_kopfGroesse', 'Grösse', f.kopfGroesse, 8, 200);
-    h += feldFarbe('kal_kopfFarbe', 'Schriftfarbe', f.kopfFarbe);
-    h += feldFarbe('kal_kopfHg', 'Hintergrund', f.kopfHg);
+    h += reihe(2, ctx.toggleRow('id="kal_kopfzeile"', f.kopfzeile, 'Zeigen') + ctx.toggleRow('id="kal_kopfFett"', f.kopfFett, 'Fett'));
+    h += reihe(3, feldZahl('kal_kopfGroesse', 'Grösse', f.kopfGroesse, 8, 200) + feldFarbe('kal_kopfFarbe', 'Schrift', f.kopfFarbe) + feldFarbe('kal_kopfHg', 'Hintergrund', f.kopfHg));
     h += kopf('Zeilen');
-    h += feldFarbe('kal_hg', 'Hintergrund', f.hg);
-    h += '<div><label for="kal_hgDeckkraft">Deckkraft Hintergrund</label><input type="range" id="kal_hgDeckkraft" min="0" max="100" step="1" value="' + f.hgDeckkraft + '" data-hub-range data-hub-range-unit="%"></div>';
-    h += ctx.toggleRow('id="kal_abwechselnd"', f.abwechselnd, 'Abwechselnd hinterlegen');
-    h += feldFarbe('kal_abwechselndFarbe', 'Farbe abwechselnd', f.abwechselndFarbe);
-    h += ctx.toggleRow('id="kal_linien"', f.linien, 'Trennlinien');
-    h += feldFarbe('kal_linienFarbe', 'Farbe Linien', f.linienFarbe);
-    h += ctx.toggleRow('id="kal_heute"', f.heute, 'Heute hervorheben');
-    h += feldFarbe('kal_heuteFarbe', 'Farbe heute', f.heuteFarbe);
-    h += ctx.toggleRow('id="kal_wochenende"', f.wochenende, 'Wochenende einfärben');
-    h += feldFarbe('kal_wochenendeFarbe', 'Farbe Wochenende', f.wochenendeFarbe);
+    h += reihe(2, feldFarbe('kal_hg', 'Hintergrund', f.hg)
+      + '<div><label for="kal_hgDeckkraft">Deckkraft</label><input type="range" id="kal_hgDeckkraft" min="0" max="100" step="1" value="' + f.hgDeckkraft + '" data-hub-range data-hub-range-unit="%"></div>');
+    h += schalterFarbe(ctx, 'kal_abwechselnd', f.abwechselnd, 'Abwechselnd hinterlegen', 'kal_abwechselndFarbe', f.abwechselndFarbe);
+    h += schalterFarbe(ctx, 'kal_linien', f.linien, 'Trennlinien', 'kal_linienFarbe', f.linienFarbe);
+    h += schalterFarbe(ctx, 'kal_heute', f.heute, 'Heute hervorheben', 'kal_heuteFarbe', f.heuteFarbe);
+    h += schalterFarbe(ctx, 'kal_wochenende', f.wochenende, 'Wochenende einfärben', 'kal_wochenendeFarbe', f.wochenendeFarbe);
     h += ctx.toggleRow('id="kal_kategorieFarben"', f.kategorieFarben, 'Kalenderfarben zeigen');
     h += kopf('Rahmen');
-    h += feldFarbe('kal_rahmenFarbe', 'Farbe', f.rahmenFarbe);
-    h += feldZahl('kal_rahmenStaerke', 'Stärke', f.rahmenStaerke, 0, 20);
-    h += feldZahl('kal_rahmenRundung', 'Rundung', f.rahmenRundung, 0, 60);
+    h += reihe(3, feldFarbe('kal_rahmenFarbe', 'Farbe', f.rahmenFarbe) + feldZahl('kal_rahmenStaerke', 'Stärke', f.rahmenStaerke, 0, 20) + feldZahl('kal_rahmenRundung', 'Rundung', f.rahmenRundung, 0, 60));
     h += kopf('Ohne Termine');
     h += feldText('kal_leerText', 'Text', f.leerText, ' placeholder="Keine Termine"');
     return h;

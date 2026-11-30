@@ -1,6 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
-- **30.11. 4.24.0 gebaut** (`entwickler/slideforge-datenfeld-ui` ab 4.23.0 08516af, ASSET 867): Kalender «Feldname vor dem Wert» je Spalte.
+- **30.11. 4.24.1 gebaut** (`entwickler/slideforge-datenfeld-ui` ab 4.24.0 2ce2f9a, ASSET 868): Kalender-Format kompakt.
+- **30.11. 4.24.0 live Biel** (main 2ce2f9a, Tag v4.24.0, Sicherung slideforge-20261130T112921) (`entwickler/slideforge-datenfeld-ui` ab 4.23.0 08516af, ASSET 867): Kalender «Feldname vor dem Wert» je Spalte.
 - **30.11. 4.23.0 live Biel** (main 08516af, Tag v4.23.0, Sicherung slideforge-20261130T111856) (`entwickler/slideforge-datenfeld-ui` ab 4.22.1 b9b8c3a, ASSET 866): Kalender Spaltenbreite je Spalte (%), Auto nach Inhalt.
 - **30.11. 4.22.1 live Biel** (main b9b8c3a, Tag v4.22.1, Sicherung slideforge-20261130T111434) (`entwickler/slideforge-datenfeld-ui` ab 4.22.0 6ca6487): CT-Dienst-Felder aus OF (Predigt) zeigen Namen statt CT-Nummer (include=ct).
 - **30.11. 4.22.0 live Biel** (main 6ca6487, Tag v4.22.0, Sicherung slideforge-20261130T110834) (`entwickler/slideforge-datenfeld-ui` ab 4.21.2 9f88e11, ASSET 865): Kalender-Objekt mit mehreren Kalendern (OF + iCal-Liste, je Farbe). Nicht im Browser geprüft.
