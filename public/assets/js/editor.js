@@ -1080,6 +1080,12 @@
         case 'bild_aehnlich':
           aehnlichSuchen();
           break;
+        case 'spiegeln_h':   // 4.20.0
+          spiegelUmschalten('h');
+          break;
+        case 'spiegeln_v':
+          spiegelUmschalten('v');
+          break;
         case 'video_in':
           vzHier(vzBefehlZiel(), 'in');
           break;
@@ -3420,7 +3426,7 @@
       SF.bgRect.fill('rgba(0,0,0,0)');
       if (bgLayer) {
         const bf = bg.value ? normBildFilter(bg.bildFilter) : null;
-        if (bf || hgAusschnitt(bg)) {
+        if (bf || hgAusschnitt(bg) || hgSpiegel(bg)) {
           /* Bildfilter (4.9.0) und Ausschnitt: Bild und Überlagerung als eigene Ebenen, CSS wie im HTML-Rendering;
              die Unschärfe folgt dem Zoom der Bühne (--sf-zoom, applyStageScale). */
           bgLayer.style.background = 'none';
@@ -3464,7 +3470,7 @@
       bild.style.background = "center / cover no-repeat url('" + bg.value + "')";
       bgLayer.appendChild(bild);
     }
-    ausschnittAufElement(bild, ha, 'backgroundPosition');
+    ausschnittAufElement(bild, ha, 'backgroundPosition', hgSpiegel(bg));
     bild.style.filter = bgFilterCss(bf, ha);
     bgUeberEbene(bgLayer, bf);
   }
@@ -3493,7 +3499,7 @@
     }
     if (bg.poster) video.poster = bg.poster;
     const ha = hgAusschnitt(bg);
-    ausschnittAufElement(video, ha, 'objectPosition');
+    ausschnittAufElement(video, ha, 'objectPosition', hgSpiegel(bg));
     const bf = normBildFilter(bg.bildFilter);
     video.style.filter = bgFilterCss(bf, ha);
     bgUeberEbene(bgLayer, bf);
@@ -4715,12 +4721,50 @@
     return normAusschnitt(bg.ausschnitt);
   }
 
-  /** Fokuspunkt und Zoom auf eine Ebene W×H mit «cover» legen (posEig: backgroundPosition bzw. objectPosition). */
-  function ausschnittAufElement(el, a, posEig) {
+  /** Fokuspunkt und Zoom auf eine Ebene W×H mit «cover» legen (posEig: backgroundPosition bzw. objectPosition);
+      sp (4.20.0): Spiegeln {h, v} des sichtbaren Ergebnisses (ausschnittTransform). */
+  function ausschnittAufElement(el, a, posEig, sp) {
     const pos = a ? a.x + '% ' + a.y + '%' : '';
     el.style[posEig] = pos || (posEig === 'backgroundPosition' ? 'center' : '');
-    el.style.transform = a && a.zoom !== 100 ? 'scale(' + (a.zoom / 100) + ')' : '';
-    el.style.transformOrigin = a && a.zoom !== 100 ? pos : '';
+    const tr = ausschnittTransform(a, sp);
+    el.style.transform = tr;
+    el.style.transformOrigin = tr && a ? pos : '';
+  }
+
+  /* ---------- Spiegeln (4.20.0) ----------
+     Urs 30.11.: «Ja bau das noch ein bei Bilder und bei Video und auch bei den Hintergründen». Felder `spiegelH`/`spiegelV`
+     (nur true, sonst fehlt das Feld) am Bild-/Video-Objekt und am Hintergrund (Bild/Video). Gespiegelt wird das sichtbare
+     Medium (nach Ausschnitt/Zoom), nie Rahmen, Überlagerung oder Text. Gleiche Rechnung wie SlideRenderer::ausschnittCss. */
+  function normSpiegel(o) {
+    const h = !!(o && o.spiegelH === true), v = !!(o && o.spiegelV === true);
+    return h || v ? { h: h, v: v } : null;
+  }
+  function knotenSpiegel(node) {
+    return node ? normSpiegel({ spiegelH: node.getAttr('spiegelH'), spiegelV: node.getAttr('spiegelV') }) : null;
+  }
+  function spiegelAnKnoten(node, obj) {
+    const sp = normSpiegel(obj);
+    node.setAttr('spiegelH', sp && sp.h ? true : undefined);
+    node.setAttr('spiegelV', sp && sp.v ? true : undefined);
+  }
+  function spiegelInDaten(node, data) {
+    const sp = knotenSpiegel(node);
+    if (sp && sp.h) data.spiegelH = true;
+    if (sp && sp.v) data.spiegelV = true;
+  }
+  /** Spiegeln eines Hintergrunds (nur Bild/Video mit Quelle), sonst null. */
+  function hgSpiegel(bg) {
+    if (!bg || (bg.type !== 'image' && bg.type !== 'video') || !bg.value) return null;
+    return normSpiegel(bg);
+  }
+  /** CSS-transform für Zoom (um den Fokuspunkt) und Spiegeln um die Mitte der Ebene: Spiegelung um den Fokuspunkt P plus
+      Verschiebung um W − 2P, also translate((100 − 2x) %) scale(−zoom). Ohne Ausschnitt: scale(±1) um die Mitte. */
+  function ausschnittTransform(a, sp) {
+    const z = a ? a.zoom / 100 : 1;
+    const sx = sp && sp.h ? -1 : 1, sy = sp && sp.v ? -1 : 1;
+    if (sx === 1 && sy === 1) return z !== 1 ? 'scale(' + z + ')' : '';
+    const tx = a && sx < 0 ? 100 - 2 * a.x : 0, ty = a && sy < 0 ? 100 - 2 * a.y : 0;
+    return (tx || ty ? 'translate(' + tx + '%, ' + ty + '%) ' : '') + 'scale(' + (sx * z) + ', ' + (sy * z) + ')';
   }
 
   /** Gezeigte Bildgrösse in Folienpixeln (Formel s = max(W/w, H/h) · zoom/100); w/h = Eigenmasse.
@@ -4858,6 +4902,12 @@
     ctx.beginPath();
     ctx.rect(0, 0, bw, bh);
     ctx.clip();
+    /* 4.20.0: Spiegeln um die Mitte des Rahmens (Überlagerung ist eine Fläche, bleibt gleich). */
+    const sp = knotenSpiegel(group);
+    if (sp) {
+      ctx.translate(sp.h ? bw : 0, sp.v ? bh : 0);
+      ctx.scale(sp.h ? -1 : 1, sp.v ? -1 : 1);
+    }
     /* In Gruppenkoordinaten (baseW × baseH, danach mit scaleX/scaleY gestreckt): Masse durch den Massstab teilen. */
     ctx.drawImage(quelle, links / sx, oben / sy, g.dw / sx, g.dh / sy);
     const ue = bfUeber(f);
@@ -4951,7 +5001,7 @@
   /** Geladenes Bild an den Knoten: Original merken, mit Filter die gefilterte Kopie zeigen. */
   function bildSetzen(node, img) {
     BF_ORIG.set(node, img);
-    if (normBildFilter(node.getAttr('bildFilter')) || normBildStil(node.getAttr('bildStil'))) bildFilterZeichnen(node);
+    if (normBildFilter(node.getAttr('bildFilter')) || normBildStil(node.getAttr('bildStil')) || knotenSpiegel(node)) bildFilterZeichnen(node);
     else node.image(img);
     if (SF.layer) SF.layer.batchDraw();
   }
@@ -4965,7 +5015,8 @@
     }
     const f = normBildFilter(node.getAttr('bildFilter'));
     const st = normBildStil(node.getAttr('bildStil'));
-    if (!f) {
+    const sp = knotenSpiegel(node);   // 4.20.0: gespiegelte Kopie (Stil/Schatten danach ungespiegelt wie im HTML)
+    if (!f && !sp) {
       if (node.image() !== orig) node.image(orig);
       bildStilZeichnen(node, orig, st);
       if (SF.layer) SF.layer.batchDraw();
@@ -4983,9 +5034,12 @@
     c.width = cw;
     c.height = ch;
     const ctx = c.getContext('2d');
+    ctx.setTransform(sp && sp.h ? -1 : 1, 0, 0, sp && sp.v ? -1 : 1, sp && sp.h ? cw : 0, sp && sp.v ? ch : 0);
     /* Unschärfe in Folienpixeln → Pixel der Leinwand (Bild wird auf w×h gestreckt). */
-    const blurPx = f.unschaerfe > 0 ? f.unschaerfe * Math.sqrt((cw / w) * (ch / h)) : 0;
-    if (bfCtxFilter()) {
+    const blurPx = f && f.unschaerfe > 0 ? f.unschaerfe * Math.sqrt((cw / w) * (ch / h)) : 0;
+    if (!f) {
+      ctx.drawImage(orig, 0, 0, cw, ch);
+    } else if (bfCtxFilter()) {
       ctx.filter = bildFilterCss(f, (Math.round(blurPx * 100) / 100) + 'px');
       ctx.drawImage(orig, 0, 0, cw, ch);
       ctx.filter = 'none';
@@ -5000,7 +5054,8 @@
         ctx.putImageData(data, 0, 0);
       } catch (e) { /* fremde Herkunft: ungefiltert zeigen */ }
     }
-    const ue = bfUeber(f);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const ue = f ? bfUeber(f) : null;
     if (ue) {
       /* 4.9.4: immer nur auf den Bildpixeln (source-atop): Transparenz (PNG/SVG) bleibt, kein Farbkasten über dem ganzen Rahmen;
          mit Bild-Stil liegt die Überlagerung so auch nicht über Kontur/Schatten (4.9.3). */
@@ -5843,6 +5898,7 @@
       if (bf) node.setAttr('bildFilter', bf);
       const bs = normBildStil(obj.bildStil);
       if (bs) node.setAttr('bildStil', bs);
+      spiegelAnKnoten(node, obj);   // 4.20.0
       if (!obj.deferImageLoad) loadImageAsync(node, obj.src, obj.iconColor);
       return node;
     }
@@ -5864,6 +5920,7 @@
       if (va) group.setAttr('ausschnitt', va);
       const vf = normBildFilter(obj.bildFilter);
       if (vf) group.setAttr('bildFilter', vf);
+      spiegelAnKnoten(group, obj);   // 4.20.0
       const vz = normVideoZeit(obj);
       if (vz.vIn) group.setAttr('vIn', vz.vIn);
       if (vz.vOut !== null) group.setAttr('vOut', vz.vOut);
@@ -6167,6 +6224,7 @@
       if (bf) data.bildFilter = bf;
       const bs = normBildStil(node.getAttr('bildStil'));
       if (bs) data.bildStil = bs;
+      spiegelInDaten(node, data);   // 4.20.0
       return Object.assign(base, data);
     }
     if (type === 'video') {
@@ -6186,6 +6244,7 @@
       if (va) videoData.ausschnitt = va;
       const vf = normBildFilter(node.getAttr('bildFilter'));
       if (vf) videoData.bildFilter = vf;
+      spiegelInDaten(node, videoData);   // 4.20.0
       const vz = normVideoZeit({ vIn: node.getAttr('vIn'), vOut: node.getAttr('vOut'), vTempo: node.getAttr('vTempo') });
       if (vz.vIn) videoData.vIn = vz.vIn;
       if (vz.vOut !== null) videoData.vOut = vz.vOut;
@@ -8024,6 +8083,12 @@
         return;
       }
       panel.innerHTML = '<div class="props-empty">' + escapeHtml(I.bf_hint_bild || 'Bild auf der Folie markieren') + '</div>';
+      /* 4.20.0: mehrere markierte Bilder/Videos gemeinsam spiegeln. */
+      const medien = spiegelKnoten();
+      if (SF.canEdit && medien.length && SF.selectedNodes.length > 1) {
+        panel.insertAdjacentHTML('beforeend', spiegelKnoepfeHtml({ knoten: medien }));
+        spiegelKnoepfeVerdrahten(panel, { knoten: medien });
+      }
       /* 4.9.2: mehrere Bilder markiert und Filter bzw. Stil kopiert: nur «einfügen» (auf alle markierten Bilder). */
       const bilder = SF.selectedNodes.filter((n) => n && n.getAttr('objType') === 'image');
       if (SF.canEdit && bilder.length > 1 && bilder.length === SF.selectedNodes.length && (SF.bildFilterClipboard || SF.bildStilClipboard)) {
@@ -8067,6 +8132,8 @@
         + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="bf_bild_ersetzen">' + escapeHtml(I.bf_replace || 'Ersetzen …') + '</button>'
         + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="bf_aehnlich">' + escapeHtml(SF.mediathekConfig?.i18n?.similar || 'Ähnliche suchen …') + '</button>'
         + '</div>' : '')
+      /* 4.20.0: Spiegeln (Bild, Video, Hintergrund). */
+      + (SF.canEdit ? spiegelKnoepfeHtml(ziel.art === 'hg' ? { hg: true } : { knoten: [ziel.node] }) : '')
       + (ziel.art === 'hg' ? hgAusschnittHtml(aus) : '')
       + (vid ? hgAusschnittHtml(aus, vidZugriff(ziel.node)) : '')
       + '<div class="options-subtitle" id="bf_schnell_titel">' + escapeHtml(I.bf_quick || 'Schnellfilter') + '</div>'
@@ -8100,6 +8167,7 @@
     }
     document.getElementById('bf_aehnlich')?.addEventListener('click', () => aehnlichSuchen(ziel.art === 'hg' ? aehnlichZielHg() : aehnlichZiel()));
     document.getElementById('bf_bild_ersetzen')?.addEventListener('click', () => pickObjectMedia('image', ziel.node));
+    spiegelKnoepfeVerdrahten(panel, ziel.art === 'hg' ? { hg: true } : { knoten: [ziel.node] });   // 4.20.0
     if (ziel.art === 'hg') {
       document.getElementById('bf_hg_ersetzen')?.addEventListener('click', () => openSlideBgMediaModal(hgVid ? 'video' : 'image'));
       document.getElementById('bf_hg_entfernen')?.addEventListener('click', () => {
@@ -8227,7 +8295,10 @@
         BS_EBENE.delete(n);
         loadImageAsync(n, e.url);
       } else {
+        const altSp = hgSpiegel(SF.currentBackground);   // 4.20.0: Spiegeln ist nicht eingerechnet, bleibt als Feld
         SF.currentBackground = { type: 'image', value: e.url };
+        if (altSp && altSp.h) SF.currentBackground.spiegelH = true;
+        if (altSp && altSp.v) SF.currentBackground.spiegelV = true;
         applyBackgroundVisual(SF.currentBackground);
         populateBackgroundControls(SF.currentBackground);
         updateCurrentTabSwatch();
@@ -9169,6 +9240,97 @@
     const ein = SF.canEdit && ((anz === 1 && !!n && n.getAttr('objType') === 'video') || (!anz && hgIstVideo()));
     ['video_ausschnitt', 'video_in', 'video_out'].forEach((k) => setRibbonCommandsDisabled(k, !ein));
     setRibbonCommandsDisabled('bild_aehnlich', !aehnlichZiel());   // 4.19.0: markiertes Bild oder (ohne Markierung) Hintergrundbild
+    spiegelStand();   // 4.20.0
+  }
+
+  /* ---------- Spiegeln: Befehle (4.20.0) ----------
+     Ziele: markierte Bild-/Video-Objekte (auch mehrere; andere markierte Objekte bleiben unberührt), ohne Markierung der
+     Hintergrund (Bild/Video). Umschalter: bei mehreren an, sobald eines noch nicht gespiegelt ist. Ein Speichern = ein
+     Rückgängig-Schritt; bei mehreren gewählten Folien geht der Hintergrund über hgAufAuswahl (ein Schritt im Folien-Verlauf). */
+  const SPIEGEL_SVG = {
+    h: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 6L3 18h6z"/><path d="M15 6l6 12h-6z"/></svg>',
+    v: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 12h18" stroke-dasharray="2 2"/><path d="M6 9L18 3v6z"/><path d="M6 15l12 6v-6z"/></svg>',
+  };
+
+  function spiegelKnoten() {
+    return (SF.selectedNodes || []).filter((n) => n && (n.getAttr('objType') === 'image' || n.getAttr('objType') === 'video'));
+  }
+
+  function spiegelZiele() {
+    if (!SF.canEdit) return null;
+    const knoten = spiegelKnoten();
+    if (knoten.length) return { knoten: knoten };
+    if (!(SF.selectedNodes || []).length && hgSpiegelbar()) return { hg: true };
+    return null;
+  }
+
+  function hgSpiegelbar() {
+    const bg = SF.currentBackground;
+    return !!(bg && (bg.type === 'image' || bg.type === 'video') && bg.value);
+  }
+
+  /** Gedrückt-Stand je Achse für die Ziele: true/false. */
+  function spiegelAn(ziele, achse) {
+    const k = achse === 'v' ? 'spiegelV' : 'spiegelH';
+    if (!ziele) return false;
+    if (ziele.hg) return !!(SF.currentBackground && SF.currentBackground[k] === true);
+    return ziele.knoten.length > 0 && ziele.knoten.every((n) => n.getAttr(k) === true);
+  }
+
+  function spiegelUmschalten(achse, ziele) {
+    ziele = ziele || spiegelZiele();
+    if (!ziele || !SF.canEdit) return false;
+    const k = achse === 'v' ? 'spiegelV' : 'spiegelH';
+    const an = !spiegelAn(ziele, achse);
+    if (ziele.hg) {
+      if (!hgSpiegelbar()) return false;
+      if (hgAufAuswahl({ felder: { [k]: an } })) return true;
+      const bg = Object.assign({}, SF.currentBackground);
+      if (an) bg[k] = true;
+      else delete bg[k];
+      SF.currentBackground = bg;
+      hgBuehneAktualisieren(bg);
+    } else {
+      ziele.knoten.forEach((n) => {
+        n.setAttr(k, an ? true : undefined);
+        if (n.getAttr('objType') === 'image') bildFilterPlanen(n);
+      });
+      if (SF.layer) SF.layer.batchDraw();
+    }
+    scheduleSave();
+    spiegelStand();
+    if (SF.activeSideTab === 'media' && (SF.activeMediaSubtab === 'bild' || SF.activeMediaSubtab === 'hintergrund')) renderBildBearbeiten();
+    return true;
+  }
+
+  /** Menüband: aktiv mit Ziel, aria-pressed nach dem Stand der Ziele. */
+  function spiegelStand() {
+    const ziele = spiegelZiele();
+    ['h', 'v'].forEach((a) => {
+      const id = 'spiegeln_' + a;
+      setRibbonCommandsDisabled(id, !ziele);
+      const on = spiegelAn(ziele, a);
+      document.querySelectorAll('#editorRibbon [data-ribbon-command="' + id + '"]').forEach((b) => {
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    });
+  }
+
+  /** Zwei Umschalter für Medien › Bild bzw. Hintergrund; ziele wie spiegelZiele. */
+  function spiegelKnoepfeHtml(ziele) {
+    const knopf = (a, label) => {
+      const on = spiegelAn(ziele, a);
+      return '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm sf-spiegel-knopf' + (on ? ' active' : '') + '" data-sf-spiegel="' + a + '" aria-pressed="'
+        + (on ? 'true' : 'false') + '" title="' + escapeHtml(label) + '">' + SPIEGEL_SVG[a] + '<span>' + escapeHtml(label) + '</span></button>';
+    };
+    return '<div class="props-transfer-row sf-bf-spiegeln">' + knopf('h', I.bf_flip_h || 'Waagrecht spiegeln') + knopf('v', I.bf_flip_v || 'Senkrecht spiegeln') + '</div>';
+  }
+
+  function spiegelKnoepfeVerdrahten(panel, ziele) {
+    panel.querySelectorAll('[data-sf-spiegel]').forEach((b) => {
+      b.addEventListener('click', () => spiegelUmschalten(b.dataset.sfSpiegel, ziele));
+    });
   }
 
   /** «Ausschnitt bearbeiten» (4.18.0): Medien › Bild zeigen und den Ausschnitt direkt auf der Folie verschieben;
@@ -15418,6 +15580,9 @@
     SFS.register('video_out', videoKey(() => vzHier(vzBefehlZiel(), 'out')));
     /* 4.19.0: «Ähnliche suchen …» (ohne Vorgabe-Kürzel; ohne Bild bzw. Hintergrundbild bleibt die Taste beim Browser). */
     SFS.register('bild_aehnlich', videoKey(() => (aehnlichZiel() ? (aehnlichSuchen(), true) : false)));
+    /* 4.20.0: Spiegeln (Vorgaben Ctrl+Alt+H/V; ohne Bild/Video bzw. Hintergrundmedium bleibt die Taste beim Browser). */
+    SFS.register('spiegeln_h', videoKey(() => spiegelUmschalten('h')));
+    SFS.register('spiegeln_v', videoKey(() => spiegelUmschalten('v')));
     SFS.register('format_paste', formatKey(() => {
       if (!SF.formatClipboard) { setSaveStatus(I.formatNothing || 'Kein Format kopiert', true); return true; }
       return formatEinfuegen(SF.selectedNodes.length ? SF.selectedNodes.slice() : (SF.selectedNode ? [SF.selectedNode] : [])) || true;

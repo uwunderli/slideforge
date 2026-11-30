@@ -513,7 +513,8 @@ class Presentation
      * Hintergrund auf mehrere Folien (Urs 29.11. «Mehrfachzuweisung ermöglichen»), Folien über ihre Kennung.
      * $background: ganzer Hintergrund, nur Bild/Video mit Quelle (type, value, optional mediaRef); Filter und Ausschnitt entfallen.
      * $felder: nur `bildFilter` (Bild- und Video-Hintergründe) und/oder `ausschnitt` (Bild/Video); null = entfernen, fehlender Schlüssel =
-     * unverändert; Werte normalisiert wie im Renderer (SlideRenderer::bildFilterOf/ausschnittOf).
+     * unverändert; Werte normalisiert wie im Renderer (SlideRenderer::bildFilterOf/ausschnittOf). 4.20.0: `spiegelH`/`spiegelV`
+     * (true = gespiegelt, sonst Feld entfernen).
      *
      * @return array{0:array,1:list<string>} Folien und Kennungen der geänderten Folien
      */
@@ -535,9 +536,15 @@ class Presentation
         $setzeAus = $felder !== null && array_key_exists('ausschnitt', $felder);
         $filter = $setzeFilter ? SlideRenderer::bildFilterOf($felder['bildFilter']) : null;
         $aus = $setzeAus ? SlideRenderer::ausschnittOf($felder['ausschnitt']) : null;
+        $spiegel = [];
+        foreach (['spiegelH', 'spiegelV'] as $k) {
+            if ($felder !== null && array_key_exists($k, $felder)) {
+                $spiegel[$k] = $felder[$k] === true;
+            }
+        }
         $gewollt = array_flip($ids);
         $geaendert = [];
-        $result = Storage::update(self::dir($id) . '/slides.json', function ($data) use ($gewollt, $neu, $setzeFilter, $setzeAus, $filter, $aus, &$geaendert) {
+        $result = Storage::update(self::dir($id) . '/slides.json', function ($data) use ($gewollt, $neu, $setzeFilter, $setzeAus, $filter, $aus, $spiegel, &$geaendert) {
             foreach ($data['slides'] ?? [] as $i => $slide) {
                 $sid = is_string($slide['id'] ?? null) ? $slide['id'] : '';
                 if ($sid === '' || !isset($gewollt[$sid])) {
@@ -565,6 +572,13 @@ class Presentation
                         $bg['ausschnitt'] = $aus;
                     } else {
                         unset($bg['ausschnitt']);
+                    }
+                }
+                foreach ($spiegel as $k => $an) {   // 4.20.0
+                    if ($an) {
+                        $bg[$k] = true;
+                    } else {
+                        unset($bg[$k]);
                     }
                 }
                 $data['slides'][$i]['background'] = $bg;

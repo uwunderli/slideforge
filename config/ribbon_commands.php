@@ -93,6 +93,9 @@ function ribbon_command_catalog(): array
         /* 4.2: Medien-Bibliothek (MediaForge über HubMedia.choose); ersetzt den eigenen Pixabay-Dialog.
            4.11.7: Icons und Cliparts (media:iconify/media:openclipart) entfernt, Stock geht über die Medien-Bibliothek. */
         // 4.19.0 (Urs 30.11.): zum markierten Bild bzw. Hintergrundbild ähnliche Bilder in der Medien-Bibliothek suchen und ersetzen; ohne Vorgabe-Kürzel.
+        // 4.20.0 (Urs 30.11.): markierte Bilder/Videos bzw. (ohne Markierung) Hintergrundbild/-video spiegeln, Umschalter (aria-pressed).
+        ['id' => 'spiegeln_h', 'kind' => 'command', 'category' => 'insert', 'labelKey' => 'media_edit.flip_h', 'icon' => 'spiegeln_h', 'shortcut' => 'Ctrl+Alt+H', 'visibleWhen' => ['canEdit'], 'disabled' => true, 'gridSpan' => ['cols' => 2, 'rows' => 2]],
+        ['id' => 'spiegeln_v', 'kind' => 'command', 'category' => 'insert', 'labelKey' => 'media_edit.flip_v', 'icon' => 'spiegeln_v', 'shortcut' => 'Ctrl+Alt+V', 'visibleWhen' => ['canEdit'], 'disabled' => true, 'gridSpan' => ['cols' => 2, 'rows' => 2]],
         ['id' => 'bild_aehnlich', 'kind' => 'command', 'category' => 'insert', 'labelKey' => 'mediathek.similar', 'icon' => 'bild_aehnlich', 'visibleWhen' => ['canEdit'], 'disabled' => true, 'gridSpan' => ['cols' => 2, 'rows' => 2]],
         ['id' => 'media:mediathek', 'kind' => 'media', 'category' => 'insert', 'labelKey' => 'mediathek.title', 'icon' => 'mediathek', 'mediaAction' => 'mediathek', 'visibleWhen' => ['canEdit']],
         ['id' => 'media:insert_presentation', 'kind' => 'media', 'category' => 'insert', 'labelKey' => 'insertpres.title', 'icon' => 'insert_presentation', 'mediaAction' => 'insert_presentation', 'visibleWhen' => ['canEdit', 'showInsertSlides']],

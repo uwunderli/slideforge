@@ -324,6 +324,11 @@ class PptxExporter
                 $rels[] = ['id' => $rId, 'type' => 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image', 'target' => '../media/' . $zipName];
                 $relId++;
                 $mediaIndex++;
+                /* 4.20.0: Spiegeln als flipH/flipV am a:xfrm des Bildes. */
+                $sp = SlideRenderer::spiegelOf($obj);
+                if ($sp !== null) {
+                    $xfrm = str_replace('<a:xfrm rot="' . $rot . '"', '<a:xfrm rot="' . $rot . '"' . ($sp['h'] ? ' flipH="1"' : '') . ($sp['v'] ? ' flipV="1"' : ''), $xfrm);
+                }
                 return '<p:pic><p:nvPicPr><p:cNvPr id="' . $shapeId . '" name="' . $name . '"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>' .
                     '<p:blipFill><a:blip r:embed="' . $rId . '"><a:alphaModFix amt="' . $opacity . '"/></a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill>' .
                     '<p:spPr>' . $xfrm . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' . self::bildStilXml($obj) . '</p:spPr></p:pic>';

@@ -83,6 +83,11 @@ function ribbon_default_layout(): array
                         ['id' => 'video_in', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                         ['id' => 'video_out', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                     ]],
+                    /* 4.20.0: Spiegeln (Bild, Video, Hintergrund). */
+                    ['id' => 'g_spiegeln', 'labelKey' => 'ribbon.group_spiegeln', 'items' => [
+                        ['id' => 'spiegeln_h', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
+                        ['id' => 'spiegeln_v', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
+                    ]],
                     ['id' => 'g_media_online', 'labelKey' => 'ribbon.group_media_online', 'items' => [
                         ['id' => 'media:mediathek', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                         ['id' => 'bild_aehnlich', 'gridSpan' => ['cols' => 2, 'rows' => 2]],   // 4.19.0

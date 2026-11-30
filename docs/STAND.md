@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **30.11. 4.20.0 gebaut** (`entwickler/slideforge-spiegeln` ab 4.19.1 f590876, Worktree `gemeinde/wt-sf-spiegeln`, ASSET 848): Spiegeln `spiegeln_h`/`spiegeln_v` (Ctrl+Alt+H/V, Einfügen › Spiegeln, Medien › Bild/Hintergrund; Felder `spiegelH`/`spiegelV` an Bild, Video, Hintergrund; Bühne, SlideRenderer, PPTX flipH/flipV); Menüband S-Zellen wieder klein. **Offen:** Medien-Vorschau/Ausschnitt-Ziehen ungespiegelt, Format übertragen ohne Spiegeln, ODP/PPTX-Hintergrund ohne. Nicht im Browser geprüft. Nicht ausgeliefert.
+
 - **Live 30.11.: SF 4.19.1 Biel (51012ee, Tag v4.19.1, Rauchprobe ok, Sicherung slideforge-20261130T062625).** Offen: Urs prüft Hintergrund-Video In/Out und Knopf «Ähnliche suchen …».
 
 - **30.11. 4.19.1 gebaut** (`entwickler/slideforge-hgvideo-fix` ab 4.19.0 d3dc64c, Worktree `gemeinde/wt-sf-hgvideo-fix`, ASSET 847): Hintergrund-Video schwarz → asset.php liefert Byte-Bereiche (206), videoJs begrenzt In/Out; Medien › Bild Bildlauf oben bei Zielwechsel; «Ähnliche suchen …» auch Videos (Bild → Video-Objekt, Hintergrund → Hintergrund-Video). Nicht im Browser geprüft. Nicht ausgeliefert.

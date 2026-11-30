@@ -4460,13 +4460,13 @@ body.editor-grid-dragging .editor-slide-grid-item {
   gap: 0 !important;
   padding: 2px !important;
 }
-.ribbon-grid-cell.ribbon-grid-cell--no-label > .ribbon-btn > svg,
-.ribbon-grid-cell.ribbon-grid-cell--no-label > .ribbon-btn-tall > svg,
-.ribbon-grid-cell.ribbon-grid-cell--no-label > .ribbon-settings-btn > svg,
-.ribbon-grid-cell.ribbon-grid-cell--no-label > .present-config-btn > svg,
-.ribbon-grid-cell.ribbon-grid-cell--no-label > .ribbon-grid-btn > svg,
-.ribbon-grid-cell.ribbon-grid-cell--no-label[data-grid-cols="1"][data-grid-rows="1"] > .ribbon-btn > svg,
-.ribbon-grid-cell.ribbon-grid-cell--no-label[data-grid-cols="1"][data-grid-rows="1"] > .ribbon-grid-btn > svg,
+/* 4.20.0: einzeilige Zellen (S, data-grid-rows="1", auch im Zeilenstapel) ausgenommen — sie wurden sonst gleich gross wie M/L;
+   ihr Symbol setzt die Regel «Einzeilige Zellen» unten. */
+.ribbon-grid-cell.ribbon-grid-cell--no-label:not([data-grid-rows="1"]) > .ribbon-btn > svg,
+.ribbon-grid-cell.ribbon-grid-cell--no-label:not([data-grid-rows="1"]) > .ribbon-btn-tall > svg,
+.ribbon-grid-cell.ribbon-grid-cell--no-label:not([data-grid-rows="1"]) > .ribbon-settings-btn > svg,
+.ribbon-grid-cell.ribbon-grid-cell--no-label:not([data-grid-rows="1"]) > .present-config-btn > svg,
+.ribbon-grid-cell.ribbon-grid-cell--no-label:not([data-grid-rows="1"]) > .ribbon-grid-btn > svg,
 .ribbon-grid-cell.ribbon-grid-cell--no-label[data-grid-rows="2"] > .ribbon-btn-tall > svg,
 .ribbon-grid-cell.ribbon-grid-cell--no-label[data-grid-rows="2"] > .ribbon-btn > svg,
 .ribbon-grid-cell.ribbon-grid-cell--no-label[data-grid-rows="2"] > .ribbon-settings-btn > svg,
@@ -4478,6 +4478,14 @@ body.editor-grid-dragging .editor-slide-grid-item {
   flex: 0 0 auto !important;
   margin: 0 !important;
   aspect-ratio: 1;
+}
+/* 4.20.0: Einzeilige Zellen (S), mit und ohne Beschriftung, auch im Zeilenstapel: kleines Symbol relativ zur Zellhöhe. */
+.ribbon-grid-cell[data-grid-rows="1"] :is(.ribbon-btn, .ribbon-btn-tall, .ribbon-settings-btn, .present-config-btn, .ribbon-grid-btn) > svg {
+  width: calc(var(--ribbon-cell) * 0.42) !important;
+  height: calc(var(--ribbon-cell) * 0.42) !important;
+  max-width: none !important;
+  max-height: none !important;
+  flex: 0 0 auto !important;
 }
 /* 2×2 ohne Label: nicht zellenfüllend (sonst wirkt z.B. Präsentationsmodus klobig) */
 .ribbon-grid-cell.ribbon-grid-cell--no-label[data-grid-cols="2"][data-grid-rows="2"] > .ribbon-btn > svg,
@@ -8077,6 +8085,11 @@ body.hub-split-resizing {
 /* 4.18.1: Hintergrund wählen/ersetzen/entfernen nebeneinander, auf schmalem Panel umbrechend. */
 .props-media-edit .sf-bf-hg-knoepfe,
 .props-media-edit .sf-bf-hg-datei { flex-wrap: wrap; margin-bottom: 0; }
+/* 4.20.0: Spiegeln als Umschalter (aria-pressed), Symbol + Text. */
+.props-media-edit .sf-bf-spiegeln { flex-wrap: wrap; margin-bottom: 0; }
+.props-media-edit .sf-spiegel-knopf { display: inline-flex; align-items: center; gap: 6px; }
+.props-media-edit .sf-spiegel-knopf svg { width: 16px; height: 16px; flex: none; }
+.props-media-edit .sf-spiegel-knopf[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); color: var(--text); }
 .props-media-edit .sf-bf-neu { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
 .props-media-edit .sf-bf-neu-meldung { font-size: 0.8rem; color: var(--text-muted); overflow-wrap: anywhere; }
 .props-media-edit .sf-bf-neu-meldung:empty { display: none; }

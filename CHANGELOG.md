@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.20.0] - 2026-11-30
+### Added
+- **Spiegeln** (Urs 30.11.: «Ja bau das noch ein bei Bilder und bei Video und auch bei den Hintergründen»): Befehle «Waagrecht spiegeln» (`spiegeln_h`, Vorgabe Ctrl+Alt+H) und «Senkrecht spiegeln» (`spiegeln_v`, Ctrl+Alt+V) als Umschalter (aria-pressed) im Menüband Einfügen › Spiegeln (neue Gruppe nach «Video», Kürzel im Dialog «Ribbon anpassen» einstellbar) und als Knöpfe in Medien › Bild (markiertes Bild/Video, bei Mehrfachmarkierung alle Bilder/Videos) und Medien › Hintergrund (Hintergrundbild und -video, bei mehreren gewählten Folien auf alle). Ohne Markierung wirkt das Menüband auf den Hintergrund.
+  - Felder `spiegelH`/`spiegelV` (nur `true`) am Bild-/Video-Objekt und am Hintergrund; Speichern, Kopieren/Einfügen von Objekten, ein Rückgängig-Schritt; `apply_background_slides` nimmt sie als `felder`.
+  - Darstellung: Bühne (Bild als gespiegelte Kopie vor Filter/Stil, Video-Standbild in `vidBildSzene`, Hintergrund per CSS über `ausschnittAufElement`), Vorschaubilder, Präsentation/Player/Geräte (`SlideRenderer`: SVG-transform am `<image>`, CSS-transform am Video/Standbild und an `.slide-background-content`; gespiegelt wird das sichtbare Medium nach Ausschnitt/Zoom, nie Rahmen, Überlagerung, Leiste oder Text). Gespiegelte Videos bekommen die eigene Bedienleiste statt der nativen.
+  - PPTX: Export `flipH`/`flipV` am `a:xfrm` von Bildern, Import liest sie an Bildern (p:pic und Form mit Bildfüllung).
+### Fixed
+- Menüband: kleine Einträge (S, einzeilige Zellen, auch im Zeilenstapel) waren ohne Beschriftung gleich gross wie M/L (Regel 86 % traf auch einzeilige Zellen); einzeilige Zellen haben jetzt ein Symbol von 0,42 × Zellhöhe.
+
 ## [4.19.1] - 2026-11-30
 ### Fixed
 - **Hintergrund-Video mit In/Out/Tempo blieb schwarz** (Urs 30.11., Biel, Folie 3): `asset.php` meldete `Accept-Ranges: bytes`, lieferte aber jede Anfrage als ganze Datei mit 200. Chrome hält das Video dann für nicht springbar; seit 4.18.1 springen Bühne (Standbild bei In), Präsentation/Abspielen (`videoJs`) und die Schleife Out → In ins Video, das blieb schwarz hängen. Jetzt liefert `asset.php` Byte-Bereiche (206, `Content-Range`, 416 bei ungültigem Bereich, ein Bereich je Anfrage).

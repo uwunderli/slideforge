@@ -1030,18 +1030,67 @@ class SlideRenderer
             . ($vz['tempo'] !== 1.0 ? ' data-sf-hg-v-tempo="' . self::num($vz['tempo']) . '"' : '');
     }
 
-    /** CSS für die Bild-Ebene (W×H, background-size:cover): Fokuspunkt und Zoom; leer ohne Ausschnitt. */
-    private static function ausschnittCss(?array $a, string $posEigenschaft = 'background-position'): string
+    /**
+     * CSS für die Bild-Ebene (W×H, background-size:cover): Fokuspunkt und Zoom, dazu (4.20.0) Spiegeln $sp; leer ohne beides.
+     */
+    private static function ausschnittCss(?array $a, string $posEigenschaft = 'background-position', ?array $sp = null): string
     {
-        if ($a === null) {
-            return '';
+        $css = '';
+        $pos = '';
+        if ($a !== null) {
+            $pos = $a['x'] . '% ' . $a['y'] . '%';
+            $css .= $posEigenschaft . ':' . $pos . ';';
         }
-        $pos = $a['x'] . '% ' . $a['y'] . '%';
-        $css = $posEigenschaft . ':' . $pos . ';';
-        if ($a['zoom'] !== 100) {
-            $css .= 'transform:scale(' . self::num($a['zoom'] / 100) . ');transform-origin:' . $pos . ';';
+        $tr = self::ausschnittTransform($a, $sp);
+        if ($tr !== '') {
+            $css .= 'transform:' . $tr . ';' . ($a !== null ? 'transform-origin:' . $pos . ';' : '');
         }
         return $css;
+    }
+
+    /**
+     * Spiegeln (4.20.0, Urs 30.11.: «Ja bau das noch ein bei Bilder und bei Video und auch bei den Hintergründen»): Felder
+     * `spiegelH`/`spiegelV` (nur true zählt) an Bild-/Video-Objekten und am Hintergrund (Bild/Video). Gespiegelt wird das sichtbare
+     * Medium nach Ausschnitt/Zoom, nie Rahmen, Überlagerung oder Text. null = nicht gespiegelt. Gleiche Regel: editor.js normSpiegel.
+     *
+     * @return array{h:bool,v:bool}|null
+     */
+    public static function spiegelOf($o): ?array
+    {
+        if (!is_array($o)) {
+            return null;
+        }
+        $h = ($o['spiegelH'] ?? false) === true;
+        $v = ($o['spiegelV'] ?? false) === true;
+        return ($h || $v) ? ['h' => $h, 'v' => $v] : null;
+    }
+
+    /** Spiegeln eines Hintergrunds (nur Bild/Video mit Quelle), sonst null. */
+    private static function hgSpiegel($bg): ?array
+    {
+        if (!is_array($bg) || !in_array($bg['type'] ?? '', ['image', 'video'], true) || empty($bg['value'])) {
+            return null;
+        }
+        return self::spiegelOf($bg);
+    }
+
+    /**
+     * transform für Zoom um den Fokuspunkt P und Spiegeln um die Mitte der Ebene: Spiegelung um P plus Verschiebung um W − 2P,
+     * also translate((100 − 2x) %) scale(−zoom) bei transform-origin P. Ohne Ausschnitt: scale(±1) um die Mitte. Leer = keiner.
+     * Gleiche Rechnung: editor.js ausschnittTransform.
+     */
+    private static function ausschnittTransform(?array $a, ?array $sp): string
+    {
+        $z = $a !== null ? $a['zoom'] / 100 : 1.0;
+        $sx = ($sp['h'] ?? false) ? -1 : 1;
+        $sy = ($sp['v'] ?? false) ? -1 : 1;
+        if ($sx === 1 && $sy === 1) {
+            return $z != 1 ? 'scale(' . self::num($z) . ')' : '';
+        }
+        $tx = $a !== null && $sx < 0 ? 100 - 2 * $a['x'] : 0;
+        $ty = $a !== null && $sy < 0 ? 100 - 2 * $a['y'] : 0;
+        return ($tx !== 0 || $ty !== 0 ? 'translate(' . $tx . '%, ' . $ty . '%) ' : '')
+            . 'scale(' . self::num($sx * $z) . ', ' . self::num($sy * $z) . ')';
     }
 
     /** Länge der Unschärfe in Ebenen-Pixeln: Folienpixel geteilt durch den Zoom (die Ebene wird danach skaliert). */
@@ -1061,12 +1110,13 @@ class SlideRenderer
         }
         $f = self::bildFilterOf($bg['bildFilter'] ?? null);
         $a = self::hgAusschnitt($bg);
-        if ($f === null && $a === null) {
+        $sp = self::hgSpiegel($bg);   // 4.20.0
+        if ($f === null && $a === null && $sp === null) {
             return '';
         }
         $src = self::assetUrl((string)$bg['value'], $publicToken);
         $html = '<div style="position:absolute; inset:0; background-image:url(\'' . h(self::cssUrl($src)) . '\'); background-size:cover; background-position:center;'
-            . h(self::ausschnittCss($a)) . ($f !== null ? ' filter:' . h(self::bildFilterCss($f, self::hgUnschaerfe($f, $a))) . ';' : '') . '"></div>';
+            . h(self::ausschnittCss($a, 'background-position', $sp)) . ($f !== null ? ' filter:' . h(self::bildFilterCss($f, self::hgUnschaerfe($f, $a))) . ';' : '') . '"></div>';
         $ue = $f !== null ? self::bildFilterUeber($f) : null;
         if ($ue !== null) {
             $html .= '<div style="position:absolute; inset:0; background:' . h($ue) . ';"></div>';
@@ -1088,19 +1138,23 @@ class SlideRenderer
     {
         $bf = self::hgBildFilter($bg);
         $a = self::hgAusschnitt($bg);
-        if ($bf === null && $a === null) {
+        $sp = self::hgSpiegel($bg);   // 4.20.0
+        if ($bf === null && $a === null && $sp === null) {
             return null;
         }
-        $kl = 'sf-bf-' . substr(md5((string)json_encode([$bf, $a])), 0, 10);
+        $kl = 'sf-bf-' . substr(md5((string)json_encode($sp === null ? [$bf, $a] : [$bf, $a, $sp])), 0, 10);
         $sel = '.reveal .slide-background.' . $kl;
         $inhalt = '';
         if ($bf !== null) {
             $inhalt .= 'filter:' . self::bildFilterCss($bf, 'calc(' . self::hgUnschaerfe($bf, $a) . ' * var(--slide-scale, 1))') . ';';
         }
         $regel = '';
+        if ($a !== null || $sp !== null) {
+            $inhalt .= self::ausschnittCss($a, 'background-position', $sp);
+            $regel .= $sel . '{overflow:hidden;}';
+        }
         if ($a !== null) {
-            $inhalt .= self::ausschnittCss($a);
-            $regel .= $sel . '{overflow:hidden;}' . $sel . ' .slide-background-content video{object-position:' . $a['x'] . '% ' . $a['y'] . '%;}';
+            $regel .= $sel . ' .slide-background-content video{object-position:' . $a['x'] . '% ' . $a['y'] . '%;}';
         }
         $regel .= $sel . ' .slide-background-content{' . $inhalt . '}';
         $ue = $bf !== null ? self::bildFilterUeber($bf) : null;
@@ -2423,16 +2477,26 @@ JS;
             }
             $bf = self::bildFilterOf($obj['bildFilter'] ?? null);
             $bs = self::bildStilOf($obj['bildStil'] ?? null);
+            /* Spiegeln (4.20.0): nur das <image> (SVG-transform um die Mitte), Rahmen bleibt; die maskierte Überlagerung spiegelt mit. */
+            $sp = self::spiegelOf($obj);
+            $spTr = $sp === null ? '' : sprintf(
+                ' transform="matrix(%d 0 0 %d %d %d)"',
+                $sp['h'] ? -1 : 1,
+                $sp['v'] ? -1 : 1,
+                $sp['h'] ? $viewW : 0,
+                $sp['v'] ? $viewH : 0
+            );
             if ($bf === null && $bs === null) {
                 $content = sprintf(
                     '<svg viewBox="0 0 %1$d %2$d" preserveAspectRatio="none" style="width:100%%;height:100%%;display:block;overflow:visible;">'
-                    . '<image href="%3$s" x="0" y="0" width="%1$d" height="%2$d" preserveAspectRatio="none"/>'
+                    . '<image href="%3$s" x="0" y="0" width="%1$d" height="%2$d" preserveAspectRatio="none"%5$s/>'
                     . '%4$s'
                     . '</svg>',
                     $viewW,
                     $viewH,
                     h($src),
-                    $rectStroke
+                    $rectStroke,
+                    $spTr
                 );
             } else {
                 /* Bildfilter (4.9.0): Filter nur auf dem Bild (eigenes SVG), Überlagerung und Rahmen darüber ungefiltert — wie die Bühne.
@@ -2442,12 +2506,13 @@ JS;
                 $svgStil = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block;overflow:visible;';
                 $vb = 'viewBox="0 0 ' . $viewW . ' ' . $viewH . '" preserveAspectRatio="none"';
                 $innen = '<svg ' . $vb . ' style="' . $svgStil . ($bf !== null ? 'filter:' . h(self::bildFilterCss($bf)) . ';' : '') . '">'
-                    . '<image href="' . h($src) . '" x="0" y="0" width="' . $viewW . '" height="' . $viewH . '" preserveAspectRatio="none"/></svg>';
+                    . '<image href="' . h($src) . '" x="0" y="0" width="' . $viewW . '" height="' . $viewH . '" preserveAspectRatio="none"' . $spTr . '/></svg>';
                 if ($ue !== null) {
                     /* 4.9.4: Überlagerung immer auf die Bildpixel maskiert (vorher ohne Stil ein rect über dem ganzen Rahmen:
                        transparente PNG/SVG bekamen einen Farbkasten). */
                     $maske = "url('" . self::cssUrl($src) . "') 0 0 / 100% 100% no-repeat";
-                    $innen .= '<div style="position:absolute;inset:0;background:' . h($ue) . ';-webkit-mask:' . h($maske) . ';mask:' . h($maske) . ';"></div>';
+                    $innen .= '<div style="position:absolute;inset:0;background:' . h($ue) . ';-webkit-mask:' . h($maske) . ';mask:' . h($maske) . ';'
+                        . ($sp !== null ? 'transform:scale(' . ($sp['h'] ? -1 : 1) . ',' . ($sp['v'] ? -1 : 1) . ');' : '') . '"></div>';
                 }
                 if ($bs !== null) {
                     $innen = '<div style="position:absolute;inset:0;filter:' . h(self::bildStilCss($bs)) . ';">' . $innen . '</div>';
@@ -2467,7 +2532,8 @@ JS;
             /* 4.18.0 Nachtrag (Controller B1): mit Ausschnitt oder Filter keine native Bedienleiste (sie würde mitgezoomt,
                mitgefiltert und aus dem Rahmen geschoben) — stattdessen eigene Leiste über dem Rahmen (videoLeisteHtml). */
             $vBearbeitet = $type === 'video'
-                && (self::ausschnittOf($obj['ausschnitt'] ?? null) !== null || self::bildFilterOf($obj['bildFilter'] ?? null) !== null);
+                && (self::ausschnittOf($obj['ausschnitt'] ?? null) !== null || self::bildFilterOf($obj['bildFilter'] ?? null) !== null
+                    || self::spiegelOf($obj) !== null);   // 4.20.0: gespiegelte Bedienleiste vermeiden
             $nativControls = empty($obj['hideControls']) && !$vBearbeitet;
             $extraAttrs = ' preload="auto"' . ($nativControls ? ' controls' : '')
                 . (!empty($obj['loop']) ? ' loop' : '') . ' ' . $mediaId
@@ -2489,9 +2555,10 @@ JS;
                data-v-* → videoJs). Ohne Neuberechnung des Videos. */
             $va = $type === 'video' ? self::ausschnittOf($obj['ausschnitt'] ?? null) : null;
             $vf = $type === 'video' ? self::bildFilterOf($obj['bildFilter'] ?? null) : null;
+            $vsp = $type === 'video' ? self::spiegelOf($obj) : null;
             if ($type === 'video' && self::$miniatur) {
                 $innerStyle .= 'overflow:hidden;position:relative;';
-                $content = self::videoStandbildHtml($poster, $va, $vf);
+                $content = self::videoStandbildHtml($poster, $va, $vf, $vsp);
             } elseif ($type === 'video') {
                 $innerStyle .= 'overflow:hidden;position:relative;';
                 $vz = self::videoZeitOf($obj);
@@ -2505,7 +2572,7 @@ JS;
                 $content = '<div class="sf-vid-rahmen" style="position:absolute;inset:0;overflow:hidden;">'
                     . '<video' . $srcAttr . ($poster !== '' ? ' poster="' . h($poster) . '"' : '') . ' playsinline' . $extraAttrs . $zeitAttr
                     . ($leiste ? ' data-sf-vleiste' : '')
-                    . ' style="' . h(self::videoBildCss($va, $vf)) . '"></video>' . self::videoUeberHtml($vf) . '</div>'
+                    . ' style="' . h(self::videoBildCss($va, $vf, $vsp)) . '"></video>' . self::videoUeberHtml($vf) . '</div>'
                     . ($leiste ? self::videoLeisteHtml() : '');
             } else {
                 $content = '<audio' . $srcAttr . $extraAttrs . ' style="width:100%; height:100%; display:block;"></audio>';
@@ -2908,7 +2975,7 @@ JS;
         if (is_array($bg) && ($bg['type'] ?? '') === 'video' && !empty($bg['value'])) {
             /* 4.18.1: mit Ausschnitt und Bildfilter des Hintergrund-Videos; Standbild = Bild bei In (editor.js standbildFuerHg). */
             $html .= '<div style="position:absolute; inset:0; overflow:hidden;">' . self::videoStandbildHtml(self::videoPoster($bg['poster'] ?? null, $publicToken),
-                self::hgAusschnitt($bg), self::hgBildFilter($bg)) . '</div>';
+                self::hgAusschnitt($bg), self::hgBildFilter($bg), self::hgSpiegel($bg)) . '</div>';
         }
         $bfEbenen = is_array($bg) ? self::hgBildEbenen($bg, $publicToken) : '';
         if ($bfEbenen !== '') {
@@ -2971,10 +3038,10 @@ JS;
         return ['in' => $in, 'out' => $out, 'tempo' => $tempo];
     }
 
-    /** Stil des Videos bzw. seines Standbilds im Objektrahmen: cover, Ausschnitt (Fokuspunkt/Zoom), Bildfilter. */
-    private static function videoBildCss(?array $a, ?array $f): string
+    /** Stil des Videos bzw. seines Standbilds im Objektrahmen: cover, Ausschnitt (Fokuspunkt/Zoom), Bildfilter, Spiegeln (4.20.0). */
+    private static function videoBildCss(?array $a, ?array $f, ?array $sp = null): string
     {
-        $css = 'width:100%; height:100%; object-fit:cover; display:block;' . self::ausschnittCss($a, 'object-position');
+        $css = 'width:100%; height:100%; object-fit:cover; display:block;' . self::ausschnittCss($a, 'object-position', $sp);
         if ($f !== null) {
             /* Unschärfe in Folienpixeln: vor der Skalierung durch den Zoom teilen (wie hgUnschaerfe). */
             $css .= 'filter:' . self::bildFilterCss($f, self::hgUnschaerfe($f, $a)) . ';';
@@ -3070,7 +3137,8 @@ JS;
             if (($o['type'] ?? '') === 'video') {
                 $vz = self::videoZeitOf($o);
                 if ($vz['in'] > 0 || $vz['out'] !== null || $vz['tempo'] !== 1.0
-                    || self::ausschnittOf($o['ausschnitt'] ?? null) !== null || self::bildFilterOf($o['bildFilter'] ?? null) !== null) {
+                    || self::ausschnittOf($o['ausschnitt'] ?? null) !== null || self::bildFilterOf($o['bildFilter'] ?? null) !== null
+                    || self::spiegelOf($o) !== null) {
                     return true;   // Nachtrag B1: eigene Leiste braucht das Skript auch ohne Zeitfelder
                 }
             }
@@ -3079,10 +3147,10 @@ JS;
     }
 
     /** Video in Vorschaubildern: Standbild (mit Ausschnitt und Bildfilter, 4.18.0), sonst graue Fläche mit Video-Symbol (Strichstil wie die Hub-Symbole). */
-    private static function videoStandbildHtml(string $poster, ?array $a = null, ?array $f = null): string
+    private static function videoStandbildHtml(string $poster, ?array $a = null, ?array $f = null, ?array $sp = null): string
     {
         if ($poster !== '') {
-            return '<img src="' . h($poster) . '" alt="" style="' . h(self::videoBildCss($a, $f)) . '">' . self::videoUeberHtml($f);
+            return '<img src="' . h($poster) . '" alt="" style="' . h(self::videoBildCss($a, $f, $sp)) . '">' . self::videoUeberHtml($f);
         }
         return '<div style="width:100%; height:100%; background:#3a3f47; display:flex; align-items:center; justify-content:center;">'
             . '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:40%; height:40%;" fill="none" stroke="#c8ccd2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'

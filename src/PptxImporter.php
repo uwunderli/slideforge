@@ -473,7 +473,7 @@ class PptxImporter
             'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'image',
             'x' => round($x), 'y' => round($y), 'w' => round($w), 'h' => round($h), 'rotation' => round($rot, 1), 'opacity' => 1,
             'src' => $url,
-        ] + (self::linieVon($pic, $scaleX, $scaleY) ?? []);   // 4.17.1: Bildrahmen (spPr/a:ln)
+        ] + self::spiegelVon(self::xfrmOf($pic)) + (self::linieVon($pic, $scaleX, $scaleY) ?? []);   // 4.17.1: Bildrahmen (spPr/a:ln)
     }
 
     /** 4.3.1: Form mit Bildfüllung (spPr/blipFill, z. B. Canva-Bildrahmen und Hintergrundbilder) als Bild-Objekt unter die Form legen. */
@@ -507,7 +507,22 @@ class PptxImporter
             'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'image',
             'x' => round($x), 'y' => round($y), 'w' => round($w), 'h' => round($h), 'rotation' => round($rot, 1), 'opacity' => round($opacity, 2),
             'src' => $url,
-        ] + (self::linieVon($sp, $scaleX, $scaleY) ?? []);   // 4.17.1: Linie der Form als Rahmen des Bildes
+        ] + self::spiegelVon(self::xfrmOf($sp)) + (self::linieVon($sp, $scaleX, $scaleY) ?? []);   // 4.17.1: Linie der Form als Rahmen des Bildes
+    }
+
+    /** 4.20.0: Spiegeln eines Bildes aus a:xfrm flipH/flipV («1» bzw. «true») als spiegelH/spiegelV. Gruppen-Spiegelung nicht. */
+    private static function spiegelVon(?DOMNode $xfrm): array
+    {
+        $out = [];
+        if ($xfrm instanceof DOMElement) {
+            if (in_array($xfrm->getAttribute('flipH'), ['1', 'true'], true)) {
+                $out['spiegelH'] = true;
+            }
+            if (in_array($xfrm->getAttribute('flipV'), ['1', 'true'], true)) {
+                $out['spiegelV'] = true;
+            }
+        }
+        return $out;
     }
 
     private static function PRESET_MAP(): array
