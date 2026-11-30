@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.28.0] - 2026-11-30
+
+### Geändert
+- «Speichern unter» und «Kopie speichern» fragen Ordner und Dateinamen in einem Dialog (Urs 30.11.: «Können wir den dateinamen nicht hier
+  einbauen. Und Dateien überspeichern …»): Hub-Dialog HubFiles ohne iframe (Hub 2.46.0, FileForge 1.24.0) mit Namensfeld in der Fusszeile,
+  bestehende .cfs im Ordner abgeblendet (Klick übernimmt den Namen), gibt es den Namen schon, Rückfrage «Datei ersetzen?».
+- `ff_api.php` `save_copy`/`save_copy_only` mit `ueberschreiben: 1`: eine bestehende Datei dieses Namens wird ersetzt (Stand per stat,
+  ersetzen wie beim Speichern; Schreibrecht prüft FileForge). Ohne das Feld wie bisher (belegt → «Name (1).cfs»).
+- Älterer Hub oder Dialog im iframe (App unter anderer Origin, FileForge vor 1.24.0): wie bisher Ordner wählen, dann Namensabfrage.
+
 ## [4.27.3] - 2026-11-30
 
 ### Behoben

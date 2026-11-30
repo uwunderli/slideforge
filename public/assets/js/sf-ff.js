@@ -474,6 +474,27 @@
     return Promise.resolve(false);
   }
   function stem(name) { return String(name || '').replace(/\.(cfs|pptx?|odp)$/i, ''); }
+  /**
+   * Ordner und Name für eine neue .cfs (4.28.0): Hub ≥ 2.46.0 fragt beides in einem Dialog (Namensfeld in der Fusszeile, Rückfrage
+   * vor dem Ersetzen, Urs 30.11.) → {dir, name, ueberschreiben}. Älterer Hub oder Dialog im iframe: Ordner wählen, dann Namensabfrage.
+   */
+  function speicherOrt(titel, titelAlt, frage, vorschlag) {
+    return loadHubFiles().then(function () {
+      var neu = global.HubFiles.SPEICHERN === true;
+      var o = { app: 'slideforge', kinds: ['dir'], title: neu ? titel : titelAlt };
+      if (neu) o.speichern = { name: vorschlag, endung: 'cfs' };
+      return global.HubFiles.choose(o);
+    }).then(function (r) {
+      if (!r || !r.ref) return null;
+      if (typeof r.ueberschreiben === 'boolean') {
+        var n = stem(r.name).trim();
+        return n ? { dir: r.ref, name: n, ueberschreiben: r.ueberschreiben } : null;
+      }
+      return ask(frage, vorschlag).then(function (name) {
+        return name == null || String(name).trim() === '' ? null : { dir: r.ref, name: String(name).trim(), ueberschreiben: false };
+      });
+    });
+  }
 
   // ---------------------------------------------------------------- Editor
   function editor(cfg) {
@@ -520,32 +541,28 @@
       });
     }
     function saveCopy() {
-      var dir;
-      choose(['dir'], [], st.source === 'local' ? 'Speicherort in FileForge wählen' : 'Speichern unter: Ordner wählen').then(function (r) {
-        if (!r || !r.ref) return null;
-        dir = r.ref;
-        return ask('Name der Datei', stem(st.name));
-      }).then(function (name) {
-        if (!dir || name == null || String(name).trim() === '') return;
+      var lokal = st.source === 'local';
+      speicherOrt(lokal ? 'In FileForge speichern' : 'Speichern unter', lokal ? 'Speicherort in FileForge wählen' : 'Speichern unter: Ordner wählen',
+        'Name der Datei', stem(st.name)).then(function (w) {
+        if (!w) return;
         show('Speichert …', 'busy');
         var flush = global.SFEditor && global.SFEditor.flush ? global.SFEditor.flush() : Promise.resolve();
-        return Promise.resolve(flush).then(function () { return post({ action: 'save_copy', id: cfg.id, dir: dir, name: String(name).trim() }); }).then(function (j) {
+        var daten = { action: 'save_copy', id: cfg.id, dir: w.dir, name: w.name };
+        if (w.ueberschreiben) daten.ueberschreiben = 1;
+        return Promise.resolve(flush).then(function () { return post(daten); }).then(function (j) {
           if (j.ok) { blocked = ''; if (j.status) st = j.status; idle(); toast('success', 'Gespeichert als ' + j.name + '.'); } else { idle(); toast('error', j.message || 'Nicht gespeichert.'); }
         });
       }).catch(pickError);
     }
     // «Kopie speichern» (Urs 29.11.2026): neue Datei im gewählten Ordner, weitergearbeitet wird in der bisherigen.
     function saveCopyOnly() {
-      var dir;
-      choose(['dir'], [], 'Kopie speichern: Ordner wählen').then(function (r) {
-        if (!r || !r.ref) return null;
-        dir = r.ref;
-        return ask('Name der Kopie', stem(st.name) + ' (Kopie)');
-      }).then(function (name) {
-        if (!dir || name == null || String(name).trim() === '') return;
+      speicherOrt('Kopie speichern', 'Kopie speichern: Ordner wählen', 'Name der Kopie', stem(st.name) + ' (Kopie)').then(function (w) {
+        if (!w) return;
         show('Speichert Kopie …', 'busy');
         var flush = global.SFEditor && global.SFEditor.flush ? global.SFEditor.flush() : Promise.resolve();
-        return Promise.resolve(flush).then(function () { return post({ action: 'save_copy_only', id: cfg.id, dir: dir, name: String(name).trim() }); }).then(function (j) {
+        var daten = { action: 'save_copy_only', id: cfg.id, dir: w.dir, name: w.name };
+        if (w.ueberschreiben) daten.ueberschreiben = 1;
+        return Promise.resolve(flush).then(function () { return post(daten); }).then(function (j) {
           idle();
           j.ok ? toast('success', 'Kopie gespeichert: ' + j.name) : toast('error', j.message || 'Kopie nicht gespeichert.');
         });

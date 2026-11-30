@@ -10,8 +10,10 @@ declare(strict_types=1);
  *   home: «Zuletzt geöffnet» ohne Dateien, die FileForge eindeutig nicht mehr kennt (gleichzeitig geprüft, ≤ 3 s, 4.4.1)
  *   POST {action:create, dir, name, template?}         → {ok, id}           neue .cfs im Ordner (dir = ff-Verweis eines Ordners)
  *   POST {action:save, id}                             → {ok, saved, error?} error: changed | read_only | need_copy | …
- *   POST {action:save_copy, id, dir, name}             → {ok, name}
- *   POST {action:save_copy_only, id, dir, name}        → {ok, name}         «Kopie speichern»: neue Datei, Arbeitskopie bleibt (4.4.2)
+ *   POST {action:save_copy, id, dir, name[, ueberschreiben:1]}      → {ok, name}
+ *   POST {action:save_copy_only, id, dir, name[, ueberschreiben:1]} → {ok, name}  «Kopie speichern»: neue Datei, Arbeitskopie bleibt (4.4.2)
+ *     `ueberschreiben` (4.28.0, Hub 2.46.0 «Speichern unter» mit Rückfrage): eine bestehende Datei dieses Namens im Ordner ersetzen;
+ *     ohne bleibt es wie bisher (belegt → «Name (1).cfs»). Das Schreibrecht prüft FileForge.
  *   POST {action:save_template, id, name}              → {ok, name}         Kopie in den Vorlagen-Ordner der Person
  *   POST {action:status, id}                           → {ok, status}
  *   POST {action:template_dir, ref, label}             → {ok}               Vorlagen-Ordner der Person ('' = keiner)
@@ -144,6 +146,7 @@ if (!hash_equals((string)($_SESSION['csrf_token'] ?? ''), $token)) {
 }
 $s = static fn(string $k): string => is_string($body[$k] ?? null) ? trim((string)$body[$k]) : '';
 $action = $s('action');
+$ueberschreiben = static fn(): bool => in_array($body['ueberschreiben'] ?? null, [1, '1', true], true);
 @set_time_limit(300);
 
 /** Recht auf die Arbeitskopie (Editor-Aktionen): nur wer sie über FileForge geöffnet hat. */
@@ -194,7 +197,7 @@ switch ($action) {
 
     case 'save_copy':
         $id = $needPresentation(false);
-        $r = Workspace::saveCopy($id, $person, $s('dir'), $s('name'));
+        $r = Workspace::saveCopy($id, $person, $s('dir'), $s('name'), $ueberschreiben());
         if ($r['ok']) {
             $meldeMedien($id);
         }
@@ -202,7 +205,7 @@ switch ($action) {
 
     case 'save_copy_only':
         $id = $needPresentation(false);
-        $r = Workspace::saveCopyOnly($id, $person, $s('dir'), $s('name'));
+        $r = Workspace::saveCopyOnly($id, $person, $s('dir'), $s('name'), $ueberschreiben());
         if ($r['ok']) {
             $meldeMedien($id, (string)$r['ref'], (string)preg_replace('/\.cfs\z/i', '', (string)$r['name']));
         }

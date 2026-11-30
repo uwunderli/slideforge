@@ -311,7 +311,7 @@ final class Workspace
      *
      * @return array{ok:bool,error:string,saved?:bool,oid?:string,ref?:string,name?:string}
      */
-    public static function saveCopy(string $id, string $person, string $dirRef, string $name): array
+    public static function saveCopy(string $id, string $person, string $dirRef, string $name, bool $ueberschreiben = false): array
     {
         $w = self::forPresentation($id) ?? self::local($id, $person);
         $loc = FfFile::parseRef($dirRef);
@@ -320,7 +320,7 @@ final class Workspace
         }
         $lock = self::lock((string)$w['key']);
         try {
-            return self::createFrom($w, $person, $loc['repo'], $loc['path'], $name, self::signature($id));
+            return self::createFrom($w, $person, $loc['repo'], $loc['path'], $name, self::signature($id), $ueberschreiben ? $dirRef : '');
         } finally {
             self::unlock($lock);
         }
@@ -332,7 +332,7 @@ final class Workspace
      *
      * @return array{ok:bool,error:string,ref?:string,name?:string}
      */
-    public static function saveCopyOnly(string $id, string $person, string $dirRef, string $name): array
+    public static function saveCopyOnly(string $id, string $person, string $dirRef, string $name, bool $ueberschreiben = false): array
     {
         $w = self::forPresentation($id) ?? self::local($id, $person);
         $loc = FfFile::parseRef($dirRef);
@@ -349,7 +349,8 @@ final class Workspace
             $tmp = self::tmp('.cfs');
             try {
                 $p = CfsFile::pack($id, $tmp, null);
-                $c = $p['ok'] ? FfFile::create($person, $loc['repo'], $loc['path'], self::cfsName($name), $tmp) : ['ok' => false, 'error' => $p['error']];
+                $c = $p['ok'] ? self::ablegen($person, $loc['repo'], $loc['path'], self::cfsName($name), $tmp, $ueberschreiben ? $dirRef : '')
+                    : ['ok' => false, 'error' => $p['error']];
             } finally {
                 @unlink($tmp);
             }
@@ -364,7 +365,7 @@ final class Workspace
     }
 
     /** @param array<string,mixed> $w @return array{ok:bool,error:string,saved?:bool,oid?:string,ref?:string,name?:string} */
-    private static function createFrom(array $w, string $person, string $repo, string $dir, string $name, string $sig): array
+    private static function createFrom(array $w, string $person, string $repo, string $dir, string $name, string $sig, string $ersetzeIn = ''): array
     {
         $name = self::cfsName($name);
         $id = (string)$w['id'];
@@ -379,7 +380,7 @@ final class Workspace
             if (!$p['ok']) {
                 return ['ok' => false, 'error' => $p['error']];
             }
-            $c = FfFile::create($person, $repo, $dir, $name, $tmp);
+            $c = self::ablegen($person, $repo, $dir, $name, $tmp, $ersetzeIn);
         } finally {
             @unlink($tmp);
         }
@@ -434,6 +435,32 @@ final class Workspace
         self::grant($id, $person, true);
         self::touchRecent($person, (string)$c['ref'], '', (string)$c['name']);
         return ['ok' => true, 'error' => '', 'id' => $id];
+    }
+
+    /**
+     * Neue .cfs ablegen. Mit `$ersetzeIn` (Ordner-Verweis, 4.28.0 «Speichern unter» mit Rückfrage im Hub-Dialog): gibt es im
+     * Ordner schon eine Datei dieses Namens, wird sie ersetzt (FfFile::replace mit ihrem aktuellen Stand, wie `save`); das
+     * Schreibrecht prüft FileForge. Gibt es sie nicht, wird sie angelegt.
+     *
+     * @return array{ok:bool,error:string,ref:string,name:string,oid:string}
+     */
+    private static function ablegen(string $person, string $repo, string $dir, string $name, string $file, string $ersetzeIn): array
+    {
+        if ($ersetzeIn !== '' && str_ends_with($ersetzeIn, '/')) {
+            $ref = $ersetzeIn . $name;
+            $st = FfFile::parseRef($ref) !== null ? FfFile::stat($person, $ref, '') : ['ok' => false];
+            if (!empty($st['ok']) && !empty($st['canRead']) && (string)($st['oid'] ?? '') !== '') {
+                if (empty($st['canWrite'])) {
+                    return ['ok' => false, 'error' => 'read_only', 'ref' => '', 'name' => '', 'oid' => ''];
+                }
+                $r = FfFile::replace($person, $ref, '', $file, (string)$st['oid']);
+                if (!$r['ok']) {
+                    return ['ok' => false, 'error' => $r['error'], 'ref' => '', 'name' => '', 'oid' => ''];
+                }
+                return ['ok' => true, 'error' => '', 'ref' => (string)(($st['ref'] ?? '') !== '' ? $st['ref'] : $ref), 'name' => $name, 'oid' => $r['oid']];
+            }
+        }
+        return FfFile::create($person, $repo, $dir, $name, $file);
     }
 
     private static function cfsName(string $name): string

@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **30.11. 4.28.0** «Speichern unter»/«Kopie speichern» mit Namensfeld und Überschreiben im Hub-Dialog (braucht Hub 2.46.0 + FileForge 1.24.0, sonst alter Ablauf), Zweig `entwickler/slideforge-datenfeld-ui`, bei Gitwart.
 - **30.11. 4.27.3 live Biel** (main 9e486a0, Tag v4.27.3, Sicherung slideforge-20261130T145133) Präsentation einfügen (.cfs) mit Medien.
 - **Angefangen 30.11.:** «Speichern unter» mit Namensfeld + Überschreiben über HubFiles ohne iframe (Plan _berichte/hub/plan-dialoge-ohne-iframe-2026-11-29.md Schritt 2; Worktrees wt-hub-files, wt-ff-dialog).
 - **30.11. 4.27.2 live Biel** (main 8279fed, Tag v4.27.2, Sicherung slideforge-20261130T134823) Text-Vorschau ohne andere einzublendende Objekte. Offen: Ghost der Referenten-Ansicht zeigt auch Objekte, die wieder ausblenden (überlagert).
