@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **30.11. 4.27.0** SF live auf Bildschirme (Knopf «Bildschirme», hooks/live.php), bei Gitwart.
 - **30.11. 4.26.0 live Biel** (main 3276eb9, Tag v4.26.0, Sicherung slideforge-20261130T130647) Datenfeld Uhr analog/Studio.
 - **30.11. 4.25.0 live Biel** (main 8bf6339, Tag v4.25.0, Sicherung slideforge-20261130T123812) QR-Code einfügen (Einfügen › Medien).
 - **30.11. 4.24.1 live Biel** (main db27865, Tag v4.24.1, Sicherung slideforge-20261130T113313) (`entwickler/slideforge-datenfeld-ui` ab 4.24.0 2ce2f9a, ASSET 868): Kalender-Format kompakt.

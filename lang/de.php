@@ -628,6 +628,8 @@ return [
     'present.device_group' => 'Geräte',
     'present.device_register' => 'Registrieren',
     'present.device_pick' => 'Geräte',
+    'present.bildschirme' => 'Bildschirme',
+    'present.bildschirme_hint' => 'Präsentation auf die SignForge-Bildschirme mit dem Baustein «SlideForge live» geben. Aus = nur hier üben.',
     'present.local_present' => 'Lokal präsentieren',
     'present.screen_label' => 'Bildschirm',
     'present.screen_primary' => 'Hauptbildschirm',

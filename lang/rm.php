@@ -548,6 +548,8 @@ return [
     'present.device_group' => 'Apparats',
     'present.device_register' => 'Registrar',
     'present.device_pick' => 'Apparats',
+    'present.bildschirme' => 'Visurs',
+    'present.bildschirme_hint' => 'Mussar la preschentaziun sin ils visurs SignForge cun il bloc «SlideForge live». Deactivà = mo exercitar qua.',
     'present.local_present' => 'Preschuitar localmain',
     'present.screen_label' => 'Scherm',
     'present.screen_primary' => 'Scherm principal',

@@ -576,6 +576,8 @@ return [
     'present.device_group' => 'Devices',
     'present.device_register' => 'Register',
     'present.device_pick' => 'Devices',
+    'present.bildschirme' => 'Screens',
+    'present.bildschirme_hint' => 'Show the presentation on the SignForge screens with the «SlideForge live» block. Off = rehearse here only.',
     'present.local_present' => 'Present locally',
     'present.screen_label' => 'Screen',
     'present.screen_primary' => 'Primary screen',

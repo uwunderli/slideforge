@@ -15,6 +15,8 @@ function present_ribbon_command_catalog(): array
         /* Gruppe «Geräte» (3.4.0): Anzeige-Gerät registrieren (QR von device.php scannen) und Geräte wählen (inkl. «Web») */
         ['id' => 'device_register', 'kind' => 'command', 'category' => 'present', 'labelKey' => 'present.device_register', 'icon' => 'device_scan', 'domId' => 'presentDeviceRegisterBtn', 'visibleWhen' => ['canBroadcast'], 'gridSpan' => ['cols' => 2, 'rows' => 2]],
         ['id' => 'device_pick', 'kind' => 'command', 'category' => 'present', 'labelKey' => 'present.device_pick', 'icon' => 'device', 'domId' => 'presentDevicePickBtn', 'visibleWhen' => ['canBroadcast'], 'gridSpan' => ['cols' => 2, 'rows' => 2]],
+        /* 4.27.0: «Bildschirme» — Präsentation auf die SignForge-Bildschirme mit dem Baustein «SlideForge live» (an/aus) */
+        ['id' => 'bildschirme', 'kind' => 'command', 'category' => 'present', 'labelKey' => 'present.bildschirme', 'titleKey' => 'present.bildschirme_hint', 'icon' => 'device', 'domId' => 'presentBildschirmeBtn', 'visibleWhen' => ['canBroadcast'], 'gridSpan' => ['cols' => 2, 'rows' => 2]],
         ['id' => 'widget:local_present', 'kind' => 'widget', 'category' => 'present', 'labelKey' => 'present.local_present', 'templateId' => 'widget-present-local', 'visibleWhen' => ['canBroadcast'], 'gridSpan' => ['cols' => 5, 'rows' => 2]],
 
         ['id' => 'panel_next', 'kind' => 'command', 'category' => 'settings', 'labelKey' => 'ribbon.panel_next_short', 'icon' => 'present_local', 'gridSpan' => ['cols' => 2, 'rows' => 2]],

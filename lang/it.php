@@ -548,6 +548,8 @@ return [
     'present.device_group' => 'Dispositivi',
     'present.device_register' => 'Registra',
     'present.device_pick' => 'Dispositivi',
+    'present.bildschirme' => 'Schermi',
+    'present.bildschirme_hint' => 'Mostrare la presentazione sugli schermi SignForge con il blocco «SlideForge live». Spento = provare solo qui.',
     'present.local_present' => 'Presenta in locale',
     'present.screen_label' => 'Schermo',
     'present.screen_primary' => 'Schermo principale',

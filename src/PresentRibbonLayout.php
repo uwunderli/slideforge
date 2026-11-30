@@ -359,6 +359,7 @@ class PresentRibbonLayout
             'panel_laser' => 'panel_ghost',
             'settings_notes' => 'settings_laser',
             'settings_fullscreen' => 'settings_notes',
+            'bildschirme' => 'device_pick',   // 4.27.0: gespeicherte Layouts bekommen den Knopf neben «Gerät wählen»
         ];
         foreach ($insertAfter as $newId => $afterId) {
             if (!isset($catalog[$newId])) {
@@ -700,6 +701,8 @@ class PresentRibbonLayout
             ];
             if (($cmd['id'] ?? '') === 'back_to_editor') {
                 $entry['title'] = t('present.back_to_editor');
+            } elseif (!empty($cmd['titleKey'])) {
+                $entry['title'] = t((string)$cmd['titleKey']);
             }
             foreach (['icon', 'domId', 'triggerId', 'settingsPanel', 'templateId', 'gridSpan', 'hrefKey', 'target'] as $key) {
                 if (isset($cmd[$key]) && $cmd[$key] !== '' && $cmd[$key] !== []) {

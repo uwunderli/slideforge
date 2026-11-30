@@ -555,6 +555,8 @@ return [
     'present.device_group' => 'Appareils',
     'present.device_register' => 'Enregistrer',
     'present.device_pick' => 'Appareils',
+    'present.bildschirme' => 'Écrans',
+    'present.bildschirme_hint' => 'Diffuser la présentation sur les écrans SignForge avec le bloc «SlideForge live». Désactivé = répéter ici seulement.',
     'present.local_present' => 'Présenter localement',
     'present.screen_label' => 'Écran',
     'present.screen_primary' => 'Écran principal',

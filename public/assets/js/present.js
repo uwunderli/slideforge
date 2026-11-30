@@ -695,6 +695,46 @@
     });
   }
 
+  // ---------- 4.27.0: Knopf «Bildschirme» (SignForge «SlideForge live») ----------
+  // Aus = nur hier üben, nichts geht raus. Der Stand kommt bei jeder Live-Abfrage vom Server (SignForge schaltet beim
+  // Fensterbeginn selbst an), darum zeigt der Knopf immer, was gilt.
+  let bildschirmeAn = false;
+  let bildschirmeSendet = false;
+
+  function syncBildschirmeUi(an) {
+    bildschirmeAn = !!an;
+    document.querySelectorAll('#presentRibbon [data-ribbon-command="bildschirme"]').forEach((btn) => {
+      btn.classList.toggle('active', bildschirmeAn);
+      btn.setAttribute('role', 'switch');
+      btn.setAttribute('aria-pressed', bildschirmeAn ? 'true' : 'false');
+    });
+  }
+
+  (function initPresentBildschirme() {
+    const ribbon = document.getElementById('presentRibbon');
+    if (!ribbon || !P.canBroadcast) return;
+    syncBildschirmeUi(false);
+    ribbon.addEventListener('click', (e) => {
+      const btn = e.target.closest?.('[data-ribbon-command="bildschirme"]');
+      if (!btn || !ribbon.contains(btn)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (bildschirmeSendet) return;
+      const next = !bildschirmeAn;
+      const vorher = bildschirmeAn;
+      bildschirmeSendet = true;
+      syncBildschirmeUi(next);
+      livePost({ action: 'config', bildschirme: next }).then((data) => {
+        bildschirmeSendet = false;
+        if (data && data.ok && typeof data.bildschirme === 'boolean') {
+          syncBildschirmeUi(data.bildschirme);
+        } else {
+          syncBildschirmeUi(vorher);
+        }
+      });
+    });
+  })();
+
   function currentShowTimebar() {
     return !document.querySelector('.present-layout')?.classList.contains('present-timebar-hidden');
   }
@@ -2482,6 +2522,10 @@
             window.SlideForgePresentLayout?.setShowTimebarLive?.(!!data.config.showTimebar);
             syncTimebarToggleUi(!!data.config.showTimebar);
           }
+        }
+
+        if (P.canBroadcast && typeof data.bildschirme === 'boolean' && !bildschirmeSendet) {
+          syncBildschirmeUi(data.bildschirme);
         }
 
         if (data.present_leader && !inPresentStartSticky()) {

@@ -12,6 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.27.0] - 2026-11-30
+
+### Neu
+- Referenten-Ansicht › Gruppe «Geräte» › Umschalt-Knopf «Bildschirme» (mit Tastenkürzel einstellbar): An = die Präsentation geht auf die SignForge-Bildschirme, deren Ablauf den Baustein «SlideForge live» enthält; Aus = nur hier üben, nichts geht raus. Nur mit Bearbeiten-Recht. Der Knopf zieht bei jeder Live-Abfrage den Stand vom Server nach (SignForge schaltet beim Fensterbeginn einmal selbst an).
+- Haken `hooks/live.php` für SignForge (signierter AppCall, ohne Person): `status` (laufende Präsentationen mit Leader-Person und Stand «Bildschirme»), `auto` (einmal je Fensterbeginn anschalten), `ticket` (Einmal-Ticket 120 s, an die Präsentation gebunden). `player.php` löst `sg_t` ein und öffnet die Zuschauer-Ansicht wie beim Hub-Ticket.
+
+### Geändert
+- Präsentation beenden (bzw. Neustart nach Absturz ohne Heartbeat) schaltet «Bildschirme» aus.
+
 ## [4.26.0] - 2026-11-30
 
 ### Neu

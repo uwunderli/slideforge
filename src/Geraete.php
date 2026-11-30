@@ -79,6 +79,62 @@ final class Geraete
         return true;
     }
 
+    /** Einmal-Tickets für SignForge (4.27.0): 120 s gültig, einmal einlösbar, an eine Präsentation gebunden. */
+    private const SG_TTL = 120;
+
+    private static function sgDir(): string
+    {
+        return DATA_PATH . '/sflive-tickets';
+    }
+
+    /**
+     * Ticket für ein SignForge-Gerät ausstellen (Haken `hooks/live.php`, op `ticket`). In `data/sflive-tickets/` liegt nur der
+     * Hash des Tickets als Dateiname; das Ticket selbst geht einzig an SignForge zurück.
+     */
+    public static function sgTicket(string $id, string $geraet): string
+    {
+        $dir = self::sgDir();
+        if (!is_dir($dir) && !@mkdir($dir, 0770, true) && !is_dir($dir)) {
+            return '';
+        }
+        // Abgelaufene Tickets wegräumen.
+        foreach (glob($dir . '/*.json') ?: [] as $f) {
+            $mt = @filemtime($f);
+            if ($mt !== false && (time() - $mt) > self::SG_TTL) {
+                @unlink($f);
+            }
+        }
+        $ticket = bin2hex(random_bytes(24));
+        $daten = ['p' => $id, 'geraet' => mb_substr($geraet, 0, 120), 'bis' => time() + self::SG_TTL];
+        if (@file_put_contents($dir . '/' . hash('sha256', $ticket) . '.json', json_encode($daten), LOCK_EX) === false) {
+            return '';
+        }
+        return $ticket;
+    }
+
+    /** SignForge-Ticket einlösen (player.php `sg_t`); bei Erfolg Gerätesitzung für genau diese Präsentation. */
+    public static function einloesenSg(string $id, string $ticket): bool
+    {
+        if ($ticket === '' || !preg_match('/^[a-f0-9]{48}$/', $ticket) || !Presentation::exists($id)) {
+            return false;
+        }
+        $f = self::sgDir() . '/' . hash('sha256', $ticket) . '.json';
+        $roh = @file_get_contents($f);
+        // Einmal einlösbar: nur wer die Datei löschen kann, löst ein.
+        if ($roh === false || !@unlink($f)) {
+            return false;
+        }
+        $d = json_decode($roh, true);
+        if (!is_array($d) || (int)($d['bis'] ?? 0) < time() || !hash_equals((string)($d['p'] ?? ''), $id)) {
+            return false;
+        }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+        }
+        $_SESSION[self::SESSION] = ['geraet' => 'signforge', 'name' => (string)($d['geraet'] ?? ''), 'p' => $id, 'seit' => time()];
+        return true;
+    }
+
     /** Darf der Browser als Gerät diese Präsentation ansehen (Zuschauer-Ansicht, live.php lesen, Medien)? */
     public static function darf(string $id): bool
     {

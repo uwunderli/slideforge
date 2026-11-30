@@ -1664,10 +1664,14 @@ class Presentation
         $leaderActive = $leaderId !== '' && !self::presentLeaderIsStale($leader);
         $controlCount = self::countActiveControlClients($raw);
 
+        $bildschirme = self::bildschirmeAus($raw);
+
         return [
             'live' => $live,
             'sessions' => $sessions,
             'config' => $config,
+            'bildschirme' => $bildschirme['an'],   // 4.27.0: Knopf «Bildschirme» zieht den Serverstand nach
+            'bildschirme_seit' => $bildschirme['seit'],
             'command' => $command,
             'present_leader' => [
                 'client_id' => $leaderActive ? $leaderId : null,
@@ -1705,6 +1709,11 @@ class Presentation
                 'source' => 'present',
             ];
             unset($data['command']);
+            // 4.27.0: Neuer Start nach Absturz (kein Heartbeat mehr) → «Bildschirme» aus; ein Neuladen der laufenden Ansicht behält es.
+            if (!self::presentLaeuft($data) && is_array($data['bildschirme'] ?? null) && !empty($data['bildschirme']['an'])) {
+                $data['bildschirme']['an'] = false;
+                $data['bildschirme']['seit'] = time();
+            }
             if (!isset($data['sessions']) || !is_array($data['sessions'])) {
                 $data['sessions'] = [];
             }
@@ -1733,6 +1742,11 @@ class Presentation
             $leaderId = is_array($leader) ? (string)($leader['client_id'] ?? '') : '';
             if ($clientId === '' || $leaderId === '' || $leaderId === $clientId) {
                 unset($data['present_leader']);
+                // 4.27.0: Präsentation beendet → nichts mehr auf die SignForge-Bildschirme.
+                if (is_array($data['bildschirme'] ?? null) && !empty($data['bildschirme']['an'])) {
+                    $data['bildschirme']['an'] = false;
+                    $data['bildschirme']['seit'] = time();
+                }
             }
             if (isset($data['control_clients']) && is_array($data['control_clients']) && $clientId !== '') {
                 unset($data['control_clients'][$clientId]);
@@ -1740,6 +1754,114 @@ class Presentation
 
             return $data;
         }, []);
+    }
+
+    /* ---------- SlideForge live auf SignForge-Bildschirme (4.27.0) ---------- */
+
+    /** Present-Sitzung gilt als laufend, solange ihr Heartbeat nicht älter ist (Plan 30.11.: ≤ 30 s). */
+    private const PRESENT_LAEUFT_SEC = 30;
+
+    /** Läuft die Referenten-Ansicht (Heartbeat der Present-Sitzung ≤ 30 s)? */
+    private static function presentLaeuft(array $data): bool
+    {
+        $s = $data['sessions']['present'] ?? null;
+        $ts = is_array($s) ? (int)($s['ts'] ?? 0) : 0;
+        return $ts > 0 && (time() - $ts) <= self::PRESENT_LAEUFT_SEC;
+    }
+
+    /** Hub-Personenschlüssel der führenden Person (Leader), sonst die der Present-Sitzung. */
+    private static function presentPerson(array $data): string
+    {
+        $leader = is_array($data['present_leader'] ?? null) ? $data['present_leader'] : null;
+        if (!self::presentLeaderIsStale($leader) && (string)($leader['user_id'] ?? '') !== '') {
+            return (string)$leader['user_id'];
+        }
+        return (string)($data['sessions']['present']['user_id'] ?? '');
+    }
+
+    /** @return array{an:bool,seit:int,auto:?int} */
+    private static function bildschirmeAus(array $data): array
+    {
+        $b = is_array($data['bildschirme'] ?? null) ? $data['bildschirme'] : [];
+        return [
+            'an' => !empty($b['an']),
+            'seit' => (int)($b['seit'] ?? 0),
+            'auto' => isset($b['auto']) && $b['auto'] !== null ? (int)$b['auto'] : null,
+        ];
+    }
+
+    /** Zustand «Bildschirme» einer Präsentation (für live.php GET und den Haken). @return array{an:bool,seit:int,auto:?int,laeuft:bool} */
+    public static function getBildschirme(string $id): array
+    {
+        $raw = Storage::read(self::dir($id) . '/live.json', null);
+        $raw = is_array($raw) ? $raw : [];
+        return self::bildschirmeAus($raw) + ['laeuft' => self::presentLaeuft($raw)];
+    }
+
+    /** Knopf «Bildschirme» (Person mit Bearbeiten-Recht): an/aus; `seit` = jetzt, `auto` bleibt. */
+    public static function setBildschirme(string $id, bool $an): void
+    {
+        Storage::update(self::dir($id) . '/live.json', function ($data) use ($an) {
+            $data = is_array($data) ? $data : [];
+            $b = self::bildschirmeAus($data);
+            $data['bildschirme'] = ['an' => $an, 'seit' => time(), 'auto' => $b['auto']];
+            return $data;
+        }, []);
+    }
+
+    /**
+     * SignForge schaltet einmal je Fensterbeginn an (`start` = Unix-Zeit des Fensterbeginns). Nur wenn die Präsentation läuft und
+     * für diesen Fensterbeginn noch nicht geschaltet wurde; hat die Person danach ausgeschaltet, bleibt es aus.
+     */
+    public static function autoBildschirme(string $id, int $start): bool
+    {
+        $an = false;
+        Storage::update(self::dir($id) . '/live.json', function ($data) use ($start, &$an) {
+            $data = is_array($data) ? $data : [];
+            $b = self::bildschirmeAus($data);
+            if (self::presentLaeuft($data) && $b['auto'] !== $start) {
+                $data['bildschirme'] = ['an' => true, 'seit' => time(), 'auto' => $start];
+                $b['an'] = true;
+            }
+            $an = $b['an'] && self::presentLaeuft($data);
+            return $data;
+        }, []);
+        return $an;
+    }
+
+    /**
+     * Laufende Präsentationen (Present-Heartbeat ≤ 30 s) für SignForge.
+     * @return list<array{id:string,titel:string,person:string,bildschirme:bool,seit:int,auto:?int}>
+     */
+    public static function laufendeLive(): array
+    {
+        $out = [];
+        foreach (glob(PRESENTATIONS_PATH . '/*/live.json') ?: [] as $file) {
+            // Heartbeat schreibt live.json: ältere Dateien gar nicht erst lesen.
+            $mt = @filemtime($file);
+            if ($mt === false || (time() - $mt) > self::PRESENT_LAEUFT_SEC) {
+                continue;
+            }
+            $id = basename(dirname($file));
+            if (!self::exists($id)) {
+                continue;
+            }
+            $data = Storage::read($file, null);
+            if (!is_array($data) || !self::presentLaeuft($data)) {
+                continue;
+            }
+            $b = self::bildschirmeAus($data);
+            $meta = self::getMeta($id) ?? [];
+            $out[] = [
+                'id' => $id,
+                'titel' => (string)($meta['title'] ?? ''),
+                'person' => self::presentPerson($data),
+                'bildschirme' => $b['an'],
+                'seit' => $b['seit'],
+                'auto' => $b['auto'],
+            ];
+        }
+        return $out;
     }
 
     public static function addSlide(string $id, ?int $afterIndex = null): array

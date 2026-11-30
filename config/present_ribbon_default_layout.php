@@ -48,6 +48,7 @@ function present_ribbon_default_layout(): array
                         'items' => [
                             ['id' => 'device_register'],
                             ['id' => 'device_pick'],
+                            ['id' => 'bildschirme'],
                         ],
                     ],
                     [

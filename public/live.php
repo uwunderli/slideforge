@@ -124,10 +124,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (array_key_exists('showTimebar', $body)) {
             $partial['showTimebar'] = !empty($body['showTimebar']);
         }
+        // 4.27.0: Knopf «Bildschirme» (SignForge «SlideForge live») — nur mit Bearbeiten-Recht, nicht von der View-Fernbedienung.
+        if (array_key_exists('bildschirme', $body)) {
+            if (!$canEdit) {
+                http_response_code(403);
+                echo json_encode(['ok' => false, 'error' => 'Keine Bearbeitungsrechte.']);
+                exit;
+            }
+            Presentation::setBildschirme($id, !empty($body['bildschirme']));
+        }
         if ($partial) {
             Presentation::setLiveConfig($id, $partial);
         }
-        echo json_encode(['ok' => true, 'csrf_token' => csrf_token()]);
+        $out = ['ok' => true, 'csrf_token' => csrf_token()];
+        if (array_key_exists('bildschirme', $body)) {
+            $out['bildschirme'] = Presentation::getBildschirme($id)['an'];
+        }
+        echo json_encode($out);
         exit;
     }
 
