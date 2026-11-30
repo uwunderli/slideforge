@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.20.13] - 2026-11-30
+### Fixed
+- Hub-Aussehen der Person (Urs 30.11.: «wird das Layout des Users (hier blau) nicht übernommen»): SlideForge im eigenen Tab (SignForge «Folie bearbeiten», direkter Link) zeigte Sand. Der Frühstart brach ohne Rahmen ab und kannte nur den serverseitig gemerkten Wert, der bisher nur nach einer Nachricht des direkten Hub-Rahmens gespeichert wurde. Jetzt liest SlideForge im Rahmen (auch verschachtelt in FileForge/SignForge) das aktuelle Paar aus dem Hub-Fenster und merkt es sich je Person (Server) und im Browser (localStorage); ohne Rahmen gelten diese Werte schon im ersten Bild.
+
 ## [4.20.11] - 2026-11-30
 ### Fixed
 - Text-Animation «Anfang» (Urs 30.11., Café 47: «Der ist richtig eingestellt», Text blendet trotzdem aus): Wer einmal «Ende» oder «Beide» gewählt hatte, behielt nach dem Zurückstellen auf «Anfang» den dabei selbst angelegten Ausblende-Schritt (Verblassen bei Klick). Mit Auto-Weiter und auf dem Gerät lief er nach dem Anfang ab. Er wird jetzt beim Ändern der Text-Animation entfernt; bestehende Folien: Text-Animation einmal neu wählen.

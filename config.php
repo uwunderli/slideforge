@@ -45,7 +45,7 @@ define('DEMO_MODE', false);
 // Versionsnummer für CSS/JS-Cache-Busting: bei jedem Deployment mit
 // geänderten assets/-Dateien hochzählen, damit Browser nicht die alte
 // gecachte Version von style.css / editor.js weiterverwenden.
-define('ASSET_VERSION', '859');
+define('ASSET_VERSION', '861');
 
 /** Seed-Ordnername des Standard-Folien-Sets (seed/layout-sets/<name>/). */
 define('DEFAULT_LAYOUT_SET_SEED', 'schlicht');
@@ -535,7 +535,9 @@ function sf_theme_boot(string $theme = 'dark'): string
         . <<<'HTML'
   <script>(function () {
     try {
-      if (window.parent === window) return;
+      // Auch ohne Rahmen (eigener Tab, z. B. SignForge «Folie bearbeiten», direkter Link): früher brach der Frühstart hier ab und
+      // die Seite blieb ohne gemerktes Paar auf Sand (Urs 30.11.). Ohne Rahmen gelten Server-Wert und localStorage.
+      var oben = window.parent === window, L = 'sf_hub_look';
       var K = 'sf_dialog_chrome', A = ['', 'blau', 'gruen', 'indigo', 'terracotta'], C = ['klassisch', 'flach'];
       // Freie Akzentfarbe `#rrggbb` (Hub 2.2.4, Markenfarben): wie cf-theme.js zulassen, sonst fiel jede Seite ohne
       // hub_accent in der Adresse bis zur Nachricht des Rahmens auf Sand zurück (Urs 10.11.).
@@ -558,7 +560,9 @@ function sf_theme_boot(string $theme = 'dark'): string
       var keep = function (v) {
         if (!ok(v)) return;
         try { sessionStorage.setItem(K, canon(v)); } catch (e) {}
+        try { localStorage.setItem(L, canon(v)); } catch (e) {} // für Seiten ohne Rahmen im selben Browser
       };
+      var lies = function (st, k) { try { var x = JSON.parse(st.getItem(k) || 'null'); return ok(x) ? x : null; } catch (e) { return null; } };
       // Vom Hub geprüftes Paar je Person serverseitig merken (wie OF of-shell.js, Befund Sand-Flackern 16.10.): ab dem nächsten
       // Laden setzt der Server es schon ins erste Bild (sf_look_pair). Nur nach einer Nachricht des direkten Parents.
       var S = window.__sfLookSave || {}, known = S.saved && ok(S.saved) ? canon(S.saved) : '';
@@ -570,19 +574,30 @@ function sf_theme_boot(string $theme = 'dark'): string
             body: JSON.stringify({ csrf_token: S.csrf, look: JSON.parse(known) }) }).catch(function () { known = ''; });
         } catch (e) {}
       };
-      var q = new URLSearchParams(location.search), a = q.get('hub_accent'), c = q.get('hub_chrome'), v = null;
-      if (ok(window.__sfLook)) {
+      var q = new URLSearchParams(location.search), a = q.get('hub_accent'), c = q.get('hub_chrome'), v = null, live = null;
+      // Im Rahmen (auch verschachtelt: Hub → FileForge/SignForge → SlideForge): das aktuelle Paar der Person direkt aus dem
+      // Hub-Fenster (gleiche Herkunft, app/embed.php bzw. header.php setzen window.__cfDialogChromePrefs). Frischester Wert,
+      // wird gleich serverseitig gemerkt — früher nur nach einer Nachricht des direkten Parents, verschachtelt also oft nie.
+      if (!oben) {
+        try { var tp = window.top.__cfDialogChromePrefs; if (ok(tp)) live = JSON.parse(canon(tp)); } catch (e) {}
+      }
+      if (live) {
+        v = live;
+        keep(v);
+        save(v);
+      } else if (ok(window.__sfLook)) {
         v = window.__sfLook; // Server: gemerktes Paar der Person bzw. Adresse (sf_look_pair)
         keep(v);
-      } else if (a !== null || c !== null) {
+      } else if (!oben && (a !== null || c !== null)) {
         v = { chrome: { light: c || 'klassisch', dark: c || 'klassisch' }, accent: { light: (a || '').toLowerCase(), dark: (a || '').toLowerCase() } };
         keep(v);
       } else {
-        v = JSON.parse(sessionStorage.getItem(K) || 'null');
+        v = lies(sessionStorage, K) || lies(localStorage, L);
+        if (v) save(v); // Server kannte noch keinen Wert der Person
       }
       // Ohne Adresse und ohne Merkwert (z. B. aus FileForge «Öffnen mit» geöffnet): Farbe vom Hub-Fenster übernehmen
       // (gleiche Herkunft hub.<domain>, also lesbar). Urs 27.11.: «dass das Design vom Hub kommt, also von der Einstellung des Users».
-      if (!ok(v)) {
+      if (!ok(v) && !oben) {
         try {
           var tr = window.top.document.documentElement, ta = tr.getAttribute('data-dialog-accent'), r0 = document.documentElement;
           if (ta) {
@@ -607,6 +622,7 @@ function sf_theme_boot(string $theme = 'dark'): string
         }
         if (v.chrome[t] === 'flach') r.setAttribute('data-dialog-chrome', 'flach'); else r.removeAttribute('data-dialog-chrome');
         window.__cfDialogChromePrefs = v;
+        window.__sfLookBoot = v; // für sf_theme_after()
       }
       window.addEventListener('message', function (ev) {
         var d = ev && ev.data, vomHub = !!d && ev.source === window.parent && d.source === 'churchforge' && d.type === 'cf-theme' && !!d.dialogChrome;
@@ -628,7 +644,7 @@ HTML;
  */
 function sf_theme_after(): string
 {
-    return "  <script>(function () { try { var v = window.__sfLook, T = window.ChurchForgeTheme; if (window.parent === window || !v || typeof v !== 'object' || !T) return; "
+    return "  <script>(function () { try { var v = window.__sfLookBoot || window.__sfLook, T = window.ChurchForgeTheme; if (!v || typeof v !== 'object' || !T) return; "
         . "window.__cfDialogChromePrefs = v; T.apply(T.pref()); } catch (e) {} })();</script>\n";
 }
 
