@@ -115,10 +115,10 @@ final class CfsFile
         }
     }
 
-    /** 4.20.5: Grenze des Servers vor FileForge für eine .cfs (data/config.json `paket_max_mb`, Vorgabe 100 MB). */
+    /** 4.20.5: Grenze des Servers vor FileForge für eine .cfs (data/config.json `paket_max_mb`, Vorgabe 500 MB wie Biel seit 30.11.). */
     public static function grenze(): int
     {
-        $mb = (int)Config::get('paket_max_mb', 100);
+        $mb = (int)Config::get('paket_max_mb', 500);
         return ($mb > 0 ? $mb : 100) * 1048576;
     }
 
