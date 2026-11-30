@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **Live 30.11.: SF 4.20.6 Biel (9dfad2b, Tag v4.20.6, Rauchprobe ok).** Offen: Urs prüft Überblenden auf laptop-urs (Variante «erst aus, dann ein»; Kreuzblende auf Wunsch).
+
 - **30.11. 4.20.6 gebaut** (`entwickler/slideforge-uebergang` ab 4.20.5 9631136, Worktree `gemeinde/wt-sf-uebergang`, ASSET 854): Überblenden nacheinander (Inhalt alt aus, dann neu ein, Hintergrund durchgehend; transitionJs blende), Ausblende-Objekte kommen beim Verlassen nicht mehr zurück (textAnimJs abgang). Nicht im Browser geprüft. Nicht ausgeliefert.
 
 - **Live 30.11.: SF 4.20.5 Biel (9de61e9, Tag v4.20.5, Rauchprobe ok).** Server Biel: Upload-Grenze 500 MB dauerhaft (ha-bkb). Offen: Filmstreifen-Kachel Folie 3 ohne Verlauf (Urs-Antwort ausstehend).
