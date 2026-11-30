@@ -85,6 +85,7 @@ function ribbon_default_layout(): array
                     ]],
                     ['id' => 'g_media_online', 'labelKey' => 'ribbon.group_media_online', 'items' => [
                         ['id' => 'media:mediathek', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
+                        ['id' => 'bild_aehnlich', 'gridSpan' => ['cols' => 2, 'rows' => 2]],   // 4.19.0
                         ['id' => 'media:fromurl', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
                     ]],
                     /* 4.13.0: lebende Inhalte (Webseite, Kalender). */

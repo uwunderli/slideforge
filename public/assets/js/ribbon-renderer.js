@@ -97,6 +97,7 @@
     video_in: '<path d="M6 4v16"/><path d="M10 12h10"/><path d="M16 8l4 4-4 4"/>',
     video_out: '<path d="M18 4v16"/><path d="M4 12h10"/><path d="M10 8l4 4-4 4"/>',
     mediathek: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 14l2.5-3 2 2.5L14 11l3 4"/><circle cx="16" cy="9" r="1.2" fill="currentColor" stroke="none"/>',
+    bild_aehnlich: '<rect x="2" y="4" width="13" height="11" rx="2"/><path d="M5 12l2.5-3 2 2.5"/><circle cx="16.5" cy="16.5" r="3.5"/><path d="M19 19l3 3"/>',
     from_url: '<path d="M10.5 13.5a3.5 3.5 0 0 0 4.95 0l2.3-2.3a3.5 3.5 0 0 0-4.95-4.95l-1.3 1.3"/><path d="M13.5 10.5a3.5 3.5 0 0 0-4.95 0l-2.3 2.3a3.5 3.5 0 0 0 4.95 4.95l1.3-1.3"/>',
     present: {
       strokeWidth: 1.35,

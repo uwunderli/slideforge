@@ -727,6 +727,12 @@ $bootstrap = [
             'actionBackground' => t('mediathek.action_background'),
             'importing' => t('mediathek.importing'),
             'error' => t('mediathek.error'),
+            /* 4.19.0: «Ähnliche suchen …» */
+            'similar' => t('mediathek.similar'),
+            'actionReplace' => t('mediathek.action_replace'),
+            'similarTitle' => t('mediathek.similar_title'),
+            'similarLoading' => t('mediathek.similar_loading'),
+            'similarFailed' => t('mediathek.similar_failed'),
         ],
     ],
     'mediaLibrary' => [

@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.19.0] - 2026-11-30
+### Added
+- **Ähnliche suchen …** (Urs 30.11.: zu einem Bild auf der Folie ähnliche Bilder finden und es damit ersetzen): Befehl `bild_aehnlich` im Menüband (Einfügen › Medien online, neben «Medien-Bibliothek», Kürzel im Dialog «Ribbon anpassen» einstellbar, ohne Vorgabe), Knopf in Medien › Bild (neben neuem «Ersetzen …»), in Medien › Hintergrund (Hintergrundbild, nicht Video) und in den Eigenschaften des Bilds. Aktiv bei genau einem markierten Bild bzw. ohne Markierung bei einem Hintergrundbild.
+  - Öffnet die Medien-Bibliothek (`HubMedia.choose`, Hub ab 2.45.0) mit `aehnlich`: `mf:<id>` bei Bildern aus MediaForge, sonst das Bild selbst als Datei (über 15 MB oder ohne Bildtyp: per Canvas auf höchstens 2000 px Kante als JPEG). Ältere Hubs zeigen den gewohnten Wähler.
+  - Der gewählte Treffer ersetzt das Bild über denselben Weg wie «Ersetzen» (Rahmen, Rückgängig), beim Hintergrund wie «Ersetzen» im Hintergrund (bei mehreren gewählten Folien auf alle).
+  - Neuer Menüband-Befehl erscheint auch in angepassten Menübändern an seiner Standardstelle (Nachtrag-Regel von 4.18.1, `known`).
+
 ## [4.18.1] - 2026-11-29
 ### Added
 - **Hintergrund-Video bearbeiten** (Urs 29.11., iPad, Folie «Programm - Erwachsene»: «Da kann ich aber nichts einstellen …» – «Das Video ist ein Hintergrund»): Medien › Hintergrund erkennt Hintergrund-Videos — Vorschau (Standbild bzw. Video), Name, «Ersetzen …», «Entfernen», Ausschnitt/Zoom (bestehender Hintergrund-Ausschnitt `background.ausschnitt`), Bildfilter (`background.bildFilter`), Zeitleiste In/Out mit «In hier»/«Out hier»/«Zurücksetzen» und Tempo (`background.vIn`/`vOut`/`vTempo`, dieselben Bausteine wie 4.18.0), Schleife (`background.loop`, false = einmal; fehlt = Schleife wie bisher).

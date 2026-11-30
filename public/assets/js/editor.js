@@ -1077,6 +1077,9 @@
         case 'video_ausschnitt':
           videoAusschnittBefehl();
           break;
+        case 'bild_aehnlich':
+          aehnlichSuchen();
+          break;
         case 'video_in':
           vzHier(vzBefehlZiel(), 'in');
           break;
@@ -8050,7 +8053,13 @@
       /* 4.18.1: Hintergrund ersetzen/entfernen direkt hier (Bild und Video). */
       + (ziel.art === 'hg' && SF.canEdit ? '<div class="props-transfer-row sf-bf-hg-datei">'
         + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="bf_hg_ersetzen">' + escapeHtml(I.bf_replace || 'Ersetzen …') + '</button>'
+        + (hgVid ? '' : '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="bf_aehnlich">' + escapeHtml(SF.mediathekConfig?.i18n?.similar || 'Ähnliche suchen …') + '</button>')
         + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="bf_hg_entfernen">' + escapeHtml(I.bf_remove || 'Entfernen') + '</button>'
+        + '</div>' : '')
+      /* 4.19.0: Bild ersetzen bzw. ähnliche suchen direkt hier. */
+      + (ziel.art === 'bild' && SF.canEdit ? '<div class="props-transfer-row sf-bf-hg-datei">'
+        + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="bf_bild_ersetzen">' + escapeHtml(I.bf_replace || 'Ersetzen …') + '</button>'
+        + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="bf_aehnlich">' + escapeHtml(SF.mediathekConfig?.i18n?.similar || 'Ähnliche suchen …') + '</button>'
         + '</div>' : '')
       + (ziel.art === 'hg' ? hgAusschnittHtml(aus) : '')
       + (vid ? hgAusschnittHtml(aus, vidZugriff(ziel.node)) : '')
@@ -8083,6 +8092,8 @@
       panel.querySelectorAll('input:not(.sf-vz-pos)').forEach((el) => { el.disabled = true; });
       return;
     }
+    document.getElementById('bf_aehnlich')?.addEventListener('click', () => aehnlichSuchen(ziel.art === 'hg' ? aehnlichZielHg() : aehnlichZiel()));
+    document.getElementById('bf_bild_ersetzen')?.addEventListener('click', () => pickObjectMedia('image', ziel.node));
     if (ziel.art === 'hg') {
       document.getElementById('bf_hg_ersetzen')?.addEventListener('click', () => openSlideBgMediaModal(hgVid ? 'video' : 'image'));
       document.getElementById('bf_hg_entfernen')?.addEventListener('click', () => {
@@ -9151,6 +9162,7 @@
     const anz = (SF.selectedNodes || []).length;
     const ein = SF.canEdit && ((anz === 1 && !!n && n.getAttr('objType') === 'video') || (!anz && hgIstVideo()));
     ['video_ausschnitt', 'video_in', 'video_out'].forEach((k) => setRibbonCommandsDisabled(k, !ein));
+    setRibbonCommandsDisabled('bild_aehnlich', !aehnlichZiel());   // 4.19.0: markiertes Bild oder (ohne Markierung) Hintergrundbild
   }
 
   /** «Ausschnitt bearbeiten» (4.18.0): Medien › Bild zeigen und den Ausschnitt direkt auf der Folie verschieben;
@@ -10256,6 +10268,8 @@
         html += fieldColor('p_iconColor', I.iconColor, obj.iconColor || defaultIconColor());
       }
       html += '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="replaceAssetBtn" style="width:100%;">' + I.replaceImage + '</button>';
+      /* 4.19.0: ähnliche Bilder in der Medien-Bibliothek suchen und damit ersetzen. */
+      html += '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="similarAssetBtn" style="width:100%; margin-top:8px;">' + escapeHtml(SF.mediathekConfig?.i18n?.similar || 'Ähnliche suchen …') + '</button>';
       html += '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="removeBgBtn" style="width:100%; margin-top:8px;">' + I.removeBackground + '</button>';
       html += '<div class="props-video-note" style="margin-top:8px;">' + I.removeBackgroundHint + '</div>';
       /* 4.4.0: in die Medienverwaltung speichern; stammt das Bild schon daraus (mediaRef mf:…), nur der Hinweis. */
@@ -13108,6 +13122,7 @@
       if (replaceBtn) replaceBtn.addEventListener('click', () => {
         pickObjectMedia('image', node);
       });
+      document.getElementById('similarAssetBtn')?.addEventListener('click', () => aehnlichSuchen(aehnlichZiel()));
       const saveToMfBtn = document.getElementById('saveToMfBtn');
       if (saveToMfBtn) saveToMfBtn.addEventListener('click', () => saveAssetToMf(assetFilenameFromSrc(node.getAttr('src'))));
       const removeBgBtn = document.getElementById('removeBgBtn');
@@ -14373,6 +14388,107 @@
     await uploadObjectAsset(kind, src);
   }
 
+  /* 4.19.0 (Urs 30.11.: Bild auf der Folie → ähnliche Bilder finden und es damit ersetzen): Ziel ist das eine markierte Bild,
+     ohne Markierung das Hintergrundbild der Folie (keine Videos). HubMedia.choose bekommt `aehnlich`: `mf:<id>`, wenn das Bild aus
+     MediaForge stammt, sonst das Bild selbst als Datei (höchstens 15 MB, sonst auf 2000 px Kante als JPEG verkleinert). Ältere
+     Hubs übergehen die Option und zeigen den gewohnten Wähler. Der Treffer ersetzt über denselben Weg wie «Ersetzen». */
+  const AEHNLICH_MAX_BYTES = 15 * 1024 * 1024;
+  const AEHNLICH_MAX_KANTE = 2000;
+
+  function aehnlichZiel() {
+    if (!SF.canEdit) return null;
+    const n = SF.selectedNode;
+    const anz = (SF.selectedNodes || []).length;
+    if (anz === 1 && n && n.getAttr('objType') === 'image' && n.getAttr('src')) {
+      return { art: 'bild', node: n, src: String(n.getAttr('src')), ref: String(n.getAttr('mediaRef') || '') };
+    }
+    const bg = SF.currentBackground;
+    if (!anz && bg && bg.type === 'image' && bg.value) return { art: 'hg', src: String(bg.value), ref: String(bg.mediaRef || '') };
+    return null;
+  }
+
+  /** Hintergrundbild der Folie als Ziel (Knopf in Medien › Hintergrund, unabhängig von der Markierung). */
+  function aehnlichZielHg() {
+    const bg = SF.currentBackground;
+    return SF.canEdit && bg && bg.type === 'image' && bg.value ? { art: 'hg', src: String(bg.value), ref: String(bg.mediaRef || '') } : null;
+  }
+
+  /** Bild als JPEG mit höchstens AEHNLICH_MAX_KANTE px Kante (auch für Dateien ohne image/-Typ). */
+  function aehnlichVerkleinern(blob) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const w0 = img.naturalWidth || 0;
+          const h0 = img.naturalHeight || 0;
+          if (!w0 || !h0) throw new Error('size');
+          const f = Math.min(1, AEHNLICH_MAX_KANTE / Math.max(w0, h0));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(w0 * f));
+          c.height = Math.max(1, Math.round(h0 * f));
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#ffffff';   // JPEG ohne Transparenz: weiss statt schwarz
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          c.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/jpeg', 0.88);
+        } catch (e) {
+          reject(e);
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+      img.src = url;
+    });
+  }
+
+  async function aehnlichDatei(src) {
+    const res = await fetch(src, { credentials: 'same-origin' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    let blob = await res.blob();
+    if (blob.size > AEHNLICH_MAX_BYTES || !String(blob.type || '').startsWith('image/')) blob = await aehnlichVerkleinern(blob);
+    if (blob.size > AEHNLICH_MAX_BYTES) throw new Error('size');
+    const roh = (assetFilenameFromSrc(src) || 'bild').replace(/\.[a-z0-9]+$/i, '');
+    const name = roh + (blob.type === 'image/jpeg' ? '.jpg' : '.' + (String(blob.type).split('/')[1] || 'img').replace(/\+.*$/, ''));
+    try {
+      return new File([blob], name, { type: blob.type });
+    } catch (e) {
+      return blob;   // Browser ohne File-Konstruktor
+    }
+  }
+
+  async function aehnlichSuchen(ziel) {
+    ziel = ziel || aehnlichZiel();
+    if (!ziel || !SF.canEdit) return;
+    const L = SF.mediathekConfig?.i18n || {};
+    let aehnlich = /^mf:/.test(ziel.ref) ? ziel.ref : null;
+    if (!aehnlich) {
+      setSaveStatus(L.similarLoading || 'Bild wird vorbereitet …');
+      try {
+        aehnlich = await aehnlichDatei(ziel.src);
+      } catch (e) {
+        setSaveStatus(L.similarFailed || 'Das Bild liess sich nicht lesen.', true);
+        console.error(e);
+        return;
+      }
+      setSaveStatus('');
+    }
+    const src = await chooseLibraryMedia(['bild'], {
+      aehnlich,
+      title: L.similarTitle || 'Ähnliche Bilder suchen',
+      aktionen: [{ id: 'ersetzen', label: L.actionReplace || 'Ersetzen', icon: 'uebernehmen', primaer: true }],
+    });
+    if (!src || src.kind !== 'image') return;
+    if (ziel.art === 'hg') {
+      await uploadAsset('image', src);   // wie «Ersetzen» im Hintergrund (bei mehreren gewählten Folien auf alle)
+      return;
+    }
+    if (!ziel.node.getStage()) return;   // Bild inzwischen gelöscht
+    replaceTargetNode = ziel.node;
+    await uploadObjectAsset('image', src);
+  }
+
   async function uploadObjectAsset(kind, src) {
     if (!src) return;
     setSaveStatus(src.mediaRef ? (SF.mediathekConfig?.i18n?.importing || 'Medium wird übernommen …') : 'Übernimmt ' + (MEDIA_LABEL[kind] || kind) + ' aus FileForge…');
@@ -15243,6 +15359,8 @@
     SFS.register('video_ausschnitt', videoKey(() => videoAusschnittBefehl()));
     SFS.register('video_in', videoKey(() => vzHier(vzBefehlZiel(), 'in')));
     SFS.register('video_out', videoKey(() => vzHier(vzBefehlZiel(), 'out')));
+    /* 4.19.0: «Ähnliche suchen …» (ohne Vorgabe-Kürzel; ohne Bild bzw. Hintergrundbild bleibt die Taste beim Browser). */
+    SFS.register('bild_aehnlich', videoKey(() => (aehnlichZiel() ? (aehnlichSuchen(), true) : false)));
     SFS.register('format_paste', formatKey(() => {
       if (!SF.formatClipboard) { setSaveStatus(I.formatNothing || 'Kein Format kopiert', true); return true; }
       return formatEinfuegen(SF.selectedNodes.length ? SF.selectedNodes.slice() : (SF.selectedNode ? [SF.selectedNode] : [])) || true;
