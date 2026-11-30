@@ -452,7 +452,7 @@ switch ($action) {
         $afterIndex = isset($body['after_index']) ? (int)$body['after_index'] : null;
         try {
             $ff = FfFile::fetchTemp((string)$me['id'], (string)($body['ref'] ?? ''));
-            $geholt = PresentationInsert::slidesFromFile($id, $ff['path'], $ff['name']);
+            $geholt = PresentationInsert::slidesFromFile($id, $ff['path'], $ff['name'], (string)$me['id']);
         } catch (Throwable $e) {
             json_fail($e->getMessage(), 400);
         }

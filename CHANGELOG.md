@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.27.3] - 2026-11-30
+
+### Behoben
+- Präsentation einfügen (.cfs) bringt die Medien mit (Urs 30.11.: «Kamen die Medien nicht mit?»): Verweise `asset:<datei>` der .cfs werden auf die Zielpräsentation umgeschrieben wie beim Öffnen, grosse Medien (über 100 MB, FileForge-Verweis in meta.external) werden als die einfügende Person aus FileForge dazugeholt.
+
 ## [4.27.2] - 2026-11-30
 
 ### Behoben

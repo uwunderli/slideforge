@@ -1,6 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
-- **30.11. 4.27.2** Text-Vorschau ohne andere einzublendende Objekte, bei Gitwart.
+- **30.11. 4.27.3** Präsentation einfügen (.cfs) mit Medien, bei Gitwart.
+- **30.11. 4.27.2 live Biel** (main 8279fed, Tag v4.27.2, Sicherung slideforge-20261130T134823) Text-Vorschau ohne andere einzublendende Objekte. Offen: Ghost der Referenten-Ansicht zeigt auch Objekte, die wieder ausblenden (überlagert).
 - **30.11. 4.27.1 live Biel** (main dc70bf2, Tag v4.27.1, Sicherung slideforge-20261130T133943) Start «Nach «X» ausgeblendet» auch nach Text-Animation mit Ende.
 - **30.11. 4.27.0 live Biel** (main d6b26d0, Tag v4.27.0, Sicherung slideforge-20261130T132035) Knopf «Bildschirme», hooks/live.php für SignForge 0.7.0 (Plan _berichte/signage/plan-sf-live-bildschirme-2026-11-30.md).
 - **30.11. 4.26.0 live Biel** (main 3276eb9, Tag v4.26.0, Sicherung slideforge-20261130T130647) Datenfeld Uhr analog/Studio.

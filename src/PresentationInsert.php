@@ -10,7 +10,7 @@ class PresentationInsert
     public const EXTENSIONS = ['pptx', 'odp', 'xlsx', 'chs', 'zip', 'html', 'htm', 'cfs'];
 
     /** @return array{slides:list<array>,warnings:list<string>} */
-    public static function slidesFromFile(string $targetId, string $path, string $origName): array
+    public static function slidesFromFile(string $targetId, string $path, string $origName, string $person = ''): array
     {
         $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
         if (!in_array($ext, self::EXTENSIONS, true)) {
@@ -38,7 +38,7 @@ class PresentationInsert
         // Eigene Präsentation (.html, .zip, .cfs): ZIP oder einzelne HTML-Datei mit Quelldaten
         $head = (string)@file_get_contents($path, false, null, 0, 4);
         if ($ext === 'chs' || str_starts_with($head, 'PK')) {
-            return self::fromArchive($targetId, $path, $ext === 'chs' ? 'chs' : 'zip');
+            return self::fromArchive($targetId, $path, $ext === 'chs' ? 'chs' : 'zip', $person);
         }
         return self::fromHtml($targetId, (string)file_get_contents($path));
     }
@@ -58,7 +58,7 @@ class PresentationInsert
     }
 
     /** .chs und SlideForge-.zip: Folien lesen, Bilder in die Zielpräsentation kopieren. */
-    private static function fromArchive(string $targetId, string $path, string $ext): array
+    private static function fromArchive(string $targetId, string $path, string $ext, string $person = ''): array
     {
         $zip = new ZipArchive();
         if ($zip->open($path) !== true) {
@@ -80,6 +80,21 @@ class PresentationInsert
                 }
                 $json = (string)json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                 $json = preg_replace('/asset\.php\?id=[^&]+&/u', 'asset.php?id=' . urlencode($targetId) . '&', $json) ?? $json;
+                // 4.27.3 (Urs 30.11.: «Kamen die Medien nicht mit?»): .cfs speichert Medien als `asset:<datei>` (CfsFile) — wie beim
+                // Öffnen auf die Zielpräsentation umschreiben; grosse Medien (meta.external, FileForge-Verweis) als die Person dazuholen.
+                $json = preg_replace('/(?<![A-Za-z0-9_.\/-])asset:([^"&\\\\\s]+)/u', 'asset.php?id=' . $targetId . '&file=$1', $json) ?? $json;
+                $cfsMeta = is_file($tmp . '/meta.json') ? json_decode((string)file_get_contents($tmp . '/meta.json'), true) : null;
+                if ($person !== '' && is_array($cfsMeta) && is_array($cfsMeta['external'] ?? null)) {
+                    foreach ($cfsMeta['external'] as $n => $eref) {
+                        if (!is_string($n) || basename($n) !== $n || !is_string($eref) || !str_starts_with($eref, 'ff:') || is_file($assetsDst . '/' . $n)) {
+                            continue;
+                        }
+                        $x = FfFile::read($person, $eref, '', $assetsDst . '/' . $n);
+                        if (!$x['ok']) {
+                            error_log('SlideForge: Medium beim Einfügen nicht geladen (' . $x['error'] . ')');
+                        }
+                    }
+                }
                 $data = json_decode($json, true) ?? ['slides' => []];
                 foreach (glob($tmp . '/assets/*') ?: [] as $file) {
                     if (is_file($file)) {
