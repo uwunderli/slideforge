@@ -15812,9 +15812,20 @@
       if (t.closest('#canvasArea')) return 'stage';
       return 'other';
     };
-    document.addEventListener('pointerdown', (e) => { SF.keyArea = keyAreaOf(e.target); }, true);
+    /* 4.20.9 (Urs 30.11.: «mit der Pfeiltaste durch die Slides navigieren im Filmstreifen … geht nicht mehr», Medien › Hintergrund
+       offen): Den Bereich bestimmt nur, was die Person tut. Ein Klick setzt ihn beim pointerdown; der Fokus zählt nur, wenn er
+       per Tab oder Tastentipps kam. Fokus, den der Code setzt (Seitenleiste neu gezeichnet, Folienwechsel), verschob ihn
+       bisher auf «other» — danach galten ↑/↓ nicht mehr dem Filmstreifen. */
+    let keyAreaTasteAt = -1e9;
+    document.addEventListener('pointerdown', (e) => { keyAreaTasteAt = -1e9; SF.keyArea = keyAreaOf(e.target); }, true);
+    document.addEventListener('keydown', (e) => {
+      const tipps = window.HubShortcuts && window.HubShortcuts.keyTips && window.HubShortcuts.keyTips.isOpen && window.HubShortcuts.keyTips.isOpen();
+      keyAreaTasteAt = e.key === 'Tab' || tipps ? performance.now() : -1e9;
+    }, true);
     document.addEventListener('focusin', (e) => {
-      if (e.target && e.target !== document.body && e.target !== document.documentElement) SF.keyArea = keyAreaOf(e.target);
+      if (!e.target || e.target === document.body || e.target === document.documentElement) return;
+      if (performance.now() - keyAreaTasteAt > 1000) return;   // Fokus nicht per Tastatur: Klick hat den Bereich schon gesetzt
+      SF.keyArea = keyAreaOf(e.target);
     }, true);
 
     document.addEventListener('keydown', (e) => {
@@ -16573,7 +16584,20 @@
     const ae = document.activeElement;
     if (ae && ae.closest && ae.closest('#slideFilmstrip')) return true;
     /* Fokus verloren (body), zuletzt im Filmstreifen geklickt: Folien-Kürzel wirken dort (3.12.3). */
-    return SF.keyArea === 'film' && (!ae || ae === document.body || ae === document.documentElement);
+    if (SF.keyArea !== 'film') return false;
+    if (!ae || ae === document.body || ae === document.documentElement) return true;
+    /* 4.20.9: Fokus ausserhalb, den der Code gesetzt hat (Seitenleiste neu gezeichnet): der zuletzt angeklickte Filmstreifen
+       gilt, ausser das Element hat eigene Pfeil-Bedeutung (Feld, Regler, Zeitleiste, Reiter, Optionsgruppe, Bühne, Dialog). */
+    return !fokusMitEigenenPfeilen(ae);
+  }
+
+  function fokusMitEigenenPfeilen(el) {
+    if (!el || !el.closest) return false;
+    if (el.isContentEditable || (window.HubShortcuts && window.HubShortcuts.isEditable(el))) return true;
+    if (['INPUT', 'SELECT', 'TEXTAREA', 'VIDEO', 'AUDIO', 'IFRAME'].includes(el.tagName)) return true;
+    return !!el.closest('#canvasArea, [role="slider"], [role="tab"], [role="tablist"], [role="radio"], [role="radiogroup"], '
+      + '[role="option"], [role="listbox"], [role="menu"], [role="menuitem"], [role="grid"], [role="tree"], [role="application"], '
+      + '[role="group"][tabindex], [aria-modal="true"], [data-hub-float]');
   }
 
   /** Folien, auf die sich ein Folien-Tastenkürzel bezieht. */

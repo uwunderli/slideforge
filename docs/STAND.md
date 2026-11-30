@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **30.11. 4.20.9 gebaut** (`entwickler/slideforge-pfeile` ab 4.20.8 98c817e, Worktree `gemeinde/wt-sf-pfeile`, ASSET 857): Filmstreifen ↑/↓/←/→ wieder (Fokus vom Code verschiebt den Pfeil-Bereich nicht mehr). Nicht im Browser geprüft, nicht ausgeliefert.
 - **Live 30.11.: SF 4.20.8 Biel (45a28b0, Tag v4.20.8), Rauchprobe ok.** Offen: Urs prüft Übergang als Einheit auf laptop-urs.
 
 - **Live Biel 30.11.: SF 4.20.7** (9be7090, Gitwart).

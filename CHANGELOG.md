@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.20.9] - 2026-11-30
+### Fixed
+- Pfeiltasten im Filmstreifen (Urs 30.11.: «Ich konnte doch da mal mit der Pfeiltaste durch die Slides navigieren im Filmstreifen … geht nicht mehr»): Nach einem Klick in den Filmstreifen blättern ↑/↓/←/→ wieder die Folien, auch wenn rechts ein Reiter (z. B. Medien › Hintergrund) offen ist und der Editor den Fokus beim Neuzeichnen verschiebt. In Feldern, Reglern, der Video-Zeitleiste, Reitern und auf der Folienfläche behalten die Pfeile ihre Bedeutung.
+
 ## [4.20.8] - 2026-11-30
 ### Changed
 - Folienübergang als Einheit (Urs 30.11.: «dass ALLES im gleichen Übergang angezeigt wird und nicht nur der Hintergrund»): der Hintergrund (Bild, Video, Farbe) liegt in der Folie und macht jeden Übergang (Überblenden, Schieben, Zoom …) zusammen mit allen Objekten. Das getrennte Aus- und Einblenden des Inhalts aus 4.20.6 entfällt.
