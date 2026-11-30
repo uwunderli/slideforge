@@ -588,6 +588,20 @@ class PptxImporter
                 if ($ln === 'gradFill') { $grad = self::resolveGradient($c); $fillType = 'gradient'; }
             }
         }
+        /* 4.28.2 (Urs 30.11.: «Diese Fläche habe ich im Canva gespiegelt, scheinbar ging die Spiegelung durch das PPT nicht mit»):
+           a:xfrm flipH/flipV einer Form spiegelt ihren linearen Verlauf. Winkel wie CSS (0 = nach oben, 90 = nach rechts):
+           waagrecht gespiegelt 360 − w, senkrecht 180 − w. */
+        if ($grad !== null) {
+            $sp_ = self::spiegelVon(self::xfrmOf($sp));
+            $w_ = (float)$grad['angle'];
+            if (!empty($sp_['spiegelH'])) {
+                $w_ = 360 - $w_;
+            }
+            if (!empty($sp_['spiegelV'])) {
+                $w_ = 180 - $w_;
+            }
+            $grad['angle'] = round(fmod(fmod($w_, 360) + 360, 360), 1);
+        }
         // 4.16.1: Ohne Füllung in spPr gilt die Formvorlage (p:style/a:fillRef, idx 0 = keine Füllung). Vorher wurde daraus
         // eine blaue Fläche (#3A6C8D) — Canva legt leere Textrahmen über seine Kästen.
         if (!$hasNoFill && $fillColor === null && $grad === null) {

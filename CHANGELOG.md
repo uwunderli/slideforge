@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.28.2] - 2026-11-30
+
+### Behoben
+- PowerPoint-Import: gespiegelte Formen mit Verlauf (Urs 30.11.: «Diese Fläche habe ich im Canva gespiegelt, scheinbar ging die Spiegelung durch das PPT nicht mit»): flipH/flipV spiegeln jetzt den Winkel des Verlaufs.
+
 ## [4.28.1] - 2026-11-30
 
 ### Behoben

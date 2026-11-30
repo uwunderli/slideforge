@@ -1,6 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
-- **30.11. 4.28.1** Listenpunkte in der Text-Animation, bei Gitwart.
+- **30.11. 4.28.2** PPTX-Import: gespiegelter Verlauf, bei Gitwart.
+- **30.11. 4.28.1 live Biel** (main 73e9d3e, Tag v4.28.1, Sicherung slideforge-20261130T151540) Listenpunkte in der Text-Animation.
 - **30.11. 4.28.0 live Biel** (main e73b31b, Tag v4.28.0, Sicherung slideforge-20261130T150539) Speichern unter mit Namensfeld/Überschreiben über HubFiles ohne iframe (Hub 2.46.0, FF 1.24.0).
 - **30.11. 4.27.3 live Biel** (main 9e486a0, Tag v4.27.3, Sicherung slideforge-20261130T145133) Präsentation einfügen (.cfs) mit Medien.
 - **30.11. 4.27.2 live Biel** (main 8279fed, Tag v4.27.2, Sicherung slideforge-20261130T134823) Text-Vorschau ohne andere einzublendende Objekte. Offen: Ghost der Referenten-Ansicht zeigt auch Objekte, die wieder ausblenden (überlagert).
