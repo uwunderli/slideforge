@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.20.7] - 2026-11-30
+### Fixed
+- Hintergrund im Folienrahmen: hgRahmenJs nimmt den gemessenen Kasten von `.slides` (getBoundingClientRect), damit Hintergrund und Inhalt genau dieselbe Fläche belegen (Urs 30.11.: «Der grüne Rahmen sollte den Rand bilden»).
+
 ## [4.20.6] - 2026-11-30
 ### Fixed
 - Folienübergang «Überblenden» (Urs 30.11.: «Der Übergang ist chaotisch»): der Inhalt der alten Folie blendet in der ersten Hälfte aus, der Inhalt der neuen in der zweiten Hälfte ein; der Hintergrund überblendet durchgehend. Gilt in Präsentation, Presenter und Geräte-Wiedergabe (SignForge), andere Übergänge unverändert.

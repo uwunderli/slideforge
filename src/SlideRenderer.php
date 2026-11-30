@@ -3110,6 +3110,8 @@ JS;
      * object-fit:cover beziehen sich damit auf die Folie. Übersicht und Druckansicht bleiben unverändert.
      * 4.20.5: overflow hidden im Folienkasten, damit ein schiebender Hintergrund (Übergang wie die Folie) nicht in den Rand ragt;
      * nur Position/Grösse inline, die Klassen past/present/future von reveal.js bleiben unberührt.
+     * 4.20.7 (Urs 30.11.: «Der grüne Rahmen sollte den Rand bilden»): Kasten = gemessener Kasten von .slides
+     * (getBoundingClientRect, gleiche Fläche wie der Inhalt, auch mit margin/zoom); Rechnung nur noch als Rückfall.
      */
     public static function hgRahmenJs(): string
     {
@@ -3120,8 +3122,10 @@ var re=r.getRevealElement(),bg=r.getBackgroundsElement();if(!re||!bg)return;var 
 if(re.classList.contains("overview")||(r.isPrintView&&r.isPrintView())){st.left=st.top=st.width=st.height=st.overflow="";return;}
 var c=r.getConfig?r.getConfig():{},s=r.getScale?r.getScale():1,w=parseFloat(c.width),h=parseFloat(c.height);
 if(!(w>0&&h>0&&s>0)||String(c.width).indexOf("%")>=0||String(c.height).indexOf("%")>=0){st.left=st.top=st.width=st.height=st.overflow="";return;}
-w*=s;h*=s;var W=re.clientWidth,H=re.clientHeight;
-st.left=((W-w)/2)+"px";st.top=((H-h)/2)+"px";st.width=w+"px";st.height=h+"px";st.overflow="hidden";}
+w*=s;h*=s;var W=re.clientWidth,H=re.clientHeight,x=(W-w)/2,y=(H-h)/2;
+var sl=r.getSlidesElement?r.getSlidesElement():null;if(sl&&sl.getBoundingClientRect){var a=re.getBoundingClientRect(),b=sl.getBoundingClientRect();
+if(b.width>0&&b.height>0){x=b.left-a.left-re.clientLeft;y=b.top-a.top-re.clientTop;w=b.width;h=b.height;}}
+st.left=x+"px";st.top=y+"px";st.width=w+"px";st.height=h+"px";st.overflow="hidden";}
 function spaeter(){if(window.requestAnimationFrame)requestAnimationFrame(setzen);else setTimeout(setzen,0);}
 window.sfHgRahmen=spaeter;
 function an(){var r=window.Reveal;if(!r||!r.on)return false;

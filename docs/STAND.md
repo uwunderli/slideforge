@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **30.11. 4.20.7 gebaut** (`entwickler/slideforge-uebergang2` ab 4.20.6 98cdbba, Worktree `gemeinde/wt-sf-uebergang2`, ASSET 855): hgRahmenJs misst .slides (Hintergrund = Inhaltsfläche). Ursache «nur Hintergrund blendet» auf dem Gerät war der SignForge-Render-Zwischenspeicher (SignForge 0.4.1). Nicht ausgeliefert.
 - **Live 30.11.: SF 4.20.6 Biel (9dfad2b, Tag v4.20.6, Rauchprobe ok).** Offen: Urs prüft Überblenden auf laptop-urs (Variante «erst aus, dann ein»; Kreuzblende auf Wunsch).
 
 - **30.11. 4.20.6 gebaut** (`entwickler/slideforge-uebergang` ab 4.20.5 9631136, Worktree `gemeinde/wt-sf-uebergang`, ASSET 854): Überblenden nacheinander (Inhalt alt aus, dann neu ein, Hintergrund durchgehend; transitionJs blende), Ausblende-Objekte kommen beim Verlassen nicht mehr zurück (textAnimJs abgang). Nicht im Browser geprüft. Nicht ausgeliefert.
