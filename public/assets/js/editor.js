@@ -1546,9 +1546,14 @@
     return (st.italic ? 'italic ' : '') + (st.sc ? 'small-caps ' : '') + (st.bold ? 'bold ' : '') + px + 'px ' + familyCss;
   }
 
-  /** Blöcke des Texts ohne Leerzeilen; Dynamisches Textfeld (4.17.0): Marken je Lauf durch den Wert ersetzt (SfDynText.vorschau). */
+  /** Blöcke des Texts; Leerzeilen zwischen Text bleiben als leere Zeile (4.28.5, wie Markdown::render), am Anfang und Ende weg.
+   *  Dynamisches Textfeld (4.17.0): Marken je Lauf durch den Wert ersetzt (SfDynText.vorschau). */
   function sfRichBlocks(node) {
-    const blocks = window.SfMarkup.parse(node.text() || '').filter((b) => b.type !== 'blank');
+    const alle = window.SfMarkup.parse(node.text() || '');
+    let a = 0, e = alle.length;
+    while (a < e && alle[a].type === 'blank') a++;
+    while (e > a && alle[e - 1].type === 'blank') e--;
+    const blocks = alle.slice(a, e);
     if (node.getAttr('dyn') && window.SfDynText) {
       blocks.forEach((b) => b.runs.forEach((r) => { r.text = window.SfDynText.vorschau(r.text); }));
     }
@@ -2802,7 +2807,8 @@
      zuletzt gehabt und seither nur ins Menüband geklickt; dann wirken die Knöpfe auf notesEd.saved. */
   const notesEd = { raw: '', saved: null, active: false };
   const NOTES_RIBBON_BTN_SEL = '#rb_bold, #rb_italic, #rb_underline, #rb_strikethrough, #rb_uppercase, #rb_smallcaps, #rb_mark_clear';
-  const NOTES_RIBBON_ZONE_SEL = NOTES_RIBBON_BTN_SEL + ', #ribbonStartZeichen, #ribbonStartColors';
+  const NOTES_RIBBON_ZONE_SEL = NOTES_RIBBON_BTN_SEL + ', ' + ['font', 'fontsize', 'bold', 'italic', 'underline', 'strike', 'uppercase', 'smallcaps',
+    'color-apply', 'color', 'mark-apply', 'mark-color', 'mark-clear'].map((k) => '[data-widget-id="field-text-' + k + '"]').join(', ');   // 4.28.5
   function notesField() { return document.getElementById('slideNotesInput'); }
   function notesRich() { return !!(window.SfMarkup && window.SfRichEdit); }
   /* Grundfarbe des Felds: vom Browser beim Zusammenfügen kopierte Farben fallen weg (wie base() beim Bearbeiten an Ort). */
@@ -7461,8 +7467,11 @@
      Menüband «Zeichen»/«Farben» (die Format-Knöpfe des Reiters «Text» sind seit 4.8.0 weg). Bei den Knöpfen verhindert
      mousedown den Fokuswechsel, damit Fokus und Markierung im Feld bleiben; Felder (Grösse, Farbe)
      bekommen den Fokus, die Markierung merkt sich das Feld (saved). */
-  const INLINE_EDIT_BTN_SEL = '#rb_bold, #rb_italic, #rb_underline, #rb_strikethrough, #rb_uppercase, #rb_smallcaps, #rb_mark_clear, #sfDynPanel [data-dyn-marke]';
-  const INLINE_EDIT_ZONE_SEL = INLINE_EDIT_BTN_SEL + ', #ribbonStartZeichen, #ribbonStartColors, #sfDynPanel';   // 4.17.0: Marken-Knöpfe/Versatz
+  const INLINE_EDIT_BTN_SEL = '#rb_bold, #rb_italic, #rb_underline, #rb_strikethrough, #rb_uppercase, #rb_smallcaps, #rb_mark_clear, #rb_color_apply, #rb_mark_apply, #sfDynPanel [data-dyn-marke]';
+  /* 4.28.5: Menüband aus Einzelbefehlen (3.12.55) hat keine Gruppen-Kennungen mehr → Zellen der Gruppen Zeichen und Schriftfarbe. */
+  const RB_TEXT_ZONE_SEL = ['font', 'fontsize', 'bold', 'italic', 'underline', 'strike', 'uppercase', 'smallcaps',
+    'color-apply', 'color', 'mark-apply', 'mark-color', 'mark-clear'].map((k) => '[data-widget-id="field-text-' + k + '"]').join(', ');
+  const INLINE_EDIT_ZONE_SEL = INLINE_EDIT_BTN_SEL + ', ' + RB_TEXT_ZONE_SEL + ', #sfDynPanel';   // 4.17.0: Marken-Knöpfe/Versatz
   function inlineEditKeepZone(t) {
     return !!(t && t.closest && t.closest(INLINE_EDIT_ZONE_SEL));
   }

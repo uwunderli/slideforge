@@ -1,6 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
-- **30.11. 4.28.4** Videos bis 500 MB, bei Gitwart.
+- **30.11. 4.28.5 bei Gitwart** Leerzeilen bleiben; Schriftfarbe/-grösse auf markierte Zeile ging seit 3.12.55 nicht (Zone ohne Gruppen-ids).
+- **30.11. 4.28.4 live Biel** (main db0c109, Tag v4.28.4, Sicherung slideforge-20261130T155525) Videos bis 500 MB (MF-Weg; Hochladen vom Rechner hängt an PHP/nginx-Grenzen auf Biel, ungeprüft).
 - **30.11. 4.28.3 live Biel** (main e161495, Tag v4.28.3, Sicherung slideforge-20261130T155335) Spiegeln für Formen mit Verlauf.
 - **30.11. 4.28.2 live Biel** (main bd43bc7, Tag v4.28.2, Sicherung slideforge-20261130T154652) PPTX-Import: gespiegelter Verlauf.
 - **30.11. 4.28.1 live Biel** (main 73e9d3e, Tag v4.28.1, Sicherung slideforge-20261130T151540) Listenpunkte in der Text-Animation.

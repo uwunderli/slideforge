@@ -42,10 +42,17 @@ class Markdown
             }
         };
 
+        $leer = 0; // Leerzeilen zwischen Text bleiben als leere Zeile (4.28.5), am Anfang und Ende weg
         foreach ($lines as $line) {
             if (trim($line) === '') {
                 $flushList();
+                if ($htmlParts) $leer++;
                 continue;
+            }
+            if ($leer > 0) {
+                $htmlParts[] = str_repeat('<div><br></div>', $leer);
+                $prevWasBlock = true;
+                $leer = 0;
             }
             // Überschrift: # bis ###### - Leerzeichen danach ist OPTIONAL (##Titel genauso wie ## Titel)
             if (preg_match('/^(#{1,6})\s*(.+)$/', $line, $m)) {
