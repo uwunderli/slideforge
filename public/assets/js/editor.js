@@ -5808,6 +5808,21 @@
       lineHeight: f.zeilenabstand / 100,
     });
     flaeche.strokeEnabled(leer);
+    /* 4.26.0: Uhr analog/Studio — gleiche Zeichnung wie auf dem Bildschirm (SfZeitwort.uhrZeichnen), statt Text. */
+    const bild = df.quelle === 'uhr' && df.uhr && df.uhr.stil !== 'digital' && window.SfZeitwort && window.SfZeitwort.uhrZeichnen;
+    let uhr = group.findOne('.dfUhr');
+    if (bild && !uhr) {
+      uhr = new Konva.Shape({ name: 'dfUhr', listening: false, sceneFunc: (ctx) => {
+        const g = uhr.getParent(), d = g && window.SfDatenfeld.normalize(g.getAttr('dfData')), ff = g && window.SfDatenfeld.formatNormalize(g.getAttr('dfFormat'));
+        if (!d || !ff) return;
+        window.SfZeitwort.uhrZeichnen(ctx._context, g.getAttr('dfW') || 600, g.getAttr('dfH') || 120, window.SfZeitwort.teile('', new Date()),
+          { stil: d.uhr.stil, sek: d.uhr.sekunden, farbe: ff.farbe, akzent: d.uhr.akzent, schrift: ff.schrift });
+      } });
+      group.add(uhr);
+    }
+    if (uhr) uhr.visible(!!bild);
+    txt.visible(!bild);
+    if (bild) flaeche.strokeEnabled(false);
   }
 
   function dfStatusZeigen(group) {
@@ -5855,6 +5870,8 @@
     SF.layer.find((n) => n.getAttr && n.getAttr('objType') === 'datenfeld').forEach((g) => {
       const z = window.SfDatenfeld.lokal(g.getAttr('dfData'));
       const t = g.findOne('.dfText');
+      const u = g.findOne('.dfUhr');
+      if (u && u.visible()) { neu = true; return; }   // 4.26.0: Analog/Studio jede Sekunde neu
       if (z && t && t.text() !== z.join('\n')) { drawDatenfeld(g); neu = true; }
     });
     if (neu) SF.layer.batchDraw();

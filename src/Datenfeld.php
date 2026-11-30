@@ -132,7 +132,8 @@ final class Datenfeld
                 'zeitraum' => self::wahl($g['zeitraum'] ?? null, ['heute', 'woche'], 'heute'),
                 'format' => self::wahl($g['format'] ?? null, ['voll', 'vorname'], 'voll'),
             ],
-            'uhr' => ['sekunden' => !empty($u['sekunden'])],
+            'uhr' => ['sekunden' => !empty($u['sekunden']), 'stil' => self::wahl($u['stil'] ?? null, ['digital', 'analog', 'studio'], 'digital'),
+                'akzent' => is_string($u['akzent'] ?? null) && preg_match('/^#[0-9a-f]{6}$/', strtolower(trim($u['akzent']))) === 1 ? strtolower(trim($u['akzent'])) : '#e53935'],
             'datum' => ['format' => self::wahl($da['format'] ?? null, ['lang', 'kurz', 'wochentag'], 'lang')],
             'wetter' => [
                 'ort' => self::text($w['ort'] ?? '', 120),
@@ -640,6 +641,11 @@ final class Datenfeld
             $attr .= ' data-sf-df-tz="' . h(self::zone()->getName()) . '"';
             $attr .= $q === 'uhr' ? ' data-sf-df-sek="' . ($df['uhr']['sekunden'] ? '1' : '0') . '"' : ' data-sf-df-fmt="' . h($df['datum']['format']) . '"';
             $zeilen = self::daten($df, '', false)['zeilen'];
+            if ($q === 'uhr' && $df['uhr']['stil'] !== 'digital') {
+                // 4.26.0: Analog/Studio zeichnet die Laufzeit auf ein Canvas (SfZeitwort.uhrZeichnen), kein Text.
+                $attr .= ' data-sf-df-stil="' . h($df['uhr']['stil']) . '" data-sf-df-akz="' . h($df['uhr']['akzent']) . '"';
+                $zeilen = [];
+            }
         } else {
             if ($q !== 'countdown' || $df['countdown']['ziel'] === 'termin') {
                 $attr .= ' data-sf-df-takt="' . (int)$df['takt'] . '"';
@@ -718,7 +724,11 @@ final class Datenfeld
 (function(){if(window.__sfDf)return;window.__sfDf=1;var Z=window.SfZeitwort;if(!Z)return;
 function setze(el,z){var k=z.join("\n");if(el.__sfDfK===k)return;el.__sfDfK=k;var st="white-space:pre-wrap;overflow-wrap:anywhere;";
 while(el.firstChild)el.removeChild(el.firstChild);z.forEach(function(t){var d=document.createElement("div");d.className="sf-df-z";d.setAttribute("style",st);d.textContent=String(t);el.appendChild(d);});}
-function uhr(el){var p=Z.teile(el.getAttribute("data-sf-df-tz")),q=el.getAttribute("data-sf-df");
+function uhr(el){var p=Z.teile(el.getAttribute("data-sf-df-tz")),q=el.getAttribute("data-sf-df"),stil=el.getAttribute("data-sf-df-stil");
+if(q==="uhr"&&stil&&Z.uhrZeichnen){var cv=el.__sfDfCv;if(!cv){while(el.firstChild)el.removeChild(el.firstChild);cv=document.createElement("canvas");cv.setAttribute("style","width:100%;height:100%;display:block");el.appendChild(cv);el.__sfDfCv=cv;}
+var w=el.clientWidth||1,hh=el.clientHeight||1,k=Math.max(2,window.devicePixelRatio||1);if(cv.width!==Math.round(w*k)||cv.height!==Math.round(hh*k)){cv.width=Math.round(w*k);cv.height=Math.round(hh*k);}
+var c=cv.getContext("2d");if(!c)return;var cs=getComputedStyle(el);c.setTransform(k,0,0,k,0,0);c.clearRect(0,0,w,hh);
+Z.uhrZeichnen(c,w,hh,p,{stil:stil,sek:el.getAttribute("data-sf-df-sek")==="1",farbe:cs.color,akzent:el.getAttribute("data-sf-df-akz")||"",schriftCss:cs.fontFamily});return;}
 if(q==="uhr"){setze(el,[Z.zwei(p.h)+":"+Z.zwei(p.mi)+(el.getAttribute("data-sf-df-sek")==="1"?":"+Z.zwei(p.s):"")]);return;}
 setze(el,[Z.datumText(p,el.getAttribute("data-sf-df-fmt")||"lang")]);}
 function woerter(el){if(el.__sfDfW)return el.__sfDfW;var w={};try{w=JSON.parse(el.getAttribute("data-sf-df-woerter")||"{}")||{};}catch(e){}

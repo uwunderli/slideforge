@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.26.0] - 2026-11-30
+
+### Neu
+- Datenfeld «Uhr» › Darstellung Digital, Analog oder Studiouhr (wie die Uhren der Referenten-Ansicht): Analog mit Ziffern, Strichen und Zeigern in der Schriftfarbe, Sekundenzeiger in eigener Farbe; Studiouhr mit Ring aus 60 Punkten (füllt und leert sich je Minute), Marken bei 0/15/30/45 und Zeit in der Mitte. Gezeichnet mit `SfZeitwort.uhrZeichnen` im Editor, in der Präsentation und in SignForge gleich.
+
 ## [4.25.0] - 2026-11-30
 
 ### Neu

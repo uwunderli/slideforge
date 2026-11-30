@@ -77,7 +77,7 @@
         zeitraum: wahl(g.zeitraum, ['heute', 'woche'], 'heute'),
         format: wahl(g.format, ['voll', 'vorname'], 'voll'),
       },
-      uhr: { sekunden: !!u.sekunden },
+      uhr: { sekunden: !!u.sekunden, stil: wahl(u.stil, ['digital', 'analog', 'studio'], 'digital'), akzent: /^#[0-9a-f]{6}$/.test(String(u.akzent || '').trim().toLowerCase()) ? String(u.akzent).trim().toLowerCase() : '#e53935' },
       datum: { format: wahl(da.format, ['lang', 'kurz', 'wochentag'], 'lang') },
       wetter: {
         ort: text(w.ort, 120), lat: lat, lon: lon,
@@ -233,8 +233,12 @@
       h += '<div class="props-video-note" role="note" style="color:var(--warning, var(--danger));">'
         + esc('Geburtstage werden auf Bildschirmen öffentlich gezeigt. Achte darauf, dass die Personen damit einverstanden sind.') + '</div>';
     } else if (df.quelle === 'uhr') {
-      h += ctx.toggleRow('id="df_uSekunden"', df.uhr.sekunden, 'Sekunden zeigen');
-      h += hinweis('24-Stunden-Anzeige (HH:MM), läuft auf dem Bildschirm selbst weiter.');
+      h += feldSelect('df_uStil', 'Darstellung', [['digital', 'Digital'], ['analog', 'Analog'], ['studio', 'Studiouhr']], df.uhr.stil);
+      h += ctx.toggleRow('id="df_uSekunden"', df.uhr.sekunden, df.uhr.stil === 'analog' ? 'Sekundenzeiger' : 'Sekunden zeigen');
+      if (df.uhr.stil !== 'digital') h += feldFarbe('df_uAkzent', df.uhr.stil === 'studio' ? 'Farbe Ring und Ziffern' : 'Farbe Sekundenzeiger', df.uhr.akzent);
+      h += hinweis(df.uhr.stil === 'digital' ? '24-Stunden-Anzeige (HH:MM), läuft auf dem Bildschirm selbst weiter.'
+        : (df.uhr.stil === 'analog' ? 'Zifferblatt, Striche und Zeiger in der Schriftfarbe (Reiter Format); läuft auf dem Bildschirm selbst weiter.'
+          : 'Wie die Studiouhr der Referenten-Ansicht: Ring mit 60 Punkten, Zeit in der Mitte; läuft auf dem Bildschirm selbst weiter.'));
     } else if (df.quelle === 'datum') {
       h += feldSelect('df_dFormat', 'Format', [['lang', 'Lang (Sonntag, 29. November 2026)'], ['kurz', 'Kurz (29.11.2026)'], ['wochentag', 'Mit Wochentag (So, 29.11.)']], df.datum.format);
     } else if (df.quelle === 'termin') {
@@ -416,6 +420,7 @@
       df_gZeitraum: [function (n) { n.geburtstage.zeitraum = wert('df_gZeitraum'); }, false],
       df_gFormat: [function (n) { n.geburtstage.format = wert('df_gFormat'); }, false],
       df_dFormat: [function (n) { n.datum.format = wert('df_dFormat'); }, false],
+      df_uStil: [function (n) { n.uhr.stil = wert('df_uStil'); }, true],
       df_wTag: [function (n) { n.wetter.tag = wert('df_wTag'); }, false],
       df_leerText: [function (n) { n.leerText = wert('df_leerText'); }, false],
       df_takt: [function (n) { n.takt = wert('df_takt'); }, false],
@@ -462,13 +467,14 @@
         return setzeDf(function (n) { n.countdown.zeit = z; }, false);
       }
       if (id === 'df_fett' || id === 'df_kursiv') return setzeF(function (n) { n[id.slice(3)] = !!el.checked; });
-      if (id === 'df_farbe') return;   // über input
+      if (id === 'df_farbe' || id === 'df_uAkzent') return;   // über input
       if (DF[id]) return setzeDf(DF[id][0], DF[id][1]);
       if (F[id]) setzeF(F[id]);
     });
     feld.addEventListener('input', function (e) {
       var el = e.target;
       if (el.id === 'df_farbe' && /^#[0-9a-f]{6}$/i.test(el.value)) setzeF(function (n) { n.farbe = el.value.toLowerCase(); });
+      if (el.id === 'df_uAkzent' && /^#[0-9a-f]{6}$/i.test(el.value)) setzeDf(function (n) { n.uhr.akzent = el.value.toLowerCase(); }, false);
     });
     feld.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && e.target && e.target.id === 'df_wOrt') { e.preventDefault(); var b = host.querySelector('#df_wSuchen'); if (b) b.click(); }

@@ -237,9 +237,83 @@
     return String(text == null ? '' : text).replace(MARKE, function () { return wert(arguments, k); });
   }
 
+  /**
+   * 4.26.0: Uhr zeichnen (Datenfeld «Uhr», Stil analog/studio) auf ein 2D-Canvas, mittig im Feld w×h (quadratisch, kleinere Seite).
+   * Gleiche Geometrie wie die Uhren der Referenten-Ansicht (present.js/present.php): Studio = 60 Punkte im Ring (gerade Minute füllt,
+   * ungerade leert im Uhrzeigersinn), Dreier-Marken bei 0/15/30/45, HH:MM in der Mitte; Analog = Ring, 12 Striche, Ziffern 1–12,
+   * Stunden-/Minuten-/Sekundenzeiger. o = {stil, sek, farbe, akzent, schrift | schriftCss}; p = {h, mi, s} (SfZeitwort.teile).
+   */
+  function uhrZeichnen(c, w, h, p, o) {
+    var gr = Math.min(w, h), x0 = (w - gr) / 2, y0 = (h - gr) / 2, farbe = o.farbe || '#ffffff', akz = o.akzent || '#e53935';
+    var schrift = o.schriftCss || ("'" + (o.schrift || 'sans-serif') + "', sans-serif");
+    c.save();
+    c.translate(x0, y0);
+    var i, a;
+    if (o.stil === 'studio') {
+      var k = gr / 200;
+      c.scale(k, k);
+      var fuellt = (p.mi % 2) === 0;
+      for (i = 0; i < 60; i++) {
+        a = (i / 60) * 2 * Math.PI - Math.PI / 2;
+        var an = fuellt ? i < p.s : i >= p.s;
+        c.beginPath();
+        c.arc(100 + 79 * Math.cos(a), 100 + 79 * Math.sin(a), 2.35, 0, 2 * Math.PI);
+        c.globalAlpha = an ? 1 : 0.22;
+        c.fillStyle = akz;
+        c.fill();
+      }
+      c.globalAlpha = 1;
+      [0, 15, 30, 45].forEach(function (t) {
+        var b = (t / 60) * 2 * Math.PI - Math.PI / 2, bx = 100 + 90 * Math.cos(b), by = 100 + 90 * Math.sin(b), tg = b + Math.PI / 2;
+        [-3.2, 0, 3.2].forEach(function (sp) {
+          c.beginPath();
+          c.arc(bx + Math.cos(tg) * sp, by + Math.sin(tg) * sp, 2.55, 0, 2 * Math.PI);
+          c.fillStyle = akz;
+          c.fill();
+        });
+      });
+      c.fillStyle = akz;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      var txt = zwei(p.h) + ':' + zwei(p.mi) + (o.sek ? ':' + zwei(p.s) : '');
+      c.font = '700 ' + (o.sek ? 30 : 42) + 'px ' + schrift;
+      c.fillText(txt, 100, 101);
+    } else {
+      var q = gr / 100;
+      c.scale(q, q);
+      c.strokeStyle = farbe;
+      c.lineWidth = 2;
+      c.beginPath(); c.arc(50, 50, 46, 0, 2 * Math.PI); c.stroke();
+      c.lineCap = 'round';
+      for (i = 0; i < 12; i++) {
+        a = (i / 12) * 2 * Math.PI - Math.PI / 2;
+        c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(50 + 40 * Math.cos(a), 50 + 40 * Math.sin(a)); c.lineTo(50 + 44 * Math.cos(a), 50 + 44 * Math.sin(a)); c.stroke();
+      }
+      c.fillStyle = farbe;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.font = '600 7.5px ' + schrift;
+      for (i = 1; i <= 12; i++) {
+        a = (i / 12) * 2 * Math.PI - Math.PI / 2;
+        c.fillText(String(i), 50 + 34 * Math.cos(a), 50 + 34 * Math.sin(a));
+      }
+      var zeiger = function (grad, laenge, hinten, breite, f) {
+        var r = (grad - 90) * Math.PI / 180;
+        c.strokeStyle = f; c.lineWidth = breite;
+        c.beginPath(); c.moveTo(50 - hinten * Math.cos(r), 50 - hinten * Math.sin(r)); c.lineTo(50 + laenge * Math.cos(r), 50 + laenge * Math.sin(r)); c.stroke();
+      };
+      zeiger(((p.h % 12) + p.mi / 60) * 30, 20, 0, 3.5, farbe);
+      zeiger((p.mi + p.s / 60) * 6, 28, 0, 2.5, farbe);
+      if (o.sek) zeiger(p.s * 6, 36, 4, 1.2, akz);
+      c.beginPath(); c.arc(50, 50, 2.5, 0, 2 * Math.PI); c.fillStyle = o.sek ? akz : farbe; c.fill();
+    }
+    c.restore();
+  }
+
   root.SfZeitwort = {
     WOERTER: WS, MARKE: MARKE, zwei: zwei, teile: teile, tagNr: tagNr, versetzt: versetzt, woerter: woerter,
     kurzDatum: kurzDatum, wannWort: wannWort, datumText: datumText, kw: kw, termin: termin, wert: wert, ersetzen: ersetzen,
-    zeitLesen: zeitLesen, cdNormalize: cdNormalize, countdown: countdown,
+    zeitLesen: zeitLesen, cdNormalize: cdNormalize, countdown: countdown, uhrZeichnen: uhrZeichnen,
   };
 })(typeof window !== 'undefined' ? window : this);
