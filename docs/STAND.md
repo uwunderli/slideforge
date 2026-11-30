@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **Live 30.11.: SF 4.20.11 Biel (8500306, Tag v4.20.11, Rauchprobe ok).** Café 47: Urs wählt Text-Animation neu (alter Ausblende-Schritt).
+
 - **Live 30.11.: SF 4.20.10 Biel (6021cbd, Tag v4.20.10), Rauchprobe ok.** Offen: Café 47 Schrift blendet aus (Effekt-Einstellung bei Urs erfragt), Wirkung Ruckeln/Flackern unbelegt.
 
 - **30.11. 4.20.11 gebaut** (gleicher Zweig auf 03b49b3, ASSET 859): «Anfang» entfernt den bei Ende/Beide selbst angelegten Ausblende-Schritt (Café 47 verblasste). Bestehende Folien: Text-Animation einmal neu wählen. Nicht ausgeliefert.
