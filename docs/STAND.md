@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **30.11. 4.19.1 gebaut** (`entwickler/slideforge-hgvideo-fix` ab 4.19.0 d3dc64c, Worktree `gemeinde/wt-sf-hgvideo-fix`, ASSET 847): Hintergrund-Video schwarz → asset.php liefert Byte-Bereiche (206), videoJs begrenzt In/Out; Medien › Bild Bildlauf oben bei Zielwechsel; «Ähnliche suchen …» auch Videos (Bild → Video-Objekt, Hintergrund → Hintergrund-Video). Nicht im Browser geprüft. Nicht ausgeliefert.
 - **Live 30.11.: SF 4.19.0 Biel (b360440, Tag v4.19.0, Rauchprobe ok).** «Ähnliche suchen …» braucht Hub 2.45.0 + MF 1.6.0 (beide live).
 
 - **30.11. 4.19.0 gebaut** (`entwickler/slideforge-aehnlich` ab 4.18.1 d6d99a0, Worktree `gemeinde/wt-sf-aehnlich`, ASSET 846): «Ähnliche suchen …» (`bild_aehnlich`) — Menüband Einfügen › Medien online, Medien › Bild (mit neuem «Ersetzen …»), Medien › Hintergrund (nur Bild), Eigenschaften des Bilds; `HubMedia.choose({aehnlich})` mit `mf:<id>` oder Bild-Datei (≤ 15 MB, sonst 2000 px JPEG); Treffer über den Ersetzen-Weg. Braucht Hub 2.45.0 (ältere: normaler Wähler). Nicht im Browser geprüft. Nicht ausgeliefert.

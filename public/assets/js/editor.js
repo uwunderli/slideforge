@@ -8006,6 +8006,12 @@
     const anderes = document.getElementById(sub === 'hintergrund' ? 'propsMediaEditPanel' : 'propsMediaBgPanel');
     if (anderes) anderes.innerHTML = '';
     const ziel = bildBearbeitenZiel();
+    /* 4.19.1 (Urs 30.11.: Medien › Bild begann bei «Schnellfilter», ohne Zielzeile, Vorschau und «Ähnliche suchen …»): der
+       Unterreiter scrollt selbst und behielt beim Neuzeichnen die Bildlauf-Stelle des vorher bearbeiteten Ziels. Anderes Ziel → oben. */
+    const zielKey = ziel ? ziel.art + ':' + (ziel.node ? ziel.node._id : ((SF.slides[SF.currentIndex] || {}).id || SF.currentIndex)) : '';
+    SF.bfPanelZiel = SF.bfPanelZiel || {};
+    if (SF.bfPanelZiel[sub] !== zielKey && panel.parentElement) panel.parentElement.scrollTop = 0;
+    SF.bfPanelZiel[sub] = zielKey;
     if (!ziel) {
       if (sub === 'hintergrund') {
         panel.innerHTML = '<div class="props-empty">' + escapeHtml(I.bf_hint_bg || 'Diese Folie hat kein Hintergrundbild und kein Hintergrund-Video.') + '</div>'
@@ -14474,19 +14480,70 @@
       }
       setSaveStatus('');
     }
-    const src = await chooseLibraryMedia(['bild'], {
+    /* 4.19.1 (Urs 30.11.: «Wie suche ich nun ein Video, das ähnlich wie dieses Bild ist?»): Bilder und Videos zur Wahl. */
+    const src = await chooseLibraryMedia(['bild', 'video'], {
       aehnlich,
       title: L.similarTitle || 'Ähnliche Bilder suchen',
       aktionen: [{ id: 'ersetzen', label: L.actionReplace || 'Ersetzen', icon: 'uebernehmen', primaer: true }],
     });
-    if (!src || src.kind !== 'image') return;
+    if (!src || (src.kind !== 'image' && src.kind !== 'video')) return;
     if (ziel.art === 'hg') {
-      await uploadAsset('image', src);   // wie «Ersetzen» im Hintergrund (bei mehreren gewählten Folien auf alle)
+      /* wie «Ersetzen» im Hintergrund (bei mehreren gewählten Folien auf alle); ein Video macht den Hintergrund zum Hintergrund-Video */
+      await uploadAsset(src.kind, src);
       return;
     }
     if (!ziel.node.getStage()) return;   // Bild inzwischen gelöscht
+    if (src.kind === 'video') {
+      await bildDurchVideoErsetzen(ziel.node, src);
+      return;
+    }
     replaceTargetNode = ziel.node;
     await uploadObjectAsset('image', src);
+  }
+
+  /** 4.19.1: Bildobjekt durch ein Video-Objekt an gleicher Stelle und Grösse ersetzen (Drehung, Deckkraft, Ebene und Effekte
+      bleiben). Entfernen und Einfügen im selben Durchgang: ein Rückgängig-Schritt (Verlauf beim Speichern). */
+  async function bildDurchVideoErsetzen(node, src) {
+    setSaveStatus(SF.mediathekConfig?.i18n?.importing || 'Medium wird übernommen …');
+    try {
+      const json = await storeMediaAsset('video', src);
+      if (!node.getStage()) return;   // Bild inzwischen gelöscht
+      const alt = nodeToObject(node);
+      const obj = {
+        id: 'o' + Math.random().toString(16).slice(2, 10), type: 'video',
+        x: alt.x, y: alt.y, w: Math.max(1, alt.w), h: Math.max(1, alt.h), rotation: alt.rotation, opacity: alt.opacity,
+        animType: alt.animType, animOrder: alt.animOrder, animAutoAdvance: alt.animAutoAdvance, animDuration: alt.animDuration,
+        src: json.url,
+      };
+      if (alt.animExit) obj.animExit = alt.animExit;
+      if (src.mediaRef) obj.mediaRef = src.mediaRef;
+      const eltern = node.getParent();
+      const ebene = node.zIndex();
+      const neu = createNode(obj);
+      removeAnimationBadge(node);
+      node.destroy();
+      if (eltern === SF.layer) {
+        insertNode(neu);
+        neu.zIndex(Math.min(ebene, SF.layer.getChildren().length - 1));
+        if (SF.transformer) SF.transformer.moveToTop();
+      } else {
+        /* Bild in einer Gruppe: Video an derselben Stelle in der Gruppe (Kinder wie in createNode: nicht einzeln greifbar). */
+        neu.listening(false);
+        neu.draggable(false);
+        eltern.add(neu);
+        neu.zIndex(Math.min(ebene, eltern.getChildren().length - 1));
+        let oben = eltern;
+        while (oben.getParent() && oben.getParent() !== SF.layer) { if (typeof updateGroupHitRect === 'function') updateGroupHitRect(oben); oben = oben.getParent(); }
+        if (typeof updateGroupHitRect === 'function') updateGroupHitRect(oben);
+        selectNode(oben);
+        scheduleSave();
+      }
+      refreshCanvas();
+      refreshPropsPanel();
+    } catch (e) {
+      setSaveStatus(e.message || 'Die Datei liess sich nicht übernehmen.', true);
+      console.error(e);
+    }
   }
 
   async function uploadObjectAsset(kind, src) {

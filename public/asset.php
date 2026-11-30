@@ -53,8 +53,47 @@ if ($ext === 'svg' && $tintColor !== null) {
     exit;
 }
 
+/* 4.19.1 (Urs 30.11., Hintergrund-Video mit In/Out schwarz): Byte-Bereiche (Range) wirklich liefern. Vorher stand
+   «Accept-Ranges: bytes» im Kopf, geliefert wurde aber immer die ganze Datei mit 200; Chrome hält das Video dann für nicht
+   springbar, und das Springen auf In (Bühne, Präsentation, Schleife Out → In) blieb schwarz hängen. Ein Bereich je Anfrage. */
+$groesse = (int)filesize($realPath);
 header('Content-Type: ' . $mime);
-header('Content-Length: ' . filesize($realPath));
 header('Cache-Control: private, max-age=86400');
 header('Accept-Ranges: bytes');
+$range = (string)($_SERVER['HTTP_RANGE'] ?? '');
+if ($range !== '' && $groesse > 0 && preg_match('/^bytes=(\d*)-(\d*)$/', trim($range), $m) && ($m[1] !== '' || $m[2] !== '')) {
+    if ($m[1] === '') {   // letzte n Bytes
+        $von = max(0, $groesse - (int)$m[2]);
+        $bis = $groesse - 1;
+    } else {
+        $von = (int)$m[1];
+        $bis = $m[2] === '' ? $groesse - 1 : min((int)$m[2], $groesse - 1);
+    }
+    if ($von > $bis || $von >= $groesse) {
+        http_response_code(416);
+        header('Content-Range: bytes */' . $groesse);
+        exit;
+    }
+    $laenge = $bis - $von + 1;
+    http_response_code(206);
+    header('Content-Range: bytes ' . $von . '-' . $bis . '/' . $groesse);
+    header('Content-Length: ' . $laenge);
+    $fh = fopen($realPath, 'rb');
+    if ($fh === false) {
+        exit;
+    }
+    fseek($fh, $von);
+    while ($laenge > 0 && !feof($fh)) {
+        $stueck = fread($fh, (int)min(1048576, $laenge));
+        if ($stueck === false || $stueck === '') {
+            break;
+        }
+        echo $stueck;
+        $laenge -= strlen($stueck);
+        flush();
+    }
+    fclose($fh);
+    exit;
+}
+header('Content-Length: ' . $groesse);
 readfile($realPath);

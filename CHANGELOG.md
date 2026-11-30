@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.19.1] - 2026-11-30
+### Fixed
+- **Hintergrund-Video mit In/Out/Tempo blieb schwarz** (Urs 30.11., Biel, Folie 3): `asset.php` meldete `Accept-Ranges: bytes`, lieferte aber jede Anfrage als ganze Datei mit 200. Chrome hält das Video dann für nicht springbar; seit 4.18.1 springen Bühne (Standbild bei In), Präsentation/Abspielen (`videoJs`) und die Schleife Out → In ins Video, das blieb schwarz hängen. Jetzt liefert `asset.php` Byte-Bereiche (206, `Content-Range`, 416 bei ungültigem Bereich, ein Bereich je Anfrage).
+- `videoJs`: In wird auf die Videolänge begrenzt (Länge − 0,05 s), Out ab Videoende entfällt — sonst Endlos-Springen zwischen Ende und In.
+- **Medien › Bild begann bei «Schnellfilter»** (Zielzeile, Vorschau, «Ersetzen …»/«Ähnliche suchen …» nicht sichtbar): der Unterreiter scrollt selbst und behielt beim Neuzeichnen die Bildlauf-Stelle des vorher bearbeiteten Ziels. Bei anderem Ziel jetzt wieder oben.
+### Changed
+- **Ähnliche suchen …** bietet Bilder und Videos an (Urs 30.11.: «Wie suche ich nun ein Video, das ähnlich wie dieses Bild ist?»). Ein gewähltes Video ersetzt das Bildobjekt durch ein Video-Objekt an gleicher Stelle und Grösse (Drehung, Deckkraft, Ebene, Effekte bleiben; ein Rückgängig-Schritt); beim Hintergrundbild wird der Hintergrund zum Hintergrund-Video (Weg wie «Ersetzen» im Hintergrund).
+
 ## [4.19.0] - 2026-11-30
 ### Added
 - **Ähnliche suchen …** (Urs 30.11.: zu einem Bild auf der Folie ähnliche Bilder finden und es damit ersetzen): Befehl `bild_aehnlich` im Menüband (Einfügen › Medien online, neben «Medien-Bibliothek», Kürzel im Dialog «Ribbon anpassen» einstellbar, ohne Vorgabe), Knopf in Medien › Bild (neben neuem «Ersetzen …»), in Medien › Hintergrund (Hintergrundbild, nicht Video) und in den Eigenschaften des Bilds. Aktiv bei genau einem markierten Bild bzw. ohne Markierung bei einem Hintergrundbild.
