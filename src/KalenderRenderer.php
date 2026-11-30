@@ -114,7 +114,8 @@ class KalenderRenderer
             if (!self::feldGueltig($feld)) {
                 continue;
             }
-            $spalten[] = ['feld' => $feld, 'titel' => is_array($s) ? self::text($s['titel'] ?? '', 60) : ''];
+            $spalten[] = ['feld' => $feld, 'titel' => is_array($s) ? self::text($s['titel'] ?? '', 60) : '',
+                'breite' => is_array($s) ? self::zahl($s['breite'] ?? 0, 0, 0, 90) : 0];   // 4.23.0: Breite in % der Fläche, 0 = automatisch
             if (count($spalten) >= 8) {
                 break;
             }
@@ -366,12 +367,68 @@ class KalenderRenderer
         return self::txt($w / 2, $y + $h / 2, self::kuerzen($t, $w * 0.9, $f['groesse']), $f['groesse'], $f['farbe'], false, 'middle', 0.7);
     }
 
-    /** Spaltenbreiten nach Gewicht. @return list<float> */
-    private static function breiten(array $spalten, float $w): array
+    /**
+     * Spaltenbreiten (4.23.0, Urs 30.11. «Spaltenbreite anpassen»): feste Spalten nehmen ihren Anteil in %; automatische Spalten
+     * erhalten zuerst die Breite ihres längsten Inhalts (geschätzt wie kuerzen), der Rest verteilt sich nach Gewicht. Reicht der Platz
+     * nicht, behalten kurze Spalten ihren Bedarf und lange werden schmaler.
+     *
+     * @return list<float>
+     */
+    private static function breiten(array $spalten, float $w, array $eintraege = [], array $f = [], float $pad = 0.0): array
     {
-        $g = array_map(static fn(array $s): float => self::GEWICHT[$s['feld']] ?? 2.0, $spalten);
-        $summe = array_sum($g) ?: 1;
-        return array_map(static fn(float $x): float => $w * $x / $summe, $g);
+        $aus = array_fill(0, count($spalten), 0.0);
+        $frei = $w;
+        $auto = [];
+        foreach ($spalten as $i => $sp) {
+            $b = (int)($sp['breite'] ?? 0);
+            if ($b > 0) {
+                $aus[$i] = $w * $b / 100;
+                $frei -= $aus[$i];
+            } else {
+                $auto[] = $i;
+            }
+        }
+        if ($auto === []) {
+            return $aus;
+        }
+        $frei = max(0.0, $frei);
+        $bedarf = [];
+        foreach ($auto as $i) {
+            $sp = $spalten[$i];
+            $n = $f !== [] && !empty($f['kopfzeile']) ? mb_strlen(self::spaltenTitel($sp)) * $f['kopfGroesse'] * ($f['kopfFett'] ? 0.58 : 0.53) : 0.0;
+            if ($f !== []) {
+                foreach (array_slice($eintraege, 0, 100) as $e) {
+                    $n = max($n, mb_strlen(self::feldText($e, $sp['feld'], $f)) * $f['groesse'] * 0.53);
+                }
+            }
+            $bedarf[$i] = $n > 0 ? $n + 2 * $pad + 2 : 0.0;
+        }
+        // Kurze Spalten (Datum, Zeit) bekommen ihren Bedarf ganz, solange er unter ihrem Anteil nach Gewicht liegt; den Rest teilen
+        // sich die übrigen nach Gewicht (lange Titel werden gekürzt, nicht das Datum).
+        $gew = static fn(int $i): float => self::GEWICHT[$spalten[$i]['feld']] ?? 2.0;
+        $offen = $auto;
+        $rest = $frei;
+        $fertig = [];
+        do {
+            $weiter = false;
+            $gs = array_sum(array_map($gew, $offen)) ?: 1.0;
+            foreach ($offen as $n => $i) {
+                if ($bedarf[$i] > 0 && $bedarf[$i] <= $rest * $gew($i) / $gs) {
+                    $aus[$i] = $bedarf[$i];
+                    $rest -= $bedarf[$i];
+                    $fertig[] = $i;
+                    unset($offen[$n]);
+                    $weiter = true;
+                    break;
+                }
+            }
+        } while ($weiter && $offen !== []);
+        $verteilen = $offen !== [] ? $offen : $fertig;
+        $gs = array_sum(array_map($gew, $verteilen)) ?: 1.0;
+        foreach ($verteilen as $i) {
+            $aus[$i] += max(0.0, $rest) * $gew($i) / $gs;
+        }
+        return $aus;
     }
 
     private static function istHeute(int $ts): bool
@@ -407,8 +464,8 @@ class KalenderRenderer
     {
         $f = $k['kalFormat'];
         $spalten = $k['spalten'];
-        $breiten = self::breiten($spalten, $w);
         $pad = $f['groesse'] * 0.45;
+        $breiten = self::breiten($spalten, $w, $eintraege, $f, $pad);
         $zh = $f['groesse'] * 1.6;
         $y = 0.0;
         $s = '';
@@ -452,8 +509,8 @@ class KalenderRenderer
             $spalten = [['feld' => 'titel', 'titel' => '']];
         }
         $einzug = $f['groesse'] * 0.6;
-        $breiten = self::breiten($spalten, $w - $einzug);
         $pad = $f['groesse'] * 0.45;
+        $breiten = self::breiten($spalten, $w - $einzug, $eintraege, ['kopfzeile' => false] + $f, $pad);
         $zh = $f['groesse'] * 1.55;
         $kh = $f['kopfGroesse'] * 1.6;
         if ($eintraege === []) {

@@ -90,9 +90,9 @@
       if (spalten.length >= 8) return;
       var f = s && typeof s === 'object' ? String(s.feld || '') : (typeof s === 'string' ? s : '');
       if (!feldGueltig(f)) return;
-      spalten.push({ feld: f, titel: s && typeof s === 'object' ? text(s.titel, 60) : '' });
+      spalten.push({ feld: f, titel: s && typeof s === 'object' ? text(s.titel, 60) : '', breite: s && typeof s === 'object' ? zahl(s.breite, 0, 0, 90) : 0 });
     });
-    if (!spalten.length) spalten = ['datum', 'zeit', 'titel', 'ort'].map(function (f) { return { feld: f, titel: '' }; });
+    if (!spalten.length) spalten = ['datum', 'zeit', 'titel', 'ort'].map(function (f) { return { feld: f, titel: '', breite: 0 }; });
     var z = o.zeitraum && typeof o.zeitraum === 'object' ? o.zeitraum : {};
     var fi = o.filter && typeof o.filter === 'object' ? o.filter : {};
     var f = o.kalFormat && typeof o.kalFormat === 'object' ? o.kalFormat : {};
@@ -272,13 +272,14 @@
           + '<div style="flex:1; min-width:0;"><label for="kal_sp_feld_' + i + '" class="sr-only">Feld ' + (i + 1) + '</label><select id="kal_sp_feld_' + i + '" data-kal-sp-feld="' + i + '">'
           + opts.map(function (o) { return opt(o[0], o[1], s.feld); }).join('') + '</select></div>'
           + '<div style="flex:1; min-width:0;"><label for="kal_sp_titel_' + i + '" class="sr-only">Überschrift ' + (i + 1) + '</label><input type="text" id="kal_sp_titel_' + i + '" data-kal-sp-titel="' + i + '" value="' + esc(s.titel) + '" placeholder="' + esc(TITEL[s.feld] || s.feld.replace(/^f:/, '')) + '"></div>'
+          + '<div style="flex:0 0 64px; min-width:0;"><label for="kal_sp_breite_' + i + '" class="sr-only">Breite ' + (i + 1) + ' in %</label><input type="number" id="kal_sp_breite_' + i + '" data-kal-sp-breite="' + i + '" value="' + (s.breite || '') + '" min="0" max="90" step="1" placeholder="auto" title="Breite in % (leer = automatisch)"></div>'
           + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" data-kal-sp-hoch="' + i + '" title="Nach vorne" aria-label="Spalte ' + (i + 1) + ' nach vorne"' + (i === 0 ? ' disabled' : '') + '>↑</button>'
           + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" data-kal-sp-runter="' + i + '" title="Nach hinten" aria-label="Spalte ' + (i + 1) + ' nach hinten"' + (i === k.spalten.length - 1 ? ' disabled' : '') + '>↓</button>'
           + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" data-kal-sp-weg="' + i + '" title="Entfernen" aria-label="Spalte ' + (i + 1) + ' entfernen"' + (k.spalten.length <= 1 ? ' disabled' : '') + '>✕</button>'
           + '</div>';
       });
       h += '<div style="margin-top:8px;">' + knopf('kal_spAdd', '+ Spalte', (k.spalten.length >= 8 ? ' disabled' : '') + ' style="width:100%;"') + '</div>';
-      h += '<div class="props-video-note">Leere Überschrift = Name des Felds.</div>';
+      h += '<div class="props-video-note">Leere Überschrift = Name des Felds. Breite in % der Fläche, leer = automatisch (passt sich dem Inhalt an).</div>';
     }
     return h;
   }
@@ -408,6 +409,10 @@
         var i = Number(el.dataset.kalSpFeld);
         return setze(function (n) { if (n.spalten[i]) n.spalten[i].feld = el.value; }, true);
       }
+      if (el.dataset.kalSpBreite !== undefined) {
+        var ib = Number(el.dataset.kalSpBreite);
+        return setze(function (n) { if (n.spalten[ib]) n.spalten[ib].breite = el.value; }, false);
+      }
       if (el.dataset.kalSpTitel !== undefined) {
         var j = Number(el.dataset.kalSpTitel);
         return setze(function (n) { if (n.spalten[j]) n.spalten[j].titel = el.value; }, false);
@@ -449,7 +454,7 @@
       if (b.id === 'kal_spAdd') {
         return setze(function (n) {
           var frei = FELDER.filter(function (f) { return !n.spalten.some(function (s) { return s.feld === f; }); });
-          n.spalten.push({ feld: frei[0] || 'titel', titel: '' });
+          n.spalten.push({ feld: frei[0] || 'titel', titel: '', breite: 0 });
         }, true);
       }
       var hoch = b.dataset.kalSpHoch, runter = b.dataset.kalSpRunter, weg = b.dataset.kalSpWeg;

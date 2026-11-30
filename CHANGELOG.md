@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [4.23.0] - 2026-11-30
+### Added
+- Kalender-Objekt: Breite je Spalte in % (leer = automatisch). Automatische Spalten richten sich nach dem Inhalt: Datum und Zeit werden nicht mehr gekürzt, lange Titel nehmen den Rest.
+
 ## [4.22.1] - 2026-11-30
 ### Fixed
 - Kalender-Objekt: OfficeForge-Felder, die an einen ChurchTools-Dienst gebunden sind (z. B. Predigt), zeigen den Namen der eingeteilten Person statt ihrer CT-Nummer.
