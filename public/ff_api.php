@@ -60,6 +60,15 @@ $meldung = static function (string $error) use ($messages): string {
     if (isset($messages[$error])) {
         return $messages[$error];
     }
+    if ($error === 'paket_zu_gross') {   // 4.20.5: vorab gerechnet, nicht hochgeladen
+        $z = Workspace::$zuGross;
+        $mbf = static fn(int $b): string => number_format($b / 1048576, 0, '.', '\'') . ' MB';
+        $top = array_map(static fn(array $m): string => $m['name'] . ' ' . $mbf((int)$m['bytes'])
+            . ($m['folien'] !== [] ? ' (Folie ' . implode(', ', $m['folien']) . ')' : ' (auf keiner Folie)'), $z['top'] ?? []);
+        return 'Nicht gespeichert: Die Präsentation wäre ' . $mbf((int)($z['bytes'] ?? 0)) . ' gross, der Server nimmt höchstens '
+            . $mbf((int)($z['grenze'] ?? 0)) . '. Am meisten machen aus: ' . implode(', ', $top) . '. Medien › Übersicht › «Aufräumen» '
+            . 'löscht Unbenutztes und verkleinert Videos aus der Medienverwaltung; andere grosse Videos zuerst in die Medienverwaltung legen.';
+    }
     $u = FfFile::$letztesHochladen;
     $mb = $u !== [] ? number_format($u['size'] / 1048576, 0, '.', '\'') . ' MB' : '';
     $s = $u !== [] ? (string)max(1, (int)round($u['ms'] / 1000)) . ' s' : '';
@@ -93,7 +102,7 @@ $fail = static function (string $error, int $code = 200) use ($out, $meldung): n
 /* 4.20.4: Speichern misslungen → Hub-Log `speichern.fehler` (nur Kennungen und Zahlen), dann die genaue Meldung. */
 $speicherFehler = static function (string $aktion, string $id, string $error) use ($fail): never {
     $u = FfFile::$letztesHochladen;
-    $erwartet = in_array($error, ['changed', 'read_only', 'need_copy', 'empty', 'exists', 'no_access', 'resting'], true);
+    $erwartet = in_array($error, ['changed', 'read_only', 'need_copy', 'empty', 'exists', 'no_access', 'resting', 'paket_zu_gross'], true);
     HubApp::log('speichern.fehler', ['aktion' => $aktion, 'praesentation' => $id, 'fehler' => $error,
         'status' => (int)($u['status'] ?? 0), 'bytes' => (int)($u['size'] ?? 0), 'ms' => (int)($u['ms'] ?? 0)], $erwartet ? 'warning' : 'error');
     $fail($error);

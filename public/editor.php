@@ -764,6 +764,13 @@ $bootstrap = [
             'cleanupConfirm' => t('media_lib.cleanup_confirm'),
             'cleanupDone' => t('media_lib.cleanup_done'),
             'cleanupNone' => t('media_lib.cleanup_none'),
+            'shrinkRunning' => t('media_lib.shrink_running'),
+            'shrinkDone' => t('media_lib.shrink_done'),
+            'shrinkNone' => t('media_lib.shrink_none'),
+            'shrinkSkipped' => t('media_lib.shrink_skipped'),
+            'paketSize' => t('media_lib.paket_size'),
+            'videoOriginal' => t('media_lib.video_original'),
+            'videoGross' => t('media_lib.video_gross'),
         ],
     ],
     /* 4.4.0: Bild der Präsentation in die Medienverwaltung (MediaForge) speichern, api.php mf_ziele/mf_ablegen. */

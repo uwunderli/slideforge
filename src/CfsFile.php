@@ -36,19 +36,7 @@ final class CfsFile
         }
         $assets = [];       // Name in der Datei => Pfad auf der Platte
         $rewrite = static function (string $json) use ($id, &$assets): string {
-            return (string)preg_replace_callback('/asset\.php\?id=([a-f0-9]+)&(?:amp;)?file=([^"&\\\\\s]+)/u', static function (array $m) use ($id, &$assets): string {
-                $plain = rawurldecode(urldecode($m[2]));
-                if (basename($plain) !== $plain || $plain === '' || !Presentation::exists($m[1])) {
-                    return $m[0];
-                }
-                $src = Presentation::dir($m[1]) . '/assets/' . $plain;
-                if (!is_file($src) || is_link($src)) {
-                    return $m[0];
-                }
-                $name = $m[1] === $id ? $plain : 'x' . $m[1] . '_' . $plain;   // Medium einer anderen Präsentation (Folien-Set): mitnehmen
-                $assets[$name] = $src;
-                return 'asset:' . rawurlencode($name);
-            }, $json);
+            return self::sammle($id, $json, $assets);
         };
         $slidesOut = $rewrite($slidesRaw);
         foreach (self::META_DROP as $k) {
@@ -56,13 +44,7 @@ final class CfsFile
         }
         $metaJson = $rewrite((string)json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         $meta = json_decode($metaJson, true) ?: [];
-        // Medien der Präsentation, die (noch) keine Folie nennt, kommen mit (Medienbibliothek der Präsentation)
-        foreach (glob($dir . '/assets/*') ?: [] as $f) {
-            $n = basename($f);
-            if (is_file($f) && !is_link($f) && !isset($assets[$n])) {
-                $assets[$n] = $f;
-            }
-        }
+        self::eigeneMedien($dir, $assets);
         $ext = [];
         if ($external !== null) {
             foreach ($assets as $n => $p) {
@@ -102,6 +84,73 @@ final class CfsFile
             return ['ok' => false, 'error' => 'not_writable'];
         }
         return ['ok' => true, 'error' => ''];
+    }
+
+    /** Verweise `asset.php?id=…&file=…` in `$json` sammeln (`$assets`: Name in der Datei => Pfad) und durch `asset:<name>` ersetzen. */
+    private static function sammle(string $id, string $json, array &$assets): string
+    {
+        return (string)preg_replace_callback('/asset\.php\?id=([a-f0-9]+)&(?:amp;)?file=([^"&\\\\\s]+)/u', static function (array $m) use ($id, &$assets): string {
+            $plain = rawurldecode(urldecode($m[2]));
+            if (basename($plain) !== $plain || $plain === '' || !Presentation::exists($m[1])) {
+                return $m[0];
+            }
+            $src = Presentation::dir($m[1]) . '/assets/' . $plain;
+            if (!is_file($src) || is_link($src)) {
+                return $m[0];
+            }
+            $name = $m[1] === $id ? $plain : 'x' . $m[1] . '_' . $plain;   // Medium einer anderen Präsentation (Folien-Set): mitnehmen
+            $assets[$name] = $src;
+            return 'asset:' . rawurlencode($name);
+        }, $json);
+    }
+
+    /** Medien der Präsentation, die (noch) keine Folie nennt, kommen mit (Medienbibliothek der Präsentation). */
+    private static function eigeneMedien(string $dir, array &$assets): void
+    {
+        foreach (glob($dir . '/assets/*') ?: [] as $f) {
+            $n = basename($f);
+            if (is_file($f) && !is_link($f) && !isset($assets[$n])) {
+                $assets[$n] = $f;
+            }
+        }
+    }
+
+    /** 4.20.5: Grenze des Servers vor FileForge für eine .cfs (data/config.json `paket_max_mb`, Vorgabe 100 MB). */
+    public static function grenze(): int
+    {
+        $mb = (int)Config::get('paket_max_mb', 100);
+        return ($mb > 0 ? $mb : 100) * 1048576;
+    }
+
+    /**
+     * 4.20.5: Grösse der .cfs vorab (gleiche Auswahl wie pack, ohne ZIP-Rahmen). `$extern`: Medien über EMBED_MAX gehen als
+     * FileForge-Verweis hinaus und zählen nicht.
+     *
+     * @return array{bytes:int,medien:list<array{name:string,bytes:int}>} Medien absteigend nach Grösse
+     */
+    public static function groesse(string $id, bool $extern): array
+    {
+        $dir = Presentation::dir($id);
+        $assets = [];
+        $bytes = 0;
+        foreach (['slides.json', 'meta.json', 'thumb.png'] as $f) {
+            $bytes += (int)@filesize($dir . '/' . $f);
+        }
+        foreach (['slides.json', 'meta.json'] as $f) {
+            self::sammle($id, is_file($dir . '/' . $f) ? (string)file_get_contents($dir . '/' . $f) : '', $assets);
+        }
+        self::eigeneMedien($dir, $assets);
+        $medien = [];
+        foreach ($assets as $n => $p) {
+            $b = (int)@filesize($p);
+            if ($extern && $b > self::EMBED_MAX) {
+                continue;
+            }
+            $bytes += $b;
+            $medien[] = ['name' => (string)$n, 'bytes' => $b];
+        }
+        usort($medien, static fn(array $a, array $b): int => $b['bytes'] <=> $a['bytes']);
+        return ['bytes' => $bytes, 'medien' => $medien];
     }
 
     /**

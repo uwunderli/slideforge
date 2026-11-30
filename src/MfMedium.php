@@ -55,6 +55,71 @@ final class MfMedium
             'quelle' => is_string($j['medium']['herkunft']['quelle'] ?? null) ? (string)$j['medium']['herkunft']['quelle'] : ''];
     }
 
+    /**
+     * 4.20.5: Videos in assets/, die aus der Medienverwaltung stammen (`mediaRef` bekannt), durch die Abspielfassung von MediaForge
+     * (1.9.0, `read` ohne `variante`, ≤ 1080p MP4) ersetzen, wenn diese kleiner ist. Gleicher Dateiname (nur .mp4), daher bleiben
+     * Folien und Editor unverändert. Ohne Verweis, .webm, ohne Abspielfassung oder ohne Zugriff: übersprungen.
+     * Auslöser: «Aufräumen» (api.php `shrink_mf_videos`) und Speichern über ~90 MB (Workspace::paketPruefen).
+     *
+     * @return array{verkleinert:list<array{datei:string,vorher:int,nachher:int}>,uebersprungen:list<array{datei:string,grund:string,bytes:int}>}
+     */
+    public static function videosVerkleinern(string $person, string $id): array
+    {
+        $out = ['verkleinert' => [], 'uebersprungen' => []];
+        $dir = Presentation::dir($id) . '/assets';
+        $refs = self::assetRefs($id);
+        foreach (glob($dir . '/*') ?: [] as $pfad) {
+            $datei = basename($pfad);
+            $ext = strtolower(pathinfo($datei, PATHINFO_EXTENSION));
+            if (!in_array($ext, ['mp4', 'webm'], true) || !is_file($pfad) || is_link($pfad)) {
+                continue;
+            }
+            $vorher = (int)@filesize($pfad);
+            $ref = $refs[$datei] ?? '';
+            $skip = static function (string $grund) use (&$out, $datei, $vorher): void {
+                $out['uebersprungen'][] = ['datei' => $datei, 'grund' => $grund, 'bytes' => $vorher];
+            };
+            if ($ref === '') {
+                $skip('ohne_verweis');
+                continue;
+            }
+            if ($ext !== 'mp4') {
+                $skip('webm');
+                continue;
+            }
+            $info = HubApp::call('mediaforge', 'POST', self::HAKEN, ['action' => 'info', 'ref' => $ref], $person, 15);
+            $j = is_array($info['json']) ? $info['json'] : [];
+            $m = is_array($j['medium'] ?? null) ? $j['medium'] : null;
+            if (empty($info['ok']) || empty($j['ok']) || $m === null) {
+                $skip('nicht_erreichbar');
+                continue;
+            }
+            $neu = (int)($m['bytes'] ?? 0);
+            if (empty($m['abspiel']) || (string)($m['mime'] ?? '') !== 'video/mp4' || $neu <= 0 || $neu >= $vorher) {
+                $skip('schon_klein');
+                continue;
+            }
+            $tmp = $dir . '/.' . $datei . '.part';   // Punkt-Datei: glob('*') der Medienliste sieht sie nicht
+            @unlink($tmp);
+            $r = HubApp::download('mediaforge', self::HAKEN . '?action=read&ref=' . rawurlencode($ref), $tmp, $person, $vorher, 300);
+            $variante = strtolower((string)($r['headers']['x-mf-variante'] ?? ''));
+            $fi = @finfo_open(FILEINFO_MIME_TYPE);
+            $mime = $fi !== false && is_file($tmp) ? (string)@finfo_file($fi, $tmp) : '';
+            $groesse = (int)@filesize($tmp);
+            if (empty($r['ok']) || $variante !== 'abspiel' || $mime !== 'video/mp4' || $groesse <= 0 || $groesse >= $vorher || !@rename($tmp, $pfad)) {
+                @unlink($tmp);
+                $skip('nicht_erreichbar');
+                continue;
+            }
+            $out['verkleinert'][] = ['datei' => $datei, 'vorher' => $vorher, 'nachher' => $groesse];
+        }
+        if ($out['verkleinert'] !== []) {
+            HubApp::log('medien.verkleinert', ['praesentation' => $id, 'anzahl' => count($out['verkleinert']),
+                'vorher' => array_sum(array_column($out['verkleinert'], 'vorher')), 'nachher' => array_sum(array_column($out['verkleinert'], 'nachher'))]);
+        }
+        return $out;
+    }
+
     /** Alle `mf:`-Verweise der Präsentation (Objekte samt Gruppen, Hintergründe), ohne Doppelte. @return list<string> */
     public static function refsOf(string $id): array
     {

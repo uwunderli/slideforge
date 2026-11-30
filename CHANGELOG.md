@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.20.5] - 2026-11-30
+### Fixed
+- Speichern mit grossen Videos (Biel 30.11.: HTTP 413 bei 125 MB): Grösse der .cfs wird vorab gerechnet (CfsFile::groesse). Über Grenze − 10 MB werden Videos aus der Medienverwaltung (mf:-Verweis) auf die Abspielfassung von MediaForge 1.9.0 verkleinert (gleicher Dateiname, nur .mp4); bleibt es über der Grenze, Meldung «Nicht gespeichert … wäre X MB, höchstens Y MB» mit den drei grössten Medien und Folie, ohne Hochladen. Grenze `paket_max_mb` in data/config.json, Vorgabe 100.
+- Folienübergang: Hintergrund (Bild und Video) macht denselben Übergang wie die Folie (data-background-transition je Folie, je Richtung in/out nachgeführt); vorher überblendete reveal.js den Hintergrund immer, während die Folie schob. Hintergrund-Ebene im Folienkasten mit overflow hidden.
+
+### Added
+- Medien › Übersicht › «Aufräumen»: zweiter Schritt «Videos aus der Medienverwaltung verkleinern» mit vorher/nachher MB und Paketgrösse (api.php shrink_mf_videos, Hub-Log medien.verkleinert).
+- Übersicht: Videos ohne Herkunft aus der Medienverwaltung als «Original (x MB)», über 20 MB mit Hinweis «gross – in die Medienverwaltung legen, dann kleine Fassung».
+
 ## [4.20.4] - 2026-11-30
 ### Fixed
 - Speichern nach FileForge: statt pauschal «FileForge ist nicht erreichbar» die genaue Ursache (Zeitgrenze, Verbindung ohne Antwort, HTTP 413 zu gross, unvollständig angekommen, Fehler N von FileForge, Hub-Verbindung fehlt, Packen misslungen) mit Dateigrösse und Dauer; Antwort ohne JSON (502/504) mit Status.

@@ -778,9 +778,16 @@ class SlideRenderer
         return '(function(){function mark(){var R=window.Reveal;if(!R||!R.getIndices)return;'
             . 'var c=R.getIndices().h;'
             . 'document.querySelectorAll(".reveal .slides>section").forEach(function(s,i){'
-            . 'var v=s.getAttribute(i<c?"data-sf-out":"data-sf-in");if(v)s.setAttribute("data-sf-enter",v);});}'
+            . 'var v=s.getAttribute(i<c?"data-sf-out":"data-sf-in");if(v)s.setAttribute("data-sf-enter",v);'
+            . 'if(i!==c)hg(s,i<c?"data-sf-out":"data-sf-in");});}'
+            /* 4.20.5: Hintergrund (.slide-background, auch Video) macht den Übergang der Folie: gehende Folie vorwärts ihr out,
+               kommende ihr in; rückwärts umgekehrt (wie data-sf-enter). reveal.js kennt beim Hintergrund keine -in/-out-Form. */
+            . 'function hg(s,a){var b=s&&s.slideBackgroundElement,v=s&&s.getAttribute(a);if(b&&v)b.setAttribute("data-background-transition",v);}'
+            . 'function wechsel(e){var p=e&&e.previousSlide,n=e&&e.currentSlide;if(p&&n&&p!==n){'
+            . 'var l=Array.prototype.slice.call(document.querySelectorAll(".reveal .slides>section")),vor=l.indexOf(n)>l.indexOf(p);'
+            . 'hg(p,vor?"data-sf-out":"data-sf-in");hg(n,vor?"data-sf-in":"data-sf-out");}mark();}'
             . 'function init(){var R=window.Reveal;if(!R||!R.on)return;'
-            . 'R.on("ready",mark);R.on("slidechanged",mark);if(R.isReady&&R.isReady())mark();}'
+            . 'R.on("ready",mark);R.on("slidechanged",wechsel);if(R.isReady&&R.isReady())mark();}'
             . 'if(document.readyState==="complete")init();else window.addEventListener("load",init);})();';
     }
 
@@ -2104,6 +2111,10 @@ JS;
 
             $attrs = self::backgroundAttrs($slide['background'] ?? null, $publicToken);
             [$tIn, $tOut] = $transitionPairs[$slideIdx];
+            /* 4.20.5 (Urs 30.11.: «Hintergrundvideos werden nicht animiert»): reveal.js überblendete den Hintergrund immer
+               (backgroundTransition-Vorgabe fade), die Folie aber schob/zoomte. Hintergrund nimmt denselben Übergang;
+               transitionJs setzt ihn je Richtung nach (in/out). */
+            $attrs .= ' data-background-transition="' . h($tIn) . '"';
             $attrs .= ' data-transition="' . h($tIn === $tOut ? $tIn : $tIn . '-in ' . $tOut . '-out') . '"'
                 . ' data-sf-in="' . h($tIn) . '" data-sf-out="' . h($tOut) . '" data-sf-enter="' . h($tIn) . '"';
             if (!empty($slide['autoAdvance'])) {
@@ -3074,6 +3085,8 @@ JS;
      * auf anderem Format) lief das Hintergrund-Video so über den Folienrahmen hinaus. Hier wird .backgrounds bei
      * ready/resize auf den Folienkasten (Breite × Höhe × Skalierung, zentriert) gesetzt; Ausschnitt, Spiegeln und
      * object-fit:cover beziehen sich damit auf die Folie. Übersicht und Druckansicht bleiben unverändert.
+     * 4.20.5: overflow hidden im Folienkasten, damit ein schiebender Hintergrund (Übergang wie die Folie) nicht in den Rand ragt;
+     * nur Position/Grösse inline, die Klassen past/present/future von reveal.js bleiben unberührt.
      */
     public static function hgRahmenJs(): string
     {
@@ -3081,11 +3094,11 @@ JS;
 (function(){if(window.__sfHgRahmen)return;window.__sfHgRahmen=1;
 function setzen(){var r=window.Reveal;if(!r||!r.getRevealElement||!r.getBackgroundsElement)return;
 var re=r.getRevealElement(),bg=r.getBackgroundsElement();if(!re||!bg)return;var st=bg.style;
-if(re.classList.contains("overview")||(r.isPrintView&&r.isPrintView())){st.left=st.top=st.width=st.height="";return;}
+if(re.classList.contains("overview")||(r.isPrintView&&r.isPrintView())){st.left=st.top=st.width=st.height=st.overflow="";return;}
 var c=r.getConfig?r.getConfig():{},s=r.getScale?r.getScale():1,w=parseFloat(c.width),h=parseFloat(c.height);
-if(!(w>0&&h>0&&s>0)||String(c.width).indexOf("%")>=0||String(c.height).indexOf("%")>=0){st.left=st.top=st.width=st.height="";return;}
+if(!(w>0&&h>0&&s>0)||String(c.width).indexOf("%")>=0||String(c.height).indexOf("%")>=0){st.left=st.top=st.width=st.height=st.overflow="";return;}
 w*=s;h*=s;var W=re.clientWidth,H=re.clientHeight;
-st.left=((W-w)/2)+"px";st.top=((H-h)/2)+"px";st.width=w+"px";st.height=h+"px";}
+st.left=((W-w)/2)+"px";st.top=((H-h)/2)+"px";st.width=w+"px";st.height=h+"px";st.overflow="hidden";}
 function spaeter(){if(window.requestAnimationFrame)requestAnimationFrame(setzen);else setTimeout(setzen,0);}
 window.sfHgRahmen=spaeter;
 function an(){var r=window.Reveal;if(!r||!r.on)return false;

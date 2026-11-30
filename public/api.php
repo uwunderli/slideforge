@@ -79,7 +79,7 @@ if (!$perm) {
 $canEdit = in_array($perm, ['owner', 'edit'], true);
 
 // Alle verändernden Aktionen brauchen Edit-Recht + gültiges CSRF-Token
-$mutating = ['save_slide', 'save_slide_label', 'add_slide', 'delete_slide', 'restore_slides', 'duplicate_slide', 'reorder_slides', 'apply_slide_template', 'apply_layout_from_set', 'apply_transition_slides', 'apply_transition_all', 'apply_background_slides', 'notes_outline_to_path', 'notes_outline_style', 'clip_copy_slides', 'clip_paste_slides', 'insert_presentation_file', 'find_replace', 'import_slide_to_layout_set', 'save_layout_set_settings', 'save_logos_zones_accordion', 'set_display_options', 'save_meta', 'delete_media_asset', 'cleanup_unused_media', 'remove_image_background', 'mf_ziele', 'mf_ablegen', 'webseite_pruefen', 'kalender_of_liste', 'datenfeld_daten', 'datenfeld_kalender', 'datenfeld_buecher', 'datenfeld_orte'];
+$mutating = ['save_slide', 'save_slide_label', 'add_slide', 'delete_slide', 'restore_slides', 'duplicate_slide', 'reorder_slides', 'apply_slide_template', 'apply_layout_from_set', 'apply_transition_slides', 'apply_transition_all', 'apply_background_slides', 'notes_outline_to_path', 'notes_outline_style', 'clip_copy_slides', 'clip_paste_slides', 'insert_presentation_file', 'find_replace', 'import_slide_to_layout_set', 'save_layout_set_settings', 'save_logos_zones_accordion', 'set_display_options', 'save_meta', 'delete_media_asset', 'cleanup_unused_media', 'shrink_mf_videos', 'remove_image_background', 'mf_ziele', 'mf_ablegen', 'webseite_pruefen', 'kalender_of_liste', 'datenfeld_daten', 'datenfeld_kalender', 'datenfeld_buecher', 'datenfeld_orte'];
 // 4.14.0 (Controller B1): Kalender-Vorschau mit frei gesendeten Einstellungen (`objekt`) nur wie ein Bearbeiten-Schritt (Recht Bearbeiten + CSRF);
 // mit Leserecht nur das gespeicherte Objekt der Präsentation (objektId).
 if ($action === 'kalender_daten' && is_array($body['objekt'] ?? null)) {
@@ -859,6 +859,23 @@ switch ($action) {
             'items' => Presentation::listMediaAssets($id),
             'deleted' => $result['deleted'] ?? [],
             'count' => (int)($result['count'] ?? 0),
+        ]);
+        break;
+
+    /* 4.20.5: «Aufräumen», zweiter Schritt: Videos aus der Medienverwaltung auf die Abspielfassung von MediaForge verkleinern. */
+    case 'shrink_mf_videos':
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();   // Abrufe bei MediaForge dauern; andere Anfragen der Person nicht aufhalten
+        }
+        @set_time_limit(600);
+        $r = MfMedium::videosVerkleinern((string)$me['id'], $id);
+        $g = CfsFile::groesse($id, false);
+        json_ok([
+            'items' => Presentation::listMediaAssets($id),
+            'verkleinert' => $r['verkleinert'],
+            'uebersprungen' => $r['uebersprungen'],
+            'paket' => $g['bytes'],
+            'grenze' => CfsFile::grenze(),
         ]);
         break;
 

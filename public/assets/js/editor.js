@@ -14790,7 +14790,17 @@
     function syncCleanupBtn(items) {
       if (!cleanupBtn) return;
       const unusedCount = (items || []).filter((item) => !item.usedOn || !item.usedOn.length).length;
-      cleanupBtn.disabled = unusedCount === 0;
+      /* 4.20.5: auch Videos aus der Medienverwaltung (zweiter Schritt «verkleinern») */
+      const mfVideos = (items || []).filter((item) => item.kind === 'video' && /^mf:/.test(String(item.mediaRef || ''))).length;
+      cleanupBtn.disabled = unusedCount === 0 && mfVideos === 0;
+    }
+
+    /* 4.20.5: Video ohne Herkunft aus der Medienverwaltung → «Original (x MB)», über 20 MB mit Hinweis (nur Hinweis, keine Sperre). */
+    function videoHinweis(item) {
+      if (item.kind !== 'video' || /^mf:/.test(String(item.mediaRef || ''))) return '';
+      let t = (cfg.videoOriginal || 'Original ({mb})').replace('{mb}', formatBytes(item.size));
+      if (item.size > 20 * 1024 * 1024) t += ' – ' + (cfg.videoGross || '');
+      return '<div class="media-library-details media-library-video-note">' + escapeHtml(t) + '</div>';
     }
 
     function formatBytes(n) {
@@ -14891,6 +14901,7 @@
           '<div class="media-library-meta">' +
             '<div class="media-library-name" title="' + escapeHtml(item.filename) + '">' + escapeHtml(item.filename) + '</div>' +
             '<div class="media-library-details">' + escapeHtml(kindLabel(item.kind)) + ' · ' + formatBytes(item.size) + '</div>' +
+            videoHinweis(item) +
             usageHtml +
             // Aktionen in eigener Zeile unter dem Text (3.3.7): «Löschen» lag neben dem Namen und überdeckte ihn in der schmalen Leiste.
             ((bgBtn || deleteBtn || mfBtn) ? '<div class="media-library-actions">' + bgBtn + mfBtn + deleteBtn + '</div>' : '') +
@@ -14978,26 +14989,46 @@
         return;
       }
       const unused = items.filter((item) => !item.usedOn || !item.usedOn.length);
+      const zeilen = [];
       if (!unused.length) {
-        statusEl.textContent = cfg.cleanupNone || '';
-        syncCleanupBtn(items);
-        return;
+        zeilen.push(cfg.cleanupNone || '');
+      } else if (await SFDialog.confirm((cfg.cleanupConfirm || '').replace('{count}', String(unused.length)), { danger: true })) {
+        statusEl.textContent = cfg.loading;
+        try {
+          const res = await api('cleanup_unused_media', {});
+          items = res.items || [];
+          renderList(items);
+          zeilen.push((cfg.cleanupDone || '').replace('{count}', String(res.count || 0)));
+        } catch (e) {
+          statusEl.textContent = e.message || cfg.errorGeneric;
+          return;
+        }
       }
-      if (!(await SFDialog.confirm((cfg.cleanupConfirm || '').replace('{count}', String(unused.length)), { danger: true }))) return;
-      statusEl.textContent = cfg.loading;
-      try {
-        const res = await api('cleanup_unused_media', {});
-        renderList(res.items || []);
-        const count = res.count || 0;
-        statusEl.textContent = (cfg.cleanupDone || '').replace('{count}', String(count));
-        setTimeout(() => {
-          if (statusEl.textContent === (cfg.cleanupDone || '').replace('{count}', String(count))) {
-            statusEl.textContent = '';
+      /* 4.20.5 zweiter Schritt: Videos aus der Medienverwaltung auf die Abspielfassung von MediaForge verkleinern (vorher/nachher MB). */
+      const videos = items.filter((item) => item.kind === 'video');
+      if (videos.length) {
+        statusEl.textContent = cfg.shrinkRunning || '';
+        try {
+          const res = await api('shrink_mf_videos', {});
+          renderList(res.items || []);
+          const v = res.verkleinert || [];
+          if (v.length) {
+            const vorher = v.reduce((a, x) => a + (x.vorher || 0), 0);
+            const nachher = v.reduce((a, x) => a + (x.nachher || 0), 0);
+            zeilen.push((cfg.shrinkDone || '').replace('{count}', String(v.length)).replace('{vorher}', formatBytes(vorher)).replace('{nachher}', formatBytes(nachher)));
+          } else {
+            zeilen.push(cfg.shrinkNone || '');
           }
-        }, 3000);
-      } catch (e) {
-        statusEl.textContent = e.message || cfg.errorGeneric;
+          const ohne = (res.uebersprungen || []).filter((x) => x.grund === 'ohne_verweis' || x.grund === 'webm').length;
+          if (ohne) zeilen.push((cfg.shrinkSkipped || '').replace('{count}', String(ohne)));
+          zeilen.push((cfg.paketSize || '').replace('{mb}', formatBytes(res.paket || 0)).replace('{grenze}', formatBytes(res.grenze || 0)));
+        } catch (e) {
+          zeilen.push(e.message || cfg.errorGeneric);
+        }
       }
+      statusEl.textContent = '';
+      syncCleanupBtn(items);
+      await SFDialog.alert(zeilen.filter(Boolean).join(' '));
     }
 
     /* «Aus Dateien einfügen»: Datei im FileForge-Dialog wählen, Art aus der Endung, dann wie Menüband «Einfügen». */

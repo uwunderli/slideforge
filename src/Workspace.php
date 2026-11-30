@@ -274,6 +274,11 @@ final class Workspace
                 error_log('SlideForge: Speichern abgelehnt, Arbeitskopie ohne Folien (' . $id . ')');
                 return ['ok' => false, 'error' => 'empty'];
             }
+            $fehler = self::paketPruefen($id, $person, FfFile::parseRef((string)$w['ref']) !== null);
+            if ($fehler !== '') {
+                return ['ok' => false, 'error' => $fehler];
+            }
+            $sig = self::signature($id);   // Videos können eben verkleinert worden sein
             $tmp = self::tmp('.cfs');
             try {
                 $p = CfsFile::pack($id, $tmp, self::externalFn($w, $person));
@@ -335,6 +340,10 @@ final class Workspace
         $c = ['ok' => false, 'error' => 'bad_request'];
         $lock = self::lock((string)$w['key']);
         try {
+            $fehler = self::paketPruefen($id, $person, false);
+            if ($fehler !== '') {
+                return ['ok' => false, 'error' => $fehler];
+            }
             $tmp = self::tmp('.cfs');
             try {
                 $p = CfsFile::pack($id, $tmp, null);
@@ -357,6 +366,11 @@ final class Workspace
     {
         $name = self::cfsName($name);
         $id = (string)$w['id'];
+        $fehler = self::paketPruefen($id, $person, false);
+        if ($fehler !== '') {
+            return ['ok' => false, 'error' => $fehler];
+        }
+        $sig = self::signature($id);
         $tmp = self::tmp('.cfs');
         try {
             $p = CfsFile::pack($id, $tmp, null);
@@ -425,6 +439,30 @@ final class Workspace
         $name = trim(str_replace(['/', '\\', "\0"], '-', $name));
         $name = (string)preg_replace('/\.(cfs|pptx?|odp)\z/i', '', $name);
         return ($name !== '' ? mb_substr($name, 0, 200) : 'Präsentation') . '.cfs';
+    }
+
+    /** 4.20.5: Angaben zur zu grossen .cfs für die Meldung (ff_api.php): bytes, grenze, top [{name, bytes, folien}]. @var array<string,mixed> */
+    public static array $zuGross = [];
+
+    /**
+     * 4.20.5 (Biel 30.11.: HTTP 413 bei 125 MB): Grösse der .cfs vorab rechnen. Über Grenze − 10 MB werden Videos aus der
+     * Medienverwaltung auf die Abspielfassung verkleinert; bleibt die Datei über der Grenze, gleich `paket_zu_gross` mit den
+     * drei grössten Medien (statt des 413 nach dem Hochladen).
+     */
+    private static function paketPruefen(string $id, string $person, bool $extern): string
+    {
+        $grenze = CfsFile::grenze();
+        $g = CfsFile::groesse($id, $extern);
+        if ($g['bytes'] > $grenze - 10 * 1048576 && MfMedium::videosVerkleinern($person, $id)['verkleinert'] !== []) {
+            $g = CfsFile::groesse($id, $extern);
+        }
+        if ($g['bytes'] <= $grenze) {
+            return '';
+        }
+        $folien = Presentation::collectMediaReferences($id);
+        self::$zuGross = ['bytes' => $g['bytes'], 'grenze' => $grenze, 'top' => array_map(static fn(array $m): array => $m + ['folien' => array_map(
+            static fn(int $i): int => $i + 1, $folien[$m['name']] ?? [])], array_slice($g['medien'], 0, 3))];
+        return 'paket_zu_gross';
     }
 
     /** Medien über 100 MB als eigene Datei neben der Präsentation ablegen (einmal je Medium). @param array<string,mixed> $w */
