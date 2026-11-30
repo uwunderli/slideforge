@@ -1316,6 +1316,13 @@ return [
 
 
 
+    'qr.title' => 'QR code',
+    'qr.dialog_title' => 'Insert QR code',
+    'qr.dialog_message' => 'Address or text for the QR code. It is inserted as an image.',
+    'qr.placeholder' => 'https://…',
+    'qr.error_empty' => 'No content given.',
+    'qr.error_too_long' => 'The text is too long for a QR code.',
+    'qr.error_generic' => 'The QR code could not be created.',
     'fromurl.title' => 'From URL',
     'fromurl.dialog_title' => 'Insert from URL',
     'fromurl.dialog_message' => 'Address of an image, logo or video. The file is downloaded and added to the presentation.',

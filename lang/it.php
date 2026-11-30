@@ -1206,6 +1206,13 @@ return [
 
 
 
+    'qr.title' => 'Codice QR',
+    'qr.dialog_title' => 'Inserisci codice QR',
+    'qr.dialog_message' => 'Indirizzo o testo per il codice QR. Viene inserito come immagine.',
+    'qr.placeholder' => 'https://…',
+    'qr.error_empty' => 'Nessun contenuto indicato.',
+    'qr.error_too_long' => 'Il testo è troppo lungo per un codice QR.',
+    'qr.error_generic' => 'Impossibile creare il codice QR.',
     'fromurl.title' => 'Da URL',
     'fromurl.dialog_title' => 'Inserisci da URL',
     'fromurl.dialog_message' => 'Indirizzo di un’immagine, un logo o un video. Il file viene scaricato e aggiunto alla presentazione.',

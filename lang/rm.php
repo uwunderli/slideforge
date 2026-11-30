@@ -1206,6 +1206,13 @@ return [
 
 
 
+    'qr.title' => 'Code QR',
+    'qr.dialog_title' => 'Inserir code QR',
+    'qr.dialog_message' => 'Adressa u text per il code QR. El vegn inserì sco maletg.',
+    'qr.placeholder' => 'https://…',
+    'qr.error_empty' => 'Nagin cuntegn indicà.',
+    'qr.error_too_long' => 'Il text è memia lung per in code QR.',
+    'qr.error_generic' => 'Il code QR n’ha betg pudì vegnir creà.',
     'fromurl.title' => 'Da URL',
     'fromurl.dialog_title' => 'Inserir dad in URL',
     'fromurl.dialog_message' => 'Adressa dad in maletg, in logo u in video. Il file vegn telechargià ed agiuntà a la preschentaziun.',

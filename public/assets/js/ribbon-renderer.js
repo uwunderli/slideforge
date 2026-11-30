@@ -100,6 +100,7 @@
     spiegeln_h: '<path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 6L3 18h6z"/><path d="M15 6l6 12h-6z"/>',
     spiegeln_v: '<path d="M3 12h18" stroke-dasharray="2 2"/><path d="M6 9L18 3v6z"/><path d="M6 15l12 6v-6z"/>',
     bild_aehnlich: '<rect x="2" y="4" width="13" height="11" rx="2"/><path d="M5 12l2.5-3 2 2.5"/><circle cx="16.5" cy="16.5" r="3.5"/><path d="M19 19l3 3"/>',
+    qrcode: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v1M14 20h1M17 17h4v4h-4"/>',
     from_url: '<path d="M10.5 13.5a3.5 3.5 0 0 0 4.95 0l2.3-2.3a3.5 3.5 0 0 0-4.95-4.95l-1.3 1.3"/><path d="M13.5 10.5a3.5 3.5 0 0 0-4.95 0l-2.3 2.3a3.5 3.5 0 0 0 4.95 4.95l1.3-1.3"/>',
     present: {
       strokeWidth: 1.35,

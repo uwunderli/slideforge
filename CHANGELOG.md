@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.25.0] - 2026-11-30
+
+### Neu
+- Einfügen › Medien › «QR-Code»: Text oder Adresse eingeben (Web-Adressen werden mit HubUrl richtiggestellt), der Code wird als PNG in die Präsentation gelegt und als Bild eingefügt (`qr_insert.php`, phpqrcode, Fehlerkorrektur H; Rechte wie «Von URL»).
+
 ## [4.24.1] - 2026-11-30
 ### Changed
 - Kalender › Format kompakter: Grösse/Farben nebeneinander, Schalter mit ihrer Farbe in einer Zeile, Rahmen in einer Reihe.

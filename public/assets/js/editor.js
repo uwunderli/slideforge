@@ -962,6 +962,7 @@
         if (action === 'image' || action === 'audio' || action === 'video') pickObjectMedia(action);
         else if (action === 'mediathek') pickLibraryMedia();
         else if (action === 'fromurl') openInsertFromUrl();
+        else if (action === 'qrcode') openInsertQrCode();
         else if (action === 'insert_presentation') insertPresentationFile();
         return;
       }
@@ -4606,6 +4607,38 @@
     insertNode(node);
     loadImageAsync(node, url, obj.iconColor, preloaded);
     return node;
+  }
+
+  /** 4.25.0: QR-Code einfügen. Text oder Adresse eingeben; wie eine Web-Adresse aussieht, wird mit HubUrl richtiggestellt. */
+  async function openInsertQrCode() {
+    if (!SF.canEdit) return;
+    const answer = await SFDialog.prompt({
+      title: I.qrTitle || 'QR-Code einfügen',
+      message: I.qrMessage || '',
+      placeholder: I.qrPlaceholder || 'https://…',
+    });
+    let text = (answer || '').trim();
+    if (!text) return;
+    /* Nur was nach Web-Adresse aussieht (kein Leerzeichen, Punkt im Namen, kein anderes Schema wie mailto:/tel:/WIFI:). */
+    if (!/\s/.test(text) && (/^h+t+p+s?:?\/*/i.test(text) || (/^[a-z0-9-]+(\.[a-z0-9-]+)+([\/:?#].*)?$/i.test(text)))
+        && window.HubUrl && typeof window.HubUrl.normalize === 'function') {
+      text = window.HubUrl.normalize(text);
+    }
+    let data = null;
+    try {
+      const res = await fetch('qr_insert.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': SF.csrfToken },
+        body: JSON.stringify({ id: SF.id, text: text, csrf_token: SF.csrfToken }),
+      });
+      data = await res.json();
+    } catch (_) { data = null; }
+    if (!data || !data.ok) {
+      await SFDialog.alert((data && data.error) || I.qrFailed || 'Der QR-Code konnte nicht erstellt werden.');
+      return;
+    }
+    await insertImageObjectAtCenter(data.url);
+    SF.refreshMediaLibrary?.();
   }
 
   async function openInsertFromUrl() {

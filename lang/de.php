@@ -1439,6 +1439,13 @@ return [
 
 
 
+    'qr.title' => 'QR-Code',
+    'qr.dialog_title' => 'QR-Code einfügen',
+    'qr.dialog_message' => 'Adresse oder Text für den QR-Code. Er wird als Bild eingefügt.',
+    'qr.placeholder' => 'https://…',
+    'qr.error_empty' => 'Kein Inhalt angegeben.',
+    'qr.error_too_long' => 'Der Text ist zu lang für einen QR-Code.',
+    'qr.error_generic' => 'Der QR-Code konnte nicht erstellt werden.',
     'fromurl.title' => 'Von URL',
     'fromurl.dialog_title' => 'Von URL einfügen',
     'fromurl.dialog_message' => 'Adresse eines Bildes, Logos oder Videos. Die Datei wird heruntergeladen und der Präsentation hinzugefügt.',
