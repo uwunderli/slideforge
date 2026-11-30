@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **Live 30.11.: SF 4.20.13 Biel (c4c6c9a, Tag v4.20.13, Rauchprobe ok).** (4.20.12 ausgelassen.) SignForge 0.4.6 live.
+
 - **30.11. 4.20.13 gebaut** (`entwickler/slideforge-look` ab 4.20.11 e26343b, Worktree `gemeinde/wt-sf-look`, ASSET 861): Hub-Look der Person auch im eigenen Tab (SignForge «Folie bearbeiten», Link) und verschachtelt; liest window.top, merkt Server + localStorage. Nicht im Browser geprüft, nicht ausgeliefert.
 
 - **Live 30.11.: SF 4.20.11 Biel (8500306, Tag v4.20.11, Rauchprobe ok).** Café 47: Urs wählt Text-Animation neu (alter Ausblende-Schritt).
