@@ -67,9 +67,37 @@ class KalenderRenderer
      *
      * @return array{quelle:array,darstellung:string,spalten:list<array{feld:string,titel:string}>,zeitraum:array,maxEintraege:int,filter:array,kalFormat:array,takt:int}
      */
+    /** @return array{kalender:list<string>,icals:list<array{url:string,name:string,farbe:string}>,farben:array<string,string>} */
+    private static function quelleNorm(array $q, array $kal, bool $alt, string $art): array
+    {
+        $farbe = static fn($v): string => is_string($v) && preg_match('/^#[0-9a-f]{6}$/i', $v) === 1 ? strtolower($v) : '';
+        $icals = [];
+        $roh = $alt ? ($art === 'ical' && (string)($q['url'] ?? '') !== '' ? [['url' => $q['url']]] : []) : $q['icals'];
+        foreach ($roh as $i) {
+            if (!is_array($i) || count($icals) >= 20) {
+                continue;
+            }
+            $url = self::text(HubUrl::normalize(self::text($i['url'] ?? '', 2000)), 2000);   // Hub-Baustein «Adressfelder»
+            $icals[] = ['url' => $url, 'name' => self::text($i['name'] ?? '', 60), 'farbe' => $farbe($i['farbe'] ?? '')];
+        }
+        if ($alt && $art === 'ical') {
+            $kal = [];
+        }
+        $farben = [];
+        foreach (is_array($q['farben'] ?? null) ? $q['farben'] : [] as $id => $f) {
+            if (in_array((string)$id, $kal, true) && $farbe($f) !== '') {
+                $farben[(string)$id] = $farbe($f);
+            }
+        }
+        return ['kalender' => array_values($kal), 'icals' => $icals, 'farben' => $farben];
+    }
+
     public static function normalize(array $o): array
     {
         $q = is_array($o['quelle'] ?? null) ? $o['quelle'] : [];
+        /* 4.22.0 (Urs 30.11.): mehrere Kalender gemischt — OfficeForge-Kalender und iCal-Adressen, je mit Farbe.
+           Alte Form {art, url, kalender}: es gilt nur die gewählte Art. */
+        $alt = !is_array($q['icals'] ?? null);
         $art = ($q['art'] ?? '') === 'of' ? 'of' : 'ical';
         $kal = [];
         foreach (is_array($q['kalender'] ?? null) ? $q['kalender'] : [] as $id) {
@@ -129,7 +157,7 @@ class KalenderRenderer
             'leerText' => self::text($f['leerText'] ?? '', 120),
         ];
         return [
-            'quelle' => ['art' => $art, 'url' => self::text(HubUrl::normalize(self::text($q['url'] ?? '', 2000)), 2000), 'kalender' => $kal],   // Hub-Baustein «Adressfelder»
+            'quelle' => self::quelleNorm($q, $kal, $alt, $art),
             'darstellung' => in_array($o['darstellung'] ?? null, self::DARSTELLUNGEN, true) ? $o['darstellung'] : 'tabelle',
             'spalten' => $spalten,
             'zeitraum' => [

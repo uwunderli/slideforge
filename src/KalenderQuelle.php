@@ -32,19 +32,45 @@ class KalenderQuelle
     public static function eintraege(array $k, int $von, int $bis, bool $netz = true): array
     {
         $q = $k['quelle'] ?? [];
-        if (($q['art'] ?? 'ical') === 'of') {
-            return self::ofEintraege((array)($q['kalender'] ?? []), $von, $bis, $netz);
+        /* 4.22.0: alle gewählten Quellen zusammen (OfficeForge-Kalender + iCal-Adressen), je mit ihrer Farbe. */
+        $teile = [];
+        if (($q['kalender'] ?? []) !== []) {
+            $teile[] = self::ofEintraege((array)$q['kalender'], $von, $bis, $netz, (array)($q['farben'] ?? []));
         }
-        $url = (string)($q['url'] ?? '');
-        if ($url === '') {
-            return ['ok' => false, 'eintraege' => [], 'stand' => 0, 'fehler' => 'keine_adresse'];
+        foreach ((array)($q['icals'] ?? []) as $ic) {
+            $url = (string)($ic['url'] ?? '');
+            if ($url === '') {
+                continue;
+            }
+            $r = self::icalEvents($url, $netz);
+            $name = (string)($ic['name'] ?? '') !== '' ? (string)$ic['name'] : (string)(parse_url($url, PHP_URL_HOST) ?: $url);
+            $liste = [];
+            foreach (self::expandieren($r['events'], $von, $bis) as $e) {
+                $e['kalender'] = $name;
+                if ((string)($ic['farbe'] ?? '') !== '') {
+                    $e['farbe'] = (string)$ic['farbe'];
+                }
+                $liste[] = $e;
+            }
+            $teile[] = ['ok' => $r['ok'], 'eintraege' => $liste, 'stand' => $r['zeit'], 'fehler' => $r['fehler']];
         }
-        $r = self::icalEvents($url, $netz);
-        $liste = [];
-        foreach (self::expandieren($r['events'], $von, $bis) as $e) {
-            $liste[] = $e;
+        if ($teile === []) {
+            return ['ok' => false, 'eintraege' => [], 'stand' => 0, 'fehler' => 'keine_quelle'];
         }
-        return ['ok' => $r['ok'], 'eintraege' => $liste, 'stand' => $r['zeit'], 'fehler' => $r['fehler']];
+        $alle = [];
+        $ok = false;
+        $stand = 0;
+        $fehler = '';
+        foreach ($teile as $t) {
+            $alle = array_merge($alle, $t['eintraege']);
+            $ok = $ok || $t['ok'];
+            $stand = max($stand, (int)$t['stand']);
+            if ($fehler === '' && $t['fehler'] !== '') {
+                $fehler = $t['fehler'];
+            }
+        }
+        usort($alle, static fn(array $a, array $b): int => [$a['start'], !$a['ganztag'], $a['titel']] <=> [$b['start'], !$b['ganztag'], $b['titel']]);
+        return ['ok' => $ok, 'eintraege' => $alle, 'stand' => $stand, 'fehler' => $fehler];
     }
 
     /** Fehlercode als Satz für den Editor. */
@@ -60,6 +86,7 @@ class KalenderQuelle
             'typ' => 'Die Adresse liefert keinen Kalender (text/calendar).',
             'kein_kalender' => 'Die Antwort ist keine iCal-Datei.',
             'keine_kalender' => 'Keine OfficeForge-Kalender gewählt.',
+            'keine_quelle' => 'Kein Kalender gewählt.',
             'of_nicht_erreichbar' => 'OfficeForge ist nicht erreichbar.',
             'of_kein_zugriff' => 'OfficeForge lässt SlideForge diese Kalender nicht lesen.',
             'nur_zwischenspeicher' => 'Noch nicht abgerufen.',
@@ -688,7 +715,7 @@ class KalenderQuelle
     }
 
     /** @return array{ok:bool,eintraege:list<array<string,mixed>>,stand:int,fehler:string} */
-    private static function ofEintraege(array $ids, int $von, int $bis, bool $netz): array
+    private static function ofEintraege(array $ids, int $von, int $bis, bool $netz, array $eigen = []): array
     {
         $ids = array_values(array_filter(array_map('strval', $ids), static fn(string $i): bool => $i !== ''));
         if ($ids === []) {
@@ -701,6 +728,11 @@ class KalenderQuelle
         $farben = [];
         foreach (self::ofKalender($netz)['kalender'] as $k) {
             $farben[$k['id']] = $k['farbe'];
+        }
+        foreach ($eigen as $id => $f) {   // eigene Farbe je Kalender (4.22.0) vor der Farbe aus OfficeForge
+            if (is_string($f) && preg_match('/^#[0-9a-f]{6}$/', $f) === 1) {
+                $farben[(string)$id] = $f;
+            }
         }
         $pfad = self::OF_HAKEN . '?from=' . rawurlencode($vonTag) . '&to=' . rawurlencode($bisTag) . '&calendarIds=' . rawurlencode(implode(',', $ids));
         $r = self::mitSpeicher('of|' . $pfad, $netz, static function () use ($pfad): array {

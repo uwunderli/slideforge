@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [4.22.0] - 2026-11-30
+### Added
+- Kalender-Objekt: mehrere Kalender gemischt — OfficeForge-Kalender und beliebig viele iCal-Adressen (je Name und Farbe); «Kalenderfarben zeigen» färbt die Termine nach ihrem Kalender. Alte Objekte (eine Quelle) werden übernommen.
+
 ## [4.21.2] - 2026-11-30
 ### Changed
 - Eigenschaften Kalender/Datenfeld: Seitenleiste über die ganze Breite, linksbündig; Überschrift «Kalender»/«Datenfeld»/«Webseite» statt «Formen»; ohne Adresse kein «0 Einträge gefunden» mehr neben dem Fehler.

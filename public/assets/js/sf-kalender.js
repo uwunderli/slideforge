@@ -62,9 +62,25 @@
     return window.HubUrl && typeof window.HubUrl.normalize === 'function' ? window.HubUrl.normalize(u) : u;
   }
 
+  function quelleNorm(q, kal, alt, artAlt) {
+    var roh = alt ? (artAlt === 'ical' && q.url ? [{ url: q.url }] : []) : q.icals;
+    var icals = [];
+    roh.forEach(function (i) {
+      if (!i || typeof i !== 'object' || icals.length >= 20) return;
+      icals.push({ url: text(urlRichtig(text(i.url, 2000)), 2000), name: text(i.name, 60), farbe: farbe(i.farbe, '') });
+    });
+    var farben = {};
+    var qf = q.farben && typeof q.farben === 'object' ? q.farben : {};
+    kal.forEach(function (id) { var f = farbe(qf[id], ''); if (f) farben[id] = f; });
+    return { kalender: kal, icals: icals, farben: farben };
+  }
+
   function normalize(o) {
     o = o && typeof o === 'object' ? o : {};
     var q = o.quelle && typeof o.quelle === 'object' ? o.quelle : {};
+    /* 4.22.0 (Urs 30.11.): mehrere Kalender gemischt, je mit Farbe. Alte Form {art, url, kalender}: nur die gewählte Art. */
+    var alt = !Array.isArray(q.icals);
+    var artAlt = q.art === 'of' ? 'of' : 'ical';
     var kal = [];
     (Array.isArray(q.kalender) ? q.kalender : []).forEach(function (id) {
       if (kal.length < 20 && typeof id === 'string' && /^[A-Za-z0-9._:@-]{1,128}$/.test(id) && kal.indexOf(id) === -1) kal.push(id);
@@ -83,7 +99,7 @@
     var d = FORMAT_STANDARD;
     var schrift = text(f.schrift, 60);
     return {
-      quelle: { art: q.art === 'of' ? 'of' : 'ical', url: text(urlRichtig(text(q.url, 2000)), 2000), kalender: kal },
+      quelle: quelleNorm(q, alt && artAlt === 'ical' ? [] : kal, alt, artAlt),
       darstellung: DARSTELLUNGEN.indexOf(o.darstellung) !== -1 ? o.darstellung : 'tabelle',
       spalten: spalten,
       zeitraum: { art: ZEITRAEUME.indexOf(z.art) !== -1 ? z.art : 'tage', tage: zahl(z.tage, 14, 1, 366) },
@@ -167,7 +183,7 @@
 
   function feldOptionen(k, ofFelder) {
     var liste = FELDER.map(function (f) { return [f, TITEL[f]]; });
-    if (k.quelle.art === 'of') {
+    if (k.quelle.kalender.length) {
       (ofFelder || []).forEach(function (f) { liste.push(['f:' + f.name, f.label + ' (OF)']); });
     }
     return liste;
@@ -196,26 +212,41 @@
     return html || '<span class="sf-kal-status-text">Noch nicht geladen.</span>';
   }
 
+  var FARBE_LEER = '#808080';
   function quelleHtml(k, ctx) {
-    var h = feldSelect('kal_art', 'Quelle', [['ical', 'iCal-Adresse'], ['of', 'OfficeForge-Kalender']], k.quelle.art);
-    if (k.quelle.art === 'ical') {
-      h += '<div><label for="kal_url">Adresse (iCal)</label><input type="url" id="kal_url" value="' + esc(k.quelle.url)
-        + '" placeholder="https://…/kalender.ics" autocomplete="off" spellcheck="false"></div>';
+    var h = kopf('OfficeForge-Kalender');
+    h += '<div class="sf-kal-of" id="kal_ofListe" role="group" aria-label="OfficeForge-Kalender">';
+    if (!ofCache) {
+      h += '<div class="props-video-note">Kalender werden geladen …</div>';
+    } else if (ofCache.fehler && !(ofCache.kalender || []).length) {
+      h += '<div class="props-video-note" style="color:var(--danger);">' + esc(ofCache.fehler) + '</div>';
+    } else if (!(ofCache.kalender || []).length) {
+      h += '<div class="props-video-note">Keine Kalender für SlideForge freigegeben.</div>';
     } else {
-      h += '<div class="sf-kal-of" id="kal_ofListe" role="group" aria-label="OfficeForge-Kalender">';
-      if (!ofCache) {
-        h += '<div class="props-video-note">Kalender werden geladen …</div>';
-      } else if (ofCache.fehler && !(ofCache.kalender || []).length) {
-        h += '<div class="props-video-note" style="color:var(--danger);">' + esc(ofCache.fehler) + '</div>';
-      } else if (!(ofCache.kalender || []).length) {
-        h += '<div class="props-video-note">Keine geteilten Kalender in OfficeForge.</div>';
-      } else {
-        ofCache.kalender.forEach(function (c, i) {
-          h += ctx.toggleRow('data-kal-of="' + esc(c.id) + '" id="kal_of_' + i + '"', k.quelle.kalender.indexOf(c.id) !== -1, c.label);
-        });
-      }
-      h += '</div><div class="props-video-note">Es erscheinen die geteilten Kalender von OfficeForge; SlideForge liest sie als App.</div>';
+      ofCache.kalender.forEach(function (c, i) {
+        var an = k.quelle.kalender.indexOf(c.id) !== -1;
+        h += ctx.toggleRow('data-kal-of="' + esc(c.id) + '" id="kal_of_' + i + '"', an, c.label);
+        if (an) {
+          h += '<div class="sf-kal-farbe"><label for="kal_ofFarbe_' + i + '">Farbe «' + esc(c.label) + '»</label><input type="color" id="kal_ofFarbe_' + i
+            + '" data-kal-of-farbe="' + esc(c.id) + '" value="' + esc(k.quelle.farben[c.id] || c.farbe || FARBE_LEER) + '"></div>';
+        }
+      });
     }
+    h += '</div><div class="props-video-note">Es erscheinen die Kalender, die in OfficeForge für SlideForge freigegeben sind.</div>';
+    h += kopf('iCal-Adressen');
+    k.quelle.icals.forEach(function (ic, i) {
+      var n = i + 1;
+      h += '<div class="sf-kal-ical" data-kal-ical="' + i + '">'
+        + '<div><label for="kal_icUrl_' + i + '">Adresse ' + n + '</label><input type="url" id="kal_icUrl_' + i + '" data-kal-ic-url="' + i + '" value="' + esc(ic.url)
+        + '" placeholder="https://…/kalender.ics" autocomplete="off" spellcheck="false" inputmode="url"></div>'
+        + '<div><label for="kal_icName_' + i + '">Name ' + n + '</label><input type="text" id="kal_icName_' + i + '" data-kal-ic-name="' + i + '" value="' + esc(ic.name)
+        + '" placeholder="leer = Adresse" maxlength="60"></div>'
+        + '<div><label for="kal_icFarbe_' + i + '">Farbe ' + n + '</label><input type="color" id="kal_icFarbe_' + i + '" data-kal-ic-farbe="' + i + '" value="' + esc(ic.farbe || FARBE_LEER) + '"></div>'
+        + '<div style="margin-top:6px;">' + knopf('kal_icWeg_' + i, 'Adresse ' + n + ' entfernen', ' data-kal-ic-weg="' + i + '" style="width:100%;"') + '</div>'
+        + '</div>';
+    });
+    h += '<div style="margin-top:8px;">' + knopf('kal_icAdd', '+ iCal-Adresse', (k.quelle.icals.length >= 20 ? ' disabled' : '') + ' style="width:100%;"') + '</div>';
+    if (k.quelle.icals.length) h += '<div class="props-video-note">Ohne gewählte Farbe gilt die Farbe aus der iCal-Datei.</div>';
     h += feldZahl('kal_takt', 'Neu laden alle … Minuten (Wiedergabe)', k.takt, 1, 1440);
     h += '<div style="display:flex; gap:6px; margin-top:8px;">' + knopf('kal_pruefen', 'Prüfen', ' style="flex:1;"') + knopf('kal_aktualisieren', 'Aktualisieren', ' style="flex:1;"') + '</div>';
     h += '<div class="props-video-note sf-kal-status" id="kal_status" aria-live="polite">' + statusHtml(ctx.status) + '</div>';
@@ -227,7 +258,7 @@
     h += feldSelect('kal_zeitraum', 'Zeitraum', [['heute', 'Heute'], ['woche', 'Diese Woche'], ['tage', 'Nächste … Tage'], ['monat', 'Dieser Monat'], ['naechster_monat', 'Nächster Monat']], k.zeitraum.art);
     if (k.zeitraum.art === 'tage') h += feldZahl('kal_tage', 'Anzahl Tage', k.zeitraum.tage, 1, 366);
     if (k.darstellung !== 'monat') h += feldZahl('kal_max', 'Höchstens … Einträge', k.maxEintraege, 1, 100);
-    h += feldText('kal_filterKat', k.quelle.art === 'of' ? 'Filter Kalender' : 'Filter Kategorie', k.filter.kategorie, ' placeholder="leer = alle"');
+    h += feldText('kal_filterKat', 'Filter Kalender oder Kategorie', k.filter.kategorie, ' placeholder="leer = alle"');
     h += feldText('kal_filterWort', 'Filter Stichwort', k.filter.stichwort, ' placeholder="leer = alle"');
     h += feldSelect('kal_datumFmt', 'Datumsformat', DATUM_FORMATE.map(function (f) { return [f, f + '  (' + DATUM_BEISPIEL[f] + ')']; }), k.kalFormat.datum);
     h += feldSelect('kal_zeitFmt', 'Zeitformat', ZEIT_FORMATE.map(function (f) { return [f, f + '  (' + ZEIT_BEISPIEL[f] + ')']; }), k.kalFormat.zeit);
@@ -277,7 +308,7 @@
     h += feldFarbe('kal_heuteFarbe', 'Farbe heute', f.heuteFarbe);
     h += ctx.toggleRow('id="kal_wochenende"', f.wochenende, 'Wochenende einfärben');
     h += feldFarbe('kal_wochenendeFarbe', 'Farbe Wochenende', f.wochenendeFarbe);
-    h += ctx.toggleRow('id="kal_kategorieFarben"', f.kategorieFarben, k.quelle.art === 'of' ? 'Farbe des Kalenders zeigen' : 'Farbe der Termine zeigen');
+    h += ctx.toggleRow('id="kal_kategorieFarben"', f.kategorieFarben, 'Kalenderfarben zeigen');
     h += kopf('Rahmen');
     h += feldFarbe('kal_rahmenFarbe', 'Farbe', f.rahmenFarbe);
     h += feldZahl('kal_rahmenStaerke', 'Stärke', f.rahmenStaerke, 0, 20);
@@ -299,7 +330,7 @@
     var inhalt = subtab === 'quelle' ? quelleHtml(k, ctx) : (subtab === 'darstellung' ? darstellungHtml(k, ctx) : formatHtml(k, ctx));
     host.innerHTML = tabs + '<div class="props-table-fields sf-kal-felder" id="kalTabPanel" role="tabpanel" aria-labelledby="kalTab_' + subtab + '">' + inhalt + '</div>';
 
-    if (subtab === 'quelle' && k.quelle.art === 'of' && !ofCache && ctx.ofListe) {
+    if (!ofCache && ctx.ofListe && (subtab === 'quelle' || k.quelle.kalender.length)) {
       ctx.ofListe().then(function (r) { ofCache = { kalender: r.kalender || [], fehler: r.fehler || '' }; }, function (e) { ofCache = { kalender: [], fehler: e && e.message ? e.message : 'OfficeForge ist nicht erreichbar.' }; })
         .then(function () { if (host.isConnected) panel(host, k, ctx); });
     }
@@ -350,16 +381,19 @@
     });
     var FARBEN = ['farbe', 'kopfFarbe', 'kopfHg', 'hg', 'abwechselndFarbe', 'linienFarbe', 'heuteFarbe', 'wochenendeFarbe', 'rahmenFarbe'];
     var SCHALTER = ['kopfzeile', 'kopfFett', 'abwechselnd', 'linien', 'heute', 'wochenende', 'kategorieFarben'];
-    var NEUAUFBAU = { kal_art: 1, kal_darstellung: 1, kal_zeitraum: 1 };
+    var NEUAUFBAU = { kal_darstellung: 1, kal_zeitraum: 1 };
 
     feld.addEventListener('change', function (e) {
       var el = e.target;
       var id = el.id || '';
-      if (id === 'kal_art') return setze(function (n) { n.quelle.art = el.value; }, true);
-      if (id === 'kal_url') {
-        var u = urlRichtig(el.value);
+      if (el.dataset.kalIcUrl !== undefined) {
+        var iu = Number(el.dataset.kalIcUrl), u = urlRichtig(el.value);
         el.value = u;
-        return setze(function (n) { n.quelle.url = u; }, false);
+        return setze(function (n) { if (n.quelle.icals[iu]) n.quelle.icals[iu].url = u; }, false);
+      }
+      if (el.dataset.kalIcName !== undefined) {
+        var inm = Number(el.dataset.kalIcName);
+        return setze(function (n) { if (n.quelle.icals[inm]) n.quelle.icals[inm].name = el.value; }, false);
       }
       if (id === 'kal_darstellung') return setze(function (n) { n.darstellung = el.value; }, true);
       if (id === 'kal_zeitraum') return setze(function (n) { n.zeitraum.art = el.value; }, true);
@@ -368,7 +402,7 @@
         return setze(function (n) {
           n.quelle.kalender = n.quelle.kalender.filter(function (x) { return x !== kid; });
           if (el.checked) n.quelle.kalender.push(kid);
-        }, false);
+        }, true);
       }
       if (el.dataset.kalSpFeld !== undefined) {
         var i = Number(el.dataset.kalSpFeld);
@@ -387,19 +421,30 @@
       var el = e.target;
       var sid = (el.id || '').replace(/^kal_/, '');
       if (FARBEN.indexOf(sid) !== -1 && /^#[0-9a-f]{6}$/i.test(el.value)) return setze(function (n) { n.kalFormat[sid] = el.value.toLowerCase(); }, false);
+      var hex = /^#[0-9a-f]{6}$/i.test(el.value) ? el.value.toLowerCase() : '';
+      if (hex && el.dataset.kalOfFarbe) { var oid = el.dataset.kalOfFarbe; return setze(function (n) { n.quelle.farben[oid] = hex; }, false); }
+      if (hex && el.dataset.kalIcFarbe !== undefined) { var ifb = Number(el.dataset.kalIcFarbe); return setze(function (n) { if (n.quelle.icals[ifb]) n.quelle.icals[ifb].farbe = hex; }, false); }
       if (el.id === 'kal_hgDeckkraft') setze(function (n) { n.kalFormat.hgDeckkraft = el.value; }, false);
     });
     feld.addEventListener('click', function (e) {
       var b = e.target.closest('button');
       if (!b || b.disabled) return;
       if (b.id === 'kal_pruefen' || b.id === 'kal_aktualisieren') {
-        var url = host.querySelector('#kal_url');
-        if (url && urlRichtig(url.value) !== k.quelle.url) {   // Adresse geändert, Feld noch nicht verlassen
-          url.value = urlRichtig(url.value);
-          setze(function (n) { n.quelle.url = url.value; }, false);
-        }
+        var offen = [];   // Adresse geändert, Feld noch nicht verlassen
+        host.querySelectorAll('[data-kal-ic-url]').forEach(function (f) {
+          var i = Number(f.dataset.kalIcUrl), u = urlRichtig(f.value);
+          if (k.quelle.icals[i] && u !== k.quelle.icals[i].url) { f.value = u; offen.push([i, u]); }
+        });
+        if (offen.length) setze(function (n) { offen.forEach(function (o) { if (n.quelle.icals[o[0]]) n.quelle.icals[o[0]].url = o[1]; }); }, false);
         ctx.aktualisieren();
         return;
+      }
+      if (b.id === 'kal_icAdd') {
+        return setze(function (n) { if (n.quelle.icals.length < 20) n.quelle.icals.push({ url: '', name: '', farbe: '' }); }, true);
+      }
+      if (b.dataset.kalIcWeg !== undefined) {
+        var iw = Number(b.dataset.kalIcWeg);
+        return setze(function (n) { n.quelle.icals.splice(iw, 1); }, true);
       }
       if (b.id === 'kal_spAdd') {
         return setze(function (n) {
