@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.20.2] - 2026-11-30
+### Fixed
+- **Hintergrund (Video/Bild/Farbe) ragte über die Folie hinaus** (Urs 30.11., Presenter «Live»): reveal.js legt `.backgrounds` über die ganze Fläche, die Folie steht skaliert darin. Neu `SlideRenderer::hgRahmenJs()` setzt `.backgrounds` auf den Folienkasten (Breite × Höhe × Skalierung, zentriert) in Presenter, Zuschauer-/Geräte-Ansicht, Vorschau, Export und Render-Haken.
+- **«Medien nicht vollständig geladen (0/1)» trotz laufendem Hintergrund-Video**: gezählt wurde der Hintergrund der vorigen Folie (`.slide-background.present` ist bei `slidechanged` noch nicht nachgeführt). Jetzt `section.slideBackgroundElement`; `playing` zählt als bereit; Start-Folie über `Reveal.getCurrentSlide()`.
+
 ## [4.20.1] - 2026-11-30
 ### Fixed
 - **Hintergrund-Video mit In/Out schwarz, «Medien werden geladen … (0/1)» hängt** (Urs 30.11., zweiter Anlauf): `asset.php` hielt die Sitzungssperre (`session_start()` in `config.php`) während der ganzen Auslieferung; die Bereichs-Anfrage für den Sprung auf In wartete dahinter. Jetzt `session_write_close()` nach der Rechteprüfung.

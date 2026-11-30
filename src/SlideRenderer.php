@@ -3067,6 +3067,36 @@ JS;
     }
 
     /**
+     * Hintergrund im Folienrahmen (4.20.2, Urs 30.11.: «Die Folie wäre 1920×1080 gross…»): reveal.js 5.1.0 zieht
+     * `.reveal .backgrounds` (und damit .slide-background mit Bild, Video, Farbe) über die ganze .reveal-Fläche
+     * (reveal.css `.reveal .backgrounds{width:100%;height:100%}`), die Folie aber steht skaliert und zentriert darin
+     * (layout: left/top 50 %, translate(-50%,-50%) scale). In einer nicht 16:9-Fläche (Presenter «Live», Gerät, Vollbild
+     * auf anderem Format) lief das Hintergrund-Video so über den Folienrahmen hinaus. Hier wird .backgrounds bei
+     * ready/resize auf den Folienkasten (Breite × Höhe × Skalierung, zentriert) gesetzt; Ausschnitt, Spiegeln und
+     * object-fit:cover beziehen sich damit auf die Folie. Übersicht und Druckansicht bleiben unverändert.
+     */
+    public static function hgRahmenJs(): string
+    {
+        return <<<'JS'
+(function(){if(window.__sfHgRahmen)return;window.__sfHgRahmen=1;
+function setzen(){var r=window.Reveal;if(!r||!r.getRevealElement||!r.getBackgroundsElement)return;
+var re=r.getRevealElement(),bg=r.getBackgroundsElement();if(!re||!bg)return;var st=bg.style;
+if(re.classList.contains("overview")||(r.isPrintView&&r.isPrintView())){st.left=st.top=st.width=st.height="";return;}
+var c=r.getConfig?r.getConfig():{},s=r.getScale?r.getScale():1,w=parseFloat(c.width),h=parseFloat(c.height);
+if(!(w>0&&h>0&&s>0)||String(c.width).indexOf("%")>=0||String(c.height).indexOf("%")>=0){st.left=st.top=st.width=st.height="";return;}
+w*=s;h*=s;var W=re.clientWidth,H=re.clientHeight;
+st.left=((W-w)/2)+"px";st.top=((H-h)/2)+"px";st.width=w+"px";st.height=h+"px";}
+function spaeter(){if(window.requestAnimationFrame)requestAnimationFrame(setzen);else setTimeout(setzen,0);}
+window.sfHgRahmen=spaeter;
+function an(){var r=window.Reveal;if(!r||!r.on)return false;
+["ready","resize","overviewshown","overviewhidden","slidechanged"].forEach(function(n){r.on(n,spaeter);});
+if(r.isReady&&r.isReady())spaeter();return true;}
+if(!an()){var v=function(){if(!window.__sfHgRahmenAn&&an())window.__sfHgRahmenAn=1;};document.addEventListener("DOMContentLoaded",v);window.addEventListener("load",v);}
+window.addEventListener("resize",spaeter);})();
+JS;
+    }
+
+    /**
      * Laufzeit In/Out/Tempo (4.18.0) für <video data-v-in|data-v-out|data-v-tempo>: Start bei In, bei Out anhalten bzw. mit
      * der Schleifen-Option (loop) zurück zu In, Tempo über playbackRate (preservesPitch). Angehalten vor In (z. B. sfResetMedia
      * beim Folienwechsel setzt 0) → zurück auf In, damit das Bild bei In stehen bleibt. Hört am Dokument (Capture) auf die

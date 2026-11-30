@@ -227,12 +227,17 @@ JS : '';
     }
     function sfCollectMedia(slideEl) {
       var list = slideEl ? Array.from(slideEl.querySelectorAll('video, audio')) : [];
-      var bg = document.querySelector('.slide-background.present video, .slide-background.present audio');
+      /* 4.20.2: Hintergrund der Folie selbst (reveal.js: section.slideBackgroundElement). «.slide-background.present»
+         zeigte bei slidechanged noch auf die vorige Folie (reveal.js 5.1.0 meldet slidechanged vor backgrounds.update),
+         gezählt wurde ein fremdes, angehaltenes Video: «0/1», obwohl das richtige lief. */
+      var bgEl = slideEl && slideEl.slideBackgroundElement;
+      var bg = bgEl ? bgEl.querySelector('video, audio')
+        : document.querySelector('.slide-background.present video, .slide-background.present audio');
       if (bg) list.push(bg);
       return list.filter(function (el, i, arr) { return arr.indexOf(el) === i; });
     }
     function sfMediaIsReady(el) {
-      return !!el.error || el.readyState >= 2;
+      return !!el.error || el.readyState >= 2 || (!el.paused && el.currentTime > 0);
     }
     function sfMediaStatusTrackSlide(slideEl) {
       if (sfMediaStatusWatch) sfMediaStatusWatch.cancel();
@@ -250,6 +255,7 @@ JS : '';
         els.forEach(function (el) {
           el.removeEventListener('canplay', onReadyEvent);
           el.removeEventListener('loadeddata', onReadyEvent);
+          el.removeEventListener('playing', onReadyEvent);
           el.removeEventListener('sf-hydrated', onReadyEvent);
           el.removeEventListener('error', onReadyEvent);
         });
@@ -276,6 +282,7 @@ JS : '';
         if (sfMediaIsReady(el)) return;
         el.addEventListener('canplay', onReadyEvent);
         el.addEventListener('loadeddata', onReadyEvent);
+        el.addEventListener('playing', onReadyEvent);
         el.addEventListener('sf-hydrated', onReadyEvent);
         el.addEventListener('error', onReadyEvent, { once: true });
       });
@@ -459,7 +466,7 @@ JS : '';
         }
       }, true);
     })();
-JS;
+JS . "\n" . SlideRenderer::hgRahmenJs();
     }
 
     /** Einheitlicher Folien-Medien-Handler für Export, Vorschau und öffentlichen Link. */
@@ -484,7 +491,7 @@ JS;
       var slide = Reveal.getCurrentSlide && Reveal.getCurrentSlide();
       if (slide) sfArmMediaTriggers(slide, playTimers);
     });
-    Reveal.on('ready', function (e) { onSlideReady(e.currentSlide); });
+    Reveal.on('ready', function (e) { onSlideReady(Reveal.getCurrentSlide() || e.currentSlide); });
     Reveal.on('slidechanged', function (e) {
       sfResetMedia(e.previousSlide);
       onSlideReady(e.currentSlide);

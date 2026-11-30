@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **30.11. 4.20.2 gebaut** (`entwickler/slideforge-hg-rahmen` ab 4.20.1 ca4641f, Worktree `gemeinde/wt-sf-hg-rahmen`, ASSET 850): Hintergrund nur im Folienrahmen (`SlideRenderer::hgRahmenJs`), Medien-Zähler nimmt den Hintergrund der eigenen Folie (`slideBackgroundElement`). Nicht im Browser geprüft. Nicht ausgeliefert.
+
 - **Live 30.11.: SF 4.20.1 Biel (2406ee1, Tag v4.20.1, Rauchprobe ok).** Offen: Urs prüft Video mit In/Out (Ursache Sitzungssperre nur aus dem Code).
 
 - **30.11. 4.20.1 gebaut** (`entwickler/slideforge-hgvideo-fix2` ab 4.20.0 8f48f86, Worktree `gemeinde/wt-sf-hgvideo-fix2`, ASSET 849): Hintergrund-Video In/Out schwarz → asset.php gibt die Sitzungssperre frei (Sprung-Anfrage wartete); Medien-Warten max. 20 s; Meldung «Video ohne Bild» (Codec) in Präsentation und Bühne. Nicht im Browser geprüft. Nicht ausgeliefert.

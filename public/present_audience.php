@@ -466,6 +466,7 @@ html,body{margin:0;height:100%;background:#000;} .sf-object{color:#fff;}
       try { Reveal.configure({ width: d.width, height: d.height }); } catch (e) {}
       Reveal.sync();
       Reveal.slide(0, 0);
+      if (typeof window.sfHgRahmen === 'function') window.sfHgRahmen();
       if (frei) {
         document.querySelectorAll('video, audio').forEach(function (el) { try { el.muted = false; } catch (e) {} });
       }

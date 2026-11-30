@@ -125,6 +125,8 @@ window.SF_LASER = <?= json_encode(['color' => $laserColor, 'size' => $laserSize,
     touch: <?= $isMain ? 'true' : 'false' ?>,
     help: false
   });
+  // 4.20.2: Hintergrund (Bild/Video) im Folienrahmen statt über die ganze Fläche.
+  <?= SlideRenderer::hgRahmenJs() ?>
   window.sfReady = true;
   <?php if ($isMain && $startSlide > 0): ?>
   Reveal.on('ready', function () { Reveal.slide(<?= (int)$startSlide ?>, 0); });
@@ -398,7 +400,7 @@ window.SF_LASER = <?= json_encode(['color' => $laserColor, 'size' => $laserSize,
       // Kein sfArmMediaTriggers — Start kommt von present.js an die Zuschauer-Ansicht.
     }
     prepMedia();
-    Reveal.on('ready', function (e) { onSlideReady(e.currentSlide); });
+    Reveal.on('ready', function (e) { onSlideReady(Reveal.getCurrentSlide() || e.currentSlide); });
     Reveal.on('slidechanged', function (e) {
       prepMedia();
       sfResetMedia(e.previousSlide);
