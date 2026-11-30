@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **Live 30.11.: SF 4.20.3 Biel (c8769c6, Tag v4.20.3, Rauchprobe ok).** Offen: Filmstreifen-Kachel Folie 3 ohne weissen Verlauf (Ursache unbekannt, Urs gefragt, was der Verlauf ist).
+
 - **30.11. 4.20.3 gebaut** (gleicher Zweig/Worktree auf b73e105, ASSET 851): Richtung der Text-Animation als Schaltflächen. **Offen:** Filmstreifen-Kachel Folie 3 «Café 47» ohne Überlagerung, Ursache aus dem Code nicht gefunden (braucht slides.json von Biel). Nicht im Browser geprüft. Nicht ausgeliefert.
 
 - **30.11. 4.20.2 gebaut** (`entwickler/slideforge-hg-rahmen` ab 4.20.1 ca4641f, Worktree `gemeinde/wt-sf-hg-rahmen`, ASSET 850): Hintergrund nur im Folienrahmen (`SlideRenderer::hgRahmenJs`), Medien-Zähler nimmt den Hintergrund der eigenen Folie (`slideBackgroundElement`). Nicht im Browser geprüft. Nicht ausgeliefert.
