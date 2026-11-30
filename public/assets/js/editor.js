@@ -11053,9 +11053,9 @@
         + fieldKachelWahl('p_taEinheit', escapeHtml(I.taEinheit || 'Schreibstil'),
           ['zeichen', 'wort', 'zeile'].map((v) => ({ value: v, label: (I.taEinheitOpt && I.taEinheitOpt[v]) || v, icon: TA_EINHEIT_ICONS[v] })), ta.einheit, 3);
       if (TA_RICHTUNGEN[ta.effekt]) {
-        html += '<div class="props-fx-row props-fx-selects">'
-          + fieldSelectKV('p_taRichtung', escapeHtml(I.taRichtung || 'Richtung'), opts(TA_RICHTUNGEN[ta.effekt], I.taRichtungOpt), ta.richtung)
-          + '</div>';
+        /* 4.20.3 (Urs 30.11.: «Mach Richtungen auch als Schaltfläche»): Kacheln wie «Animieren»/«Schreibstil». */
+        html += fieldKachelWahl('p_taRichtung', escapeHtml(I.taRichtung || 'Richtung'),
+          TA_RICHTUNGEN[ta.effekt].map((v) => ({ value: v, label: (I.taRichtungOpt && I.taRichtungOpt[v]) || v, icon: TA_RICHTUNG_ICONS[v] || '' })), ta.richtung, 3);
       }
     }
     if (ta) {
@@ -12561,6 +12561,13 @@
     zeile: effectSvg('<path d="M4 8h16"/><path d="M4 12h16"/><path d="M4 16h10"/>'),
   };
 
+  const TA_RICHTUNG_ICONS = {
+    hoch: effectSvg('<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>'),
+    runter: effectSvg('<path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>'),
+    links: effectSvg('<path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/>'),
+    rechts: effectSvg('<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>'),
+  };
+
   function fieldIconPicker(id, label, options, selected, groupClass) {
     const cls = 'format-toggle-group effect-icon-grid' + (groupClass ? ' ' + groupClass : '');
     return '<label>' + label + '</label><div class="' + cls + '" id="' + id + '_group" data-picker-field="' + id + '">' +
@@ -13561,7 +13568,7 @@
     });
     bindValueIconPicker('p_taWann', (v) => setzeTa({ wann: v }, true));
     bindValueIconPicker('p_taEinheit', (v) => setzeTa({ einheit: v }, true));
-    on('p_taRichtung', 'change', (e) => setzeTa({ richtung: e.target.value }, true));
+    bindValueIconPicker('p_taRichtung', (v) => setzeTa({ richtung: v }, true));
     on('p_taDauer', 'change', (e) => setzeTa({ dauer: parseFloat(String(e.target.value).replace(',', '.')) || 0 }));
     on('p_taVerz', 'change', (e) => setzeTa({ verzoegerung: parseFloat(String(e.target.value).replace(',', '.')) || 0 }));
     on('p_taUmkehren', 'change', (e) => setzeTa({ umkehren: !!e.target.checked }, true));

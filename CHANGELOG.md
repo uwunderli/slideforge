@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.20.3] - 2026-11-30
+### Changed
+- Effekte › Text: «Richtung» der Text-Animation als Symbol-Schaltflächen (Pfeile hoch/runter/links/rechts) wie «Animieren» und «Schreibstil» statt Dropdown (Urs 30.11.).
+
 ## [4.20.2] - 2026-11-30
 ### Fixed
 - **Hintergrund (Video/Bild/Farbe) ragte über die Folie hinaus** (Urs 30.11., Presenter «Live»): reveal.js legt `.backgrounds` über die ganze Fläche, die Folie steht skaliert darin. Neu `SlideRenderer::hgRahmenJs()` setzt `.backgrounds` auf den Folienkasten (Breite × Höhe × Skalierung, zentriert) in Presenter, Zuschauer-/Geräte-Ansicht, Vorschau, Export und Render-Haken.
