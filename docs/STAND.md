@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **30.11. 4.21.0 gebaut** (`entwickler/slideforge-vorbereiten` ab 4.20.13 359864d, Worktree `gemeinde/wt-sf-vorbereiten`, ASSET 862): Hintergrund-Video vorbereiten (ffmpeg über Hub-Takt/Haken-Kette, scripts/vorbereiten.php, Feld `vorbereitet` nur im Paket) + In/Out-Marker auf der Zeitleiste. Nie gegen echtes ffmpeg gelaufen, nicht im Browser geprüft, nicht ausgeliefert. Offen: Video-Objekte, Export, Takt-Rückfall nur täglich.
+
 - **Live 30.11.: SF 4.20.13 Biel (c4c6c9a, Tag v4.20.13, Rauchprobe ok).** (4.20.12 ausgelassen.) SignForge 0.4.6 live.
 
 - **30.11. 4.20.13 gebaut** (`entwickler/slideforge-look` ab 4.20.11 e26343b, Worktree `gemeinde/wt-sf-look`, ASSET 861): Hub-Look der Person auch im eigenen Tab (SignForge «Folie bearbeiten», Link) und verschachtelt; liest window.top, merkt Server + localStorage. Nicht im Browser geprüft, nicht ausgeliefert.

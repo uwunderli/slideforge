@@ -8067,6 +8067,17 @@ body.hub-split-resizing {
 .sf-vz input[type=number].is-invalid { border-color: var(--danger); }
 .sf-vz-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; }
 .sf-vz-tempi { flex-wrap: wrap; }
+/* 4.21.0 (Urs 30.11.): In/Out auf der Zeitleiste — Bereich In–Out in Akzentfarbe, Rest gedämpft, ziehbare Marker mit Zeit im Tooltip. */
+.sf-vz-leiste { height: 30px; }
+.sf-vz-pos { margin-top: 8px; }
+.sf-vz-schiene { position: absolute; top: 15px; left: 0; width: 100%; height: 8px; border-radius: 4px; background: var(--border); pointer-events: none; }
+.sf-vz-bereich { top: 15px; background: color-mix(in srgb, var(--accent, #3a6c8d) 70%, transparent); }
+.sf-vz-marke { position: absolute; top: 0; display: none; width: 12px; height: 10px; margin-left: -6px; z-index: 2; cursor: ew-resize; touch-action: none; }
+.sf-vz-marke.is-sichtbar { display: block; }
+.sf-vz-marke[data-fest] { cursor: default; }
+.sf-vz-marke::before { content: ""; position: absolute; left: 1px; top: 0; width: 10px; height: 8px; background: var(--accent, #3a6c8d); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.sf-vz-marke::after { content: ""; position: absolute; left: 5px; top: 8px; width: 2px; height: 16px; background: var(--accent, #3a6c8d); pointer-events: none; }
+.sf-vz-marke.is-aktiv::before, .sf-vz-marke:not([data-fest]):hover::before { transform: scale(1.25); transform-origin: 50% 0; }
 /* 4.18.0 Nachtrag B2: Standbild-Fehler sichtbar; Schnellfilter-Kacheln ohne Standbild zeigen ein Farbmuster. */
 .props-media-edit .sf-vid-fehler { color: var(--danger); border-color: var(--danger); }
 .sf-bf-mini .sf-bf-muster { display: block; width: 100%; height: 100%; background: linear-gradient(135deg, #3a6c8d, #87b42b 50%, #d9a441); }

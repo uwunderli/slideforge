@@ -341,6 +341,14 @@ $bootstrap = [
         'bf_copy' => t('media_edit.copy'),
         'bf_paste' => t('media_edit.paste'),
         'bf_note' => t('media_edit.note'),
+        /* 4.21.0: Hintergrund-Video vorbereiten */
+        'vorb_bereit' => t('vorb.ready'),
+        'vorb_offen' => t('vorb.on_save'),
+        'vorb_wartet' => t('vorb.waiting'),
+        'vorb_laeuft' => t('vorb.running'),
+        'vorb_fehler' => t('vorb.failed'),
+        'vorb_weiter' => t('vorb.retry'),
+        'vorb_neu' => t('vorb.redo'),
         /* 4.9.3: Unterreiter Bild | Hintergrund, Vorschau, Bild-Stil */
         'bf_hint_bild' => t('media_edit.hint_bild'),
         'bf_hint_bg' => t('media_edit.hint_bg'),

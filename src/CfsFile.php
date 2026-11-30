@@ -38,6 +38,8 @@ final class CfsFile
         $rewrite = static function (string $json) use ($id, &$assets): string {
             return self::sammle($id, $json, $assets);
         };
+        // 4.21.0: vorbereitete Hintergrund-Videos mitnehmen, soweit sie unter die Paketgrenze passen (Feld `vorbereitet`)
+        $slidesRaw = Vorbereiten::paketFelder($id, $slidesRaw, self::vorbBudget($id, $external !== null))[0];
         $slidesOut = $rewrite($slidesRaw);
         foreach (self::META_DROP as $k) {
             unset($meta[$k]);
@@ -104,12 +106,13 @@ final class CfsFile
         }, $json);
     }
 
-    /** Medien der Präsentation, die (noch) keine Folie nennt, kommen mit (Medienbibliothek der Präsentation). */
+    /** Medien der Präsentation, die (noch) keine Folie nennt, kommen mit (Medienbibliothek der Präsentation). 4.21.0: ohne abgeleitete
+     *  Dateien (vorbereitete Videos kommen nur über das Feld `vorbereitet`). */
     private static function eigeneMedien(string $dir, array &$assets): void
     {
         foreach (glob($dir . '/assets/*') ?: [] as $f) {
             $n = basename($f);
-            if (is_file($f) && !is_link($f) && !isset($assets[$n])) {
+            if (is_file($f) && !is_link($f) && !isset($assets[$n]) && !Vorbereiten::istAbgeleitet($n)) {
                 $assets[$n] = $f;
             }
         }
@@ -130,6 +133,27 @@ final class CfsFile
      */
     public static function groesse(string $id, bool $extern): array
     {
+        $g = self::groesseOhneVorb($id, $extern);
+        // 4.21.0: vorbereitete Hintergrund-Videos, die pack() mitnimmt (nur im Rest bis Grenze − 10 MB)
+        $raw = (string)@file_get_contents(Presentation::dir($id) . '/slides.json');
+        foreach (Vorbereiten::paketFelder($id, $raw, max(0, self::grenze() - 10 * 1048576 - $g['bytes']))[1] as $n => $p) {
+            $b = (int)@filesize($p);
+            $g['bytes'] += $b;
+            $g['medien'][] = ['name' => (string)$n, 'bytes' => $b];
+        }
+        usort($g['medien'], static fn(array $a, array $b): int => $b['bytes'] <=> $a['bytes']);
+        return $g;
+    }
+
+    /** 4.21.0: Rest bis Grenze − 10 MB für vorbereitete Videos. */
+    private static function vorbBudget(string $id, bool $extern): int
+    {
+        return max(0, self::grenze() - 10 * 1048576 - self::groesseOhneVorb($id, $extern)['bytes']);
+    }
+
+    /** Grösse ohne vorbereitete Videos (Felder `vorbereitet` entfernt). @return array{bytes:int,medien:list<array{name:string,bytes:int}>} */
+    private static function groesseOhneVorb(string $id, bool $extern): array
+    {
         $dir = Presentation::dir($id);
         $assets = [];
         $bytes = 0;
@@ -137,7 +161,8 @@ final class CfsFile
             $bytes += (int)@filesize($dir . '/' . $f);
         }
         foreach (['slides.json', 'meta.json'] as $f) {
-            self::sammle($id, is_file($dir . '/' . $f) ? (string)file_get_contents($dir . '/' . $f) : '', $assets);
+            $raw = is_file($dir . '/' . $f) ? (string)file_get_contents($dir . '/' . $f) : '';
+            self::sammle($id, $f === 'slides.json' ? Vorbereiten::paketFelder($id, $raw, -1)[0] : $raw, $assets);
         }
         self::eigeneMedien($dir, $assets);
         $medien = [];

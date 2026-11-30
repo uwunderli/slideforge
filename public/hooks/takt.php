@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Takt des Hubs (Job `slideforge.aufraeumen` in der Cronverwaltung, kein eigener Cron): entfernt Arbeitskopien, die seit
  * 14 Tagen niemand geöffnet hat (Ungespeichertes erst nach 28 Tagen), und alte Zwischendateien. POST, nur mit der Signatur
- * des Hub-Systembenutzers.
+ * des Hub-Systembenutzers. 4.21.0: zugleich Glied der Haken-Kette «Hintergrund-Video vorbereiten» (Vorbereiten::schritt).
  */
 require dirname(__DIR__, 2) . '/config.php';
 
@@ -27,9 +27,23 @@ if (empty($r['ok']) || ($r['caller'] ?? '') !== '__system__') {
 }
 ignore_user_abort(true);
 @set_time_limit(600);
+/* 4.21.0 Haken-Kette (Vorbereiten::anstossen): Aufruf aus der Kette und Aufräumen lief in den letzten 20 h → nur ein Schritt
+   «Hintergrund-Video vorbereiten» (Ergebnis übernehmen, nächsten Arbeiter starten), kein Aufräumen. */
+$voll = Vorbereiten::dir() . '/.takt-voll';
+if (Vorbereiten::kette() && is_file($voll) && (int)@filemtime($voll) > time() - 72000) {
+    echo json_encode(['ok' => true, 'kette' => true, 'vorbereiten' => Vorbereiten::schritt()]);
+    exit;
+}
 $nav = ['action' => 'error'];
 try {
     $nav = SettingsNav::syncIfChanged(true); // Einstellungs-Unterpunkte beim Hub melden, einmal am Tag (3.9.3)
 } catch (Throwable) {
 }
-echo json_encode(['ok' => true, 'settingsNav' => $nav['action']] + Workspace::cleanup(14));
+$aufgeraeumt = Workspace::cleanup(14);
+@touch($voll);
+$vb = ['uebernommen' => 0, 'gestartet' => 0, 'offen' => 0];
+try {
+    $vb = Vorbereiten::schritt();   // 4.21.0: Rückfall, falls ein Anstoss verloren ging
+} catch (Throwable) {
+}
+echo json_encode(['ok' => true, 'settingsNav' => $nav['action'], 'vorbereiten' => $vb] + $aufgeraeumt);

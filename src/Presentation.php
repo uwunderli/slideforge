@@ -2012,7 +2012,7 @@ class Presentation
                 continue;
             }
             $name = basename($path);
-            if (!preg_match('/^[a-zA-Z0-9._-]+$/', $name)) {
+            if (!preg_match('/^[a-zA-Z0-9._-]+$/', $name) || Vorbereiten::istAbgeleitet($name)) {   // 4.21.0: vorbereitete Videos
                 continue;
             }
             $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
@@ -2080,7 +2080,7 @@ class Presentation
                 continue;
             }
             $name = basename($path);
-            if (!preg_match('/^[a-zA-Z0-9._-]+$/', $name)) {
+            if (!preg_match('/^[a-zA-Z0-9._-]+$/', $name) || Vorbereiten::istAbgeleitet($name)) {   // 4.21.0: vorbereitete Videos
                 continue;
             }
             if (!empty($refs[$name])) {

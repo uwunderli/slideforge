@@ -2057,6 +2057,8 @@ JS;
     {
         $html = '';
         $slidesList = array_values($slidesData['slides'] ?? []);
+        /* 4.21.0: Hintergrund-Video mit Effekten als vorbereitete Datei (Vorbereiten::fuerWiedergabe), sonst Live wie bisher. */
+        $slidesList = array_map(static fn($s) => is_array($s) ? Vorbereiten::fuerWiedergabe($s) : $s, $slidesList);
         $transitionPairs = self::transitionPairs($slidesList);
         if ($slidesList) {
             $html .= self::transitionCss($withScript) . "\n";

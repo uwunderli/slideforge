@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [4.21.0] - 2026-11-30
+### Added
+- Hintergrund-Video vorbereiten (Urs 30.11.: «ja, das bauen wir so»): Beim Speichern merkt SlideForge für jedes Hintergrund-Video mit Ausschnitt/Zoom, Bildfilter, Spiegeln oder In/Out/Tempo eine fertige Wiedergabe-Datei vor (MP4 H.264, Folienformat bis 1920×1080, ≤ 30 fps, ohne Ton). Gerechnet wird im Hintergrund über den Hub-Takt (Haken-Kette, ein Auftrag zur Zeit, Fortschritt im Task Manager). Präsentation, Presenter und Gerät spielen dann diese Datei ohne Live-Effekte ab; Überlagerung und Objekte bleiben live, der Editor bleibt live. Ändern sich die Einstellungen, gilt bis zur neuen Datei wieder das Live-Rechnen. Medien › Hintergrund zeigt «Vorbereitet ✓ / wird vorbereitet / Fehler» mit «Neu vorbereiten». Die Datei kommt beim nächsten Speichern in die .cfs, solange die Paketgrenze reicht.
+- Zeitleiste (Medien › Hintergrund und Video-Objekt): Bereich In–Out hervorgehoben, ziehbare Marker bei In und Out mit Zeit im Tooltip (Urs 30.11.: «Kannst du hier die In- und Out-Marker noch anzeigen?»).
+
 ## [4.20.13] - 2026-11-30
 ### Fixed
 - Hub-Aussehen der Person (Urs 30.11.: «wird das Layout des Users (hier blau) nicht übernommen»): SlideForge im eigenen Tab (SignForge «Folie bearbeiten», direkter Link) zeigte Sand. Der Frühstart brach ohne Rahmen ab und kannte nur den serverseitig gemerkten Wert, der bisher nur nach einer Nachricht des direkten Hub-Rahmens gespeichert wurde. Jetzt liest SlideForge im Rahmen (auch verschachtelt in FileForge/SignForge) das aktuelle Paar aus dem Hub-Fenster und merkt es sich je Person (Server) und im Browser (localStorage); ohne Rahmen gelten diese Werte schon im ersten Bild.

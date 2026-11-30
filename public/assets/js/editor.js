@@ -8167,12 +8167,17 @@
     /* 4.18.1: Hintergrund-Video mit derselben Zeitleiste (In/Out, Tempo) wie das Video-Objekt, dazu die Schleife. */
     if (hgVid) {
       html += vzHtml({ src: hgBg.value, poster: hgBg.poster, vIn: hgBg.vIn, vOut: hgBg.vOut, vTempo: hgBg.vTempo }, 'vzh')
-        + toggleRow('id="hg_loop"' + aus, hgBg.loop !== false, I.loop || 'In Dauerschleife wiederholen');
+        + toggleRow('id="hg_loop"' + aus, hgBg.loop !== false, I.loop || 'In Dauerschleife wiederholen')
+        /* 4.21.0: Stand der vorbereiteten Wiedergabe-Datei (vorbStandLaden) */
+        + '<div class="props-transfer-row sf-vorb" id="sf_vorb" hidden><span class="props-hint" id="sf_vorb_text" role="status" aria-live="polite"></span>'
+        + (SF.canEdit ? '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm" id="sf_vorb_neu" hidden>' + escapeHtml(I.vorb_neu || 'Neu vorbereiten') + '</button>' : '')
+        + '</div>';
     }
     if (!vid && !hgVid) html += neuSpeichernHtml(ziel);   // Video: ohne Neuberechnung (4.18.0)
     panel.innerHTML = html;
     bfVorschauVerdrahten(panel, ziel);
     if (hgVid) wireVideoZeit(hgZeitZugriff());
+    if (hgVid) vorbStandLaden(400);
     if (!SF.canEdit) {
       panel.querySelectorAll('input:not(.sf-vz-pos)').forEach((el) => { el.disabled = true; });
       return;
@@ -10611,6 +10616,48 @@
     return String(t).replace('.', ',') + '×';
   }
 
+  /** 4.21.0: Stand des vorbereiteten Hintergrund-Videos (Medien › Hintergrund): Vorbereitet ✓ · wird vorbereitet · Fehler; «Neu vorbereiten».
+      Gilt für den gespeicherten Stand der Folie; läuft etwas, wird alle 5 s nachgefragt, solange das Feld sichtbar ist. */
+  function vorbStandLaden(warten) {
+    clearTimeout(SF.vorbUhr);
+    SF.vorbUhr = setTimeout(() => {
+      const box = document.getElementById('sf_vorb');
+      if (!box) return;
+      const folie = SF.currentIndex || 0;
+      fetch('api.php?action=vorbereiten_stand&id=' + encodeURIComponent(SF.id) + '&folie=' + folie)
+        .then((r) => r.json())
+        .then((j) => { if (j && j.ok && document.getElementById('sf_vorb') === box && (SF.currentIndex || 0) === folie) vorbStandZeigen(box, j, folie); })
+        .catch(() => {});
+    }, warten || 0);
+  }
+
+  function vorbStandZeigen(box, j, folie) {
+    const text = document.getElementById('sf_vorb_text');
+    const knopf = document.getElementById('sf_vorb_neu');
+    const st = j.stand || 'keine';
+    box.hidden = st === 'keine';
+    if (st === 'keine') return;
+    let t = '';
+    if (st === 'bereit') t = I.vorb_bereit || 'Vorbereitet ✓';
+    else if (st === 'offen') t = I.vorb_offen || 'Wird beim Speichern vorbereitet';
+    else if (st === 'wartet') t = I.vorb_wartet || 'Wird vorbereitet …';
+    else if (st === 'laeuft') t = (I.vorb_laeuft || 'Wird vorbereitet … {p} %').replace('{p}', String(j.fortschritt || 0));
+    else if (st === 'fehler') t = (I.vorb_fehler || 'Fehler: {f}').replace('{f}', j.fehler || '') + (j.weiter ? ' ' + (I.vorb_weiter || '(neuer Versuch folgt)') : '');
+    text.textContent = t;
+    text.classList.toggle('sf-vid-fehler', st === 'fehler');
+    if (knopf) {
+      knopf.hidden = !(st === 'bereit' || st === 'fehler');
+      knopf.onclick = () => {
+        knopf.disabled = true;
+        window.SFEditor.flush().then(() => api('vorbereiten_neu', { folie: folie }))
+          .then((r) => vorbStandZeigen(box, r, folie))
+          .catch((e) => setSaveStatus(e.message, true))
+          .finally(() => { knopf.disabled = false; });
+      };
+    }
+    if (st === 'wartet' || st === 'laeuft') vorbStandLaden(5000);
+  }
+
   /** p: Kennungs-Vorsatz (vz/vzh); obj: src, poster, vIn/vOut/vTempo. */
   function vzHtml(obj, p) {
     const id = (n) => p + '_' + n;
@@ -10626,8 +10673,11 @@
       + '<div class="sf-vz" role="group" aria-labelledby="' + id('titel') + '">'
       + '<div class="sf-vz-vorschau"><video class="sf-vz-video" id="' + id('video') + '" src="' + escapeHtml(obj.src || '') + '"'
       + (obj.poster ? ' poster="' + escapeHtml(obj.poster) + '"' : '') + ' preload="metadata" muted playsinline aria-hidden="true"></video></div>'
-      + '<div class="sf-vz-leiste"><div class="sf-vz-bereich" id="' + id('bereich') + '" aria-hidden="true"></div>'
-      + '<input type="range" class="sf-vz-pos" id="' + id('pos') + '" min="0" max="0" step="0.01" value="0" aria-label="' + escapeHtml(I.vz_position || 'Position') + '"></div>'
+      + '<div class="sf-vz-leiste"><div class="sf-vz-schiene" aria-hidden="true"></div><div class="sf-vz-bereich" id="' + id('bereich') + '" aria-hidden="true"></div>'
+      + '<input type="range" class="sf-vz-pos" id="' + id('pos') + '" min="0" max="0" step="0.01" value="0" aria-label="' + escapeHtml(I.vz_position || 'Position') + '">'
+      /* 4.21.0 (Urs 30.11.: «Kannst du hier die In- und Out-Marker noch anzeigen?»): Marker bei In und Out, ziehbar; Tastatur über die Felder In/Out. */
+      + '<span class="sf-vz-marke sf-vz-marke--in" id="' + id('m_in') + '" aria-hidden="true"' + (SF.canEdit ? '' : ' data-fest="1"') + '></span>'
+      + '<span class="sf-vz-marke sf-vz-marke--out" id="' + id('m_out') + '" aria-hidden="true"' + (SF.canEdit ? '' : ' data-fest="1"') + '></span></div>'
       + '<div class="sf-vz-zeile">'
       + '<button type="button" class="hub-btn hub-btn--ghost hub-btn--sm sf-vz-play" id="' + id('play') + '" aria-pressed="false" aria-label="' + escapeHtml(I.vz_play || 'Abspielen') + '" title="' + escapeHtml(I.vz_play || 'Abspielen') + '">' + hubSpriteIcon('play') + '</button>'
       + '<span class="sf-vz-jetzt" id="' + id('jetzt') + '">' + vzText(vz.vIn) + '</span><span class="sf-vz-dauer" id="' + id('dauer') + '"></span></div>'
@@ -10699,13 +10749,24 @@
     /* Filter wie auf der Folie auch in der Vorschau (ohne Ausschnitt, damit In/Out am ganzen Bild gewählt wird). */
     const f = zz.filter();
     if (f) v.style.filter = bildFilterCss(f, '0px').replace(/\s*blur\([^)]*\)/, '') || 'none';
+    const mIn = el('m_in');
+    const mOut = el('m_out');
+    /* 4.21.0: Bereich In–Out und Marker zeichnen (auch während des Ziehens mit vorläufigen Werten). */
+    const markenZeichnen = (vIn, ende) => {
+      if (!(D > 0)) return;
+      bereich.style.left = (vIn / D * 100) + '%';
+      bereich.style.width = (Math.max(0, ende - vIn) / D * 100) + '%';
+      [[mIn, vIn, (I.vz_in || 'In') + ' ' + vzText(vIn)], [mOut, ende, (I.vz_out || 'Out') + ' ' + vzText(ende)]].forEach(([m, t, txt]) => {
+        if (!m) return;
+        m.style.left = (t / D * 100) + '%';
+        m.title = txt;
+        m.classList.add('is-sichtbar');
+      });
+    };
     const zeichnen = () => {
       const w = werte();
       const ende = w.vOut === null ? D : w.vOut;
-      if (D > 0) {
-        bereich.style.left = (w.vIn / D * 100) + '%';
-        bereich.style.width = (Math.max(0, ende - w.vIn) / D * 100) + '%';
-      }
+      markenZeichnen(w.vIn, ende);
       if (document.activeElement !== inF) { inF.value = vzText(w.vIn); inF.classList.remove('is-invalid'); inF.removeAttribute('aria-invalid'); }
       if (document.activeElement !== outF) { outF.value = w.vOut === null ? '' : vzText(w.vOut); outF.classList.remove('is-invalid'); outF.removeAttribute('aria-invalid'); }
       outF.placeholder = D > 0 ? vzText(D) : '';
@@ -10795,6 +10856,46 @@
     [inF, outF].forEach((el) => el.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); el.dispatchEvent(new Event('change')); }
     }));
+    /* 4.21.0: Marker ziehen — vorläufig zeichnen, beim Loslassen einmal setzen (ein Schritt Rückgängig). */
+    [[mIn, 'in'], [mOut, 'out']].forEach(([m, teil]) => {
+      if (!m) return;
+      let zieht = false;
+      let t = 0;
+      const zeit = (e) => {
+        const r = pos.getBoundingClientRect();
+        const w = werte();
+        const roh = r.width > 0 ? (e.clientX - r.left) / r.width * D : 0;
+        return teil === 'in'
+          ? Math.max(0, Math.min(roh, (w.vOut === null ? D : w.vOut) - 0.05))
+          : Math.max(w.vIn + 0.05, Math.min(D, roh));
+      };
+      m.addEventListener('pointerdown', (e) => {
+        if (!(D > 0) || e.button !== 0) return;
+        e.preventDefault();
+        zieht = true;
+        t = zeit(e);
+        try { m.setPointerCapture(e.pointerId); } catch (err) { /* älterer Browser */ }
+        m.classList.add('is-aktiv');
+      });
+      m.addEventListener('pointermove', (e) => {
+        if (!zieht) return;
+        t = zeit(e);
+        const w = werte();
+        if (teil === 'in') { markenZeichnen(t, w.vOut === null ? D : w.vOut); inF.value = vzText(t); }
+        else { markenZeichnen(w.vIn, t); outF.value = vzText(t); }
+        stelle(t);
+      });
+      const fertig = () => {
+        if (!zieht) return;
+        zieht = false;
+        m.classList.remove('is-aktiv');
+        if (teil === 'in') vzSetzen(zz, { vIn: Math.round(t * 1000) / 1000 });
+        else vzSetzen(zz, { vOut: t >= D - 0.02 ? null : Math.round(t * 1000) / 1000 });
+        zeichnen();
+      };
+      m.addEventListener('pointerup', fertig);
+      m.addEventListener('pointercancel', fertig);
+    });
     el('in_hier')?.addEventListener('click', () => vzHier(zz, 'in'));
     el('out_hier')?.addEventListener('click', () => vzHier(zz, 'out'));
     el('reset')?.addEventListener('click', () => {

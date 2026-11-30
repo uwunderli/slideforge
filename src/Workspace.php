@@ -256,6 +256,8 @@ final class Workspace
         $lock = self::lock((string)$w['key']);
         try {
             $w = self::get((string)$w['key']) ?? $w;
+            // 4.21.0: Hintergrund-Videos mit Effekten vormerken (Arbeit im Hub-Takt), veraltete vorbereitete Dateien löschen
+            Vorbereiten::abgleich($id, $person);
             $sig = self::signature($id);
             if (!$force && $w['source'] === 'cfs' && $sig === (string)($w['sig'] ?? '')) {
                 return ['ok' => true, 'error' => '', 'saved' => false, 'oid' => (string)$w['oid']];
