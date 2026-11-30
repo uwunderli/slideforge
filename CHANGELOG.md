@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.28.1] - 2026-11-30
+
+### Behoben
+- Text-Animation mit Listen (Urs 30.11.: «Bei dieser Folie werden die Listenpunkte nicht animiert, bei einer Text Annimation»): Der Listenpunkt (• ◦ ▪ bzw. «1.») ist ein eigener Teil und erscheint zusammen mit dem ersten Wort bzw. der Zeile, statt von Anfang an dazustehen.
+
 ## [4.28.0] - 2026-11-30
 
 ### Geändert

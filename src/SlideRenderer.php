@@ -1624,6 +1624,53 @@ class SlideRenderer
      * 4.7.0: --sf-ta-s = -1 (gerade Nummer) bzw. 1 (ungerade) für «Zusammenführen»; bei «Zeichen» liegen die Zeichen eines Wortes
      * in <span class="sf-ta-w"> (kein Umbruch mitten im Wort, auch wenn die Teile inline-block sind). $max = höchste Nummer.
      */
+    /**
+     * 4.28.1 (Urs 30.11.: «Bei dieser Folie werden die Listenpunkte nicht animiert, bei einer Text Animation»): der Listenpunkt
+     * (::marker) gehört zu keinem Teil und stand sofort da. Für die Text-Animation wird er ein eigenes Element `.sf-ta-mk` am Anfang
+     * des <li> (Punkt je Ebene • ◦ ▪, nummerierte Listen mit «n.»); textAnimCss blendet den echten Marker aus und setzt den Ersatz
+     * links neben die Zeile. So läuft er als Teil mit dem Text.
+     */
+    private static function textAnimListenpunkte(\DOMDocument $doc, \DOMNode $root): void
+    {
+        $xp = new \DOMXPath($doc);
+        foreach (iterator_to_array($xp->query('.//li', $root) ?: []) as $li) {
+            if (!($li instanceof \DOMElement)) {
+                continue;
+            }
+            $liste = $li->parentNode instanceof \DOMElement ? $li->parentNode : null;
+            $ol = $liste !== null && strtolower($liste->tagName) === 'ol';
+            $stil = strtolower((string)($liste?->getAttribute('style') ?? '') . ';' . $li->getAttribute('style'));
+            if (str_contains($stil, 'list-style-type:none') || str_contains($stil, 'list-style: none') || str_contains($stil, 'list-style:none')) {
+                continue;
+            }
+            if ($ol) {
+                $n = max(1, (int)($liste->getAttribute('start') ?: 1));
+                foreach ($liste->childNodes as $sib) {
+                    if ($sib === $li) {
+                        break;
+                    }
+                    if ($sib instanceof \DOMElement && strtolower($sib->tagName) === 'li') {
+                        $n++;
+                    }
+                }
+                $zeichen = $n . '.';
+            } else {
+                $tiefe = 0;
+                for ($e = $liste?->parentNode; $e instanceof \DOMElement; $e = $e->parentNode) {
+                    if (in_array(strtolower($e->tagName), ['ul', 'ol'], true)) {
+                        $tiefe++;
+                    }
+                }
+                $zeichen = ['•', '◦', '▪'][min(2, $tiefe)];
+            }
+            $mk = $doc->createElement('span');
+            $mk->setAttribute('class', 'sf-ta-mk');
+            $mk->setAttribute('aria-hidden', 'true');
+            $mk->appendChild($doc->createTextNode($zeichen));
+            $li->insertBefore($mk, $li->firstChild);
+        }
+    }
+
     private static function textAnimSplit(string $html, string $einheit, int &$max = 0): string
     {
         if (trim($html) === '' || !class_exists('DOMDocument')) {
@@ -1641,6 +1688,7 @@ class SlideRenderer
         if (!$ok || !$root) {
             return $html;
         }
+        self::textAnimListenpunkte($doc, $root);
         $idx = -1;
         $neu = true;
         $bloecke = ['br', 'div', 'p', 'li', 'ul', 'ol'];
@@ -1906,6 +1954,9 @@ class SlideRenderer
         return '<style>' . $css
             . '.sf-ta .sf-ta-u{position:relative;}'
             . '.sf-ta .sf-ta-w{white-space:nowrap;}'
+            // 4.28.1: Listenpunkt als eigener Teil (textAnimListenpunkte) statt ::marker
+            . '.sf-ta li:has(>.sf-ta-mk){list-style:none;position:relative;}'
+            . '.sf-ta .sf-ta-mk{position:absolute;right:100%;top:0;padding-right:.4em;white-space:nowrap;}'
             . $block . '{display:inline-block;text-decoration:inherit;}'
             . $s . ' .fragment.sf-ta-frag{opacity:1;visibility:inherit;transform:none;transition:none;}'
             . $s . ' .sf-ta-in .sf-ta-u{opacity:0;}'
