@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **Live 30.11.: SF 4.20.10 Biel (6021cbd, Tag v4.20.10), Rauchprobe ok.** Offen: Café 47 Schrift blendet aus (Effekt-Einstellung bei Urs erfragt), Wirkung Ruckeln/Flackern unbelegt.
+
 - **30.11. 4.20.10 gebaut** (`entwickler/slideforge-player` ab 4.20.9 858b922, Worktree `gemeinde/wt-sf-player`, ASSET 858): Rechteck-/Ellipsen-Strich mittig wie im Editor (Rahmen am Rand), Hintergrund in der Folie abgeschnitten + eigene Ebene, Hintergrund-Video Standbild/Vorladen, kein Rückspulen im Übergang. Zusammen mit SignForge 0.4.5. Nicht im Browser geprüft, nicht ausgeliefert.
 
 - **Live 30.11.: SF 4.20.9 Biel (bbe07df, Tag v4.20.9, Rauchprobe ok).** Offen: Urs prüft Pfeiltasten im Filmstreifen (Ursache nur teilweise belegt).
