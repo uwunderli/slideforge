@@ -698,7 +698,9 @@ class KalenderQuelle
                 foreach (is_array($c['fieldSchema'] ?? null) ? $c['fieldSchema'] : [] as $f) {
                     $n = strtoupper((string)($f['name'] ?? ''));
                     if (preg_match('/^[A-Z0-9_]{1,40}$/', $n) === 1) {
-                        $felder[] = ['name' => $n, 'label' => mb_substr((string)($f['label'] ?? $n), 0, 80)];
+                        // 4.22.1: an einen ChurchTools-Dienst gebundene Felder speichern die CT-Personennummer; Name kommt aus dem CT-Abzug.
+                        $dienst = is_array($f['ct'] ?? null) && ($f['ct']['kind'] ?? '') === 'service' ? (int)($f['ct']['service'] ?? 0) : 0;
+                        $felder[] = ['name' => $n, 'label' => mb_substr((string)($f['label'] ?? $n), 0, 80), 'dienst' => $dienst];
                     }
                 }
                 $farbe = strtolower((string)($c['color'] ?? ''));
@@ -714,6 +716,31 @@ class KalenderQuelle
         return ['ok' => $r['ok'], 'kalender' => is_array($r['daten']) ? $r['daten'] : [], 'zeit' => $r['zeit'], 'fehler' => $r['fehler']];
     }
 
+    /**
+     * Wert eines Dienst-Felds (CT-Personennummern, durch Komma getrennt) → Namen aus dem CT-Abzug von OfficeForge (assigned.items:
+     * personId, name, stage). Abgesagte zählen nicht. Ohne Abzug oder ohne Treffer bleibt der Wert, wie er ist.
+     */
+    private static function dienstNamen(string $wert, mixed $items): string
+    {
+        if (!is_array($items)) {
+            return $wert;
+        }
+        $namen = [];
+        foreach ($items as $p) {
+            if (is_array($p) && ($p['stage'] ?? '') !== 'declined' && trim((string)($p['name'] ?? '')) !== '') {
+                $namen[(int)($p['personId'] ?? 0)] = trim((string)$p['name']);
+            }
+        }
+        $aus = [];
+        foreach (preg_split('/\s*[,;]\s*/', trim($wert)) ?: [] as $teil) {
+            if ($teil === '') {
+                continue;
+            }
+            $aus[] = ctype_digit($teil) && isset($namen[(int)$teil]) ? $namen[(int)$teil] : $teil;
+        }
+        return mb_substr(implode(', ', $aus), 0, 500);
+    }
+
     /** @return array{ok:bool,eintraege:list<array<string,mixed>>,stand:int,fehler:string} */
     private static function ofEintraege(array $ids, int $von, int $bis, bool $netz, array $eigen = []): array
     {
@@ -726,15 +753,21 @@ class KalenderQuelle
         $vonTag = (new DateTimeImmutable('@' . $von))->setTimezone($zone)->format('Y-m-d');
         $bisTag = (new DateTimeImmutable('@' . $bis))->setTimezone($zone)->format('Y-m-d');
         $farben = [];
+        $dienste = [];   // Kalender-ID => [Feldname => CT-Dienst-ID]
         foreach (self::ofKalender($netz)['kalender'] as $k) {
             $farben[$k['id']] = $k['farbe'];
+            foreach ($k['felder'] ?? [] as $f) {
+                if ((int)($f['dienst'] ?? 0) > 0) {
+                    $dienste[$k['id']][$f['name']] = (int)$f['dienst'];
+                }
+            }
         }
         foreach ($eigen as $id => $f) {   // eigene Farbe je Kalender (4.22.0) vor der Farbe aus OfficeForge
             if (is_string($f) && preg_match('/^#[0-9a-f]{6}$/', $f) === 1) {
                 $farben[(string)$id] = $f;
             }
         }
-        $pfad = self::OF_HAKEN . '?from=' . rawurlencode($vonTag) . '&to=' . rawurlencode($bisTag) . '&calendarIds=' . rawurlencode(implode(',', $ids));
+        $pfad = self::OF_HAKEN . '?from=' . rawurlencode($vonTag) . '&to=' . rawurlencode($bisTag) . '&calendarIds=' . rawurlencode(implode(',', $ids)) . '&include=ct';
         $r = self::mitSpeicher('of|' . $pfad, $netz, static function () use ($pfad): array {
             $a = HubApp::call('officeforge', 'GET', $pfad, null, '', 15);
             $j = is_array($a['json']) ? $a['json'] : [];
@@ -774,6 +807,11 @@ class KalenderQuelle
                 }
             }
             $cid = (string)($it['calendarId'] ?? '');
+            foreach ($dienste[$cid] ?? [] as $fn => $sid) {
+                if (isset($felder[$fn])) {
+                    $felder[$fn] = self::dienstNamen($felder[$fn], $it['ct']['assigned'][(string)$sid]['items'] ?? null);
+                }
+            }
             $aus[] = [
                 'start' => $ts, 'ende' => $endeTs, 'ganztag' => $ganztag,
                 'titel' => mb_substr((string)($it['title'] ?? ''), 0, 500),

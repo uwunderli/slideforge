@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [4.22.1] - 2026-11-30
+### Fixed
+- Kalender-Objekt: OfficeForge-Felder, die an einen ChurchTools-Dienst gebunden sind (z. B. Predigt), zeigen den Namen der eingeteilten Person statt ihrer CT-Nummer.
+
 ## [4.22.0] - 2026-11-30
 ### Added
 - Kalender-Objekt: mehrere Kalender gemischt — OfficeForge-Kalender und beliebig viele iCal-Adressen (je Name und Farbe); «Kalenderfarben zeigen» färbt die Termine nach ihrem Kalender. Alte Objekte (eine Quelle) werden übernommen.
