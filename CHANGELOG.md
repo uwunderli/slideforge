@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.29.1] - 2026-12-02
+### Added
+- Kürzel «Neuer Zettel» (Strg+Alt+Z) auf allen Seiten mit `includes/header.php` (Übersicht, Einstellungen, Kalender, Bibel …): Hub-Baustein `hub-postit-key.js`, braucht Hub ≥ 2.54.0. Der Editor hat es über HubRibbon. ASSET 882.
+
 ## [4.29.0] - 2026-11-30
 
 ### Neu

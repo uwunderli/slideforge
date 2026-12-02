@@ -60,6 +60,9 @@ $faviconSvg = $webPrefix . '/assets/icons/slides.svg';
 <?= sf_theme_after() ?><script src="assets/js/mobile-detect.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/modal-backdrop.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="<?= h(sf_hub_asset('js/hub-page-busy.js')) ?>"></script>
+<?php if (function_exists('hub_asset')): /* Kürzel «Neuer Zettel» (Strg+Alt+Z, Hub 2.54.0) auch ohne Menüband */ ?>
+<script defer src="<?= h(hub_asset('js/hub-postit-key.js')) ?>"></script>
+<?php endif; ?>
 <?php /* Farbwahl (3.9.2, Regel Urs 09.11. «Markenfarben und Emojis: ein Standard»): Palette des Hubs + HubColorPicker vom Hub;
          sf-color.js hüllt jedes Farbfeld der Seite in den Baustein (Farbfeld + «▾» mit den Markenfarben). */ ?>
 <?= SfPalette::scriptTag() ?>
