@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **3.12. 4.30.0 gebaut (entwickler/sf-import-studyforge, beim Gitwart zu melden):** AppCall-Haken `public/hooks/import-studyforge.php` (StudyForge → neue lokale Präsentation, Person = Besitzerin, «Speichern unter» legt .cfs ab). Offen: Aufruf mit echtem StudyForge/Hub, Hub-App-Registrierung der Hook-Erlaubnis falls nötig.
+
 - **02.12. 4.29.1 gebaut** (entwickler/zettel-kuerzel auf v4.29.0, ASSET 882, nicht ausgeliefert, nach Hub 2.54.0): Kürzel Neuer Zettel auf Seiten mit header.php.
 - **30.11. 4.29.0 bei Gitwart** (entwickler/slideforge-datenfeld-ui auf a2896e5, ASSET 881) Bibelvers einfügen: Einfügen › Medien › «Bibelvers» (bible.php), Einstellungen › Bibeln (EPUB hochladen, Volltext in data/bibles/<kürzel>.text.json). UI nicht im Browser geprüft; EPUB-Aufbau wie lu17 (OPS/<buch>.xhtml, vref-Marken) vorausgesetzt.
 - **30.11. 4.28.5 live Biel** (main a2896e5, Tag v4.28.5, Sicherung slideforge-20261130T182430) Leerzeilen bleiben; Schriftfarbe/-grösse auf markierte Zeile ging seit 3.12.55 nicht (Zone ohne Gruppen-ids).

@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.30.0] - 2026-12-03
+### Added
+- AppCall-Haken `public/hooks/import-studyforge.php`: StudyForge legt per signiertem Aufruf eine neue Präsentation für die Person an (`{title, slides:[{n,text,notes,verses}], settings}` → `{ok,id,url}`). Je Folie ein Markdown-Textelement, Notizen, Bibelverse als eigene Folien (Titel = Stelle) oder Textblock; nur bekannte `settings`; Grenzen 500 Folien, 1 MB Text.
+
 ## [4.29.1] - 2026-12-02
 ### Added
 - Kürzel «Neuer Zettel» (Strg+Alt+Z) auf allen Seiten mit `includes/header.php` (Übersicht, Einstellungen, Kalender, Bibel …): Hub-Baustein `hub-postit-key.js`, braucht Hub ≥ 2.54.0. Der Editor hat es über HubRibbon. ASSET 882.
