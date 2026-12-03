@@ -70,7 +70,7 @@ $clean = static function ($v, int $max = SF_IMPORT_MAX_ONE) use (&$total, $fail)
         return '';
     }
     $v = str_replace(["\r\n", "\r"], "\n", $v);
-    $v = (string)preg_replace('/[^\P{C}\n\t]/u', '', $v);          // Steuer-/Formatzeichen raus (ungültiges UTF-8 → leer)
+    $v = (string)preg_replace('/(?![\n\t])[\p{Cc}\p{Cs}]/u', '', $v);   // nur Steuerzeichen raus, ZWJ/ZWNJ bleiben (ungültiges UTF-8 → leer)
     $v = (string)preg_replace('/<\/?[a-zA-Z!][^>]*>/u', '', $v);   // HTML-Tags raus
     $v = trim($v);
     if (mb_strlen($v) > $max) {

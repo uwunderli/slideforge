@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **3.12. 4.30.1 (gleicher Zweig):** Textbereiniger im Haken behält ZWJ/ZWNJ (Controller H4).
 - **3.12. 4.30.0 gebaut (entwickler/sf-import-studyforge, beim Gitwart zu melden):** AppCall-Haken `public/hooks/import-studyforge.php` (StudyForge → neue lokale Präsentation, Person = Besitzerin, «Speichern unter» legt .cfs ab). Offen: Aufruf mit echtem StudyForge/Hub, Hub-App-Registrierung der Hook-Erlaubnis falls nötig.
 
 - **02.12. 4.29.1 gebaut** (entwickler/zettel-kuerzel auf v4.29.0, ASSET 882, nicht ausgeliefert, nach Hub 2.54.0): Kürzel Neuer Zettel auf Seiten mit header.php.

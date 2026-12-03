@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.30.1] - 2026-12-03
+### Fixed
+- import-studyforge: Textbereiniger entfernt nur noch Steuerzeichen (Cc, ausser Zeilenumbruch/Tab) und Surrogate; ZWJ/ZWNJ bleiben (Emoji-Sequenzen, persische Schrift).
+
 ## [4.30.0] - 2026-12-03
 ### Added
 - AppCall-Haken `public/hooks/import-studyforge.php`: StudyForge legt per signiertem Aufruf eine neue Präsentation für die Person an (`{title, slides:[{n,text,notes,verses}], settings}` → `{ok,id,url}`). Je Folie ein Markdown-Textelement, Notizen, Bibelverse als eigene Folien (Titel = Stelle) oder Textblock; nur bekannte `settings`; Grenzen 500 Folien, 1 MB Text.
