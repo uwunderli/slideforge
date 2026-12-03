@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.31.0] - 2026-12-03
+### Added
+- import-studyforge: `slides[].images:[{name, mime, data (base64), caption}]`. Bilder landen wie beim PPTX-Import in `assets/` der neuen Präsentation und als Bild-Objekt im Raster unter dem Folientext; `caption` als Textelement unter dem Bild. Nur jpeg/png/gif/webp (kein SVG), Inhalt per getimagesizefromstring geprüft, 8 MB je Bild, 20 je Folie, 12 000 px Kante, Körper max. 64 MB. Fehler 413 `image_too_large`, 422 `image_invalid`/`limit`. Ohne `images` unverändert.
+
 ## [4.30.1] - 2026-12-03
 ### Fixed
 - import-studyforge: Textbereiniger entfernt nur noch Steuerzeichen (Cc, ausser Zeilenumbruch/Tab) und Surrogate; ZWJ/ZWNJ bleiben (Emoji-Sequenzen, persische Schrift).

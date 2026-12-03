@@ -15,19 +15,32 @@ declare(strict_types=1);
  * style der Verse: "quote"/"zitat" (kursiv), "highlight"/"hervorgehoben" (Akzentfarbe), sonst normal.
  * settings (nur diese Schlüssel, Rest wird ignoriert): format "16:9"|"4:3", background "#rrggbb", color "#rrggbb", accent "#rrggbb",
  *   fontFamily (Buchstaben/Ziffern/Leerzeichen/-), fontSize 24–120, transition none|fade|slide|convex|concave|zoom, verseMode.
- * Grenzen: 500 Folien, 50 Verse je Folie, 1 MB Gesamttext, 20 000 Zeichen je Text.
- * Fehler: 400 bad_request, 401 unauthorized, 403 no_person, 405, 413 too_large, 422 limit, 500 create_failed.
+ * Bilder (4.31.0): slides[].images:[{name, mime, data (base64 ohne data:-Präfix), caption}]. Jedes Bild wird (wie beim PPTX-Import)
+ * als Datei in assets/ der neuen Präsentation abgelegt und als Bild-Objekt (src asset.php?id=…&file=…) auf der Folie angeordnet;
+ * caption steht als Textelement unter dem Bild. mime nur jpeg/png/gif/webp (kein SVG); massgebend ist der Inhalt
+ * (getimagesizefromstring), mime muss dazu passen. Mit Bildern wird der Text der Folie oben schmal, die Bilder darunter im Raster.
+ * Grenzen: 500 Folien, 50 Verse je Folie, 1 MB Gesamttext, 20 000 Zeichen je Text; Bilder: 8 MB roh je Bild, 20 je Folie,
+ * 12 000 px Kante, 100 Megapixel je Bild, Körper insgesamt 64 MB. Dateiname: nur Basename, [a-z0-9-].
+ * Fehler: 400 bad_request, 401 unauthorized, 403 no_person, 405, 413 too_large (Körper) / image_too_large (Bild),
+ *   422 limit / image_invalid (kein Bild, falscher Typ, kein Base64, zu gross in Pixeln), 500 create_failed.
  */
 require dirname(__DIR__, 2) . '/config.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
-const SF_IMPORT_MAX_BODY = 1572864;     // 1,5 MB Rohdaten (JSON-Overhead), Text insgesamt 1 MB
+const SF_IMPORT_MAX_BODY = 67108864;    // 64 MB Körper (Bilder als Base64), Text insgesamt weiterhin 1 MB
 const SF_IMPORT_MAX_TEXT = 1048576;
 const SF_IMPORT_MAX_SLIDES = 500;
 const SF_IMPORT_MAX_VERSES = 50;
 const SF_IMPORT_MAX_ONE = 20000;
+const SF_IMPORT_MAX_IMAGES = 20;          // je Folie
+const SF_IMPORT_MAX_IMAGE_BYTES = 8388608; // 8 MB roh je Bild
+const SF_IMPORT_MAX_EDGE = 12000;
+const SF_IMPORT_MAX_PIXELS = 100000000;
+if ((int)ini_get('memory_limit') !== -1 && (int)ini_get('memory_limit') < 512) {
+    @ini_set('memory_limit', '512M');   // Körper bis 64 MB: JSON + Base64 + Rohdaten
+}
 
 $fail = static function (int $code, string $error): never {
     http_response_code($code);
@@ -96,6 +109,44 @@ $trans = in_array($set['transition'] ?? '', ['none', 'fade', 'slide', 'convex', 
 $verseMode = ($set['verseMode'] ?? 'slides') === 'inline' ? 'inline' : 'slides';
 [$W, $H] = $fmt;
 
+/** Bild prüfen (Inhalt statt Behauptung); liefert [Rohdaten, Endung, Breite, Höhe, Name-Stamm]. */
+$checkImage = static function ($im) use ($fail): array {
+    if (!is_array($im) || !is_string($im['data'] ?? null) || $im['data'] === '') {
+        $fail(422, 'image_invalid');
+    }
+    $b64 = $im['data'];
+    if ((int)(strlen($b64) * 3 / 4) > SF_IMPORT_MAX_IMAGE_BYTES + 3) {
+        $fail(413, 'image_too_large');
+    }
+    $bin = base64_decode($b64, true);
+    if ($bin === false || $bin === '') {
+        $fail(422, 'image_invalid');
+    }
+    if (strlen($bin) > SF_IMPORT_MAX_IMAGE_BYTES) {
+        $fail(413, 'image_too_large');
+    }
+    $info = @getimagesizefromstring($bin);
+    $types = [IMAGETYPE_JPEG => ['image/jpeg', 'jpg'], IMAGETYPE_PNG => ['image/png', 'png'], IMAGETYPE_GIF => ['image/gif', 'gif'], IMAGETYPE_WEBP => ['image/webp', 'webp']];
+    if (!is_array($info) || !isset($types[$info[2]])) {
+        $fail(422, 'image_invalid');
+    }
+    $claimed = strtolower(trim((string)($im['mime'] ?? '')));
+    if ($claimed === 'image/jpg') {
+        $claimed = 'image/jpeg';
+    }
+    if (!in_array($claimed, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true) || $claimed !== $types[$info[2]][0]) {
+        $fail(422, 'image_invalid');
+    }
+    [$w, $h] = [(int)$info[0], (int)$info[1]];
+    if ($w < 1 || $h < 1 || $w > SF_IMPORT_MAX_EDGE || $h > SF_IMPORT_MAX_EDGE || $w * $h > SF_IMPORT_MAX_PIXELS) {
+        $fail(422, 'image_invalid');
+    }
+    $stem = strtolower(pathinfo(basename(str_replace('\\', '/', (string)($im['name'] ?? ''))), PATHINFO_FILENAME));
+    $stem = substr(trim((string)preg_replace('/[^a-z0-9]+/', '-', $stem), '-'), 0, 40);
+    return [$bin, $types[$info[2]][1], $w, $h, $stem !== '' ? $stem : 'bild'];
+};
+$imageFiles = [];   // Dateiname => Rohdaten, erst nach Presentation::create geschrieben
+
 $obj = static function (string $text, int $x, int $y, int $w, int $h, int $fs, array $o = []) use ($font, $fg): array {
     return array_merge([
         'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'text', 'rotation' => 0, 'opacity' => 1, 'animType' => 'none', 'animOrder' => 1,
@@ -103,6 +154,34 @@ $obj = static function (string $text, int $x, int $y, int $w, int $h, int $fs, a
         'italic' => false, 'underline' => false, 'strikethrough' => false, 'uppercase' => false, 'smallCaps' => false,
         'color' => $fg, 'align' => 'left',
     ], $o);
+};
+/** Bilder einer Folie in ein Raster legen (Bild + Untertitel); $top = obere Kante des Bildbereichs. */
+$layoutImages = static function (array $imgs, int $top) use ($W, $H, $obj, $size): array {
+    $n = count($imgs);
+    $cols = (int)ceil(sqrt($n * $W / max(1, $H - $top)));
+    $cols = max(1, min($n, $cols));
+    $rows = (int)ceil($n / $cols);
+    $mx = 100;
+    $cw = intdiv($W - 2 * $mx, $cols);
+    $ch = intdiv($H - $top - 40, $rows);
+    $out = [];
+    foreach ($imgs as $i => $im) {
+        $cell = [$mx + ($i % $cols) * $cw, $top + intdiv($i, $cols) * $ch];
+        $capH = $im['caption'] !== '' ? max(50, min(120, intdiv($ch, 4))) : 0;
+        $gap = 16;
+        $boxW = $cw - $gap;
+        $boxH = $ch - $capH - $gap;
+        $sc = min($boxW / $im['w'], $boxH / $im['h'], 1.0);
+        $w = max(1, (int)round($im['w'] * $sc));
+        $h = max(1, (int)round($im['h'] * $sc));
+        $x = $cell[0] + intdiv($boxW - $w, 2);
+        $out[] = ['id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'image', 'x' => $x, 'y' => $cell[1], 'w' => $w, 'h' => $h,
+            'rotation' => 0, 'opacity' => 1, 'src' => $im['file']];
+        if ($capH > 0) {
+            $out[] = $obj($im['caption'], $cell[0], $cell[1] + $h + 8, $boxW, $capH, max(18, (int)($size * 0.5)), ['align' => 'center', 'italic' => true]);
+        }
+    }
+    return $out;
 };
 $slide = static fn(array $objects, string $notes) => array_filter([
     'id' => Storage::generateId(4), 'background' => ['type' => 'color', 'value' => $bg], 'transition' => $trans,
@@ -128,10 +207,24 @@ foreach ($in['slides'] as $s) {
         $style = strtolower((string)($v['style'] ?? ''));
         $vs[] = ['ref' => $clean($v['ref'] ?? '', 200), 'bible' => $clean($v['bible'] ?? '', 100), 'text' => $clean($v['text'] ?? ''), 'style' => $style];
     }
+    $imgs = [];
+    $rawImgs = is_array($s['images'] ?? null) && array_is_list($s['images']) ? $s['images'] : [];
+    if (count($rawImgs) > SF_IMPORT_MAX_IMAGES) {
+        $fail(422, 'limit');
+    }
+    foreach ($rawImgs as $im) {
+        [$bin, $ext, $iw, $ih, $stem] = $checkImage($im);
+        $file = 'sfimp_' . $stem . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
+        $imageFiles[$file] = $bin;
+        $imgs[] = ['file' => $file, 'w' => $iw, 'h' => $ih, 'caption' => $clean($im['caption'] ?? '', 500)];
+    }
+    unset($rawImgs, $bin);
     $mainObjs = [];
     if ($text !== '') {
-        $mainObjs[] = $obj($text, 100, 100, $W - 200, $H - 200, $size);
+        $mainObjs[] = $obj($text, 100, 100, $W - 200, $imgs ? (int)($H * 0.2) : $H - 200, $size);
     }
+    $imgTop = $text !== '' ? 100 + (int)($H * 0.2) + 20 : 100;
+    $imgObjs = $imgs ? $layoutImages($imgs, $imgTop) : [];
     if ($verseMode === 'inline' && $vs) {
         $y = $text !== '' ? (int)($H * 0.55) : 100;
         $blocks = array_map(static fn($v) => ($v['ref'] !== '' ? '**' . $v['ref'] . '**' . ($v['bible'] !== '' ? ' (' . $v['bible'] . ')' : '') . "\n" : '') . $v['text'], $vs);
@@ -140,6 +233,7 @@ foreach ($in['slides'] as $s) {
         }
         $mainObjs[] = $obj(implode("\n\n", $blocks), 100, $y, $W - 200, $H - $y - 60, (int)($size * 0.85), ['italic' => true, 'color' => $accent]);
     }
+    $mainObjs = array_merge($mainObjs, $imgObjs);
     if ($mainObjs || $notes !== '' || !$vs) {
         $slides[] = $slide($mainObjs, $notes);
     }
@@ -174,6 +268,27 @@ $title = $title !== '' ? mb_substr(str_replace("\n", ' ', $title), 0, 200) : 'St
 $id = '';
 try {
     $id = Presentation::create($person, $title, $W, $H);
+    if ($imageFiles) {
+        $assetsDir = Presentation::dir($id) . '/assets';
+        if (!is_dir($assetsDir) && !mkdir($assetsDir, 0770, true) && !is_dir($assetsDir)) {
+            throw new RuntimeException('assets-Ordner nicht anlegbar');
+        }
+        foreach ($imageFiles as $file => $bin) {
+            if (file_put_contents($assetsDir . '/' . $file, $bin) === false) {
+                throw new RuntimeException('Bild nicht schreibbar');
+            }
+            @chmod($assetsDir . '/' . $file, 0640);
+        }
+    }
+    foreach ($slides as &$sl) {   // Platzhalter (Dateiname) → Adresse in der neuen Präsentation
+        foreach ($sl['objects'] as &$ob) {
+            if (($ob['type'] ?? '') === 'image') {
+                $ob['src'] = 'asset.php?id=' . urlencode($id) . '&file=' . urlencode($ob['src']);
+            }
+        }
+        unset($ob);
+    }
+    unset($sl);
     Storage::write(Presentation::dir($id) . '/slides.json', ['slides' => $slides ?: [Presentation::defaultSlide()]]);
 } catch (Throwable $e) {
     if ($id !== '') {
