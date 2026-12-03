@@ -38,7 +38,9 @@ const SF_IMPORT_MAX_IMAGES = 20;          // je Folie
 const SF_IMPORT_MAX_IMAGE_BYTES = 8388608; // 8 MB roh je Bild
 const SF_IMPORT_MAX_EDGE = 12000;
 const SF_IMPORT_MAX_PIXELS = 100000000;
-if ((int)ini_get('memory_limit') !== -1 && (int)ini_get('memory_limit') < 512) {
+$sfMl = trim((string)ini_get('memory_limit'));
+$sfMlBytes = (int)$sfMl * (['g' => 1073741824, 'm' => 1048576, 'k' => 1024][strtolower(substr($sfMl, -1))] ?? 1);
+if ($sfMlBytes !== -1 && $sfMlBytes < 536870912) {
     @ini_set('memory_limit', '512M');   // Körper bis 64 MB: JSON + Base64 + Rohdaten
 }
 
