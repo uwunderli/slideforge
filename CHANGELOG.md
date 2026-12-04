@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.32.1] - 2026-12-04
+
+### Changed
+- import-studyforge: lesbare Grenzen je Folie, bei Überschreitung 422 `limit` mit `hint` «bitte auf mehrere Folien aufteilen»: Tabelle höchstens 25 Zeilen (inkl. Kopf), Blöcke (Tabellen + Zeitstrahl, ohne Bilder) höchstens 3, Zeitstrahl höchstens 12 Ereignisse (vorher 200 Zeilen/10 Tabellen/60 Ereignisse). Layout: Höhe der Blöcke nach Zeilen verteilt (Zeitstrahl = 10 Zeilen), Schrift aus der verbleibenden Höhe (9–40), keine Überlappung.
+
 ## [4.32.0] - 2026-12-04
 
 ### Added
