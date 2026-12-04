@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.32.0] - 2026-12-04
+
+### Added
+- import-studyforge: `slides[].tables:[{caption, kopf, zeilen, colWidths}]` erzeugt Tabellen-Objekte (headerRow bei kopf; 200 Zeilen, 12 Spalten, 10 Tabellen je Folie, Zelle 2000 Zeichen) und `slides[].timeline:{events:[{jahr|label, text, title, sub}]}` ein Zeitstrahl-Objekt (60 Ereignisse, so viele zeichnen Editor und Renderer). Layout: Text oben, Tabelle/Zeitstrahl darunter füllend, Bilder ggf. im unteren Teil. Ohne die neuen Felder unverändert.
+
 ## [4.31.1] - 2026-12-03
 
 ### Fixed

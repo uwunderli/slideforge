@@ -19,6 +19,13 @@ declare(strict_types=1);
  * als Datei in assets/ der neuen Präsentation abgelegt und als Bild-Objekt (src asset.php?id=…&file=…) auf der Folie angeordnet;
  * caption steht als Textelement unter dem Bild. mime nur jpeg/png/gif/webp (kein SVG); massgebend ist der Inhalt
  * (getimagesizefromstring), mime muss dazu passen. Mit Bildern wird der Text der Folie oben schmal, die Bilder darunter im Raster.
+ * Tabellen (4.32.0): slides[].tables:[{caption?, kopf:[string], zeilen:[[string]], colWidths?:[Zahl]}] → Objekt type "table"
+ * (rows = kopf + zeilen, headerRow=true wenn kopf gesetzt, colWidths = Anteile; Felder wie TABLE_DEFAULTS im Editor).
+ *   Grenzen: 200 Zeilen (ohne Kopf), 12 Spalten, 10 Tabellen je Folie, Zelle 2000 Zeichen; Schrift passt sich der Zeilenzahl an.
+ * Zeitstrahl (4.32.0): slides[].timeline:{events:[{jahr|label, text, title?, sub?}]} → Objekt type "timeline" (Modell sf-timeline.js:
+ *   events[{label,sub,title,text,cat,side,order}], eine Kategorie, Vorgaben für bubble/axis/font/anim). Grenze: 60 Ereignisse
+ *   (so viele zeichnen Editor und TimelineRenderer; mehr → 422 limit), Text je Ereignis 2000 Zeichen.
+ * Layout: Folientext oben (20 % der Höhe, wenn Tabelle/Zeitstrahl/Bilder folgen), darunter füllend Tabellen, Zeitstrahl, Bilder.
  * Grenzen: 500 Folien, 50 Verse je Folie, 1 MB Gesamttext, 20 000 Zeichen je Text; Bilder: 8 MB roh je Bild, 20 je Folie,
  * 12 000 px Kante, 100 Megapixel je Bild, Körper insgesamt 64 MB. Dateiname: nur Basename, [a-z0-9-].
  * Fehler: 400 bad_request, 401 unauthorized, 403 no_person, 405, 413 too_large (Körper) / image_too_large (Bild),
@@ -34,6 +41,11 @@ const SF_IMPORT_MAX_TEXT = 1048576;
 const SF_IMPORT_MAX_SLIDES = 500;
 const SF_IMPORT_MAX_VERSES = 50;
 const SF_IMPORT_MAX_ONE = 20000;
+const SF_IMPORT_MAX_TABLES = 10;          // je Folie
+const SF_IMPORT_MAX_TROWS = 200;
+const SF_IMPORT_MAX_TCOLS = 12;
+const SF_IMPORT_MAX_CELL = 2000;
+const SF_IMPORT_MAX_EVENTS = 60;          // so viele zeichnen Editor (sf-timeline.js) und TimelineRenderer
 const SF_IMPORT_MAX_IMAGES = 20;          // je Folie
 const SF_IMPORT_MAX_IMAGE_BYTES = 8388608; // 8 MB roh je Bild
 const SF_IMPORT_MAX_EDGE = 12000;
@@ -185,6 +197,67 @@ $layoutImages = static function (array $imgs, int $top) use ($W, $H, $obj, $size
     }
     return $out;
 };
+/** Zelle/Beschriftung als String (Zahlen erlaubt), bereinigt. */
+$cell = static fn($v, int $max = SF_IMPORT_MAX_CELL): string => $clean(is_int($v) || is_float($v) ? (string)$v : $v, $max);
+/** Tabelle prüfen und bereinigen: [rows, colWidths, caption]. */
+$checkTable = static function ($t) use ($cell, $fail): array {
+    if (!is_array($t)) {
+        $fail(400, 'bad_request');
+    }
+    $kopf = is_array($t['kopf'] ?? null) && array_is_list($t['kopf']) ? $t['kopf'] : [];
+    $zeilen = is_array($t['zeilen'] ?? null) && array_is_list($t['zeilen']) ? $t['zeilen'] : [];
+    if (count($zeilen) > SF_IMPORT_MAX_TROWS) {
+        $fail(422, 'limit');
+    }
+    $rows = [];
+    $cols = count($kopf);
+    foreach ($zeilen as $z) {
+        $cols = max($cols, is_array($z) ? count($z) : 0);
+    }
+    if ($cols > SF_IMPORT_MAX_TCOLS) {
+        $fail(422, 'limit');
+    }
+    foreach (array_merge($kopf ? [$kopf] : [], $zeilen) as $z) {
+        $z = is_array($z) ? array_values($z) : [];
+        $row = [];
+        for ($c = 0; $c < $cols; $c++) {
+            $row[] = $cell($z[$c] ?? '');
+        }
+        $rows[] = $row;
+    }
+    if ($cols === 0 || !$rows) {
+        return [[], [], ''];
+    }
+    $cw = [];
+    $rawCw = is_array($t['colWidths'] ?? null) ? array_values($t['colWidths']) : [];
+    for ($c = 0; $c < $cols; $c++) {
+        $v = $rawCw[$c] ?? 1;
+        $cw[] = is_numeric($v) && is_finite((float)$v) && (float)$v > 0 ? min(1000.0, (float)$v) : 1;
+    }
+    return [$rows, $cw, $cell($t['caption'] ?? '', 500), (bool)$kopf];
+};
+/** Zeitstrahl prüfen und bereinigen: Ereignisse im Modell des Editors. */
+$checkTimeline = static function ($tl) use ($cell, $fail): array {
+    $evs = is_array($tl) && is_array($tl['events'] ?? null) && array_is_list($tl['events']) ? $tl['events'] : [];
+    if (count($evs) > SF_IMPORT_MAX_EVENTS) {
+        $fail(422, 'limit');
+    }
+    $out = [];
+    foreach ($evs as $e) {
+        if (!is_array($e)) {
+            continue;
+        }
+        $label = $cell($e['label'] ?? $e['jahr'] ?? '', 200);
+        $text = $cell($e['text'] ?? '');
+        $title = $cell($e['title'] ?? '', 300);
+        $sub = $cell($e['sub'] ?? '', 200);
+        if ($label === '' && $text === '' && $title === '') {
+            continue;
+        }
+        $out[] = ['label' => $label, 'sub' => $sub, 'title' => $title, 'text' => $text, 'cat' => 'c1', 'side' => 'auto', 'order' => count($out) + 1];
+    }
+    return $out;
+};
 $slide = static fn(array $objects, string $notes) => array_filter([
     'id' => Storage::generateId(4), 'background' => ['type' => 'color', 'value' => $bg], 'transition' => $trans,
     'objects' => $objects, 'notes' => $notes,
@@ -221,11 +294,69 @@ foreach ($in['slides'] as $s) {
         $imgs[] = ['file' => $file, 'w' => $iw, 'h' => $ih, 'caption' => $clean($im['caption'] ?? '', 500)];
     }
     unset($rawImgs, $bin);
+    $tabs = [];
+    $rawTabs = is_array($s['tables'] ?? null) && array_is_list($s['tables']) ? $s['tables'] : [];
+    if (count($rawTabs) > SF_IMPORT_MAX_TABLES) {
+        $fail(422, 'limit');
+    }
+    foreach ($rawTabs as $t) {
+        $ct = $checkTable($t);
+        if ($ct[0]) {
+            $tabs[] = $ct;
+        }
+    }
+    unset($rawTabs);
+    $tlEvents = isset($s['timeline']) ? $checkTimeline($s['timeline']) : [];
+    $below = $imgs || $tabs || $tlEvents;   // etwas folgt unter dem Text
     $mainObjs = [];
     if ($text !== '') {
-        $mainObjs[] = $obj($text, 100, 100, $W - 200, $imgs ? (int)($H * 0.2) : $H - 200, $size);
+        $mainObjs[] = $obj($text, 100, 100, $W - 200, $below ? (int)($H * 0.2) : $H - 200, $size);
     }
     $imgTop = $text !== '' ? 100 + (int)($H * 0.2) + 20 : 100;
+    // Tabellen und Zeitstrahl teilen sich den Bereich unter dem Text; Bilder (falls auch da) bekommen den unteren Teil
+    $blocks = count($tabs) + ($tlEvents ? 1 : 0);
+    $areaBottom = $H - 40;
+    if ($blocks && $imgs) {
+        $imgTop = $imgTop + intdiv($areaBottom - $imgTop, 2);
+        $areaBottom = $imgTop - 20;
+    }
+    $blockObjs = [];
+    if ($blocks) {
+        $startY = $text !== '' ? 100 + (int)($H * 0.2) + 20 : 100;
+        $bh = intdiv($areaBottom - $startY, $blocks);
+        $by = $startY;
+        foreach ($tabs as [$rows, $cw, $cap, $hasHead]) {
+            $capH = $cap !== '' ? 60 : 0;
+            if ($capH) {
+                $blockObjs[] = $obj($cap, 100, $by, $W - 200, $capH, max(18, (int)($size * 0.55)), ['italic' => true]);
+            }
+            $availH = $bh - $capH - 20;
+            $fs = (int)max(12, min(40, floor($availH / (count($rows) * 1.75))));
+            $blockObjs[] = [
+                'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'table', 'x' => 100, 'y' => $by + $capH, 'w' => $W - 200, 'h' => max(60, $availH),
+                'rotation' => 0, 'opacity' => 1, 'rows' => $rows, 'colWidths' => $cw,
+                'fontFamily' => $font, 'fontSize' => $fs, 'color' => $fg, 'align' => 'left',
+                'borderColor' => $fg, 'borderWidth' => 2, 'cellPadding' => max(4, (int)round($fs * 0.25)), 'lineHeight' => 1.25,
+                'headerRow' => $hasHead, 'headerColor' => '', 'headerFill' => $accent, 'headerFillOpacity' => 0.25,
+                'stripeRows' => false, 'stripeFill' => 'transparent', 'stripeOpacity' => 0.15,
+            ];
+            $by += $bh;
+        }
+        if ($tlEvents) {
+            $lab = (int)max(16, min(32, 36 - count($tlEvents) * 0.5));
+            $blockObjs[] = [
+                'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'timeline', 'x' => 100, 'y' => $by, 'w' => $W - 200, 'h' => max(100, $bh - 10),
+                'rotation' => 0, 'opacity' => 1,
+                'events' => $tlEvents,
+                'cats' => [['id' => 'c1', 'name' => '', 'color' => $accent]],
+                'showLegend' => false,
+                'bubble' => ['shape' => 'round', 'borderWidth' => 3, 'borderDash' => 'solid', 'fillAlpha' => 0.2, 'radius' => 14],
+                'axis' => ['color' => $fg, 'width' => 6, 'arrow' => true, 'dot' => 24],
+                'font' => ['label' => $lab, 'title' => (int)round($lab * 0.85), 'text' => (int)round($lab * 0.75), 'family' => $font, 'color' => $fg, 'labelColor' => $accent],
+                'anim' => ['effect' => 'fade', 'duration' => 500, 'delay' => 300, 'trigger' => 'auto', 'drawAxis' => true],
+            ];
+        }
+    }
     $imgObjs = $imgs ? $layoutImages($imgs, $imgTop) : [];
     if ($verseMode === 'inline' && $vs) {
         $y = $text !== '' ? (int)($H * 0.55) : 100;
@@ -235,7 +366,7 @@ foreach ($in['slides'] as $s) {
         }
         $mainObjs[] = $obj(implode("\n\n", $blocks), 100, $y, $W - 200, $H - $y - 60, (int)($size * 0.85), ['italic' => true, 'color' => $accent]);
     }
-    $mainObjs = array_merge($mainObjs, $imgObjs);
+    $mainObjs = array_merge($mainObjs, $blockObjs, $imgObjs);
     if ($mainObjs || $notes !== '' || !$vs) {
         $slides[] = $slide($mainObjs, $notes);
     }

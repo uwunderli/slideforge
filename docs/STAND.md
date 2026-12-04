@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **4.12. 4.32.0 gebaut (entwickler/sf-import-tabellen auf ea89851, beim Gitwart zu melden):** import-studyforge nimmt `tables` und `timeline` (siehe CHANGELOG). Zeitstrahl höchstens 60 Ereignisse (Editor/Renderer-Grenze). UI nicht geprüft, Darstellung im Editor von Urs anzusehen.
 - **3.12. 4.31.0 (gleicher Zweig, beim Gitwart zu melden):** import-studyforge nimmt Bilder (`slides[].images`, siehe CHANGELOG). Offen: nginx `client_max_body_size` (wunder.li/Biel/fworsa, mind. 64m für den Hook-Pfad) und PHP `post_max_size` (hier CLI 8M; php://input wird hier direkt gelesen, aber post_max_size/FPM-Limit prüfen) auf den Servern.
 - **3.12. 4.30.1 (gleicher Zweig):** Textbereiniger im Haken behält ZWJ/ZWNJ (Controller H4).
 - **3.12. 4.30.0 gebaut (entwickler/sf-import-studyforge, beim Gitwart zu melden):** AppCall-Haken `public/hooks/import-studyforge.php` (StudyForge → neue lokale Präsentation, Person = Besitzerin, «Speichern unter» legt .cfs ab). Offen: Aufruf mit echtem StudyForge/Hub, Hub-App-Registrierung der Hook-Erlaubnis falls nötig.
