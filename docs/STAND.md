@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **4.12. 4.32.4 (`entwickler/sf-peer-haertung`, Worktree `gemeinde/wt-sf-peerhart`, Basis 1bc7419, nicht ausgeliefert):** live.php und import-studyforge.php weisen `__peer__` ab. Bericht `_berichte/entwickler/peer-haertung-sf-2026-12-04.md`.
 - **4.12. 4.32.3 (`entwickler/sf-signatur-statt-cfm`, bei Controller, nicht ausgeliefert):** Hub-Aufrufe nur noch signiert (App-Schlüssel, Person als `_ap`), `data/.hub-token`/`cfm_` aus dem Code entfernt (`src/HubApp.php`, `src/Geraete.php`). Voraussetzung Live: `data/.app-key` vorhanden und beim Hub eingetragen (Hub >= 2.1.6 nimmt Signatur an). Bericht `_berichte/entwickler/sf-signatur-2026-12-04.md`. Hausmittel `_pruefungen/dock-vom-hub.php` ist Altlast (HubDock existiert nicht mehr), nicht angefasst.
 
 - **4.12. 4.32.2 (gleicher Zweig):** zusätzlich Summengrenze je Folie: Tabellenzeilen + Zeitstrahl-Ereignisse höchstens 40 (422 limit + hint). Löst den Grenzfall 3x25 Zeilen.

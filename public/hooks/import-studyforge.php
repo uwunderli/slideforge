@@ -84,6 +84,10 @@ $r = $path === '' ? ['ok' => false, 'error' => 'bad_path'] : HubApp::receive($he
 if (empty($r['ok'])) {
     $fail(401, 'unauthorized');
 }
+// Verbundener Hub (Peer): der Import kommt nur von StudyForge im eigenen Hub, `__peer__` geschlossen abgewiesen.
+if ((string)($r['caller'] ?? '') === '__peer__') {
+    $fail(403, 'peer_denied');
+}
 $person = trim((string)($r['person'] ?? ''));
 if ($person === '') {
     $fail(403, 'no_person');

@@ -41,6 +41,10 @@ $r = $path === '' || !isset($headers['x-app-sig']) ? ['ok' => false] : HubApp::r
 if (empty($r['ok']) || (string)($r['caller'] ?? '') === '') {
     $fail(401, 'unauthorized');
 }
+// Verbundener Hub (Peer): der Haken kennt keine Personen-ACL (Ticket/Status gelten für Geräte), `__peer__` geschlossen abgewiesen.
+if ((string)$r['caller'] === '__peer__') {
+    $fail(403, 'peer_denied');
+}
 
 $in = json_decode($raw, true);
 if (!is_array($in)) {
