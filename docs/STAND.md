@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **4.12. 4.32.3 (`entwickler/sf-signatur-statt-cfm`, bei Controller, nicht ausgeliefert):** Hub-Aufrufe nur noch signiert (App-Schlüssel, Person als `_ap`), `data/.hub-token`/`cfm_` aus dem Code entfernt (`src/HubApp.php`, `src/Geraete.php`). Voraussetzung Live: `data/.app-key` vorhanden und beim Hub eingetragen (Hub >= 2.1.6 nimmt Signatur an). Bericht `_berichte/entwickler/sf-signatur-2026-12-04.md`. Hausmittel `_pruefungen/dock-vom-hub.php` ist Altlast (HubDock existiert nicht mehr), nicht angefasst.
+
 - **4.12. 4.32.2 (gleicher Zweig):** zusätzlich Summengrenze je Folie: Tabellenzeilen + Zeitstrahl-Ereignisse höchstens 40 (422 limit + hint). Löst den Grenzfall 3x25 Zeilen.
 - **4.12. 4.32.1 (gleicher Zweig auf 5aa76c6):** import-studyforge Grenzen je Folie: Tabelle 25 Zeilen inkl. Kopf, max. 3 Blöcke (Tabellen+Zeitstrahl), Zeitstrahl 12 Ereignisse, sonst 422 limit + hint «bitte auf mehrere Folien aufteilen». Layout nach Zeilen verteilt. Grenzfall 3x25 Zeilen: Schrift ~9, knapp. UI nicht geprüft.
 - **4.12. 4.32.0 gebaut (entwickler/sf-import-tabellen auf ea89851, beim Gitwart zu melden):** import-studyforge nimmt `tables` und `timeline` (siehe CHANGELOG). Zeitstrahl höchstens 60 Ereignisse (Editor/Renderer-Grenze). UI nicht geprüft, Darstellung im Editor von Urs anzusehen.

@@ -13,7 +13,7 @@ final class Geraete
     /** Geräte der Person; `icons` = Icon-Liste des Hubs (≥ 2.34.3). @return array{ok:bool,geraete:list<array<string,mixed>>,icons:list<array<string,mixed>>,error:string} */
     public static function liste(string $person): array
     {
-        $r = HubApp::hub('/api/anzeige.php?op=geraete', ['person' => $person]);
+        $r = HubApp::hub('/api/anzeige.php?op=geraete', ['person' => $person], 8, $person);
         $g = is_array($r['json']['geraete'] ?? null) ? $r['json']['geraete'] : [];
         $i = is_array($r['json']['icons'] ?? null) ? $r['json']['icons'] : [];
         return ['ok' => $r['ok'], 'geraete' => array_values($g), 'icons' => array_values($i), 'error' => $r['error']];
@@ -26,7 +26,7 @@ final class Geraete
     public static function aendern(string $person, string $geraet, string $feld, string $wert): array
     {
         $op = $feld === 'icon' ? 'icon' : 'umbenennen';
-        $r = HubApp::hub('/api/anzeige.php?op=' . $op, ['person' => $person, 'geraet' => $geraet, $feld === 'icon' ? 'icon' : 'name' => $wert]);
+        $r = HubApp::hub('/api/anzeige.php?op=' . $op, ['person' => $person, 'geraet' => $geraet, $feld === 'icon' ? 'icon' : 'name' => $wert], 8, $person);
         if ($r['ok']) {
             return ['ok' => true, 'error' => ''];
         }
@@ -40,14 +40,14 @@ final class Geraete
     public static function zeigen(string $person, string $geraet, string $id, string $titel, bool $mit = false): array
     {
         $url = $id === '' ? '' : self::basis() . '/player.php?p=' . rawurlencode($id) . ($mit ? '&mit=1' : '');
-        $r = HubApp::hub('/api/anzeige.php?op=zeigen', ['person' => $person, 'geraet' => $geraet, 'url' => $url, 'titel' => $titel, 'inhalt' => $id]);
+        $r = HubApp::hub('/api/anzeige.php?op=zeigen', ['person' => $person, 'geraet' => $geraet, 'url' => $url, 'titel' => $titel, 'inhalt' => $id], 8, $person);
         return ['ok' => $r['ok'], 'error' => $r['ok'] ? '' : (string)($r['json']['error'] ?? $r['error'])];
     }
 
     /** Gerät die Seite neu laden lassen (3.6.6, Hub ≥ 2.33.11 `op=neuladen`); Recht prüft der Hub. @return array{ok:bool,error:string} */
     public static function neuladen(string $person, string $geraet): array
     {
-        $r = HubApp::hub('/api/anzeige.php?op=neuladen', ['person' => $person, 'geraet' => $geraet]);
+        $r = HubApp::hub('/api/anzeige.php?op=neuladen', ['person' => $person, 'geraet' => $geraet], 8, $person);
         return ['ok' => $r['ok'], 'error' => $r['ok'] ? '' : (string)($r['json']['error'] ?? $r['error'])];
     }
 
@@ -57,7 +57,7 @@ final class Geraete
      */
     public static function koppeln(string $person, string $code, string $name, string $dauer): array
     {
-        $r = HubApp::hub('/api/anzeige.php?op=koppeln', ['person' => $person, 'code' => $code, 'name' => $name, 'dauer' => $dauer, 'freigabe' => 'ich']);
+        $r = HubApp::hub('/api/anzeige.php?op=koppeln', ['person' => $person, 'code' => $code, 'name' => $name, 'dauer' => $dauer, 'freigabe' => 'ich'], 8, $person);
         $g = is_array($r['json']['geraet'] ?? null) ? $r['json']['geraet'] : [];
         return ['ok' => $r['ok'], 'error' => $r['ok'] ? '' : (string)($r['json']['error'] ?? $r['error']), 'geraet' => $g];
     }

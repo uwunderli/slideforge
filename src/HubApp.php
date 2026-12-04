@@ -4,8 +4,10 @@ declare(strict_types=1);
 /**
  * App → App über den Hub (AppCall, signiert mit dem App-Schlüssel der FolienSchmiede; Muster ClipForge `HubApp`).
  * Keine eigenen Geheimnisse: Der Hub prüft, ob die Aufrufer-App diese App rufen darf; das Recht der handelnden Person
- * prüft die Ziel-App (FileForge über Seafile). Modul-Token in `data/.hub-token` (`cfm_`, legt der Hub ab), App-Schlüssel
- * entsteht beim ersten Aufruf als `data/.app-key` (0600).
+ * prüft die Ziel-App (FileForge über Seafile). Alle Aufrufe zum Hub (acl, logs, module-nav, fonts, palette, anzeige, tasks …) gehen
+ * signiert mit dem App-Schlüssel (Ed25519, `data/.app-key` 0600, entsteht beim ersten Aufruf und meldet sich mit sich selbst beim
+ * Hub an); die Person steht als `_ap` im signierten Pfad. Es gibt kein Modul-Token und keinen Rückfall darauf: Fehlt der
+ * Schlüssel oder ist er beim Hub nicht eingetragen, schlägt der Aufruf mit `no_app_key` fehl (Eintrag im PHP-Fehlerlog).
  */
 final class HubApp
 {
@@ -22,7 +24,7 @@ final class HubApp
         return class_exists($class, false);
     }
 
-    /** @return array<string,string> leer, wenn Hub-Adresse oder Modul-Token fehlt */
+    /** @return array<string,string> leer, wenn die Hub-Adresse fehlt oder ungültig ist */
     public static function context(): array
     {
         $hub = Config::get('hub', []);
@@ -38,17 +40,9 @@ final class HubApp
             return [];
         }
         $base = rtrim($base, '/');
-        $file = DATA_PATH . '/.hub-token';
-        if (is_link($file) || !is_file($file) || !is_readable($file) || (fileperms($file) & 0002) !== 0) {
-            return [];
-        }
-        $token = trim((string)file_get_contents($file));
-        if (!str_starts_with($token, 'cfm_')) {
-            return [];
-        }
         $host = strtolower(trim((string)(parse_url($base, PHP_URL_HOST) ?: ''), '[]'));
         $public = trim((string)($hub['publicHost'] ?? ''));
-        return ['dataDir' => DATA_PATH, 'selfId' => 'slideforge', 'hubBaseUrl' => $base, 'hubToken' => $token,
+        return ['dataDir' => DATA_PATH, 'selfId' => 'slideforge', 'hubBaseUrl' => $base,
             'hostHeader' => in_array($host, ['127.0.0.1', 'localhost', '::1'], true) ? $public : ''];
     }
 
@@ -71,9 +65,9 @@ final class HubApp
             if ($ctx === [] || !self::load('AppKeyClient')) {
                 return;
             }
-            $r = AppKeyClient::ensure($ctx['dataDir'], $ctx['hubBaseUrl'], $ctx['hubToken'], $ctx['hostHeader'], self::selfOrigin());
+            $r = AppKeyClient::ensure($ctx['dataDir'], $ctx['hubBaseUrl'], '', $ctx['hostHeader'], self::selfOrigin(), $ctx['selfId']);
             if (empty($r['ok'])) {
-                error_log('SlideForge: App-Schlüssel nicht eingetragen: ' . (string)($r['error'] ?? '?'));
+                error_log('SlideForge: App-Schlüssel nicht beim Hub eingetragen (' . (string)($r['error'] ?? '?') . '); Hub-Aufrufe schlagen fehl, bis der Hub-Admin das Erstanmelde-Fenster öffnet');
             }
         } catch (Throwable) {
             // bewusst still
@@ -291,37 +285,15 @@ final class HubApp
 
     /**
      * Signierter POST an den eigenen Hub (Ziel `hub`, App-Schlüssel, JSON-Körper), z. B. `api/anzeige.php` (Anzeige-Geräte, 27.11.2026).
+     * `$person` (Hub-Schlüssel) geht als `_ap` in den signierten Pfad: Der Hub beantwortet dann nur für diese Person.
      *
      * @param array<string,mixed> $body
      * @return array{ok:bool,status:int,json:?array<string,mixed>,error:string}
      */
-    public static function hub(string $path, array $body, int $timeout = 8): array
+    public static function hub(string $path, array $body, int $timeout = 8, string $person = ''): array
     {
-        $ctx = self::ready() ? self::context() : [];
-        if ($ctx === [] || !method_exists('AppKeyClient', 'hubHeaders')) {
-            return ['ok' => false, 'status' => 0, 'json' => null, 'error' => 'no_app_call'];
-        }
         $raw = (string)json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $sig = AppKeyClient::hubHeaders($ctx['dataDir'], $ctx['selfId'], 'POST', $path, $raw);
-        if ($sig === []) {
-            return ['ok' => false, 'status' => 0, 'json' => null, 'error' => 'no_app_key'];
-        }
-        $h = ['Accept: application/json', 'Content-Type: application/json'];
-        foreach ($sig as $k => $v) {
-            $h[] = is_int($k) ? (string)$v : $k . ': ' . $v;
-        }
-        if ($ctx['hostHeader'] !== '') {
-            $h[] = 'Host: ' . $ctx['hostHeader'];
-        }
-        $ch = curl_init($ctx['hubBaseUrl'] . $path);
-        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $raw, CURLOPT_HTTPHEADER => $h, CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => $timeout, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_FOLLOWLOCATION => false]);
-        $resp = curl_exec($ch);
-        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-        $j = is_string($resp) ? json_decode($resp, true) : null;
-        $ok = $status >= 200 && $status < 300 && is_array($j) && !empty($j['ok']);
-        return ['ok' => $ok, 'status' => $status, 'json' => is_array($j) ? $j : null, 'error' => $ok ? '' : ($status === 0 ? 'unreachable' : 'http_' . $status)];
+        return self::hubRequest('POST', $path, $raw, $person, $timeout, 4);
     }
 
     /**
@@ -329,26 +301,47 @@ final class HubApp
      *
      * @return array{ok:bool,status:int,json:?array<string,mixed>,error:string}
      */
-    public static function hubGet(string $path, int $timeout = 8): array
+    public static function hubGet(string $path, int $timeout = 8, string $person = ''): array
     {
+        return self::hubRequest('GET', $path, null, $person, $timeout, 4);
+    }
+
+    /**
+     * Der einzige Weg zum Hub: Köpfe aus dem App-Schlüssel (`AppKeyClient::hubHeaders`, Ziel `hub`), die Person als `_ap` im
+     * signierten Pfad (Muster `AppCall`). Kein Modul-Token. Fehlt der Schlüssel: `no_app_key`, kein Rückfall auf etwas anderes.
+     *
+     * @return array{ok:bool,status:int,json:?array<string,mixed>,error:string}
+     */
+    private static function hubRequest(string $method, string $path, ?string $raw, string $person, int $timeout, int $connect): array
+    {
+        $fail = static fn(string $e): array => ['ok' => false, 'status' => 0, 'json' => null, 'error' => $e];
+        if ($path === '' || $path[0] !== '/' || str_contains($path, '..') || preg_match('/[\s\x00-\x1f#]/', $path) === 1
+            || preg_match('/[?&]_ap=/', $path) === 1 || preg_match('/^[A-Za-z0-9._@:+-]{0,128}\z/', $person) !== 1) {
+            return $fail('bad_request');
+        }
         $ctx = self::ready() ? self::context() : [];
         if ($ctx === [] || !method_exists('AppKeyClient', 'hubHeaders')) {
-            return ['ok' => false, 'status' => 0, 'json' => null, 'error' => 'no_app_call'];
+            return $fail('no_app_key');
         }
-        $sig = AppKeyClient::hubHeaders($ctx['dataDir'], $ctx['selfId'], 'GET', $path, '');
+        if ($person !== '') {
+            $path .= (str_contains($path, '?') ? '&' : '?') . '_ap=' . rawurlencode($person);
+        }
+        $sig = AppKeyClient::hubHeaders($ctx['dataDir'], $ctx['selfId'], $method, $path, (string)$raw);
         if ($sig === []) {
-            return ['ok' => false, 'status' => 0, 'json' => null, 'error' => 'no_app_key'];
+            return $fail('no_app_key');
         }
-        $h = ['Accept: application/json'];
-        foreach ($sig as $k => $v) {
-            $h[] = is_int($k) ? (string)$v : $k . ': ' . $v;
-        }
+        $h = array_merge(['Accept: application/json'], $raw !== null ? ['Content-Type: application/json'] : [], $sig);
         if ($ctx['hostHeader'] !== '') {
             $h[] = 'Host: ' . $ctx['hostHeader'];
         }
         $ch = curl_init($ctx['hubBaseUrl'] . $path);
-        curl_setopt_array($ch, [CURLOPT_HTTPHEADER => $h, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $timeout, CURLOPT_CONNECTTIMEOUT => 4,
-            CURLOPT_FOLLOWLOCATION => false]);
+        $opt = [CURLOPT_HTTPHEADER => $h, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $timeout, CURLOPT_CONNECTTIMEOUT => $connect,
+            CURLOPT_FOLLOWLOCATION => false];
+        if ($raw !== null) {
+            $opt[CURLOPT_POST] = true;
+            $opt[CURLOPT_POSTFIELDS] = $raw;
+        }
+        curl_setopt_array($ch, $opt);
         $resp = curl_exec($ch);
         $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
@@ -359,59 +352,36 @@ final class HubApp
 
     /**
      * Ist die Person Admin des Hubs (`api/acl.php?for=…` → `isAdmin`)? 4.1.1 (Urs 28.11.: SlideForge erkannte Admins nur über eine Gruppe
-     * «admins» im Anmelde-Payload, nicht den Hub-Admin wie die anderen Apps). Modul-Token `cfm_` wie die Hub-Kopplung; fail-closed.
+     * «admins» im Anmelde-Payload, nicht den Hub-Admin wie die anderen Apps). Signiert mit dem App-Schlüssel, die Person als `_ap`
+     * (der Hub antwortet nur für sie); fail-closed.
      */
     public static function istHubAdmin(string $person): bool
     {
-        $ctx = self::context();
-        if ($person === '' || $ctx === []) {
+        if ($person === '') {
             return false;
         }
-        $h = ['Accept: application/json', 'Authorization: Bearer ' . $ctx['hubToken']];
-        if ($ctx['hostHeader'] !== '') {
-            $h[] = 'Host: ' . $ctx['hostHeader'];
-        }
-        $ch = curl_init($ctx['hubBaseUrl'] . '/api/acl.php?for=' . rawurlencode($person));
-        curl_setopt_array($ch, [CURLOPT_HTTPHEADER => $h, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_CONNECTTIMEOUT => 4,
-            CURLOPT_FOLLOWLOCATION => false]);
-        $resp = curl_exec($ch);
-        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-        $j = is_string($resp) ? json_decode($resp, true) : null;
-        if ($status !== 200 || !is_array($j) || empty($j['ok'])) {
-            error_log('SlideForge: Hub-ACL nicht abrufbar (HTTP ' . $status . ')');
+        $r = self::hubGet('/api/acl.php?for=' . rawurlencode($person), 6, $person);
+        if (!$r['ok'] || !is_array($r['json'])) {
+            error_log('SlideForge: Hub-ACL nicht abrufbar (' . $r['error'] . ($r['error'] === 'no_app_key' ? ': App-Schlüssel data/.app-key fehlt oder nicht beim Hub eingetragen' : '') . ')');
             return false;
         }
-        return ($j['isAdmin'] ?? false) === true;
+        return ($r['json']['isAdmin'] ?? false) === true;
     }
 
     /**
-     * Eintrag ins Hub-Log (`api/logs.php`, Modul-Token wie MediaForge `MfHub::log`). Still: klappt es nicht, landet die Zeile im
+     * Eintrag ins Hub-Log (`api/logs.php`, signiert mit dem App-Schlüssel). Still: klappt es nicht, landet die Zeile im
      * PHP-Fehlerlog. Nur Kennungen und Zahlen in `$ctx`, keine Inhalte.
      *
      * @param array<string,mixed> $ctx
      */
     public static function log(string $event, array $ctx = [], string $level = 'info'): void
     {
-        $ctx2 = self::context();
-        if ($ctx2 !== []) {
-            $body = (string)json_encode(['module' => 'slideforge', 'level' => $level, 'event' => $event, 'message' => $event, 'context' => $ctx,
-                'ts' => time()], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
-            $h = ['Authorization: Bearer ' . $ctx2['hubToken'], 'Accept: application/json', 'Content-Type: application/json'];
-            if ($ctx2['hostHeader'] !== '') {
-                $h[] = 'Host: ' . $ctx2['hostHeader'];
-            }
-            $ch = curl_init($ctx2['hubBaseUrl'] . '/api/logs.php');
-            curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 2,
-                CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_FOLLOWLOCATION => false, CURLOPT_HTTPHEADER => $h]);
-            curl_exec($ch);
-            $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-            if ($code >= 200 && $code < 300) {
-                return;
-            }
+        $body = ['module' => 'slideforge', 'level' => $level, 'event' => $event, 'message' => $event, 'context' => $ctx, 'ts' => time()];
+        $raw = (string)json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        $r = self::hubRequest('POST', '/api/logs.php', $raw, '', 2, 1);
+        if ($r['status'] < 200 || $r['status'] >= 300) {
+            error_log('SlideForge ' . $level . ' ' . $event . ' ' . (string)json_encode($ctx, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         }
-        error_log('SlideForge ' . $level . ' ' . $event . ' ' . (string)json_encode($ctx, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
     /**

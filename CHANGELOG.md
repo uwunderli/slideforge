@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.32.3] - 2026-12-04
+
+### Changed
+- Alle Aufrufe zum Hub (acl, logs, module-nav, fonts, palette, anzeige, tasks, cron-anstoss) gehen signiert mit dem App-Schlüssel (`AppKeyClient::hubHeaders`), die Person als `_ap` (Hub-Admin-Abfrage, Geräte). Kein Modul-Token mehr: `data/.hub-token` wird nicht mehr gelesen, kein `Bearer cfm_`; fehlt der Schlüssel, schlägt der Aufruf mit `no_app_key` fehl (Eintrag im PHP-Fehlerlog). Erstanmeldung des Schlüssels signiert mit sich selbst (`AppKeyClient::ensure` mit `signAs`).
+
 ## [4.32.2] - 2026-12-04
 
 ### Changed
