@@ -27,7 +27,7 @@ declare(strict_types=1);
  * Zeitstrahl (4.32.0): slides[].timeline:{events:[{jahr|label, text, title?, sub?}]} → Objekt type "timeline" (Modell sf-timeline.js:
  *   events[{label,sub,title,text,cat,side,order}], eine Kategorie, Vorgaben für bubble/axis/font/anim). Grenze: 12 Ereignisse
  *   je Folie (mehr → 422 limit), Text je Ereignis 2000 Zeichen.
- * Blöcke je Folie (Tabellen + Zeitstrahl, ohne Bilder): höchstens 3, sonst 422 limit.
+ * Blöcke je Folie (Tabellen + Zeitstrahl, ohne Bilder): höchstens 3; Tabellenzeilen + Zeitstrahl-Ereignisse zusammen höchstens 40 (4.32.2); sonst 422 limit.
  * Layout: Folientext oben (20 % der Höhe, wenn Tabelle/Zeitstrahl/Bilder folgen), darunter füllend Tabellen, Zeitstrahl, Bilder.
  * Grenzen: 500 Folien, 50 Verse je Folie, 1 MB Gesamttext, 20 000 Zeichen je Text; Bilder: 8 MB roh je Bild, 20 je Folie,
  * 12 000 px Kante, 100 Megapixel je Bild, Körper insgesamt 64 MB. Dateiname: nur Basename, [a-z0-9-].
@@ -46,6 +46,8 @@ const SF_IMPORT_MAX_VERSES = 50;
 const SF_IMPORT_MAX_ONE = 20000;
 const SF_IMPORT_MAX_BLOCKS = 3;           // Tabellen + Zeitstrahl je Folie (ohne Bilder): lesbar
 const SF_IMPORT_MAX_TROWS = 25;           // Zeilen je Tabelle inkl. Kopfzeile
+const SF_IMPORT_MAX_SUMROWS = 40;         // Tabellenzeilen + Zeitstrahl-Ereignisse zusammen je Folie
+const SF_IMPORT_MIN_TUNITS = 6;           // Zeitstrahl belegt mindestens so viele Zeilen Höhe
 const SF_IMPORT_MIN_TFS = 9;              // kleinste Tabellenschrift
 const SF_IMPORT_MAX_TCOLS = 12;
 const SF_IMPORT_MAX_CELL = 2000;
@@ -311,6 +313,13 @@ foreach ($in['slides'] as $s) {
     }
     unset($rawTabs);
     $tlEvents = isset($s['timeline']) ? $checkTimeline($s['timeline']) : [];
+    $sumRows = count($tlEvents);
+    foreach ($tabs as $tb) {
+        $sumRows += count($tb[0]);
+    }
+    if ($sumRows > SF_IMPORT_MAX_SUMROWS) {
+        $fail(422, 'limit', 'bitte auf mehrere Folien aufteilen');
+    }
     if (count($tabs) + ($tlEvents ? 1 : 0) > SF_IMPORT_MAX_BLOCKS) {
         $fail(422, 'limit', 'bitte auf mehrere Folien aufteilen');
     }
@@ -330,8 +339,9 @@ foreach ($in['slides'] as $s) {
     $blockObjs = [];
     if ($blocks) {
         $startY = $text !== '' ? 100 + (int)($H * 0.2) + 20 : 100;
-        // Höhe nach Zeilen verteilt: eine «Einheit» = eine Tabellenzeile; Zeitstrahl = 10 Einheiten (max. 3 Blöcke, Tabelle max. 25 Zeilen)
-        $units = $tlEvents ? 10 : 0;
+        // Höhe nach Zeilen verteilt: eine «Einheit» = eine Tabellenzeile; Zeitstrahl = Ereignisse, mind. 6 Einheiten (max. 3 Blöcke, Tabelle max. 25 Zeilen)
+        $tlUnits = $tlEvents ? max(SF_IMPORT_MIN_TUNITS, count($tlEvents)) : 0;
+        $units = $tlUnits;
         $capTotal = 0;
         foreach ($tabs as [$rows, , $cap]) {
             $units += count($rows);
@@ -359,7 +369,7 @@ foreach ($in['slides'] as $s) {
         if ($tlEvents) {
             $lab = (int)max(16, min(32, 36 - count($tlEvents) * 0.5));
             $blockObjs[] = [
-                'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'timeline', 'x' => 100, 'y' => $by, 'w' => $W - 200, 'h' => (int)floor(10 * $unitPx),
+                'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'timeline', 'x' => 100, 'y' => $by, 'w' => $W - 200, 'h' => (int)floor($tlUnits * $unitPx),
                 'rotation' => 0, 'opacity' => 1,
                 'events' => $tlEvents,
                 'cats' => [['id' => 'c1', 'name' => '', 'color' => $accent]],

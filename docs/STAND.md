@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **4.12. 4.32.2 (gleicher Zweig):** zusätzlich Summengrenze je Folie: Tabellenzeilen + Zeitstrahl-Ereignisse höchstens 40 (422 limit + hint). Löst den Grenzfall 3x25 Zeilen.
 - **4.12. 4.32.1 (gleicher Zweig auf 5aa76c6):** import-studyforge Grenzen je Folie: Tabelle 25 Zeilen inkl. Kopf, max. 3 Blöcke (Tabellen+Zeitstrahl), Zeitstrahl 12 Ereignisse, sonst 422 limit + hint «bitte auf mehrere Folien aufteilen». Layout nach Zeilen verteilt. Grenzfall 3x25 Zeilen: Schrift ~9, knapp. UI nicht geprüft.
 - **4.12. 4.32.0 gebaut (entwickler/sf-import-tabellen auf ea89851, beim Gitwart zu melden):** import-studyforge nimmt `tables` und `timeline` (siehe CHANGELOG). Zeitstrahl höchstens 60 Ereignisse (Editor/Renderer-Grenze). UI nicht geprüft, Darstellung im Editor von Urs anzusehen.
 - **3.12. 4.31.0 (gleicher Zweig, beim Gitwart zu melden):** import-studyforge nimmt Bilder (`slides[].images`, siehe CHANGELOG). Offen: nginx `client_max_body_size` (wunder.li/Biel/fworsa, mind. 64m für den Hook-Pfad) und PHP `post_max_size` (hier CLI 8M; php://input wird hier direkt gelesen, aber post_max_size/FPM-Limit prüfen) auf den Servern.

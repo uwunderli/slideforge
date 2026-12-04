@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.32.2] - 2026-12-04
+
+### Changed
+- import-studyforge: Summengrenze je Folie: Tabellenzeilen + Zeitstrahl-Ereignisse höchstens 40, sonst 422 `limit` mit `hint` «bitte auf mehrere Folien aufteilen». Zeitstrahl belegt im Layout so viele Zeilen Höhe wie Ereignisse (mind. 6).
+
 ## [4.32.1] - 2026-12-04
 
 ### Changed
