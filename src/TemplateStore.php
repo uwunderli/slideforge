@@ -75,7 +75,12 @@ final class TemplateStore
     /** Zuordnung je Datei setzen: kind 'set'|'template'|'off', Anzeigename (leer = Dateiname). */
     public static function assign(string $person, string $ref, string $kind, string $name): bool
     {
-        if (FfFile::parseRef($ref) === null || !in_array($kind, ['set', 'template', 'off'], true)) {
+        $loc = FfFile::parseRef($ref);
+        $d = self::dir($person);
+        $root = $d !== null ? FfFile::parseRef($d['ref']) : null;
+        // nur Dateien im gewählten Vorlagen-Ordner (auch Unterordner), höchstens 500 Zuordnungen
+        if ($loc === null || $loc['dir'] || $root === null || $loc['repo'] !== $root['repo'] || !str_starts_with($loc['path'], $root['path'])
+            || !in_array($kind, ['set', 'template', 'off'], true) || count(self::state($person)['assign']) >= 500 && !isset(self::state($person)['assign'][$ref])) {
             return false;
         }
         $name = mb_substr(trim((string)preg_replace('/[\x00-\x1f\x7f]/', '', $name)), 0, 200);
@@ -152,14 +157,16 @@ final class TemplateStore
                     $id = (string)$r['id'];
                     $meta = Presentation::getMeta($id) ?? [];
                     $title = (string)(($st['assign'][$f['ref']]['name'] ?? '') ?: self::stem($f['name']));
-                    $want = ['is_template' => true, 'is_layout_set' => $kind === 'set', 'template_shared' => false, 'title' => $title];
+                    // Die Arbeitskopie gehört allen Personen mit Zugriff auf die Datei: nur die nötigen Kennzeichen, nur bei Abweichung, nie den Titel
+                    // (Anzeigename ist je Person und wird nur in der Liste eingesetzt).
+                    $want = ['is_template' => true, 'is_layout_set' => $kind === 'set', 'template_shared' => false];
                     foreach ($want as $k => $v) {
                         if (($meta[$k] ?? null) !== $v) {
                             Presentation::updateMeta($id, $want);
                             break;
                         }
                     }
-                    $items[] = ['id' => $id, 'ref' => $f['ref'], 'name' => $f['name'], 'kind' => $kind, 'readOnly' => !empty($r['readOnly'])];
+                    $items[] = ['id' => $id, 'ref' => $f['ref'], 'name' => $f['name'], 'title' => $title, 'kind' => $kind, 'readOnly' => !empty($r['readOnly'])];
                 }
                 self::update($person, static function (array $s) use ($items): array {
                     $s['cache'] = ['at' => time(), 'items' => $items];
@@ -175,6 +182,7 @@ final class TemplateStore
                 continue;
             }
             $meta['owner_id'] = $person;
+            $meta['title'] = (string)(($it['title'] ?? '') !== '' ? $it['title'] : self::stem((string)($it['name'] ?? $meta['title'] ?? '')));
             $meta['ff_ref'] = (string)$it['ref'];
             $meta['ff_kind'] = (string)$it['kind'];
             $meta['ff_readonly'] = !empty($it['readOnly']);

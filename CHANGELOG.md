@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.36.1] - 2026-12-05
+
+### Changed
+- Vorlagen-Ordner (Controller zu 4.36.0): Felder im Lab-Stil (`hub-admin-field`/`hub-admin-check`, Stilregeln in `sf-ff.css`, keine Inline-Stile), Zeile wird gezielt gespeichert (Status «speichert …/gespeichert», Liste bleibt, Ladezustand), Fehler der Übernahme als verständliche Texte (`ff.tpl_err.*`), Zeilen «überschreibt» sind nicht vorangekreuzt. `assign` nur für Dateien im gewählten Ordner, höchstens 500; die gemeinsame Arbeitskopie bekommt weder Titel noch fremde Zuordnung (Anzeigename nur in der Liste); `canUseTemplate` prüft den ACL-Eintrag einer Arbeitskopie beim Verwenden gegen FileForge (`Workspace::recheck`).
+
 ## [4.36.0] - 2026-12-05
 
 ### Added

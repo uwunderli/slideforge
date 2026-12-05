@@ -137,3 +137,14 @@ label.hub-toggle.sf-toggle .hub-toggle-label { flex: 1 1 auto; min-width: 0; fon
 .sf-bible__vorschau:empty { display: none; }
 .sf-bible__vorschau sup { font-size: .7em; color: var(--text-muted); margin-right: .15em; }
 .sf-bible__ref { margin-top: .5rem; color: var(--text-muted); font-size: .8rem; }
+
+/* 4.36.0 Vorlagen-Ordner: Dateiliste und Übernahme (Lab-Felder über .hub-admin-field, hier nur Anordnung) */
+.sf-tplfolder { margin-top: .75rem; }
+.sf-tplf { width: 100%; }
+.sf-tplf__feld { margin: 0; min-width: 9rem; }
+.sf-tplf__akt { white-space: nowrap; text-align: right; }
+.sf-tplf__st { margin-right: .5rem; }
+#sfTplFolderList.is-busy { opacity: .55; transition: opacity .15s; }
+.sf-tplmig__liste { width: 100%; margin: .5rem 0; }
+.sf-tplmig__ueber td { background: color-mix(in srgb, var(--accent, #f2c14e) 12%, transparent); }
+.sf-tplmig__fehler { margin: .25rem 0 0; padding-left: 1.1rem; color: var(--danger, #c0392b); font-size: .85rem; }

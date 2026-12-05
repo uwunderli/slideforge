@@ -2064,7 +2064,8 @@ class Presentation
         // Arbeitskopie einer Vorlagen-Datei aus FileForge (4.36.0): das Recht hat FileForge beim Öffnen geprüft und die Person in die ACL eingetragen
         foreach ((array)(Storage::read(self::dir($id) . '/acl.json', [])['shares'] ?? []) as $sh) {
             if (is_array($sh) && (string)($sh['user_id'] ?? '') === $userId) {
-                return true;
+                // Eintrag kann nach Entzug des Rechts in FileForge veraltet sein: beim Verwenden gegen FileForge prüfen (Workspace::recheck, Zeitfenster)
+                return Workspace::forPresentation($id) !== null && Workspace::recheck($id, $userId) !== null;
             }
         }
         return false;

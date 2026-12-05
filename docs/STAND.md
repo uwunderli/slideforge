@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **5.12. 4.36.1 (`entwickler/sf-sets-im-ordner-2` auf d06a432):** UI-Auflagen und H7/H8 des Controllers zu 4.36.0. Nicht ausgeliefert, UI nicht im Browser geprüft.
 - **5.12. 4.36.0 (`entwickler/sf-sets-im-ordner` auf 439fe63):** Vorlagen-Ordner = Quelle der Wahrheit (`src/TemplateStore.php`), Zuordnung je Datei, Übernahme mit Vorschau und `_vorher/`-Sicherung. Nicht ausgeliefert, nichts gegen echtes FileForge/Browser geprüft. Zustand: `data/tplstore/<sha1 Person>.json` (Cache 60 s, migrated, assign).
 - **5.12. 4.35.1 (`entwickler/sf-layout-mehrfachrollen` auf 37461f2):** Mehrfachrollen im Editor-Layout-Anwenden und Befüllen (alle Platzhalter gleicher Rolle), Hook-Grenzen H6. Nicht ausgeliefert, Editor nicht im Browser geprüft. Falle: `prepareLayoutSlide` legte gleiche Rollen zusammen, deshalb ging auch 4.35.0 im Haken bei echten Layouts ins Leere.
 - **5.12. 4.35.0 (`entwickler/sf-verse-slots` auf f45b2d7):** mehrere Verse/Inhalte je Folie über Rollen-Platzhalter, `layouts[].slots`. Nicht ausgeliefert, nicht mit der echten .cfs geprüft.

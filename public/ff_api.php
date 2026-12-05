@@ -281,7 +281,16 @@ switch ($action) {
         $ids = array_values(array_filter(array_map('strval', is_array($body['ids'] ?? null) ? $body['ids'] : []), static fn($i) => preg_match('/^[a-f0-9]{1,64}\z/', $i) === 1));
         $r = TemplateStore::migrate($person, $ids);
         if (!empty($r['ok'])) {
-            $out(['ok' => true, 'results' => $r['results']]);
+            $errText = static function (string $code): string {
+                $k = 'ff.tpl_err.' . $code;
+                $t = t($k);
+                return $t !== $k ? $t : t('ff.tpl_err.unknown', ['code' => $code]);
+            };
+            $out(['ok' => true, 'results' => array_map(static function (array $row) use ($errText): array {
+                $e = (string)$row['error'];
+                $row['message'] = $e === '' ? '' : (str_starts_with($e, 'backup_') ? t('ff.tpl_err.backup', ['grund' => $errText(substr($e, 7))]) : $errText($e));
+                return $row;
+            }, $r['results'])]);
         }
         $fail((string)($r['error'] ?? 'unreachable'));
 
