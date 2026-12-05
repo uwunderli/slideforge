@@ -417,15 +417,32 @@ final class Workspace
             }
         }
         Presentation::updateMeta($id, ['title' => self::title($name)]);
+        $r = self::alsNeueDatei($id, $person, $loc['repo'], $loc['path'], $name, false);
+        if (!$r['ok']) {
+            Presentation::delete($id);
+            return ['ok' => false, 'error' => $r['error']];
+        }
+        return ['ok' => true, 'error' => '', 'id' => $id];
+    }
+
+    /**
+     * Vorhandene lokale Präsentation `$id` als neue .cfs in FileForge ablegen (ersetzt nie; belegt → «Name (1).cfs») und als
+     * Arbeitskopie dieser Datei eintragen (4.33.0, aus createNew herausgelöst; auch für den Haken import-studyforge mit Ziel).
+     * `$repo` 'own' = eigene Ablage der Person; `$mkdirs` legt fehlende Ordner an. Das Schreibrecht prüft FileForge als `$person`.
+     * Bei Fehler bleibt `$id` unberührt (der Aufrufer räumt auf).
+     *
+     * @return array{ok:bool,error:string,ref?:string,name?:string}
+     */
+    public static function alsNeueDatei(string $id, string $person, string $repo, string $dir, string $name, bool $mkdirs): array
+    {
         $tmp = self::tmp('.cfs');
         try {
             $p = CfsFile::pack($id, $tmp, null);
-            $c = $p['ok'] ? FfFile::create($person, $loc['repo'], $loc['path'], self::cfsName($name), $tmp) : ['ok' => false, 'error' => $p['error']];
+            $c = $p['ok'] ? FfFile::create($person, $repo, $dir, self::cfsName($name), $tmp, $mkdirs) : ['ok' => false, 'error' => $p['error']];
         } finally {
             @unlink($tmp);
         }
         if (empty($c['ok'])) {
-            Presentation::delete($id);
             return ['ok' => false, 'error' => (string)$c['error']];
         }
         $w = ['key' => self::key((string)$c['ref'], ''), 'id' => $id, 'ref' => (string)$c['ref'], 'share' => '', 'name' => (string)$c['name'],
@@ -434,7 +451,7 @@ final class Workspace
         self::put($w);
         self::grant($id, $person, true);
         self::touchRecent($person, (string)$c['ref'], '', (string)$c['name']);
-        return ['ok' => true, 'error' => '', 'id' => $id];
+        return ['ok' => true, 'error' => '', 'ref' => (string)$c['ref'], 'name' => (string)$c['name']];
     }
 
     /**

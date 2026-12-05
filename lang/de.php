@@ -1212,6 +1212,7 @@ return [
     'import.pptx_open_failed' => 'PPTX-Datei konnte nicht geöffnet werden (kein gültiges ZIP-Archiv).',
     'import.pptx_invalid' => 'Diese Datei enthält keine gültige PowerPoint-Struktur (presentation.xml fehlt).',
     'import.pptx_no_slides' => 'In dieser PPTX-Datei wurden keine Folien gefunden.',
+    'import.pptx_no_layouts' => 'In dieser Datei wurden keine Layouts gefunden.',
     'import.pptx_failed' => 'PPTX-Import fehlgeschlagen: {error}',
     'import.pptx_slide_failed' => 'Folie {n} konnte nicht importiert werden und wurde leer gelassen: {error}',
     'import.pptx_missing_part' => 'Datei-Bestandteil fehlt in der PPTX: {part}',

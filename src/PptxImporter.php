@@ -116,6 +116,194 @@ class PptxImporter
         return ['slides' => $slides, 'width' => $width, 'height' => $height, 'warnings' => $warnings];
     }
 
+    /** Grenzen für Vorlagen aus fremden Aufrufen (Zip-Bomben): Einträge, einzelne Teile, Summe entpackt, Verhältnis. */
+    public const VORLAGE_MAX_ENTRIES = 4000;
+    public const VORLAGE_MAX_PART = 52428800;      // 50 MB je Teil entpackt
+    public const VORLAGE_MAX_XML = 5242880;        // 5 MB je XML-/rels-Teil
+    public const VORLAGE_MAX_TOTAL = 314572800;    // 300 MB Summe entpackt
+    public const VORLAGE_MAX_LAYOUTS = 100;
+
+    /**
+     * ZIP vorab prüfen, ohne etwas zu entpacken (Zip-Bombe, Pfad-Tricks). Liest nur das Verzeichnis.
+     * @return string '' = in Ordnung, sonst Fehlercode (zip_invalid | zip_too_many | zip_part_too_large | zip_too_large | zip_ratio | zip_path)
+     */
+    public static function pruefeZip(string $filePath): string
+    {
+        $zip = new ZipArchive();
+        if ($zip->open($filePath) !== true) {
+            return 'zip_invalid';
+        }
+        try {
+            if ($zip->numFiles < 1 || $zip->numFiles > self::VORLAGE_MAX_ENTRIES) {
+                return $zip->numFiles < 1 ? 'zip_invalid' : 'zip_too_many';
+            }
+            $sum = 0;
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $st = $zip->statIndex($i);
+                if (!is_array($st)) {
+                    return 'zip_invalid';
+                }
+                $n = (string)$st['name'];
+                if ($n === '' || $n[0] === '/' || str_contains($n, '\\') || str_contains($n, "\0") || preg_match('#(^|/)\.\.(/|$)#', $n) === 1) {
+                    return 'zip_path';
+                }
+                $size = (int)$st['size'];
+                $comp = max(1, (int)$st['comp_size']);
+                $isXml = preg_match('/\.(xml|rels)$/i', $n) === 1;
+                if ($size > self::VORLAGE_MAX_PART || ($isXml && $size > self::VORLAGE_MAX_XML)) {
+                    return 'zip_part_too_large';
+                }
+                if ($size > 1048576 && $size / $comp > 200) {
+                    return 'zip_ratio';
+                }
+                $sum += $size;
+                if ($sum > self::VORLAGE_MAX_TOTAL) {
+                    return 'zip_too_large';
+                }
+            }
+        } finally {
+            $zip->close();
+        }
+        return '';
+    }
+
+    /**
+     * Vorlage (.pptx/.potx) lesen (4.33.0): die Layouts mit Namen (`p:cSld name`), je Layout Hintergrund (Layout → Master),
+     * Zierobjekte ohne Platzhalter (Master, wenn das Layout sie zeigt, dann Layout) und die Lage/Schrift der Titel- und
+     * Textplatzhalter. Folien der Datei werden nicht gelesen. Bilder (Hintergrund, Logos) landen in assets/ der Präsentation.
+     * Geometrie und Schriftgrössen in px der Vorlage ($width × $height). Mit `$mitInhalt` = false nur Namen, Platzhalter und Themenfarben
+     * (nichts wird in assets/ geschrieben); `$nur` = Layout-Namen (klein geschrieben), für die Hintergrund und Zierobjekte gelesen werden.
+     *
+     * @return array{slides:array,width:int,height:int,warnings:string[],layouts:list<array<string,mixed>>}
+     */
+    public static function vorlage(string $filePath, string $presentationId, bool $mitInhalt = true, ?array $nur = null): array
+    {
+        $warnings = [];
+        $zip = new ZipArchive();
+        if ($zip->open($filePath) !== true) {
+            throw new RuntimeException(t('import.pptx_open_failed'));
+        }
+        try {
+            $presXmlRaw = $zip->getFromName('ppt/presentation.xml');
+            if ($presXmlRaw === false) {
+                throw new RuntimeException(t('import.pptx_invalid'));
+            }
+            self::$presDom = self::loadXml($presXmlRaw);
+            self::$teilCache = [];
+            $width = 1280;
+            $height = 720;
+            $sldSz = self::$presDom->getElementsByTagName('sldSz')->item(0);
+            if ($sldSz) {
+                $width = max(100, (int)round(((int)$sldSz->getAttribute('cx')) / self::EMU_PER_PX));
+                $height = max(100, (int)round(((int)$sldSz->getAttribute('cy')) / self::EMU_PER_PX));
+            }
+            $pfade = [];
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $n = (string)$zip->getNameIndex($i);
+                if (preg_match('#^ppt/slideLayouts/slideLayout\d+\.xml$#', $n) === 1) {
+                    $pfade[] = $n;
+                }
+            }
+            natsort($pfade);
+            $pfade = array_slice(array_values($pfade), 0, self::VORLAGE_MAX_LAYOUTS);
+            if (!$pfade) {
+                throw new RuntimeException(t('import.pptx_no_layouts'));
+            }
+            $mediaIndex = 1;
+            $layouts = [];
+            foreach ($pfade as $layPfad) {
+                $layDom = self::teil($zip, $layPfad);
+                if (!$layDom) {
+                    continue;
+                }
+                $cSld = $layDom->getElementsByTagName('cSld')->item(0);
+                $name = $cSld instanceof DOMElement ? trim($cSld->getAttribute('name')) : '';
+                $name = $name !== '' ? mb_substr($name, 0, 100) : basename($layPfad, '.xml');
+                self::ladeKontextAusLayout($zip, $layPfad);
+                $L = ['name' => $name, 'background' => null, 'objects' => [], 'title' => null, 'body' => null,
+                    'titleStil' => [], 'bodyStil' => [], 'bg' => 'FFFFFF', 'fg' => '000000', 'accent' => '3A6C8D'];
+                $L['bg'] = self::$themeColors[self::$clrMap['bg1'] ?? 'lt1'] ?? 'FFFFFF';
+                $L['fg'] = self::$themeColors[self::$clrMap['tx1'] ?? 'dk1'] ?? '000000';
+                $L['accent'] = self::$themeColors['accent1'] ?? '3A6C8D';
+                foreach (['title', 'body'] as $k) {
+                    foreach ($layDom->getElementsByTagName('sp') as $sp) {
+                        $ph = self::phOf($sp);
+                        if (!$ph || self::phGruppe($ph['type']) !== $k) {
+                            continue;
+                        }
+                        $xfrm = self::xfrmOf($sp);
+                        if (!$xfrm) {
+                            foreach (self::phVorlagen($ph) as $v) {
+                                if ($xfrm = self::xfrmOf($v)) { break; }
+                            }
+                        }
+                        if ($xfrm) {
+                            [$x, $y, $w, $h] = self::resolveGeometry($xfrm, 0, 0, 1, 1);
+                            $L[$k] = ['x' => (int)round($x), 'y' => (int)round($y), 'w' => (int)round($w), 'h' => (int)round($h)];
+                            $L[$k . 'Stil'] = self::phStil($ph);
+                        }
+                        break;
+                    }
+                }
+                if (!$mitInhalt || ($nur !== null && !in_array(mb_strtolower($name), $nur, true))) {
+                    $layouts[] = $L;
+                    continue;
+                }
+                $layRels = self::readRels($zip, self::slideRelsPath($layPfad));
+                $layDir = dirname($layPfad);
+                $masPfad = '';
+                $ziel = self::relZielNachTyp($zip, self::slideRelsPath($layPfad), '/slideMaster');
+                if ($ziel !== '') {
+                    $masPfad = self::resolvePath($layDir, $ziel);
+                }
+                $L['background'] = self::parseBackground($layDom, $zip, $layRels, $layDir, $presentationId, $mediaIndex, $warnings);
+                if ($L['background'] === null && $masPfad !== '' && self::$masterDom) {
+                    $L['background'] = self::parseBackground(self::$masterDom, $zip, self::readRels($zip, self::slideRelsPath($masPfad)), dirname($masPfad), $presentationId, $mediaIndex, $warnings);
+                }
+                $teile = [];
+                if ($masPfad !== '' && self::$masterDom && $layDom->documentElement && $layDom->documentElement->getAttribute('showMasterSp') !== '0') {
+                    $teile[] = [self::$masterDom, self::readRels($zip, self::slideRelsPath($masPfad)), dirname($masPfad)];
+                }
+                $teile[] = [$layDom, $layRels, $layDir];
+                foreach ($teile as [$dom, $rels, $dir]) {
+                    $baum = $dom->getElementsByTagName('spTree')->item(0);
+                    if (!$baum) {
+                        continue;
+                    }
+                    $kopie = $baum->cloneNode(true);
+                    $phs = [];
+                    foreach ((new DOMXPath($dom))->query('.//*[local-name()="ph"]', $kopie) ?: [] as $ph) {
+                        $phs[] = $ph;
+                    }
+                    foreach ($phs as $ph) {
+                        $form = $ph->parentNode?->parentNode?->parentNode;   // ph → nvPr → nvSpPr/nvPicPr → sp/pic
+                        $form?->parentNode?->removeChild($form);
+                    }
+                    self::walkShapes($kopie, 0, 0, 1, 1, $zip, $rels, $dir, $presentationId, $mediaIndex, $L['objects'], $warnings, 0);
+                }
+                $layouts[] = $L;
+            }
+            return ['slides' => [], 'width' => $width, 'height' => $height, 'warnings' => array_slice($warnings, 0, 30), 'layouts' => $layouts];
+        } finally {
+            $zip->close();
+            self::$teilCache = [];
+            self::$presDom = self::$layoutDom = self::$masterDom = null;
+        }
+    }
+
+    /** Grundstil (Ebene 1) eines Platzhalters aus Layout/Master: sz (px), b, i, c (RRGGBB), f (Schrift). */
+    private static function phStil(array $ph): array
+    {
+        $kette = self::stilKette((new DOMDocument())->createElement('x'), $ph, self::phVorlagen($ph));
+        $defs = [];
+        foreach ($kette as $k) {
+            if (($e = self::kind($k, 'lvl1pPr')) && ($d = self::kind($e, 'defRPr'))) {
+                $defs[] = $d;
+            }
+        }
+        return self::laufStil(null, $defs, 1.0);
+    }
+
     private static function loadXml(string $xml): DOMDocument
     {
         $dom = new DOMDocument();
@@ -756,11 +944,16 @@ class PptxImporter
     /** Layout, Master, clrMap und Theme der Folie laden (für Platzhalter-Vererbung, Theme-Farben und -Schriften). */
     private static function ladeTextKontext(ZipArchive $zip, string $slidePath): void
     {
+        $ziel = self::relZielNachTyp($zip, self::slideRelsPath($slidePath), '/slideLayout');
+        self::ladeKontextAusLayout($zip, $ziel === '' ? '' : self::resolvePath(dirname($slidePath), $ziel));
+    }
+
+    /** Kontext (Layout, Master, clrMap, Theme) ab einem Layout-Teil laden; '' = keiner. */
+    private static function ladeKontextAusLayout(ZipArchive $zip, string $layPfad): void
+    {
         self::$layoutDom = null; self::$masterDom = null;
         self::$themeColors = []; self::$themeFonts = []; self::$clrMap = []; self::$themeLinien = [];
-        $ziel = self::relZielNachTyp($zip, self::slideRelsPath($slidePath), '/slideLayout');
-        if ($ziel === '') return;
-        $layPfad = self::resolvePath(dirname($slidePath), $ziel);
+        if ($layPfad === '') return;
         self::$layoutDom = self::teil($zip, $layPfad);
         if (!self::$layoutDom) return;
         $ziel = self::relZielNachTyp($zip, self::slideRelsPath($layPfad), '/slideMaster');

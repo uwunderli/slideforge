@@ -1005,6 +1005,7 @@ return [
     'import.pptx_open_failed' => 'Impussibel d\'avrir il file PPTX (nagin archiv ZIP valid).',
     'import.pptx_invalid' => 'Quest file na cuntegn betg ina structura PowerPoint valida (presentation.xml manca).',
     'import.pptx_no_slides' => 'Naginas slides chattadas en quest file PPTX.',
+    'import.pptx_no_layouts' => 'Nagins layouts chattads en quest file.',
     'import.pptx_failed' => 'Import PPTX nun reussì: {error}',
     'import.pptx_slide_failed' => 'Slide {n} n\'ha betg pudì vegnir importada ed è restada vargia: {error}',
     'import.pptx_missing_part' => 'Part dal file manca en il PPTX: {part}',

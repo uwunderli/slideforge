@@ -1012,6 +1012,7 @@ return [
     'import.pptx_open_failed' => "Le fichier PPTX n'a pas pu être ouvert (archive ZIP invalide).",
     'import.pptx_invalid' => "Ce fichier ne contient pas une structure PowerPoint valide (presentation.xml manquant).",
     'import.pptx_no_slides' => "Aucune diapositive trouvée dans ce fichier PPTX.",
+    'import.pptx_no_layouts' => 'Aucune mise en page trouvée dans ce fichier.',
     'import.pptx_failed' => "Échec de l'import PPTX : {error}",
     'import.pptx_slide_failed' => 'La diapositive {n} n\'a pas pu être importée et a été laissée vide : {error}',
     'import.pptx_missing_part' => 'Élément de fichier manquant dans le PPTX : {part}',

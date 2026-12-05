@@ -29,6 +29,19 @@ declare(strict_types=1);
  *   je Folie (mehr → 422 limit), Text je Ereignis 2000 Zeichen.
  * Blöcke je Folie (Tabellen + Zeitstrahl, ohne Bilder): höchstens 3; Tabellenzeilen + Zeitstrahl-Ereignisse zusammen höchstens 40 (4.32.2); sonst 422 limit.
  * Layout: Folientext oben (20 % der Höhe, wenn Tabelle/Zeitstrahl/Bilder folgen), darunter füllend Tabellen, Zeitstrahl, Bilder.
+ * Vorlage, Layout, Ziel (4.33.0, alles optional, ohne diese Felder unverändert):
+ *   vorlage:{name:"x.potx|x.pptx", data:<Base64>} (höchstens 30 MB roh; ZIP-Prüfung PptxImporter::pruefeZip). Gelesen werden nur Layouts, Master,
+ *     Theme (Hintergrund, Zierobjekte ohne Platzhalter, Lage/Schrift von Titel- und Textfeld); Folien der Datei werden ignoriert. Die Präsentation
+ *     hat die Grösse der Vorlage (settings.format entfällt), Schrift/Farben/Hintergrund kommen aus dem Layout, ausser settings nennt sie.
+ *   layoutSet:"<Id>" (Layout-Satz von SlideForge, nur eigene/geteilte; schliesst vorlage aus → 422 template_conflict) wirkt wie eine Vorlage.
+ *   slides[].layout:"<Name>" (PPTX: Layoutname, Satz: layoutKey oder Beschriftung; Gross-/Kleinschreibung egal). Unbekannt → Standardlayout und
+ *     Warnung layout_unknown in warnings[]; ohne Vorlage → Warnung layout_ignored. Eine erste Markdown-Überschrift («# Titel») der Folie wird zum Titelfeld.
+ *   ziel:{ablage:"own|<Ablage>", pfad:"/Ordner/Unter/", name?} oder {ref:"ff:<hub>:<ablage>:/Ordner/"}: neue .cfs in FileForge (Rechte der Person
+ *     prüft FileForge, fehlende Ordner werden angelegt, belegter Name → «Name (1).cfs»); Antwort ziel:{ref,name}. Fehler 403 target_denied / 502 target_failed
+ *     (hint = FileForge-Code), 422 target_invalid (Pfad mit .., Steuerzeichen, \ …); bei Fehler bleibt keine Präsentation zurück.
+ *   Nur lesen: {action:"layouts", vorlage:{…}} → {ok, template:{name,width,height,layouts:[Name,…]}}; {action:"vorlagen"} → Layout-Sätze der Person
+ *     (layoutSets[{id,title,access,width,height,layouts[{key,title}]}]) und Import-Vorlagen (importTemplates, nur zur Anzeige, App-weit).
+ *   Fehler Vorlage: 413 template_too_large, 422 template_invalid (hint: zip_*, kein ZIP, kein Base64 …), 404 layoutset_not_found, 422 layoutset_empty/layoutset_invalid.
  * Grenzen: 500 Folien, 50 Verse je Folie, 1 MB Gesamttext, 20 000 Zeichen je Text; Bilder: 8 MB roh je Bild, 20 je Folie,
  * 12 000 px Kante, 100 Megapixel je Bild, Körper insgesamt 64 MB. Dateiname: nur Basename, [a-z0-9-].
  * Fehler: 400 bad_request, 401 unauthorized, 403 no_person, 405, 413 too_large (Körper) / image_too_large (Bild),
@@ -54,6 +67,7 @@ const SF_IMPORT_MAX_CELL = 2000;
 const SF_IMPORT_MAX_EVENTS = 12;          // je Folie lesbar (Editor/Renderer könnten 60)
 const SF_IMPORT_MAX_IMAGES = 20;          // je Folie
 const SF_IMPORT_MAX_IMAGE_BYTES = 8388608; // 8 MB roh je Bild
+const SF_IMPORT_MAX_VORLAGE = 31457280;    // 30 MB roh je Vorlage (PPTX/POTX), zusätzlich zur Zip-Prüfung (PptxImporter::pruefeZip)
 const SF_IMPORT_MAX_EDGE = 12000;
 const SF_IMPORT_MAX_PIXELS = 100000000;
 $sfMl = trim((string)ini_get('memory_limit'));
@@ -66,6 +80,145 @@ $fail = static function (int $code, string $error, string $hint = ''): never {
     http_response_code($code);
     echo json_encode(['ok' => false, 'error' => $error] + ($hint !== '' ? ['hint' => $hint] : []), JSON_UNESCAPED_UNICODE);
     exit;
+};
+$tmpFiles = [];
+register_shutdown_function(static function () use (&$tmpFiles): void {
+    foreach ($tmpFiles as $f) {
+        @unlink($f);
+    }
+});
+/** Vorlage prüfen und lesen (ohne Inhalt, ohne Schreiben in assets/): Base64, Grösse, ZIP-Verzeichnis, Layouts. */
+$loadVorlage = static function ($v) use ($fail, &$tmpFiles): array {
+    if (!is_array($v) || !is_string($v['data'] ?? null) || $v['data'] === '') {
+        $fail(422, 'template_invalid', 'vorlage.data fehlt');
+    }
+    $name = basename(str_replace('\\', '/', (string)($v['name'] ?? 'vorlage.potx')));
+    if (preg_match('/\.(pptx|potx)\z/i', $name) !== 1) {
+        $fail(422, 'template_invalid', 'nur .pptx oder .potx');
+    }
+    if ((int)(strlen($v['data']) * 3 / 4) > SF_IMPORT_MAX_VORLAGE + 3) {
+        $fail(413, 'template_too_large');
+    }
+    $bin = base64_decode($v['data'], true);
+    if ($bin === false || $bin === '') {
+        $fail(422, 'template_invalid', 'kein Base64');
+    }
+    if (strlen($bin) > SF_IMPORT_MAX_VORLAGE) {
+        $fail(413, 'template_too_large');
+    }
+    if (!str_starts_with($bin, "PK\x03\x04")) {
+        $fail(422, 'template_invalid', 'kein ZIP');
+    }
+    $f = tempnam(sys_get_temp_dir(), 'sfvl');
+    if ($f === false || file_put_contents($f, $bin) === false) {
+        $fail(500, 'create_failed');
+    }
+    $tmpFiles[] = $f;
+    unset($bin);
+    $z = PptxImporter::pruefeZip($f);
+    if ($z !== '') {
+        $fail(422, 'template_invalid', $z);
+    }
+    try {
+        $info = PptxImporter::vorlage($f, '', false);
+    } catch (Throwable $e) {
+        error_log('SlideForge: Vorlage nicht lesbar: ' . $e->getMessage());
+        $fail(422, 'template_invalid', 'keine lesbare Vorlage');
+    }
+    return ['file' => $f, 'name' => mb_substr($name, 0, 200)] + $info;
+};
+/** Speicherziel prüfen: {ref:"ff:<hub>:<ablage>:/Ordner/"} oder {ablage, pfad}, optional name. Kein Pfad-Trick (.., Steuerzeichen, \). */
+$parseZiel = static function ($z) use ($fail): array {
+    if (!is_array($z)) {
+        $fail(422, 'target_invalid');
+    }
+    $repo = '';
+    $pfad = '';
+    if (is_string($z['ref'] ?? null) && $z['ref'] !== '') {
+        $loc = FfFile::parseRef($z['ref']);
+        if ($loc === null || !$loc['dir']) {
+            $fail(422, 'target_invalid', 'ref muss ein Ordner-Verweis sein');
+        }
+        [$repo, $pfad] = [$loc['repo'], $loc['path']];
+    } else {
+        $repo = is_string($z['ablage'] ?? null) ? $z['ablage'] : '';
+        $pfad = is_string($z['pfad'] ?? null) ? $z['pfad'] : '/';
+    }
+    if (preg_match('/^[\p{L}\p{N}][\p{L}\p{N} ._()\-]{0,99}\z/u', $repo) !== 1) {
+        $fail(422, 'target_invalid', 'ablage');
+    }
+    if ($pfad === '' || $pfad[0] !== '/' || strlen($pfad) > 500 || preg_match('/[\x00-\x1f\x7f\\\\]/', $pfad) === 1 || preg_match('//u', $pfad) !== 1) {
+        $fail(422, 'target_invalid', 'pfad');
+    }
+    $teile = array_values(array_filter(explode('/', $pfad), static fn($t) => $t !== ''));
+    if (count($teile) > 20) {
+        $fail(422, 'target_invalid', 'pfad');
+    }
+    foreach ($teile as $t) {
+        if ($t === '.' || $t === '..' || mb_strlen($t) > 200) {
+            $fail(422, 'target_invalid', 'pfad');
+        }
+    }
+    $name = is_string($z['name'] ?? null) ? trim((string)preg_replace('/[\x00-\x1f\x7f]/', '', $z['name'])) : '';
+    return ['repo' => $repo, 'dir' => '/' . ($teile ? implode('/', $teile) . '/' : ''), 'name' => mb_substr($name, 0, 200)];
+};
+/** Layout-Satz von SlideForge als «Vorlage» im selben Format wie eine PPTX-Vorlage (Titel-/Textfeld aus den Rollen, Rest = Zierobjekte). */
+$vorlageAusSatz = static function (string $setId, string $person) use ($fail): array {
+    if (preg_match('/^[a-f0-9]{1,64}\z/', $setId) !== 1 || !Presentation::exists($setId) || !LayoutSet::isLayoutSet($setId)
+        || !Presentation::canUseTemplate($setId, $person)) {
+        $fail(404, 'layoutset_not_found');   // fehlt oder nicht sichtbar: gleiche Antwort
+    }
+    $meta = Presentation::getMeta($setId) ?? [];
+    $col = static fn($c) => is_string($c) && preg_match('/^#[0-9a-fA-F]{6}\z/', $c) === 1 ? strtoupper(substr($c, 1)) : '';
+    $stil = static fn(array $o) => ['sz' => (float)($o['fontSize'] ?? 54), 'b' => ($o['fontWeight'] ?? '') === 'bold', 'i' => !empty($o['italic']),
+        'c' => $col($o['color'] ?? ''), 'f' => (string)($o['fontFamily'] ?? '')];
+    $box = static fn(array $o) => ['x' => (int)($o['x'] ?? 0), 'y' => (int)($o['y'] ?? 0), 'w' => max(10, (int)($o['w'] ?? 100)), 'h' => max(10, (int)($o['h'] ?? 100))];
+    $layouts = [];
+    foreach (array_slice(LayoutSet::layoutsInOrder($setId), 0, 100) as $slide) {
+        $key = LayoutSet::resolveSlideLayoutKey($slide);
+        if ($key === '') {
+            continue;
+        }
+        $prep = LayoutSet::prepareLayoutSlide($slide);
+        $title = null;
+        $body = null;
+        $decor = [];
+        foreach ((array)($prep['objects'] ?? []) as $o) {
+            if (!is_array($o)) {
+                continue;
+            }
+            $role = LayoutSet::canonicalLogosRole((string)($o['setRole'] ?? ''));
+            if ($role !== '' && ($o['type'] ?? '') === 'text') {
+                if (str_starts_with($role, 'heading') || $role === 'document_title') {
+                    $rank = $role === 'heading1' ? 0 : ($role === 'document_title' ? 1 : 2);
+                    if ($title === null || $rank < $title[0]) {
+                        $title = [$rank, $o];
+                    }
+                } elseif (in_array($role, ['normal', 'list_item', 'lighttext'], true) && $body === null) {
+                    $body = $o;
+                }
+                continue;
+            }
+            if (($o['type'] ?? '') === 'text') {
+                continue;   // Platzhaltertexte ohne Rolle (wie LayoutSet::fillSlideFromLayout)
+            }
+            $o['id'] = 'o' . bin2hex(random_bytes(4));
+            $decor[] = $o;
+        }
+        $bg = is_array($prep['background'] ?? null) ? $prep['background'] : ['type' => 'color', 'value' => '#111111'];
+        $bgHex = ($bg['type'] ?? '') === 'color' ? $col($bg['value'] ?? '') : '';
+        $titleObj = $title[1] ?? null;
+        $label = LayoutSet::slideLabel($prep);
+        $layouts[] = ['name' => $key, 'label' => $label, 'background' => $bg, 'objects' => array_slice($decor, 0, 200),
+            'title' => $titleObj ? $box($titleObj) : null, 'body' => $body ? $box($body) : null,
+            'titleStil' => $titleObj ? $stil($titleObj) : [], 'bodyStil' => $body ? $stil($body) : [],
+            'bg' => $bgHex !== '' ? $bgHex : '111111', 'fg' => ($body ? $col($body['color'] ?? '') : '') ?: 'FFFFFF', 'accent' => 'F2C14E'];
+    }
+    if (!$layouts) {
+        $fail(422, 'layoutset_empty');
+    }
+    return ['file' => null, 'set' => $setId, 'name' => (string)($meta['title'] ?? ''), 'width' => max(100, (int)($meta['width'] ?? 1920)),
+        'height' => max(100, (int)($meta['height'] ?? 1080)), 'layouts' => $layouts];
 };
 if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST') {
     header('Allow: POST');
@@ -93,12 +246,77 @@ if ($person === '') {
     $fail(403, 'no_person');
 }
 $in = json_decode($raw, true, 16);
-if (!is_array($in) || !is_array($in['slides'] ?? null) || !array_is_list($in['slides'])) {
+unset($raw);
+if (!is_array($in)) {
+    $fail(400, 'bad_request');
+}
+$action = $in['action'] ?? '';
+if ($action === 'vorlagen') {   // 4.33.0, nur lesen: Layout-Sätze der Person (eigene + geteilte) und Import-Vorlagen
+    [$mine, $shared] = LayoutSet::listForUser($person);
+    $sets = [];
+    foreach ([['mine', $mine], ['shared', $shared]] as [$kind, $list]) {
+        foreach (array_slice($list, 0, 200) as $m) {
+            $sid = (string)($m['id'] ?? '');
+            if (preg_match('/^[a-f0-9]{1,64}\z/', $sid) !== 1) {
+                continue;
+            }
+            $lay = [];
+            foreach (array_slice(LayoutSet::layoutsInOrder($sid), 0, 100) as $sl) {
+                $key = LayoutSet::resolveSlideLayoutKey($sl);
+                if ($key !== '') {
+                    $lay[] = ['key' => $key, 'title' => LayoutSet::slideLabel($sl)];
+                }
+            }
+            $sets[] = ['id' => $sid, 'title' => (string)($m['title'] ?? ''), 'access' => $kind, 'width' => (int)($m['width'] ?? 1920),
+                'height' => (int)($m['height'] ?? 1080), 'layouts' => $lay];
+        }
+    }
+    $imp = [];
+    foreach (array_slice(SermonImportTemplate::listAll(), 0, 100) as $t) {
+        if (!is_array($t) || !is_string($t['id'] ?? null)) {
+            continue;
+        }
+        $el = [];
+        foreach (SermonImportTemplate::elementMap($t) as $type => $pl) {
+            $el[] = ['type' => $type, 'target' => (string)($pl['target'] ?? 'skip')];
+        }
+        $imp[] = ['id' => $t['id'], 'name' => (string)($t['name'] ?? ''), 'elements' => $el];
+    }
+    echo json_encode(['ok' => true, 'layoutSets' => $sets, 'importTemplates' => $imp], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+$setId = $in['layoutSet'] ?? null;
+if ($setId !== null && (!is_string($setId) || trim($setId) === '')) {
+    $fail(422, 'layoutset_invalid');
+}
+if ($setId !== null && ($in['vorlage'] ?? null) !== null) {
+    $fail(422, 'template_conflict', 'layoutSet und vorlage schliessen sich aus');
+}
+$vorlage = null;   // 4.33.0: optionale Vorlage {name, data} (PPTX/POTX) oder Layout-Satz von SlideForge (layoutSet)
+if (($in['vorlage'] ?? null) !== null) {
+    $vorlage = $loadVorlage($in['vorlage']);
+    $in['vorlage'] = null;
+} elseif ($setId !== null) {
+    $vorlage = $vorlageAusSatz(trim($setId), $person);
+}
+if ($action === 'layouts') {   // nur lesen: Layout-Namen der Vorlage, nichts wird angelegt
+    if ($vorlage === null || $vorlage['file'] === null) {
+        $fail(400, 'bad_request', 'vorlage fehlt');
+    }
+    echo json_encode(['ok' => true, 'template' => ['name' => $vorlage['name'], 'width' => $vorlage['width'], 'height' => $vorlage['height'],
+        'layouts' => array_values(array_map(static fn($l) => $l['name'], $vorlage['layouts']))]], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+if ($action !== '' && $action !== 'import') {
+    $fail(400, 'bad_request');
+}
+if (!is_array($in['slides'] ?? null) || !array_is_list($in['slides'])) {
     $fail(400, 'bad_request');
 }
 if (count($in['slides']) > SF_IMPORT_MAX_SLIDES) {
     $fail(422, 'limit');
 }
+$ziel = ($in['ziel'] ?? null) !== null ? $parseZiel($in['ziel']) : null;   // 4.33.0: optionales Speicherziel in FileForge
 
 $total = 0;
 /** Text bereinigen: nur Text, keine Steuerzeichen, keine HTML-Tags (Markdown-Zeichen bleiben, SlideForge escaped beim Rendern). */
@@ -132,6 +350,30 @@ $size = is_int($set['fontSize'] ?? null) ? max(24, min(120, $set['fontSize'])) :
 $trans = in_array($set['transition'] ?? '', ['none', 'fade', 'slide', 'convex', 'concave', 'zoom'], true) ? (string)$set['transition'] : 'slide';
 $verseMode = ($set['verseMode'] ?? 'slides') === 'inline' ? 'inline' : 'slides';
 [$W, $H] = $fmt;
+// Vorlage (4.33.0): Rechengrösse bleibt 1920 breit, die Folien werden am Ende auf die Grösse der Vorlage umgerechnet ($k)
+$k = 1.0;
+$byName = [];
+$defaultL = null;
+$warn = [];
+if ($vorlage !== null) {
+    $k = $vorlage['width'] / 1920;
+    $W = 1920;
+    $H = max(200, min(6000, (int)round(1920 * $vorlage['height'] / $vorlage['width'])));
+    foreach ($vorlage['layouts'] as $l) {
+        $byName[mb_strtolower($l['name'])] ??= $l;
+        if (isset($l['label'])) {
+            $byName[mb_strtolower($l['label'])] ??= $l;   // Layout-Satz: auch die Beschriftung gilt
+        }
+    }
+    foreach ([static fn($l) => $l['title'] && $l['body'], static fn($l) => (bool)$l['body'], static fn($l) => true] as $pred) {
+        foreach ($vorlage['layouts'] as $l) {
+            if ($pred($l)) {
+                $defaultL = $l;
+                break 2;
+            }
+        }
+    }
+}
 
 /** Bild prüfen (Inhalt statt Behauptung); liefert [Rohdaten, Endung, Breite, Höhe, Name-Stamm]. */
 $checkImage = static function ($im) use ($fail): array {
@@ -171,7 +413,7 @@ $checkImage = static function ($im) use ($fail): array {
 };
 $imageFiles = [];   // Dateiname => Rohdaten, erst nach Presentation::create geschrieben
 
-$obj = static function (string $text, int $x, int $y, int $w, int $h, int $fs, array $o = []) use ($font, $fg): array {
+$obj = static function (string $text, int $x, int $y, int $w, int $h, int $fs, array $o = []) use (&$font, &$fg): array {
     return array_merge([
         'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'text', 'rotation' => 0, 'opacity' => 1, 'animType' => 'none', 'animOrder' => 1,
         'x' => $x, 'y' => $y, 'w' => $w, 'h' => $h, 'text' => $text, 'fontFamily' => $font, 'fontSize' => $fs, 'fontWeight' => 'normal',
@@ -180,14 +422,15 @@ $obj = static function (string $text, int $x, int $y, int $w, int $h, int $fs, a
     ], $o);
 };
 /** Bilder einer Folie in ein Raster legen (Bild + Untertitel); $top = obere Kante des Bildbereichs. */
-$layoutImages = static function (array $imgs, int $top) use ($W, $H, $obj, $size): array {
+$layoutImages = static function (array $imgs, int $top, int $mx = 100, ?int $mw = null, ?int $bottom = null) use ($W, $H, $obj, &$size): array {
     $n = count($imgs);
     $cols = (int)ceil(sqrt($n * $W / max(1, $H - $top)));
     $cols = max(1, min($n, $cols));
     $rows = (int)ceil($n / $cols);
-    $mx = 100;
-    $cw = intdiv($W - 2 * $mx, $cols);
-    $ch = intdiv($H - $top - 40, $rows);
+    $mw ??= $W - 2 * $mx;
+    $bottom ??= $H - 40;
+    $cw = intdiv($mw, $cols);
+    $ch = intdiv($bottom - $top, $rows);
     $out = [];
     foreach ($imgs as $i => $im) {
         $cell = [$mx + ($i % $cols) * $cw, $top + intdiv($i, $cols) * $ch];
@@ -268,18 +511,107 @@ $checkTimeline = static function ($tl) use ($cell, $fail): array {
     }
     return $out;
 };
-$slide = static fn(array $objects, string $notes) => array_filter([
-    'id' => Storage::generateId(4), 'background' => ['type' => 'color', 'value' => $bg], 'transition' => $trans,
-    'objects' => $objects, 'notes' => $notes,
-], static fn($v) => $v !== '');
+/** Rechengrösse (1920 breit) auf die Grösse der Vorlage umrechnen (nur Mass-Schlüssel, nur Zahlen). */
+$scale = static function (array $o) use (&$scale, $k): array {
+    foreach ($o as $key => $v) {
+        if (is_array($v)) {
+            $o[$key] = $scale($v);
+        } elseif ((is_int($v) || is_float($v)) && in_array($key, ['x', 'y'], true)) {
+            $o[$key] = (int)round($v * $k);
+        } elseif ((is_int($v) || is_float($v)) && in_array($key, ['w', 'h', 'fontSize', 'borderWidth', 'cellPadding', 'radius', 'width', 'dot', 'label', 'title', 'text'], true)) {
+            $o[$key] = max(1, (int)round($v * $k));
+        }
+    }
+    return $o;
+};
+$slide = static function (array $objects, string $notes, array $bgSpec, ?array $L, bool $lbg) use ($trans, $scale, $k): array {
+    if (abs($k - 1.0) > 1e-9) {
+        $objects = array_map($scale, $objects);
+    }
+    $sl = array_filter([
+        'id' => Storage::generateId(4), 'background' => $bgSpec, 'transition' => $trans,
+        'objects' => $objects, 'notes' => $notes,
+    ], static fn($v) => $v !== '');
+    if ($L !== null) {   // Name merken, Hintergrund/Zierobjekte der Vorlage kommen nach Presentation::create dazu
+        $sl['_layout'] = $L['name'];
+        $sl['_lbg'] = $lbg;
+    }
+    return $sl;
+};
+$font0 = $font;
+$fg0 = $fg;
+$size0 = $size;
+$accent0 = $accent;
 
 $slides = [];
-foreach ($in['slides'] as $s) {
+foreach ($in['slides'] as $si => $s) {
     if (!is_array($s)) {
         $fail(400, 'bad_request');
     }
     $text = $clean($s['text'] ?? '');
     $notes = $clean($s['notes'] ?? '');
+    // Layout je Folie (4.33.0): Name aus der Vorlage (ohne Beachtung der Gross-/Kleinschreibung); unbekannt → Standardlayout + Warnung
+    $nr = is_int($s['n'] ?? null) ? $s['n'] : $si + 1;
+    $layoutName = is_string($s['layout'] ?? null) ? $clean($s['layout'], 100) : '';
+    $L = null;
+    if ($vorlage !== null) {
+        $L = $defaultL;
+        if ($layoutName !== '') {
+            $L = $byName[mb_strtolower($layoutName)] ?? null;
+            if ($L === null) {
+                $L = $defaultL;
+                $warn[] = ['code' => 'layout_unknown', 'n' => $nr, 'layout' => $layoutName];
+            }
+        }
+    } elseif ($layoutName !== '') {
+        $warn[] = ['code' => 'layout_ignored', 'n' => $nr, 'layout' => $layoutName, 'hint' => 'keine Vorlage angegeben'];
+    }
+    [$font, $fg, $size, $accent] = [$font0, $fg0, $size0, $accent0];
+    [$mx, $my, $mw, $mh] = [100, 100, $W - 200, $H - 200];
+    $bgSpec = ['type' => 'color', 'value' => $bg];
+    $lbg = false;
+    $titleBox = null;
+    $titleText = '';
+    $tOpts = [];
+    $tSize = (int)($size * 1.1);
+    if ($L !== null) {
+        $toH = static fn($v) => (int)round($v / $k);
+        if ($L['body']) {
+            [$mx, $my, $mw, $mh] = [$toH($L['body']['x']), $toH($L['body']['y']), max(10, $toH($L['body']['w'])), max(10, $toH($L['body']['h']))];
+        }
+        $bs = is_array($L['bodyStil']) ? $L['bodyStil'] : [];
+        $okFont = static fn($f) => is_string($f) && preg_match('/^[\p{L}\p{N} \-]{1,60}$/u', $f) === 1;
+        if (!isset($set['fontFamily']) && $okFont($bs['f'] ?? null)) {
+            $font = $bs['f'];
+        }
+        if (!isset($set['color']) && preg_match('/^[0-9A-Fa-f]{6}$/', (string)($bs['c'] ?? '')) === 1) {
+            $fg = '#' . strtolower($bs['c']);
+        }
+        if (!isset($set['fontSize']) && isset($bs['sz'])) {
+            $size = max(24, min(120, (int)round($bs['sz'] / $k)));
+        }
+        if (!isset($set['accent'])) {
+            $accent = '#' . strtolower($L['accent']);
+        }
+        if (!isset($set['background'])) {
+            $lbg = true;
+            $bgSpec = ['type' => 'color', 'value' => '#' . strtolower($L['bg'])];
+        }
+        if ($L['title']) {
+            $ts = is_array($L['titleStil']) && $L['titleStil'] ? $L['titleStil'] : $bs;
+            $titleBox = [$toH($L['title']['x']), $toH($L['title']['y']), max(10, $toH($L['title']['w'])), max(10, $toH($L['title']['h']))];
+            $tSize = max(24, min(200, (int)round((float)($ts['sz'] ?? $size * 1.1) / $k)));
+            $tOpts = array_filter(['fontFamily' => $okFont($ts['f'] ?? null) && !isset($set['fontFamily']) ? $ts['f'] : null,
+                'color' => !isset($set['color']) && preg_match('/^[0-9A-Fa-f]{6}$/', (string)($ts['c'] ?? '')) === 1 ? '#' . strtolower($ts['c']) : null,
+                'fontWeight' => !empty($ts['b']) ? 'bold' : null, 'italic' => !empty($ts['i']) ? true : null], static fn($v) => $v !== null);
+            // Erste Markdown-Überschrift der Folie («# Titel») wird zum Titel-Platzhalter, der Rest zum Text
+            if ($text !== '' && preg_match('/\A#{1,3}[ \t]+([^\n]+)(?:\n+(.*))?\z/su', $text, $mt) === 1) {
+                $titleText = trim($mt[1]);
+                $text = trim($mt[2] ?? '');
+            }
+        }
+    }
+    $tH = $L !== null ? (int)round($mh * 0.25) : (int)($H * 0.2);   // Höhe des Folientexts, wenn Tabelle/Zeitstrahl/Bilder folgen
     $verses = is_array($s['verses'] ?? null) && array_is_list($s['verses']) ? $s['verses'] : [];
     if (count($verses) > SF_IMPORT_MAX_VERSES) {
         $fail(422, 'limit');
@@ -329,20 +661,23 @@ foreach ($in['slides'] as $s) {
     }
     $below = $imgs || $tabs || $tlEvents;   // etwas folgt unter dem Text
     $mainObjs = [];
-    if ($text !== '') {
-        $mainObjs[] = $obj($text, 100, 100, $W - 200, $below ? (int)($H * 0.2) : $H - 200, $size);
+    if ($titleText !== '' && $titleBox !== null) {
+        $mainObjs[] = $obj($titleText, $titleBox[0], $titleBox[1], $titleBox[2], $titleBox[3], $tSize, $tOpts);
     }
-    $imgTop = $text !== '' ? 100 + (int)($H * 0.2) + 20 : 100;
+    if ($text !== '') {
+        $mainObjs[] = $obj($text, $mx, $my, $mw, $below ? $tH : $mh, $size);
+    }
+    $imgTop = $text !== '' ? $my + $tH + 20 : $my;
     // Tabellen und Zeitstrahl teilen sich den Bereich unter dem Text; Bilder (falls auch da) bekommen den unteren Teil
     $blocks = count($tabs) + ($tlEvents ? 1 : 0);
-    $areaBottom = $H - 40;
+    $areaBottom = $L !== null ? $my + $mh : $H - 40;
     if ($blocks && $imgs) {
         $imgTop = $imgTop + intdiv($areaBottom - $imgTop, 2);
         $areaBottom = $imgTop - 20;
     }
     $blockObjs = [];
     if ($blocks) {
-        $startY = $text !== '' ? 100 + (int)($H * 0.2) + 20 : 100;
+        $startY = $text !== '' ? $my + $tH + 20 : $my;
         // Höhe nach Zeilen verteilt: eine «Einheit» = eine Tabellenzeile; Zeitstrahl = Ereignisse, mind. 6 Einheiten (max. 3 Blöcke, Tabelle max. 25 Zeilen)
         $tlUnits = $tlEvents ? max(SF_IMPORT_MIN_TUNITS, count($tlEvents)) : 0;
         $units = $tlUnits;
@@ -356,12 +691,12 @@ foreach ($in['slides'] as $s) {
         foreach ($tabs as [$rows, $cw, $cap, $hasHead]) {
             $capH = $cap !== '' ? 60 : 0;
             if ($capH) {
-                $blockObjs[] = $obj($cap, 100, $by, $W - 200, $capH, max(18, (int)($size * 0.55)), ['italic' => true]);
+                $blockObjs[] = $obj($cap, $mx, $by, $mw, $capH, max(18, (int)($size * 0.55)), ['italic' => true]);
             }
             $availH = (int)floor(count($rows) * $unitPx);
             $fs = (int)max(SF_IMPORT_MIN_TFS, min(40, floor($unitPx / 1.75)));
             $blockObjs[] = [
-                'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'table', 'x' => 100, 'y' => $by + $capH, 'w' => $W - 200, 'h' => $availH,
+                'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'table', 'x' => $mx, 'y' => $by + $capH, 'w' => $mw, 'h' => $availH,
                 'rotation' => 0, 'opacity' => 1, 'rows' => $rows, 'colWidths' => $cw,
                 'fontFamily' => $font, 'fontSize' => $fs, 'color' => $fg, 'align' => 'left',
                 'borderColor' => $fg, 'borderWidth' => 2, 'cellPadding' => max(4, (int)round($fs * 0.25)), 'lineHeight' => 1.25,
@@ -373,7 +708,7 @@ foreach ($in['slides'] as $s) {
         if ($tlEvents) {
             $lab = (int)max(16, min(32, 36 - count($tlEvents) * 0.5));
             $blockObjs[] = [
-                'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'timeline', 'x' => 100, 'y' => $by, 'w' => $W - 200, 'h' => (int)floor($tlUnits * $unitPx),
+                'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'timeline', 'x' => $mx, 'y' => $by, 'w' => $mw, 'h' => (int)floor($tlUnits * $unitPx),
                 'rotation' => 0, 'opacity' => 1,
                 'events' => $tlEvents,
                 'cats' => [['id' => 'c1', 'name' => '', 'color' => $accent]],
@@ -385,18 +720,18 @@ foreach ($in['slides'] as $s) {
             ];
         }
     }
-    $imgObjs = $imgs ? $layoutImages($imgs, $imgTop) : [];
+    $imgObjs = $imgs ? $layoutImages($imgs, $imgTop, $mx, $mw, $L !== null ? $my + $mh : null) : [];
     if ($verseMode === 'inline' && $vs) {
-        $y = $text !== '' ? (int)($H * 0.55) : 100;
+        $y = $text !== '' ? ($L !== null ? $my + (int)($mh * 0.55) : (int)($H * 0.55)) : $my;
         $blocks = array_map(static fn($v) => ($v['ref'] !== '' ? '**' . $v['ref'] . '**' . ($v['bible'] !== '' ? ' (' . $v['bible'] . ')' : '') . "\n" : '') . $v['text'], $vs);
         if ($mainObjs) {
-            $mainObjs[0]['h'] = $y - 120;
+            $mainObjs[0]['h'] = $y - $my - 20;
         }
-        $mainObjs[] = $obj(implode("\n\n", $blocks), 100, $y, $W - 200, $H - $y - 60, (int)($size * 0.85), ['italic' => true, 'color' => $accent]);
+        $mainObjs[] = $obj(implode("\n\n", $blocks), $mx, $y, $mw, ($L !== null ? $my + $mh : $H - 60) - $y, (int)($size * 0.85), ['italic' => true, 'color' => $accent]);
     }
     $mainObjs = array_merge($mainObjs, $blockObjs, $imgObjs);
     if ($mainObjs || $notes !== '' || !$vs) {
-        $slides[] = $slide($mainObjs, $notes);
+        $slides[] = $slide($mainObjs, $notes, $bgSpec, $L, $lbg);
     }
     if ($verseMode === 'slides') {
         foreach ($vs as $v) {
@@ -409,13 +744,15 @@ foreach ($in['slides'] as $s) {
             $title = $v['ref'] . ($v['ref'] !== '' && $v['bible'] !== '' ? ' (' . $v['bible'] . ')' : '');
             $vo = [];
             if ($title !== '') {
-                $vo[] = $obj($title, 100, 60, $W - 200, 140, (int)($size * 1.1), ['fontWeight' => 'bold', 'color' => $accent]);
+                $vo[] = $titleBox !== null
+                    ? $obj($title, $titleBox[0], $titleBox[1], $titleBox[2], $titleBox[3], $tSize, ['fontWeight' => 'bold', 'color' => $accent])
+                    : $obj($title, 100, 60, $W - 200, 140, (int)($size * 1.1), ['fontWeight' => 'bold', 'color' => $accent]);
             }
             if ($v['text'] !== '') {
-                $vo[] = $obj($v['text'], 100, 240, $W - 200, $H - 340, $size, $o);
+                $vo[] = $L !== null && $L['body'] ? $obj($v['text'], $mx, $my, $mw, $mh, $size, $o) : $obj($v['text'], 100, 240, $W - 200, $H - 340, $size, $o);
             }
             if ($vo) {
-                $slides[] = $slide($vo, '');
+                $slides[] = $slide($vo, '', $bgSpec, $L, $lbg);
             }
         }
     }
@@ -428,7 +765,10 @@ $title = $title !== '' ? mb_substr(str_replace("\n", ' ', $title), 0, 200) : 'St
 
 $id = '';
 try {
-    $id = Presentation::create($person, $title, $W, $H);
+    $id = Presentation::create($person, $title, $vorlage['width'] ?? $W, $vorlage['height'] ?? $H);
+    if (isset($vorlage['set'])) {
+        Presentation::updateMeta($id, ['layout_set_id' => $vorlage['set']]);
+    }
     if ($imageFiles) {
         $assetsDir = Presentation::dir($id) . '/assets';
         if (!is_dir($assetsDir) && !mkdir($assetsDir, 0770, true) && !is_dir($assetsDir)) {
@@ -450,6 +790,44 @@ try {
         unset($ob);
     }
     unset($sl);
+    if ($vorlage !== null) {   // Hintergrund und Zierobjekte der gewählten Layouts (Master/Layout bzw. Layout-Satz), nativ, hinter dem Inhalt
+        $layoutFull = [];
+        if ($vorlage['file'] !== null) {
+            $used = [];
+            foreach ($slides as $sl) {
+                $used[mb_strtolower((string)($sl['_layout'] ?? ''))] = true;
+            }
+            $full = PptxImporter::vorlage($vorlage['file'], $id, true, array_keys($used));
+            foreach ($full['layouts'] as $l) {
+                $layoutFull[mb_strtolower($l['name'])] ??= $l;
+            }
+            foreach (array_slice($full['warnings'], 0, 10) as $w) {
+                $warn[] = ['code' => 'template_warning', 'text' => mb_substr((string)$w, 0, 300)];
+            }
+        } else {
+            foreach ($vorlage['layouts'] as $l) {
+                $layoutFull[mb_strtolower($l['name'])] ??= $l;
+            }
+        }
+        foreach ($slides as &$sl) {
+            $F = $layoutFull[mb_strtolower((string)($sl['_layout'] ?? ''))] ?? null;
+            $lbgOn = !empty($sl['_lbg']);
+            unset($sl['_layout'], $sl['_lbg']);
+            if ($F === null) {
+                continue;
+            }
+            if ($lbgOn && is_array($F['background'])) {
+                $sl['background'] = $F['background'];
+            }
+            $decor = [];
+            foreach (array_slice($F['objects'], 0, 200) as $o) {
+                $o['id'] = 'o' . bin2hex(random_bytes(4));
+                $decor[] = $o;
+            }
+            $sl['objects'] = array_merge($decor, $sl['objects']);
+        }
+        unset($sl);
+    }
     Storage::write(Presentation::dir($id) . '/slides.json', ['slides' => $slides ?: [Presentation::defaultSlide()]]);
 } catch (Throwable $e) {
     if ($id !== '') {
@@ -458,4 +836,21 @@ try {
     error_log('SlideForge: StudyForge-Import fehlgeschlagen: ' . $e->getMessage());
     $fail(500, 'create_failed');
 }
-echo json_encode(['ok' => true, 'id' => $id, 'url' => sf_base() . '/editor.php?id=' . rawurlencode($id)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$out = ['ok' => true, 'id' => $id, 'url' => sf_base() . '/editor.php?id=' . rawurlencode($id)];
+if ($ziel !== null) {   // 4.33.0: als neue .cfs in FileForge ablegen (Rechte der Person prüft FileForge), bei Fehler nichts zurücklassen
+    $r = Workspace::alsNeueDatei($id, $person, $ziel['repo'], $ziel['dir'], $ziel['name'] !== '' ? $ziel['name'] : $title, true);
+    if (empty($r['ok'])) {
+        Presentation::delete($id);
+        $code = preg_match('/^[a-z0-9_]{1,40}\z/i', (string)$r['error']) === 1 ? (string)$r['error'] : 'unknown';
+        $denied = preg_match('/forbidden|denied|read_only|no_write|not_allowed|no_access/i', $code) === 1;
+        $fail($denied ? 403 : 502, $denied ? 'target_denied' : 'target_failed', $code);
+    }
+    $out['ziel'] = ['ref' => (string)$r['ref'], 'name' => (string)$r['name']];
+}
+if ($vorlage !== null) {
+    $out['template'] = ($vorlage['file'] !== null ? [] : ['layoutSet' => $vorlage['set']]) + ['name' => $vorlage['name'], 'layouts' => count($vorlage['layouts'])];
+}
+if ($warn) {
+    $out['warnings'] = array_slice($warn, 0, 50);
+}
+echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

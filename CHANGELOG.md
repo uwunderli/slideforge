@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.33.0] - 2026-12-05
+
+### Added
+- `import-studyforge`: optional `vorlage` (PPTX/POTX als Base64, höchstens 30 MB, ZIP-Prüfung gegen Zip-Bomben/Pfad-Tricks), `layoutSet` (Layout-Satz von SlideForge, schliesst `vorlage` aus), `slides[].layout` (Name/Schlüssel, unbekannt → Standardlayout + Warnung) und `ziel` (neue .cfs in FileForge als die Person, Ordner werden angelegt). Aktionen nur lesen: `layouts` (Layout-Namen einer Vorlage), `vorlagen` (Layout-Sätze der Person + Import-Vorlagen). Ohne diese Felder unverändert.
+- `PptxImporter::vorlage()` (Layouts, Hintergrund, Zierobjekte ohne Platzhalter, Titel-/Textfeld und Schrift je Layout) und `PptxImporter::pruefeZip()`; `Workspace::alsNeueDatei()` (aus `createNew` herausgelöst).
+
 ## [4.32.3] - 2026-12-04
 
 ### Changed
