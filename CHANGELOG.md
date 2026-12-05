@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.39.10] - 2026-12-05
+
+### Fixed
+- Import: Folien mit Bibelstelle(n) (`verses`) und Stichworten (`text`), deren Layout nur Verse-Platzhalter hat («Bibelvers-Block»), ergaben eine leere Folie (die Stichworte hatten dort keinen Platz) plus Einzelvers-Folien. Jetzt zwei Folien: erst «Überschrift und Inhalt» mit Überschrift und Stichworten (und Bildern/Tabellen/Notizen), dann die Bibelstellen-Folie mit allen Versen (das kleinste Layout, das alle Verse aufnimmt, z. B. «Bibelstelle Block - 2 Stellen»; mehr Verse als Platzhalter → Folgefolien).
+- Notizen einer Folie ohne sichtbaren Inhalt erzeugen keine leere Hauptfolie mehr, sondern hängen an der ersten Versfolie; Hinweis `folie_leer` für erzeugte Folien ohne Inhalt.
+
 ## [4.39.9] - 2026-12-05
 
 ### Changed

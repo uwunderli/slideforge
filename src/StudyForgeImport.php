@@ -1017,6 +1017,47 @@ $fg0 = $fg;
 $size0 = $size;
 $accent0 = $accent;
 
+/*
+ * Bibelvers-Block (4.39.10): `slides[k]` mit `text` (Überschrift + Stichworte) und `verses`, Layout mit Verse-Platzhaltern aber ohne Inhaltsfeld
+ * (z. B. «Bibelvers-Block»): die Stichworte hätten dort keinen Platz und die Folie blieb leer. Einfachste Lösung: zwei Folien statt einer verbogenen:
+ * zuerst «Überschrift und Inhalt» mit text (+ Bilder/Tabellen/Zeitstrahl/Liste/Notizen), danach die Bibelstellen-Folie mit allen `verses`
+ * (gleiche Folie, wenn das Layout genug Platzhalter hat, sonst das kleinste Layout mit genug Verse-Platzhaltern; mehr Verse als Platzhalter → Folgefolien).
+ */
+if ($vorlage !== null && $verseMode === 'slides' && $inhaltL !== null) {
+    $neu = [];
+    foreach ($in['slides'] as $sIn) {
+        $vv = is_array($sIn) && is_array($sIn['verses'] ?? null) && array_is_list($sIn['verses']) ? $sIn['verses'] : [];
+        $ln = is_array($sIn) && is_string($sIn['layout'] ?? null) ? $sIn['layout'] : '';
+        $Lc = $ln !== '' ? ($byName[$normName($ln)] ?? $byAlnum[$alnumName($ln)] ?? null) : null;
+        $cap = $Lc !== null ? (int)($Lc['slots']['verse'] ?? 0) : 0;
+        if ($vv && $Lc !== null && $cap > 0 && (int)($Lc['slots']['content'] ?? 0) === 0 && is_string($sIn['text'] ?? null) && trim($sIn['text']) !== '') {
+            $best = $Lc;
+            if (count($vv) > $cap) {   // das kleinste Layout, das alle Verse aufnimmt
+                foreach ($vorlage['layouts'] as $lc) {
+                    $c2 = (int)($lc['slots']['verse'] ?? 0);
+                    if ($c2 >= count($vv) && ($best === $Lc || $c2 < (int)($best['slots']['verse'] ?? 0))) {
+                        $best = $lc;
+                    }
+                }
+            }
+            $a = $sIn;
+            unset($a['verses']);
+            $a['layout'] = (string)($inhaltL['label'] ?? $inhaltL['name']);
+            $b = ['n' => $sIn['n'] ?? null, 'layout' => (string)($best['label'] ?? $best['name']), 'verses' => $vv];
+            if ($b['n'] === null) {
+                unset($b['n']);
+            }
+            $neu[] = $a;
+            $neu[] = $b;
+        } else {
+            $neu[] = $sIn;
+        }
+    }
+    if (count($neu) > SF_IMPORT_MAX_SLIDES) {
+        $fail(422, 'limit', 'zu viele erzeugte Folien (höchstens ' . SF_IMPORT_MAX_SLIDES . ')');
+    }
+    $in['slides'] = $neu;
+}
 $slides = [];
 foreach ($in['slides'] as $si => $s) {
     if (!is_array($s)) {
@@ -1307,11 +1348,16 @@ foreach ($in['slides'] as $si => $s) {
         $mainObjs[] = $obj(implode("\n\n", $blocks), $mx, $y, $mw, ($L !== null ? $my + $mh : $H - 60) - $y, (int)($size * 0.85), ['italic' => true, 'color' => $accent]);
     }
     $mainObjs = array_merge($mainObjs, $blockObjs, $imgObjs);
-    if ($mainObjs || $nativeMain || $notes !== '' || !$vs) {
+    $slidesBefore = count($slides);
+    $pendingNotes = '';
+    // Hat die Folie Verse und selbst keinen sichtbaren Inhalt (nur Notizen), entsteht keine leere Hauptfolie: die Notizen gehen an die erste Versfolie (4.39.10)
+    if ($mainObjs || $nativeMain || !$vs) {
         $slides[] = $slide($mainObjs, $notes, $bgSpec, $L, $lbg, $nativeMain, $lMark);
         if ($listeP !== null) {
             $slides[array_key_last($slides)]['_liste'] = count($listeP);   // Schrift der Liste nach dem Anwenden des Layouts an die Fläche anpassen
         }
+    } elseif ($notes !== '') {
+        $pendingNotes = $notes;
     }
     $rSlots = $L['slotObjs']['ref'] ?? [];
     $vSlots = $L['slotObjs']['verse'] ?? [];
@@ -1346,7 +1392,8 @@ foreach ($in['slides'] as $si => $s) {
                 }
             }
             if ($nat) {
-                $slides[] = $slide([], '', $bgSpec, $L, $lbg, $nat, $lMark);
+                $slides[] = $slide([], $pendingNotes, $bgSpec, $L, $lbg, $nat, $lMark);
+                $pendingNotes = '';
             }
         }
     } elseif ($verseMode === 'slides') {
@@ -1371,8 +1418,17 @@ foreach ($in['slides'] as $si => $s) {
                 $vo[] = $L !== null && $L['body'] ? $obj($v['text'], $mx, $my, $mw, $mh, $size, $o) : $obj($v['text'], 100, 240, $W - 200, $H - 340, $size, $o);
             }
             if ($vo) {
-                $slides[] = $slide($vo, '', $bgSpec, $L, $lbg, [], $lMark);
+                $slides[] = $slide($vo, $pendingNotes, $bgSpec, $L, $lbg, [], $lMark);
+                $pendingNotes = '';
             }
+        }
+    }
+    if ($pendingNotes !== '') {   // keine Versfolie entstanden: Notizen nicht verlieren
+        $slides[] = $slide([], $pendingNotes, $bgSpec, $L, $lbg, [], $lMark);
+    }
+    foreach (array_slice($slides, $slidesBefore) as $sNew) {   // Hinweis auf Folien ohne jeden Inhalt
+        if (($sNew['objects'] ?? []) === []) {
+            $warn[] = ['code' => 'folie_leer', 'n' => $nr];
         }
     }
     if (count($slides) > SF_IMPORT_MAX_SLIDES) {
