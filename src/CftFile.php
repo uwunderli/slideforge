@@ -29,6 +29,7 @@ final class CftFile
             return ['ok' => false, 'error' => 'cft_invalid'];
         }
         require_once __DIR__ . '/StudyForgeImport.php';
+        sf_import_memory();   // vor dem Lesen von folien.json (bis 64 MB)
         $tmp = (string)tempnam(sys_get_temp_dir(), 'sf-cft-');
         try {
             $r = FfFile::read($person, $ref, '', $tmp, self::MAX_FILE);

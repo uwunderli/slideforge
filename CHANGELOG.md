@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.38.1] - 2026-12-05
+
+### Fixed
+- `.cft` öffnen: Speicher (`sf_import_memory()`) wird vor dem Lesen von `folien.json` angehoben (Controller H1).
+
 ## [4.38.0] - 2026-12-05
 
 ### Added
