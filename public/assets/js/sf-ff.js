@@ -779,7 +779,10 @@
     var KIND = { set: 'Folien-Set', template: 'Einzelvorlage', off: 'nicht verwenden' };
     function setState(t) { if (stateEl) stateEl.textContent = t || ''; }
     function rowHtml(it, i) {
-      return '<tr data-i="' + i + '"><td class="hub-list__zelle">' + esc(it.name) + (it.readOnly ? ' <span class="muted small">(nur lesen)</span>' : '') + '</td>' +
+      var mb = it.size ? (it.size >= 1048576 ? (it.size / 1048576).toFixed(it.size >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(it.size / 1024)) + ' KB') : '';
+      var info = [it.slides ? it.slides + (it.slides === 1 ? ' Folie' : ' Folien') : '', mb].filter(Boolean).join(' · ');
+      return '<tr data-i="' + i + '"><td class="hub-list__zelle">' + esc(it.name) + (it.readOnly ? ' <span class="muted small">(nur lesen)</span>' : '') +
+        (info ? ' <span class="sf-tplf__info">' + esc(info) + '</span>' : '') + '</td>' +
         '<td><label class="hub-admin-field sf-tplf__feld"><span class="sr-only">Anzeigename</span><input type="text" class="sf-tplf__name" value="' + esc(it.title) + '" maxlength="200" autocomplete="off"></label></td>' +
         '<td><label class="hub-admin-field sf-tplf__feld"><span class="sr-only">Art</span><select class="sf-tplf__kind">' + ['set', 'template', 'off'].map(function (k) {
           return '<option value="' + k + '"' + (k === it.kind ? ' selected' : '') + '>' + KIND[k] + '</option>';
@@ -801,7 +804,11 @@
         box.hidden = false;
         var items = j.items || [];
         listEl.innerHTML = items.length
-          ? '<table class="hub-list sf-tplf"><thead><tr><th>Datei</th><th>Anzeigename</th><th>Art</th><th></th></tr></thead><tbody>' + items.map(rowHtml).join('') + '</tbody></table>'
+          ? '<table class="hub-list sf-tplf"><thead><tr><th>Datei</th><th>Anzeigename</th><th>Art</th><th></th></tr></thead><tbody>' +
+            [['set', 'Folien-Sets (Unterordner «Folien-Sets» und Dateien mit mehreren Folien)'], ['template', 'Einzelvorlagen']].map(function (g) {
+              var rows = items.map(function (it, i) { return it.kind === g[0] ? rowHtml(it, i) : ''; }).join('');
+              return rows ? '<tr class="sf-tplf__gruppe"><th colspan="4">' + esc(g[1]) + '</th></tr>' + rows : '';
+            }).join('') + '</tbody></table>'
           : '<p class="muted small">Im Ordner liegen noch keine Vorlagen (.cfs). «In Vorlagen-Ordner übernehmen …» legt deine bisherigen aus der FolienSchmiede dort ab.</p>';
         listEl.onchange = function (e) {
           var tr = e.target.closest('tr[data-i]'); if (!tr) return;

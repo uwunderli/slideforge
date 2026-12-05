@@ -128,7 +128,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
             session_write_close();   // das Auffrischen kann dauern (Laden geänderter Dateien)
         }
         $out(['ok' => true, 'items' => array_map(static fn($m) => ['id' => (string)$m['id'], 'ref' => (string)$m['ff_ref'], 'name' => (string)$m['ff_name'],
-            'title' => (string)($m['title'] ?? ''), 'kind' => (string)$m['ff_kind'], 'readOnly' => !empty($m['ff_readonly'])], TemplateStore::items($person, !empty($_GET['force'])))]);
+            'title' => (string)($m['title'] ?? ''), 'kind' => (string)$m['ff_kind'], 'readOnly' => !empty($m['ff_readonly']),
+            'slides' => (int)$m['ff_slides'], 'size' => (int)$m['ff_size'], 'explicit' => !empty($m['ff_explicit']), 'where' => (string)$m['ff_where']], TemplateStore::items($person, !empty($_GET['force'])))]);
     }
     if (($_GET['action'] ?? '') === 'templates') {
         $t = $templateDir();

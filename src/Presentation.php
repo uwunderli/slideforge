@@ -134,7 +134,15 @@ class Presentation
         $folder = TemplateStore::items($userId);
         $inFolder = array_flip(array_map(static fn($m) => (string)$m['id'], $folder));
         $migrated = TemplateStore::migrated($userId);
-        $mine = array_values(array_filter($mine, static fn($m) => !isset($inFolder[$m['id']]) && !(isset($migrated[$m['id']]) && $folder !== [])));
+        // lokale Einträge, die schon im Ordner liegen (gleiche Arbeitskopie, übernommen oder gleichnamig), nicht doppelt zeigen; die übrigen
+        // sind «noch nicht im Ordner» (ohne `ff_ref`) und lassen sich mit «In Vorlagen-Ordner übernehmen …» dorthin legen
+        $names = [];
+        foreach ($folder as $f) {
+            $names[mb_strtolower(trim((string)$f['title']))] = true;
+            $names[mb_strtolower(trim(preg_replace('/\.cfs\z/i', '', (string)($f['ff_name'] ?? ''))))] = true;
+        }
+        $mine = array_values(array_filter($mine, static fn($m) => !isset($inFolder[$m['id']]) && !(isset($migrated[$m['id']]) && $folder !== [])
+            && !($folder !== [] && isset($names[mb_strtolower(trim((string)($m['title'] ?? '')))]))));
         return [array_merge($folder, $mine), $shared];
     }
 

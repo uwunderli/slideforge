@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.36.2] - 2026-12-05
+
+### Changed
+- Vorlagen-Ordner: «Art» wird vorbelegt (mehr als eine Folie = Folien-Set, eine = Einzelvorlage; Unterordner «Folien-Sets» bleibt Set; ausdrückliche Zuordnung gewinnt), Dateiliste in Gruppen «Folien-Sets»/«Einzelvorlagen» mit Folienzahl und Grösse, Hinweis zum Übernehmen von Sets. Listen «Folien-Sets»/«Meine Folienvorlagen»: Gruppen «Im Vorlagen-Ordner» und «Noch nicht im Ordner»; lokale Einträge, die schon im Ordner liegen (übernommen oder gleichnamig), erscheinen nicht doppelt; ein Hinweis je Liste statt «FileForge» in jeder Zeile. Nichts wird gelöscht oder auseinandergenommen.
+
 ## [4.36.1] - 2026-12-05
 
 ### Changed

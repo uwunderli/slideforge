@@ -140,10 +140,11 @@ final class TemplateStore
                     if (microtime(true) - $t0 > 25) {
                         break;
                     }
-                    $kind = (string)(($st['assign'][$f['ref']]['kind'] ?? '') ?: $f['kind']);
-                    if ($kind === 'off') {
+                    $explicit = (string)($st['assign'][$f['ref']]['kind'] ?? '');   // ausdrückliche Zuordnung der Person gewinnt
+                    if ($explicit === 'off') {
                         continue;
                     }
+                    $kind = $explicit !== '' ? $explicit : $f['kind'];
                     $r = Workspace::open($person, $f['ref'], '');
                     if (empty($r['ok'])) {
                         foreach ($st['cache']['items'] as $old) {   // FileForge gerade nicht erreichbar: bisherigen Stand der Datei behalten
@@ -156,6 +157,21 @@ final class TemplateStore
                     Workspace::forgetRecent($person, $f['ref'], '');   // Vorlagen gehören nicht in «Zuletzt geöffnet»
                     $id = (string)$r['id'];
                     $meta = Presentation::getMeta($id) ?? [];
+                    $nSlides = count((array)(Presentation::getSlides($id)['slides'] ?? []));
+                    if ($explicit === '' && $f['kind'] === 'template') {
+                        $kind = $nSlides > 1 ? 'set' : 'template';   // Vorbelegung: mehr als eine Folie = Folien-Set, eine = Einzelvorlage (Unterordner «Folien-Sets» bleibt Set)
+                    }
+                    // Dateigrösse: nur bei geändertem Stand (oid) nachfragen, sonst aus dem letzten Stand
+                    $oid = (string)(Workspace::forPresentation($id)['oid'] ?? '');
+                    $size = 0;
+                    foreach ($st['cache']['items'] as $old) {
+                        if (($old['ref'] ?? '') === $f['ref'] && ($old['oid'] ?? '') === $oid && $oid !== '') {
+                            $size = (int)($old['size'] ?? 0);
+                        }
+                    }
+                    if ($size === 0) {
+                        $size = (int)(FfFile::stat($person, $f['ref'], '')['size'] ?? 0);
+                    }
                     $title = (string)(($st['assign'][$f['ref']]['name'] ?? '') ?: self::stem($f['name']));
                     // Die Arbeitskopie gehört allen Personen mit Zugriff auf die Datei: nur die nötigen Kennzeichen, nur bei Abweichung, nie den Titel
                     // (Anzeigename ist je Person und wird nur in der Liste eingesetzt).
@@ -166,7 +182,8 @@ final class TemplateStore
                             break;
                         }
                     }
-                    $items[] = ['id' => $id, 'ref' => $f['ref'], 'name' => $f['name'], 'title' => $title, 'kind' => $kind, 'readOnly' => !empty($r['readOnly'])];
+                    $items[] = ['id' => $id, 'ref' => $f['ref'], 'name' => $f['name'], 'title' => $title, 'kind' => $kind, 'readOnly' => !empty($r['readOnly']),
+                        'slides' => $nSlides, 'size' => $size, 'oid' => $oid, 'explicit' => $explicit !== '', 'where' => $f['kind']];
                 }
                 self::update($person, static function (array $s) use ($items): array {
                     $s['cache'] = ['at' => time(), 'items' => $items];
@@ -187,6 +204,10 @@ final class TemplateStore
             $meta['ff_kind'] = (string)$it['kind'];
             $meta['ff_readonly'] = !empty($it['readOnly']);
             $meta['ff_name'] = (string)($it['name'] ?? '');
+            $meta['ff_slides'] = (int)($it['slides'] ?? 0);
+            $meta['ff_size'] = (int)($it['size'] ?? 0);
+            $meta['ff_explicit'] = !empty($it['explicit']);
+            $meta['ff_where'] = (string)($it['where'] ?? '');
             $out[] = $meta;
         }
         return $out;

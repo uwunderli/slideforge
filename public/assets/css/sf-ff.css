@@ -148,3 +148,9 @@ label.hub-toggle.sf-toggle .hub-toggle-label { flex: 1 1 auto; min-width: 0; fon
 .sf-tplmig__liste { width: 100%; margin: .5rem 0; }
 .sf-tplmig__ueber td { background: color-mix(in srgb, var(--accent, #f2c14e) 12%, transparent); }
 .sf-tplmig__fehler { margin: .25rem 0 0; padding-left: 1.1rem; color: var(--danger, #c0392b); font-size: .85rem; }
+
+/* 4.36.2 Gruppen in den Listen und in der Dateiliste */
+.sf-tplgrp { margin: 1rem 0 .15rem; font-size: 1rem; }
+.sf-tplgrp__hint { margin: 0 0 .4rem; }
+.sf-tplf__gruppe th { text-align: left; font-size: .85rem; color: var(--text-muted); padding-top: .75rem; }
+.sf-tplf__info { color: var(--text-muted); font-size: .8rem; white-space: nowrap; }
