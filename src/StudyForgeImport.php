@@ -742,10 +742,36 @@ $checkTable = static function ($t) use ($cell, $fail): array {
         $v = $rawCw[$c] ?? 1;
         $cw[] = is_numeric($v) && is_finite((float)$v) && (float)$v > 0 ? min(1000.0, (float)$v) : 1;
     }
+    if (count(array_unique(array_map('strval', $cw))) === 1) {   // keine eigenen Breiten: Anteile nach Textlänge (kurze Spalten schmal), 12–65 %
+        $w = [];
+        for ($c = 0; $c < $cols; $c++) {
+            $sum = 0;
+            $cnt = 0;
+            foreach ($rows as $row) {
+                if (($row[$c] ?? '') !== '') {
+                    $sum += mb_strlen((string)$row[$c]);
+                    $cnt++;
+                }
+            }
+            $w[$c] = max(6.0, $cnt ? $sum / $cnt : 6.0);
+        }
+        for ($pass = 0; $pass < 3; $pass++) {
+            $tot = array_sum($w);
+            $w = array_map(static fn($x) => max(0.12, min(0.65, $x / $tot)), $w);
+        }
+        $tot = array_sum($w);
+        $cw = array_map(static fn($x) => round($x / $tot, 4), $w);
+    }
     return [$rows, $cw, $cell($t['caption'] ?? '', 500), (bool)$kopf];
 };
 /** Zeitstrahl prüfen und bereinigen: Ereignisse im Modell des Editors. */
-$checkTimeline = static function ($tl) use ($cell, $fail): array {
+/** Inline-Markdown in Ereignistexten: fett/kursiv-Zeichen entfernen (der Zeichner kennt nur ganze Zeilen fett). Ein fetter Anfang («**Alter 8:** Text») wird zum fetten Titel. */
+$mdInline = static function (string $t): string {
+    $t = (string)preg_replace('/\*\*(.+?)\*\*/su', '$1', $t);
+    $t = (string)preg_replace('/(?<![*\w])\*(?![\s*])(.+?)(?<![\s*])\*(?![*\w])/su', '$1', $t);
+    return trim((string)preg_replace('/(?<!\w)__(.+?)__(?!\w)/su', '$1', $t));
+};
+$checkTimeline = static function ($tl) use ($cell, $fail, $mdInline): array {
     $evs = is_array($tl) && is_array($tl['events'] ?? null) && array_is_list($tl['events']) ? $tl['events'] : [];
     if (count($evs) > SF_IMPORT_MAX_EVENTS) {
         $fail(422, 'limit', 'bitte auf mehrere Folien aufteilen');
@@ -759,12 +785,118 @@ $checkTimeline = static function ($tl) use ($cell, $fail): array {
         $text = $cell($e['text'] ?? '');
         $title = $cell($e['title'] ?? '', 300);
         $sub = $cell($e['sub'] ?? '', 200);
+        if ($title === '' && preg_match('/\A\*\*(.+?)\*\*[ \t]*(.*)\z/su', $text, $mb) === 1) {
+            $title = trim($mb[1]);   // fetter Anfang → fetter Titel
+            $text = trim($mb[2]);
+        }
+        [$label, $sub, $title, $text] = [$mdInline($label), $mdInline($sub), $mdInline($title), $mdInline($text)];
         if ($label === '' && $text === '' && $title === '') {
             continue;
         }
         $out[] = ['label' => $label, 'sub' => $sub, 'title' => $title, 'text' => $text, 'cat' => 'c1', 'side' => 'auto', 'order' => count($out) + 1];
     }
     return $out;
+};
+/** Zeilen eines Textes bei Breite `$w` (Zeichenbreite 0.55, fett 0.6 der Schriftgrösse), wie SfTimeline.wrap/TimelineRenderer::wrap geschätzt. */
+$estLines = static function (string $t, float $w, float $size, bool $bold = false): int {
+    $cw = max(1.0, $size * ($bold ? 0.6 : 0.55));
+    $w = max($cw, $w);
+    $lines = 0;
+    foreach (explode("\n", str_replace(["\r\n", "\r"], "\n", $t)) as $para) {
+        $words = preg_split('/\s+/u', trim($para), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (!$words) {
+            $lines++;
+            continue;
+        }
+        $cur = 0.0;
+        $lines++;
+        foreach ($words as $wd) {
+            $wl = mb_strlen($wd) * $cw;
+            if ($cur === 0.0) {
+                $cur = $wl;
+            } elseif ($cur + $cw + $wl <= $w) {
+                $cur += $cw + $wl;
+            } else {
+                $lines++;
+                $cur = $wl;
+            }
+            while ($cur > $w) {   // zu langes Wort bricht um
+                $lines++;
+                $cur -= $w;
+            }
+        }
+    }
+    return $lines;
+};
+/**
+ * Tabelle in die Fläche einpassen (4.39.4): grösste Schrift (40 … 12 px bei 1920 Breite), bei der alle Zeilen in `$availH` passen; danach
+ * Zellenrand so, dass die Zeilen die Fläche füllen (Text in der Zelle vertikal mittig).
+ * @param list<list<string>> $rows @param list<float> $cw Anteile (Summe 1)
+ * @return array{fs:int,pad:int,totH:int,small:bool}
+ */
+$fitTable = static function (array $rows, bool $head, array $cw, float $availH, float $areaW) use ($estLines): array {
+    $R = count($rows);
+    $best = null;
+    for ($fs = 40; $fs >= 12; $fs -= 2) {
+        $pad = (int)round($fs * 0.35);
+        $tot = 0.0;
+        foreach ($rows as $ri => $row) {
+            $mx = 1;
+            foreach ($row as $ci => $c) {
+                $mx = max($mx, $estLines((string)$c, $areaW * ($cw[$ci] ?? 1.0) - 2 * $pad - 4, $fs, $head && $ri === 0));
+            }
+            $tot += $mx * $fs * 1.25 + 2 * $pad;
+        }
+        if ($tot <= $availH || $fs === 12) {
+            $best = ['fs' => $fs, 'pad' => $pad, 'tot' => $tot];
+            break;
+        }
+    }
+    $fs = $best['fs'];
+    $lineSum = $best['tot'] - 2 * $best['pad'] * $R;
+    $pad = (int)max($best['pad'], min((int)round($fs * 1.0), (int)floor(($availH - $lineSum) / (2 * max(1, $R)))));   // Fläche füllen, Rand begrenzt
+    $totH = (int)round($lineSum + 2 * $pad * $R);
+    return ['fs' => $fs, 'pad' => $pad, 'totH' => min($totH, (int)$availH), 'small' => $fs < 22];
+};
+/**
+ * Zeitstrahl einpassen (4.39.4): grösste Beschriftungsgrösse (Vorgabe nach Anzahl, dann kleiner bis mindestens 22 px), bei der kein Kasten über die
+ * Strahlhälfte hinausragt. Gerechnet wie der Zeichner (Kastenbreite = 2 Plätze − Abstand, Platz = Breite / Anzahl, Abstand zum Strahl wächst mit den Bezeichnungen).
+ * @param list<array<string,mixed>> $evs @return array{lab:int,gap:int,dense:bool}
+ */
+$fitTimeline = static function (array $evs, float $W, float $H) use ($estLines): array {
+    $n = max(1, count($evs));
+    $gap = 28;
+    $arrow = 21.0;
+    $slot = ($W - $arrow) / $n;
+    $dotR = 12.0;
+    $lab0 = (int)max(22, min(32, 36 - $n * 0.5));
+    for ($lab = $lab0; $lab >= 22; $lab -= 2) {
+        $title = (int)round($lab * 0.85);
+        $text = (int)round($lab * 0.75);
+        $pad = (int)round($text * 0.55);
+        $ss = (int)round($lab * 0.65);
+        $lblMax = 0.0;
+        $maxBh = 0.0;
+        foreach ($evs as $i => $e) {
+            $lblMax = max($lblMax, $estLines((string)$e['label'], $slot * 0.96, $lab, true) * $lab * 1.15 + ((string)$e['sub'] !== '' ? $estLines((string)$e['sub'], $slot * 0.96, $ss) * $ss * 1.2 : 0));
+            $near = INF;
+            foreach ($evs as $j => $o) {
+                if ($j !== $i && ($j % 2) === ($i % 2)) {
+                    $near = min($near, abs($j - $i) * $slot);
+                }
+            }
+            $bw = max(60.0, min($near - $gap, $W * 0.4));
+            $tw = $bw - 2 * $pad;
+            $tl = (string)$e['title'] !== '' ? $estLines((string)$e['title'], $tw, $title, true) : 0;
+            $xl = (string)$e['text'] !== '' ? $estLines((string)$e['text'], $tw, $text) : 0;
+            $maxBh = max($maxBh, max($tl * $title * 1.2 + ($tl && $xl ? $text * 0.35 : 0) + $xl * $text * 1.25 + 2 * $pad, $text * 1.6));
+        }
+        $stem = max($dotR + 24, $H * 0.12, $dotR + max(8, $lab * 0.3) + $lblMax + 12);
+        if ($maxBh <= $H / 2 - $stem - 4) {
+            return ['lab' => $lab, 'gap' => $gap, 'dense' => false];
+        }
+    }
+    return ['lab' => 22, 'gap' => $gap, 'dense' => true];
 };
 /** Rechengrösse (1920 breit) auf die Grösse der Vorlage umrechnen (nur Mass-Schlüssel, nur Zahlen). */
 $scale = static function (array $o) use (&$scale, $k): array {
@@ -773,7 +905,7 @@ $scale = static function (array $o) use (&$scale, $k): array {
             $o[$key] = $scale($v);
         } elseif ((is_int($v) || is_float($v)) && in_array($key, ['x', 'y'], true)) {
             $o[$key] = (int)round($v * $k);
-        } elseif ((is_int($v) || is_float($v)) && in_array($key, ['w', 'h', 'fontSize', 'borderWidth', 'cellPadding', 'radius', 'width', 'dot', 'label', 'title', 'text'], true)) {
+        } elseif ((is_int($v) || is_float($v)) && in_array($key, ['w', 'h', 'fontSize', 'borderWidth', 'cellPadding', 'radius', 'width', 'dot', 'label', 'title', 'text', 'gap'], true)) {
             $o[$key] = max(1, (int)round($v * $k));
         }
     }
@@ -1050,27 +1182,40 @@ foreach ($in['slides'] as $si => $s) {
         }
         $unitPx = min(70.0, max(1.0, ($areaBottom - $startY - 20 * $blocks - $capTotal) / $units));   // 70 = Zeile bei Schrift 40
         $by = $startY;
+        $onlyOne = $blocks === 1 && !$imgs;   // einziger Block: die ganze Inhaltsfläche nutzen, Block in der Fläche zentrieren (4.39.4)
         foreach ($tabs as [$rows, $cw, $cap, $hasHead]) {
             $capH = $cap !== '' ? 60 : 0;
             if ($capH) {
                 $blockObjs[] = $obj($cap, $mx, $by, $mw, $capH, max(18, (int)($size * 0.55)), ['italic' => true]);
             }
-            $availH = (int)floor(count($rows) * $unitPx);
-            $fs = (int)max(SF_IMPORT_MIN_TFS, min(40, floor($unitPx / 1.75)));
+            $availH = $onlyOne ? max(100, (int)floor($areaBottom - $startY - $capH - 20)) : (int)floor(count($rows) * $unitPx);
+            $sumCw = array_sum($cw) ?: 1.0;
+            $fit = $fitTable($rows, (bool)$hasHead, array_map(static fn($x) => $x / $sumCw, $cw), (float)$availH, (float)$mw);
+            if ($fit['small']) {
+                $warn[] = ['code' => 'table_small', 'n' => $nr];
+            }
+            $fs = $fit['fs'];
+            $tblY = $by + $capH + ($onlyOne ? (int)floor(($availH - $fit['totH']) / 2) : 0);
+            $availH = $onlyOne ? $fit['totH'] : $availH;
             $blockObjs[] = [
-                'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'table', 'x' => $mx, 'y' => $by + $capH, 'w' => $mw, 'h' => $availH,
+                'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'table', 'x' => $mx, 'y' => $tblY, 'w' => $mw, 'h' => $availH,
                 'rotation' => 0, 'opacity' => 1, 'rows' => $rows, 'colWidths' => $cw,
                 'fontFamily' => $font, 'fontSize' => $fs, 'color' => $fg, 'align' => 'left',
-                'borderColor' => $fg, 'borderWidth' => 2, 'cellPadding' => max(4, (int)round($fs * 0.25)), 'lineHeight' => 1.25,
+                'borderColor' => $fg, 'borderWidth' => 2, 'cellPadding' => $fit['pad'], 'lineHeight' => 1.25,
                 'headerRow' => $hasHead, 'headerColor' => '', 'headerFill' => $accent, 'headerFillOpacity' => 0.25,
                 'stripeRows' => false, 'stripeFill' => 'transparent', 'stripeOpacity' => 0.15,
             ];
             $by += $capH + $availH + 20;
         }
         if ($tlEvents) {
-            $lab = (int)max(16, min(32, 36 - count($tlEvents) * 0.5));
+            $tlH = $onlyOne ? max(200, (int)floor($areaBottom - $startY)) : (int)floor($tlUnits * $unitPx);   // einziger Block: ganze Fläche, Strahl in der Mitte
+            $tf = $fitTimeline($tlEvents, (float)$mw, (float)$tlH);
+            if ($tf['dense']) {
+                $warn[] = ['code' => 'zeitstrahl_dicht', 'n' => $nr];
+            }
+            $lab = $tf['lab'];
             $blockObjs[] = [
-                'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'timeline', 'x' => $mx, 'y' => $by, 'w' => $mw, 'h' => (int)floor($tlUnits * $unitPx),
+                'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'timeline', 'x' => $mx, 'y' => $by, 'w' => $mw, 'h' => $tlH, 'gap' => $tf['gap'],
                 'rotation' => 0, 'opacity' => 1,
                 'events' => $tlEvents,
                 'cats' => [['id' => 'c1', 'name' => '', 'color' => $accent]],

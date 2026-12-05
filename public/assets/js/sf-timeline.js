@@ -81,6 +81,7 @@
       };
     });
     out.showLegend = !!d.showLegend;
+    out.gap = num(d.gap, 0, 0, 400);   // Mindestabstand zwischen den Kästen in px (0 = automatisch)
     var b = d.bubble || {}, a = d.axis || {}, f = d.font || {}, an = d.anim || {};
     out.bubble = {
       shape: pick(b.shape, SHAPES, def.bubble.shape),
@@ -206,8 +207,15 @@
     var arrowLen = ax.arrow ? Math.max(14, aw * 3.5) : 0;
     var slot = n ? (W - arrowLen) / n : W;
     var dotR = ax.dot / 2;
-    var gap = Math.max(12, f.text * 0.6);
+    var gap = d.gap > 0 ? d.gap : Math.max(12, f.text * 0.6);
     var stem = Math.max(dotR + 24, areaH * 0.12);
+    /* Bezeichnungen (Jahr/Unterzeile) liegen auf der anderen Seite des Strahls: die Kästen der Nachbarn dort beginnen erst darunter (4.39.4) */
+    var lblW = slot * 0.96, lblOff = dotR + Math.max(8, f.label * 0.3), lblMax = 0;
+    d.events.forEach(function (e) {
+      var ls = wrap(e.label, lblW, f.label, true), ss = wrap(e.sub, lblW, Math.round(f.label * 0.65), false);
+      lblMax = Math.max(lblMax, ls.length * f.label * 1.15 + ss.length * Math.round(f.label * 0.65) * 1.2);
+    });
+    if (lblMax > 0) stem = Math.max(stem, lblOff + lblMax + 12);
     var bwid = b.borderWidth;
     var dash = dashOf(b.borderDash, bwid);
 

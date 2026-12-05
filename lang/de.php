@@ -371,6 +371,8 @@ return [
     'ff.warn.liste_farbe_invalid' => 'Folie {n}: Die Farbe der Liste ist ungültig. Es gilt die Akzentfarbe.',
     'ff.warn.contents_overflow' => 'Folie {n}: Es gibt mehr Texte als Felder im Layout. Überzählige fehlen.',
     'ff.warn.text_ignored_with_contents' => 'Folie {n}: Der Text wurde ignoriert, weil Inhalte für die Felder des Layouts mitgegeben wurden.',
+    'ff.warn.table_small' => 'Folie {n}: Die Tabelle ist sehr gross und deshalb klein geschrieben (unter 22 px). Teile sie auf mehrere Folien auf.',
+    'ff.warn.zeitstrahl_dicht' => 'Folie {n}: Der Zeitstrahl hat sehr viele oder lange Ereignisse und ist deshalb klein geschrieben. Teile ihn auf mehrere Folien auf.',
     'ff.warn.generic' => 'Hinweis beim Öffnen ({code}).',
     'ff.err.read_only' => 'Dieser Ordner ist nur lesend für dich freigegeben. Für das Anlegen brauchst du die Stufe «Bearbeiten».',
     'ff.err.changed' => 'Die Datei wurde inzwischen geändert. Versuche es bitte nochmals.',

@@ -75,6 +75,7 @@ class TimelineRenderer
             ];
         }
         $out['showLegend'] = !empty($d['showLegend']);
+        $out['gap'] = self::num($d['gap'] ?? null, 0, 0, 400);   // Mindestabstand zwischen den Kästen (0 = automatisch)
         $b = is_array($d['bubble'] ?? null) ? $d['bubble'] : [];
         $a = is_array($d['axis'] ?? null) ? $d['axis'] : [];
         $f = is_array($d['font'] ?? null) ? $d['font'] : [];
@@ -226,8 +227,19 @@ class TimelineRenderer
         $arrowLen = $ax['arrow'] ? max(14, $aw * 3.5) : 0;
         $slot = $n ? ($W - $arrowLen) / $n : $W;
         $dotR = $ax['dot'] / 2;
-        $gap = max(12, $f['text'] * 0.6);
+        $gap = $d['gap'] > 0 ? $d['gap'] : max(12, $f['text'] * 0.6);
         $stem = max($dotR + 24, $areaH * 0.12);
+        // Bezeichnungen (Jahr/Unterzeile) liegen auf der anderen Seite des Strahls: die Kästen der Nachbarn dort beginnen erst darunter (4.39.4)
+        $lblW = $slot * 0.96;
+        $lblOff = $dotR + max(8, $f['label'] * 0.3);
+        $lblMax = 0;
+        foreach ($d['events'] as $e0) {
+            $ss0 = round($f['label'] * 0.65);
+            $lblMax = max($lblMax, count(self::wrap($e0['label'], $lblW, $f['label'], true)) * $f['label'] * 1.15 + count(self::wrap($e0['sub'], $lblW, $ss0, false)) * $ss0 * 1.2);
+        }
+        if ($lblMax > 0) {
+            $stem = max($stem, $lblOff + $lblMax + 12);
+        }
         $bwid = $b['borderWidth'];
         $dash = self::dashOf($b['borderDash'], $bwid);
 

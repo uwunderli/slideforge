@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.39.4] - 2026-12-05
+
+### Changed
+- Zeitstrahl-Import: `**fett**`/`*kursiv*` in Ereignistexten werden nicht mehr roh gezeigt (fetter Anfang → fetter Titel, übrige Zeichen entfernt); Beschriftungsgrösse so gewählt, dass kein Kasten über die Strahlhälfte hinausragt (bis 22 px, sonst Warnung `zeitstrahl_dicht`); einziger Block füllt die Inhaltsfläche, Strahl in der Mitte. Zeichner (JS und PHP): Feld `gap` (Mindestabstand der Kästen, Import 28 px) und Abstand des Strahls zu den Kästen wächst mit der Höhe der Jahresbeschriftungen (kein Hineinlaufen von «ca. 640»/«622/621» in die Nachbarkästen).
+- Tabellen-Import: Schrift bis 40 px so gross, dass alle Zeilen in die Inhaltsfläche passen (bis 22 px ohne Warnung, darunter `table_small`), Zellenrand füllt die Fläche (Text vertikal mittig), Tabelle zentriert; Spaltenbreiten (ohne eigene Angabe) nach Textlänge (12–65 %).
+
 ## [4.39.3] - 2026-12-05
 
 ### Fixed
