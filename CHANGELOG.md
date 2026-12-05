@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.39.3] - 2026-12-05
+
+### Fixed
+- Layout anwenden (Editor und Import, ein gemeinsamer Code `LayoutSet::applyLayoutToSlide`): Eine Folie mit nur einem Text («Abschnitt», «Titel») bekommt ihn in den ersten Titel-Platzhalter (document_title, heading1–5 vor Inhalten, Untertitel zuletzt) statt in den Untertitel; leere Platzhalter lassen keinen Platzhaltertext («Überschrift 1», «Untertitel») auf der Folie stehen (der steht nur in der Layout-Vorschau).
+
 ## [4.39.2] - 2026-12-05
 
 ### Changed

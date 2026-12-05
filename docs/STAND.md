@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **5.12. 4.39.3 (`entwickler/sf-layout-zuweisen-richtig` auf 0664f1d):** applyLayoutToSlide: Titel vor Untertitel, leere Platzhalter ohne Platzhaltertext. Nicht ausgeliefert.
 - **5.12. 4.39.2 (`entwickler/sf-import-wie-manuell` auf accf365):** Import wendet das gewählte Layout wie das manuelle Zuweisen an (applyLayoutToSlide). Nicht ausgeliefert, Ergebnis nicht gesehen.
 - **5.12. 4.39.1 (`entwickler/sf-vorlage-markieren` auf bf9f085):** importierte Folien tragen `layoutKey`/`layoutSetSlideId` (Vorlagen-Panel markiert). Nicht ausgeliefert.
 - **5.12. 4.39.0 (`entwickler/sf-folienset-zuweisen` auf efcf04d):** Folien-Set aus `vorlage{ref}` (Set-.cfs) der neuen Präsentation zuweisen, Klartext-Fehler beim Lesen der Vorlage, Hinweise beim Öffnen einer .cft. Nicht ausgeliefert, nicht mit Peer-Hub getestet.

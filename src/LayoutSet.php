@@ -1448,6 +1448,9 @@ class LayoutSet
                 if (($slotOf[$li] ?? 0) > 0) {
                     // weiterer Platzhalter gleicher Rolle: nimmt den nächsten vorhandenen Inhalt dieser Rolle, sonst bleibt der Platzhaltertext
                     $content = !empty($extraByRole[$role]) ? array_shift($extraByRole[$role]) : null;
+                    if ($content === null && self::isEmptyPlaceholder($layoutObj)) {
+                        continue;   // leerer Platzhalter: kein Platzhaltertext auf der Folie
+                    }
                     $merged[] = self::mergePlaceholderObject($layoutObj, $content);
                     if ($content !== null && trim((string)($content['text'] ?? '')) !== '') {
                         $placedTexts[] = self::normalizePlaceholderText((string)$content['text']);
@@ -1455,6 +1458,10 @@ class LayoutSet
                     continue;
                 }
                 $content = $contentByRole[$role] ?? null;
+                if ($content === null && self::isEmptyPlaceholder($layoutObj)) {
+                    $filledRoles[$role] = true;   // leerer Platzhalter: kein Platzhaltertext («Überschrift 1», «Untertitel») auf der Folie
+                    continue;
+                }
                 $merged[] = self::mergePlaceholderObject($layoutObj, $content);
                 if ($content !== null) {
                     $contentText = self::contentTextFromRoleMap($contentByRole, $role);
@@ -1679,13 +1686,18 @@ class LayoutSet
             return;
         }
 
-        $primaryRole = self::primaryLogosRole(['objects' => $layoutObjects]);
-        if ($primaryRole !== null && in_array($primaryRole, $stillNeeded, true)) {
-            $stillNeeded = array_values(array_merge(
-                [$primaryRole],
-                array_values(array_filter($stillNeeded, fn($r) => $r !== $primaryRole))
-            ));
-        }
+        // Reihenfolge der Befüllung (4.39.3): Titelrollen zuerst (document_title, heading1–5), dann Inhalte, der Untertitel zuletzt. Eine Folie mit nur einem
+        // Text («Abschnitt», «Titel») bekommt ihn so in den ersten Titel-Platzhalter und nicht in den Untertitel, der in der Objektreihenfolge vorn stehen kann.
+        $rank = static function (string $r): int {
+            if ($r === 'document_title') {
+                return 0;
+            }
+            if (preg_match('/^heading([1-5])\z/', $r, $m) === 1) {
+                return (int)$m[1];
+            }
+            return $r === 'subtitle' ? 90 : 50;
+        };
+        usort($stillNeeded, static fn($a, $b) => $rank($a) <=> $rank($b));
 
         while ($stillNeeded !== [] && $freeTexts !== []) {
             $role = array_shift($stillNeeded);
@@ -1751,6 +1763,13 @@ class LayoutSet
     {
         $role = self::canonicalLogosRole($role);
         return '«' . t('logos.role_' . $role) . '»';
+    }
+
+    /** Platzhalter eines Layouts ohne eigenen Inhalt: Text leer oder nur der Platzhaltertext «…» (der gehört in die Layout-Vorschau, nicht auf die Folie). */
+    private static function isEmptyPlaceholder(array $layoutObj): bool
+    {
+        $t = trim((string)($layoutObj['text'] ?? ''));
+        return ($layoutObj['type'] ?? '') === 'text' && ($t === '' || self::isPlaceholderText($t));
     }
 
     private static function isPlaceholderText(string $text): bool
