@@ -120,8 +120,26 @@ class Presentation
         self::updateMeta($id, ['template_shared' => $shared]);
     }
 
-    /** Alle Folienvorlagen, die ein User verwenden darf: eigene + von anderen freigegebene. */
+    /**
+     * Alle Folienvorlagen, die ein User verwenden darf: eigene + von anderen freigegebene. Hat die Person einen Vorlagen-Ordner in FileForge
+     * gewählt (4.36.0), kommen ihre Vorlagen und Folien-Sets aus diesem Ordner (Arbeitskopien, `ff_ref` gesetzt); schon in den Ordner übernommene
+     * lokale Kopien erscheinen nicht doppelt, noch nicht übernommene lokale bleiben sichtbar.
+     */
     public static function listTemplatesForUser(string $userId): array
+    {
+        [$mine, $shared] = self::listLocalTemplatesForUser($userId);
+        if (TemplateStore::dir($userId) === null) {
+            return [$mine, $shared];
+        }
+        $folder = TemplateStore::items($userId);
+        $inFolder = array_flip(array_map(static fn($m) => (string)$m['id'], $folder));
+        $migrated = TemplateStore::migrated($userId);
+        $mine = array_values(array_filter($mine, static fn($m) => !isset($inFolder[$m['id']]) && !(isset($migrated[$m['id']]) && $folder !== [])));
+        return [array_merge($folder, $mine), $shared];
+    }
+
+    /** Lokale (SlideForge-Speicher) Vorlagen: eigene + freigegebene, ohne Vorlagen-Ordner. */
+    public static function listLocalTemplatesForUser(string $userId): array
     {
         $mine = [];
         $shared = [];
@@ -2040,7 +2058,16 @@ class Presentation
         if (!$meta || empty($meta['is_template'])) {
             return false;
         }
-        return $meta['owner_id'] === $userId || !empty($meta['template_shared']);
+        if ($meta['owner_id'] === $userId || !empty($meta['template_shared'])) {
+            return true;
+        }
+        // Arbeitskopie einer Vorlagen-Datei aus FileForge (4.36.0): das Recht hat FileForge beim Öffnen geprüft und die Person in die ACL eingetragen
+        foreach ((array)(Storage::read(self::dir($id) . '/acl.json', [])['shares'] ?? []) as $sh) {
+            if (is_array($sh) && (string)($sh['user_id'] ?? '') === $userId) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static function getTemplateSlideContent(string $id): ?array

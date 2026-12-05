@@ -1,0 +1,304 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Vorlagen-Ordner in FileForge als Quelle der Wahrheit (4.36.0, Urs 5.12.2026: «Die Vorlagen im SlideForge werden die Master … anschliessend
+ * wird eine Änderung immer im FF gespeichert. Hier ist nur die Zuweisung, was was ist.»).
+ *
+ * Hat die Person einen Vorlagen-Ordner gewählt (Einstellung `sf_template_dir`), gilt:
+ *  - Folien-Sets liegen als .cfs im Unterordner `Folien-Sets/` (Datei = Set, jede Folie = Layout), Einzelvorlagen als .cfs im Ordner selbst.
+ *  - Jede Datei hat im SlideForge-Speicher eine Arbeitskopie (Workspace, wie jede in FileForge geöffnete .cfs): dieselbe Präsentation, die der
+ *    Editor und alle Listen (`Presentation::listTemplatesForUser`, `LayoutSet::listForUser`) benutzen. Geladen wird nur bei geänderter Datei
+ *    (oid), gespeichert wird über den üblichen Weg zurück nach FileForge (Rechte der Person prüft FileForge).
+ *  - Die Zuordnung «was ist was» je Datei (Art Set/Einzelvorlage/aus, Anzeigename) steht in `data/tplstore/<person>.json`.
+ *  - Übernahme SlideForge → FileForge einmalig und ausdrücklich (`plan`/`migrate`); der SlideForge-Stand gewinnt, überschriebene Dateien
+ *    werden vorher in `_vorher/` gesichert. Es wird nichts gelöscht.
+ * Ohne gewählten Ordner bleibt alles wie bisher.
+ */
+final class TemplateStore
+{
+    public const SETS_DIR = 'Folien-Sets';
+    public const BACKUP_DIR = '_vorher';
+    private const TTL = 60;
+    private const MAX_FILES = 40;
+
+    /** @return array{ref:string,label:string}|null */
+    public static function dir(string $person): ?array
+    {
+        $u = Auth::findById($person);
+        $t = is_array($u['sf_template_dir'] ?? null) ? $u['sf_template_dir'] : null;
+        return $t !== null && ($loc = FfFile::parseRef((string)($t['ref'] ?? ''))) !== null && $loc['dir']
+            ? ['ref' => (string)$t['ref'], 'label' => (string)($t['label'] ?? '')] : null;
+    }
+
+    private static function stateFile(string $person): string
+    {
+        return DATA_PATH . '/tplstore/' . sha1($person) . '.json';
+    }
+
+    /** @return array{cache:array{at:int,items:list<array<string,mixed>>},migrated:array<string,string>,assign:array<string,array<string,string>>} */
+    private static function state(string $person): array
+    {
+        $s = Storage::read(self::stateFile($person), []);
+        $s = is_array($s) ? $s : [];
+        return ['cache' => is_array($s['cache'] ?? null) ? $s['cache'] + ['at' => 0, 'items' => []] : ['at' => 0, 'items' => []],
+            'migrated' => is_array($s['migrated'] ?? null) ? $s['migrated'] : [],
+            'assign' => is_array($s['assign'] ?? null) ? $s['assign'] : []];
+    }
+
+    private static function update(string $person, callable $fn): void
+    {
+        $dir = dirname(self::stateFile($person));
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0770, true);
+        }
+        Storage::update(self::stateFile($person), static function ($s) use ($fn) {
+            $s = is_array($s) ? $s : [];
+            return $fn($s);
+        }, []);
+    }
+
+    public static function invalidate(string $person): void
+    {
+        self::update($person, static function (array $s): array {
+            $s['cache'] = ['at' => 0, 'items' => $s['cache']['items'] ?? []];
+            return $s;
+        });
+    }
+
+    /** Lokale Präsentation-Ids, die schon im Ordner liegen (dann gilt nur noch die Datei). @return array<string,string> id => ref */
+    public static function migrated(string $person): array
+    {
+        return self::state($person)['migrated'];
+    }
+
+    /** Zuordnung je Datei setzen: kind 'set'|'template'|'off', Anzeigename (leer = Dateiname). */
+    public static function assign(string $person, string $ref, string $kind, string $name): bool
+    {
+        if (FfFile::parseRef($ref) === null || !in_array($kind, ['set', 'template', 'off'], true)) {
+            return false;
+        }
+        $name = mb_substr(trim((string)preg_replace('/[\x00-\x1f\x7f]/', '', $name)), 0, 200);
+        self::update($person, static function (array $s) use ($ref, $kind, $name): array {
+            $s['assign'][$ref] = ['kind' => $kind, 'name' => $name];
+            $s['cache']['at'] = 0;
+            return $s;
+        });
+        return true;
+    }
+
+    private static function stem(string $name): string
+    {
+        return (string)preg_replace('/\.cfs\z/i', '', $name);
+    }
+
+    /** Verzeichnis eines Unterordners im Vorlagen-Ordner. */
+    private static function sub(string $dirRef, string $sub): string
+    {
+        return rtrim($dirRef, '/') . '/' . $sub . '/';
+    }
+
+    /**
+     * Dateien des Vorlagen-Ordners als lokale Arbeitskopien (Metadaten wie `Presentation::getMeta`, dazu `ff_ref`, `ff_kind`, `ff_readonly`;
+     * `owner_id` ist die Person, damit die Oberflächen sie als eigene zeigen). Höchstens alle 60 s Rückfrage bei FileForge.
+     * @return list<array<string,mixed>>
+     */
+    public static function items(string $person, bool $force = false): array
+    {
+        $d = self::dir($person);
+        if ($d === null) {
+            return [];
+        }
+        $st = self::state($person);
+        if ($force || (int)$st['cache']['at'] < time() - self::TTL) {
+            $t0 = microtime(true);
+            $files = [];
+            $failed = false;
+            foreach ([['template', $d['ref']], ['set', self::sub($d['ref'], self::SETS_DIR)]] as [$kindDir, $dirRef]) {
+                $l = FfFile::listing($person, $dirRef, ['cfs']);
+                if (!$l['ok']) {
+                    if ($kindDir === 'template') {
+                        $failed = true;   // Ordner nicht lesbar: alten Stand behalten
+                        break;
+                    }
+                    continue;   // Unterordner `Folien-Sets` gibt es (noch) nicht
+                }
+                foreach ($l['items'] as $it) {
+                    if (!$it['isDir'] && preg_match('/\.cfs\z/i', $it['name']) === 1) {
+                        $files[] = ['ref' => $it['ref'], 'name' => $it['name'], 'kind' => $kindDir];
+                    }
+                }
+            }
+            if (!$failed) {
+                $items = [];
+                foreach (array_slice($files, 0, self::MAX_FILES) as $f) {
+                    if (microtime(true) - $t0 > 25) {
+                        break;
+                    }
+                    $kind = (string)(($st['assign'][$f['ref']]['kind'] ?? '') ?: $f['kind']);
+                    if ($kind === 'off') {
+                        continue;
+                    }
+                    $r = Workspace::open($person, $f['ref'], '');
+                    if (empty($r['ok'])) {
+                        foreach ($st['cache']['items'] as $old) {   // FileForge gerade nicht erreichbar: bisherigen Stand der Datei behalten
+                            if (($old['ref'] ?? '') === $f['ref'] && Presentation::exists((string)($old['id'] ?? ''))) {
+                                $items[] = ['kind' => $kind] + $old;
+                            }
+                        }
+                        continue;
+                    }
+                    Workspace::forgetRecent($person, $f['ref'], '');   // Vorlagen gehören nicht in «Zuletzt geöffnet»
+                    $id = (string)$r['id'];
+                    $meta = Presentation::getMeta($id) ?? [];
+                    $title = (string)(($st['assign'][$f['ref']]['name'] ?? '') ?: self::stem($f['name']));
+                    $want = ['is_template' => true, 'is_layout_set' => $kind === 'set', 'template_shared' => false, 'title' => $title];
+                    foreach ($want as $k => $v) {
+                        if (($meta[$k] ?? null) !== $v) {
+                            Presentation::updateMeta($id, $want);
+                            break;
+                        }
+                    }
+                    $items[] = ['id' => $id, 'ref' => $f['ref'], 'name' => $f['name'], 'kind' => $kind, 'readOnly' => !empty($r['readOnly'])];
+                }
+                self::update($person, static function (array $s) use ($items): array {
+                    $s['cache'] = ['at' => time(), 'items' => $items];
+                    return $s;
+                });
+                $st['cache'] = ['at' => time(), 'items' => $items];
+            }
+        }
+        $out = [];
+        foreach ($st['cache']['items'] as $it) {
+            $meta = Presentation::getMeta((string)($it['id'] ?? ''));
+            if ($meta === null) {
+                continue;
+            }
+            $meta['owner_id'] = $person;
+            $meta['ff_ref'] = (string)$it['ref'];
+            $meta['ff_kind'] = (string)$it['kind'];
+            $meta['ff_readonly'] = !empty($it['readOnly']);
+            $meta['ff_name'] = (string)($it['name'] ?? '');
+            $out[] = $meta;
+        }
+        return $out;
+    }
+
+    /**
+     * Vorschau der Übernahme SlideForge → Vorlagen-Ordner: je eigener Folien-Set/Einzelvorlage Ziel und Wirkung.
+     * Wirkung: `neu`, `ueberschreibt` (Datei gleichen Namens liegt im Ordner, wird vorher in `_vorher/` gesichert), `schon` (schon übernommen).
+     * @return array{ok:bool,error?:string,items?:list<array<string,string>>}
+     */
+    public static function plan(string $person): array
+    {
+        $d = self::dir($person);
+        if ($d === null) {
+            return ['ok' => false, 'error' => 'no_template_dir'];
+        }
+        $have = [];   // 'set|name' bzw. 'template|name' (klein) → vorhanden
+        foreach ([['template', $d['ref']], ['set', self::sub($d['ref'], self::SETS_DIR)]] as [$kindDir, $dirRef]) {
+            $l = FfFile::listing($person, $dirRef, ['cfs']);
+            if ($l['ok']) {
+                foreach ($l['items'] as $it) {
+                    if (!$it['isDir']) {
+                        $have[$kindDir . '|' . mb_strtolower($it['name'])] = true;
+                    }
+                }
+            } elseif ($kindDir === 'template') {
+                return ['ok' => false, 'error' => $l['error'] !== '' ? $l['error'] : 'unreachable'];
+            }
+        }
+        $mig = self::migrated($person);
+        [$mine] = Presentation::listLocalTemplatesForUser($person);
+        $items = [];
+        foreach ($mine as $m) {
+            $set = !empty($m['is_layout_set']);
+            $name = self::fileName((string)($m['title'] ?? ''));
+            $key = ($set ? 'set' : 'template') . '|' . mb_strtolower($name);
+            $effect = isset($mig[$m['id']]) && isset($have[($set ? 'set' : 'template') . '|' . mb_strtolower(basename($mig[$m['id']]))]) ? 'schon' : (isset($have[$key]) ? 'ueberschreibt' : 'neu');
+            $items[] = ['id' => (string)$m['id'], 'title' => (string)($m['title'] ?? ''), 'kind' => $set ? 'set' : 'template',
+                'target' => ($set ? self::SETS_DIR . '/' : '') . $name, 'effect' => $effect];
+        }
+        return ['ok' => true, 'items' => $items];
+    }
+
+    private static function fileName(string $title): string
+    {
+        $t = trim(str_replace(['/', '\\'], '-', (string)preg_replace('/[\x00-\x1f\x7f]/', '', $title)));
+        $t = (string)preg_replace('/\.(cfs|pptx?|odp)\z/i', '', $t);
+        return ($t !== '' ? mb_substr($t, 0, 200) : 'Vorlage') . '.cfs';
+    }
+
+    /**
+     * Übernahme ausführen (nur gewählte Ids, nur `neu`/`ueberschreibt`). Die lokale Präsentation wird zur Arbeitskopie der Datei; eine
+     * vorhandene Datei gleichen Namens wird vorher nach `_vorher/` gesichert und dann ersetzt. Es wird nichts gelöscht.
+     * @param list<string> $ids @return array{ok:bool,error?:string,results?:list<array<string,string>>}
+     */
+    public static function migrate(string $person, array $ids): array
+    {
+        $p = self::plan($person);
+        if (empty($p['ok'])) {
+            return $p;
+        }
+        $d = (array)self::dir($person);
+        $root = FfFile::parseRef($d['ref']);
+        $results = [];
+        foreach ($p['items'] as $it) {
+            if (!in_array($it['id'], $ids, true) || $it['effect'] === 'schon') {
+                continue;
+            }
+            $dirRef = $it['kind'] === 'set' ? self::sub($d['ref'], self::SETS_DIR) : rtrim($d['ref'], '/') . '/';
+            $loc = FfFile::parseRef($dirRef);
+            $row = ['id' => $it['id'], 'title' => $it['title'], 'target' => $it['target'], 'effect' => $it['effect'], 'status' => 'ok', 'error' => ''];
+            try {
+                if ($loc === null || $root === null) {
+                    throw new RuntimeException('bad_request');
+                }
+                $name = basename($it['target']);
+                if ($it['effect'] === 'ueberschreibt') {
+                    $b = self::backup($person, $dirRef . $name, $d['ref'], $name);
+                    if ($b !== '') {
+                        throw new RuntimeException('backup_' . $b);
+                    }
+                }
+                $r = Workspace::alsNeueDatei($it['id'], $person, $loc['repo'], $loc['path'], $name, true, $it['effect'] === 'ueberschreibt' ? $dirRef : '');
+                if (empty($r['ok'])) {
+                    throw new RuntimeException((string)$r['error']);
+                }
+                Workspace::forgetRecent($person, (string)$r['ref'], '');
+                $ref = (string)$r['ref'];
+                self::update($person, static function (array $s) use ($it, $ref): array {
+                    $s['migrated'][$it['id']] = $ref;
+                    $s['assign'][$ref] = ['kind' => $it['kind'], 'name' => $it['title']];
+                    return $s;
+                });
+            } catch (Throwable $e) {
+                $row['status'] = 'fehler';
+                $row['error'] = preg_match('/^[a-z0-9_]{1,60}\z/i', $e->getMessage()) === 1 ? $e->getMessage() : 'unknown';
+            }
+            $results[] = $row;
+        }
+        self::invalidate($person);
+        return ['ok' => true, 'results' => $results];
+    }
+
+    /** Vorhandene Datei in `<Vorlagen-Ordner>/_vorher/<Name> <Zeit>.cfs` sichern. @return string '' = gesichert, sonst Fehlercode */
+    private static function backup(string $person, string $fileRef, string $rootRef, string $name): string
+    {
+        $tmp = (string)tempnam(sys_get_temp_dir(), 'sf-tpl-');
+        try {
+            $r = FfFile::read($person, $fileRef, '', $tmp);
+            if (empty($r['ok'])) {
+                return $r['error'] !== '' ? (string)preg_replace('/[^a-z0-9_]/i', '', $r['error']) : 'read';
+            }
+            $loc = FfFile::parseRef(self::sub($rootRef, self::BACKUP_DIR));
+            if ($loc === null) {
+                return 'bad_request';
+            }
+            $c = FfFile::create($person, $loc['repo'], $loc['path'], self::stem($name) . ' vorher ' . date('Y-m-d His') . '.cfs', $tmp, true);
+            return !empty($c['ok']) ? '' : ((string)preg_replace('/[^a-z0-9_]/i', '', $c['error']) ?: 'write');
+        } finally {
+            @unlink($tmp);
+        }
+    }
+}

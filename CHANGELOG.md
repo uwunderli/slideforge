@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.36.0] - 2026-12-05
+
+### Added
+- Vorlagen-Ordner in FileForge als Quelle der Wahrheit (Urs 5.12.): Ist ein Ordner gewählt, kommen Folien-Sets (Unterordner `Folien-Sets/`, Datei = Set, jede Folie = Layout) und Einzelvorlagen aus diesem Ordner (`TemplateStore`, Arbeitskopien über `Workspace`, alle Listen über `Presentation::listTemplatesForUser`/`LayoutSet::listForUser`); Änderungen werden über den üblichen Weg in FileForge gespeichert. Einstellungen › Vorlagen: Dateiliste mit Zuordnung je Datei (Art Folien-Set/Einzelvorlage/nicht verwenden, Anzeigename; automatisch gespeichert) und «In Vorlagen-Ordner übernehmen …» mit Vorschau (neu / überschreibt / schon übernommen): Stand der FolienSchmiede gewinnt, überschriebene Dateien kommen vorher nach `_vorher/`, nichts wird gelöscht. Freigeben und Löschen läuft über FileForge. `ff_api.php`: `template_items`, `template_assign`, `template_plan`, `template_migrate`. `Presentation::canUseTemplate` kennt Arbeitskopien aus FileForge (ACL-Eintrag). Ohne gewählten Ordner unverändert.
+
 ## [4.35.1] - 2026-12-05
 
 ### Fixed

@@ -773,11 +773,71 @@
         j.ok ? (toast('success', ref ? 'Vorlagen-Ordner gespeichert.' : 'Vorlagen-Ordner entfernt.'), show()) : toast('error', j.message || 'Nicht gespeichert.');
       });
     }
-    if (pick) pick.addEventListener('click', function () {
-      choose(['dir'], [], 'Ordner für Vorlagen wählen').then(function (r) { if (r && r.ref) return save(r.ref, r.label || r.name || ''); }).catch(pickError);
+    // 4.36.0: Dateien des Vorlagen-Ordners (Quelle der Wahrheit), Zuordnung je Datei, Übernahme aus dem SlideForge-Speicher
+    var box = document.getElementById('sfTplFolder'), listEl = document.getElementById('sfTplFolderList'),
+      stateEl = document.getElementById('sfTplFolderState'), migrate = document.getElementById('sfTplMigrate');
+    var KIND = { set: 'Folien-Set', template: 'Einzelvorlage', off: 'nicht verwenden' };
+    function setState(t) { if (stateEl) stateEl.textContent = t || ''; }
+    function folder(force) {
+      if (!box) return;
+      fetch(API + '?action=template_items' + (force ? '&force=1' : ''), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || !j.ok) { box.hidden = !(j && j.error !== 'no_template_dir'); if (!box.hidden) listEl.innerHTML = '<p class="muted small">' + esc((j && j.message) || 'Vorlagen-Ordner nicht lesbar.') + '</p>'; return; }
+        box.hidden = false;
+        var items = j.items || [];
+        listEl.innerHTML = items.length
+          ? '<table class="hub-list"><thead><tr><th>Datei</th><th>Anzeigename</th><th>Art</th><th></th></tr></thead><tbody>' + items.map(function (it, i) {
+              return '<tr data-i="' + i + '"><td class="hub-list__zelle">' + esc(it.name) + (it.readOnly ? ' <span class="muted small">(nur lesen)</span>' : '') + '</td>' +
+                '<td><input type="text" class="hub-field sf-tplf__name" value="' + esc(it.title) + '" maxlength="200" aria-label="Anzeigename"></td>' +
+                '<td><select class="hub-field sf-tplf__kind" aria-label="Art">' + ['set', 'template', 'off'].map(function (k) { return '<option value="' + k + '"' + (k === it.kind ? ' selected' : '') + '>' + KIND[k] + '</option>'; }).join('') + '</select></td>' +
+                '<td><a class="hub-btn hub-btn--ghost hub-btn--sm" href="editor.php?id=' + encodeURIComponent(it.id) + '">Bearbeiten</a></td></tr>';
+            }).join('') + '</tbody></table>'
+          : '<p class="muted small">Im Ordner liegen noch keine Vorlagen (.cfs). «In Vorlagen-Ordner übernehmen …» legt deine bisherigen aus der FolienSchmiede dort ab.</p>';
+        listEl.onchange = function (e) {
+          var tr = e.target.closest('tr[data-i]'); if (!tr) return;
+          var it = items[+tr.getAttribute('data-i')];
+          setState('speichert …');
+          post({ action: 'template_assign', ref: it.ref, kind: tr.querySelector('.sf-tplf__kind').value, name: tr.querySelector('.sf-tplf__name').value.trim() }).then(function (r) {
+            setState(r.ok ? 'gespeichert' : ''); if (!r.ok) toast('error', r.message || 'Nicht gespeichert.'); else folder(true);
+          });
+        };
+      }).catch(function () { box.hidden = false; listEl.innerHTML = '<p class="muted small">Keine Verbindung.</p>'; });
+    }
+    if (migrate) migrate.addEventListener('click', function () {
+      setState('prüft …');
+      post({ action: 'template_plan' }).then(function (j) {
+        setState('');
+        if (!j.ok) { toast('error', j.message || 'Vorschau nicht möglich.'); return; }
+        var items = j.items || [], EFF = { neu: 'neu', ueberschreibt: 'überschreibt die Datei im Ordner (Sicherung in «_vorher»)', schon: 'schon übernommen' };
+        if (!items.length || !global.HubFloatDialog) { toast('success', 'Es gibt nichts zu übernehmen.'); return; }
+        var todo = items.filter(function (it) { return it.effect !== 'schon'; });
+        var html = '<div class="sf-tplmig"><p class="muted small">Der Stand aus der FolienSchmiede gilt als Master und wird in den Vorlagen-Ordner geschrieben. Danach wird jede Änderung dort gespeichert. Gleichnamige Dateien werden ersetzt, die alte Fassung kommt vorher nach «_vorher». Es wird nichts gelöscht.</p>' +
+          '<table class="hub-list"><thead><tr><th></th><th>Vorlage</th><th>Ziel</th><th>Wirkung</th></tr></thead><tbody>' + items.map(function (it, i) {
+            return '<tr><td><input type="checkbox" class="sf-tplmig__sel" data-i="' + i + '"' + (it.effect === 'schon' ? ' disabled' : ' checked') + ' aria-label="übernehmen"></td><td class="hub-list__zelle">' + esc(it.title) +
+              '</td><td>' + esc(it.target) + '</td><td>' + esc(EFF[it.effect] || it.effect) + '</td></tr>';
+          }).join('') + '</tbody></table>' +
+          '<p><button type="button" class="hub-btn hub-btn--primary sf-tplmig__go"' + (todo.length ? '' : ' disabled') + '>Übernehmen</button> <span class="muted small sf-tplmig__state" aria-live="polite"></span></p></div>';
+        global.HubFloatDialog.open('In Vorlagen-Ordner übernehmen', html, { id: 'sfTplMigrate', width: 640, bind: function (body) {
+          body.addEventListener('click', function (e) {
+            if (!e.target.closest('.sf-tplmig__go')) return;
+            var ids = [].slice.call(body.querySelectorAll('.sf-tplmig__sel:checked')).map(function (c) { return items[+c.getAttribute('data-i')].id; });
+            if (!ids.length) return;
+            var st = body.querySelector('.sf-tplmig__state'); st.textContent = 'übernimmt … (kann dauern)';
+            post({ action: 'template_migrate', ids: ids }).then(function (r) {
+              if (!r.ok) { st.textContent = r.message || 'Fehlgeschlagen.'; return; }
+              var bad = (r.results || []).filter(function (x) { return x.status !== 'ok'; });
+              st.textContent = (r.results || []).length - bad.length + ' übernommen' + (bad.length ? ', ' + bad.length + ' Fehler (' + bad.map(function (x) { return x.title + ': ' + x.error; }).join('; ') + ')' : '') + '.';
+              folder(true);
+            });
+          });
+        } });
+      });
     });
-    if (clear) clear.addEventListener('click', function () { save('', ''); });
+    if (pick) pick.addEventListener('click', function () {
+      choose(['dir'], [], 'Ordner für Vorlagen wählen').then(function (r) { if (r && r.ref) return save(r.ref, r.label || r.name || '').then(function () { folder(true); }); }).catch(pickError);
+    });
+    if (clear) clear.addEventListener('click', function () { save('', '').then(function () { if (box) box.hidden = true; }); });
     show();
+    folder(false);
   }
 
   /** Medien im Editor (Bild, Audio, Video): Datei im FileForge-Dialog wählen, Hochladen vom Rechner bietet der Dialog selbst an.

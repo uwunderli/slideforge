@@ -508,6 +508,13 @@ require __DIR__ . '/includes/header.php';
     <p class="sf-set__row">Gewählt: <strong id="sfTplDirLabel" aria-live="polite">…</strong>
       <button type="button" id="sfTplDirPick" class="hub-btn hub-btn--sm">Ordner wählen …</button>
       <button type="button" id="sfTplDirClear" class="hub-btn hub-btn--ghost hub-btn--sm" hidden>Entfernen</button></p>
+    <div id="sfTplFolder" class="sf-tplfolder" hidden>
+      <p class="muted small">Ab jetzt liegen Folien-Sets (Unterordner «Folien-Sets») und Vorlagen in diesem Ordner. Jede Änderung wird dort gespeichert; Freigeben geht über FileForge.
+        Hier legst du fest, was welche Datei ist.</p>
+      <p class="sf-set__row"><button type="button" id="sfTplMigrate" class="hub-btn hub-btn--sm">In Vorlagen-Ordner übernehmen …</button>
+        <span class="muted small" id="sfTplFolderState" aria-live="polite"></span></p>
+      <div id="sfTplFolderList"></div>
+    </div>
 
     <div class="section-header" style="margin-top:28px;"><h2><?= h(t('tpl.layout_sets_heading')) ?></h2></div>
     <p style="color:var(--text-muted); font-size:0.9rem;"><?= h(t('tpl.layout_sets_desc')) ?></p>
@@ -540,6 +547,7 @@ require __DIR__ . '/includes/header.php';
             <div style="display:flex; gap:8px; align-items:center;">
               <a href="editor.php?id=<?= urlencode($t['id']) ?>" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm"><?= h(t('tpl.edit')) ?></a>
               <a href="templates.php?tab=slides&action=export_layout_set&id=<?= urlencode($t['id']) ?>" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm"><?= h(t('tpl.layout_set_export')) ?></a>
+<?php if (empty($t['ff_ref'])): ?>
               <form method="post" class="inline-form">
                 <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
                 <input type="hidden" name="action" value="toggle_slide_template_shared">
@@ -548,6 +556,7 @@ require __DIR__ . '/includes/header.php';
                 <input type="hidden" name="shared" value="<?= !empty($t['template_shared']) ? '' : '1' ?>">
                 <button type="submit" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm"><?= !empty($t['template_shared']) ? h(t('tpl.make_private')) : h(t('tpl.share_all')) ?></button>
               </form>
+<?php else: ?><span class="muted small" title="Die Datei liegt im Vorlagen-Ordner in FileForge">FileForge</span><?php endif; ?>
               <form method="post" class="inline-form">
                 <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
                 <input type="hidden" name="action" value="duplicate_layout_set">
@@ -555,6 +564,7 @@ require __DIR__ . '/includes/header.php';
                 <input type="hidden" name="id" value="<?= h($t['id']) ?>">
                 <button type="submit" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm"><?= h(t('tpl.duplicate')) ?></button>
               </form>
+<?php if (empty($t['ff_ref'])): ?>
               <form method="post" class="inline-form" data-sf-confirm="<?= h(t('tpl.delete_layout_set_confirm', ['name' => $t['title']])) ?>" data-sf-confirm-danger>
                 <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
                 <input type="hidden" name="action" value="delete_layout_set">
@@ -562,6 +572,7 @@ require __DIR__ . '/includes/header.php';
                 <input type="hidden" name="id" value="<?= h($t['id']) ?>">
                 <button type="submit" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm"><?= h(t('tpl.delete')) ?></button>
               </form>
+<?php else: ?><span class="muted small" title="Die Datei liegt im Vorlagen-Ordner in FileForge">FileForge</span><?php endif; ?>
             </div>
           </li>
         <?php endforeach; ?>
@@ -611,6 +622,7 @@ require __DIR__ . '/includes/header.php';
             <span><span class="text-template-drag-handle" title="Ziehen zum Sortieren">⠿</span> <?= h($t['title']) ?> <span class="perm-tag <?= !empty($t['template_shared']) ? 'edit' : 'view' ?>"><?= !empty($t['template_shared']) ? h(t('tpl.shared_badge')) : h(t('tpl.private_badge')) ?></span></span>
             <div style="display:flex; gap:8px; align-items:center;">
               <a href="editor.php?id=<?= urlencode($t['id']) ?>" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm"><?= h(t('tpl.edit')) ?></a>
+<?php if (empty($t['ff_ref'])): ?>
               <form method="post" class="inline-form">
                 <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
                 <input type="hidden" name="action" value="toggle_slide_template_shared">
@@ -618,18 +630,21 @@ require __DIR__ . '/includes/header.php';
                 <input type="hidden" name="shared" value="<?= !empty($t['template_shared']) ? '' : '1' ?>">
                 <button type="submit" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm"><?= !empty($t['template_shared']) ? h(t('tpl.make_private')) : h(t('tpl.share_all')) ?></button>
               </form>
+<?php else: ?><span class="muted small" title="Die Datei liegt im Vorlagen-Ordner in FileForge">FileForge</span><?php endif; ?>
               <form method="post" class="inline-form">
                 <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
                 <input type="hidden" name="action" value="duplicate_slide_template">
                 <input type="hidden" name="id" value="<?= h($t['id']) ?>">
                 <button type="submit" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm"><?= h(t('tpl.duplicate')) ?></button>
               </form>
+<?php if (empty($t['ff_ref'])): ?>
               <form method="post" class="inline-form" data-sf-confirm="<?= h(t('tpl.delete_slide_confirm', ['name' => $t['title']])) ?>" data-sf-confirm-danger>
                 <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
                 <input type="hidden" name="action" value="delete_slide_template">
                 <input type="hidden" name="id" value="<?= h($t['id']) ?>">
                 <button type="submit" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm"><?= h(t('tpl.delete')) ?></button>
               </form>
+<?php else: ?><span class="muted small" title="Die Datei liegt im Vorlagen-Ordner in FileForge">FileForge</span><?php endif; ?>
               <?php if (!empty($myLayoutSets) || !empty($sharedLayoutSets)): ?>
               <details class="template-import-to-set" style="display:inline-block;">
                 <summary class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" style="cursor:pointer; list-style:none;"><?= h(t('tpl.to_layout_set')) ?></summary>
