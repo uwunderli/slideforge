@@ -86,7 +86,7 @@ final class CftFile
             } catch (RuntimeException $e) {
                 [$code, $hint] = array_pad(explode(':', $e->getMessage(), 2), 2, '');
                 $code = preg_match('/^[a-z0-9_]{1,40}\z/', $code) === 1 ? $code : 'import_failed';
-                if (in_array($code, ['target_denied', 'target_failed'], true) && preg_match('/^[a-z0-9_]{1,40}\z/i', $hint) === 1) {
+                if (in_array($code, ['target_denied', 'target_failed', 'template_fetch_failed'], true) && preg_match('/^[a-z0-9_]{1,40}\z/i', $hint) === 1) {
                     return ['ok' => false, 'error' => $hint, 'hint' => $code];   // Code von FileForge beim Ablegen (z. B. read_only, ref_unavailable)
                 }
                 return ['ok' => false, 'error' => $code, 'hint' => $hint];

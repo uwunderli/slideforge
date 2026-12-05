@@ -642,7 +642,15 @@
     function openTarget(ref, share, folie) {
       if (global.HubPageBusy && global.HubPageBusy.show) global.HubPageBusy.show({ title: 'Öffnet …' });
       post({ action: 'open', ref: ref || '', share: share || '' }).then(function (j) {
-        if (j.ok) { location.href = 'editor.php?id=' + encodeURIComponent(j.id) + (folie ? '&folie=' + encodeURIComponent(folie) : ''); return; }
+        if (j.ok) {
+          var go = function () { location.href = 'editor.php?id=' + encodeURIComponent(j.id) + (folie ? '&folie=' + encodeURIComponent(folie) : ''); };
+          // Hinweise beim Öffnen (z. B. Layout/Vorlage nicht angewendet): kurz anzeigen, dann weiter (HubConfirm, Lab-Dialog)
+          if (j.hinweise && j.hinweise.length && global.HubConfirm && global.HubConfirm.ask) {
+            if (global.HubPageBusy && global.HubPageBusy.hide) global.HubPageBusy.hide();
+            global.HubConfirm.ask({ title: 'Hinweis', message: j.hinweise.join('\n'), okLabel: 'Weiter' }).then(go, go);
+          } else { go(); }
+          return;
+        }
         if (global.HubPageBusy && global.HubPageBusy.hide) global.HubPageBusy.hide();
         toast('error', j.message || 'Nicht geöffnet.');
         if (j.error === 'gone') reload();   // 4.9.2: Eintrag serverseitig vorgemerkt (ausgegraut) oder beim 2. Befund entfernt

@@ -416,15 +416,25 @@ $checkFileRef = static function (string $ref, string $ext) use ($failX): array {
 $zipHint = ['zip_too_large' => 'entpackt über 300 MB', 'zip_part_too_large' => 'ein Teil über 50 MB (XML 5 MB)', 'zip_too_many' => 'zu viele Dateien', 'zip_ratio' => 'verdächtig hohe Kompression', 'zip_path' => 'ungültiger Pfad im ZIP', 'zip_invalid' => 'kein gültiges ZIP'];
 $loadVorlageCfs = static function (string $ref, string $person) use ($failX, $checkFileRef, $layoutsAusFolien, $zipHint): array {
     $loc = $checkFileRef($ref, 'cfs');
-    try {
-        $t = FfFile::fetchTemp($person, $ref, SF_IMPORT_MAX_CFS);
-    } catch (Throwable $e) {
-        $m = $e->getMessage();
-        if (str_contains($m, 'zu gross')) {
+    // Lesen als die Person über FileForge (auch verbundene Hubs); die Codes von FileForge bleiben erhalten (Hinweis), damit der Nutzer den Grund sieht
+    $tmpCfs = (string)tempnam(sys_get_temp_dir(), 'sf-ff-');
+    register_shutdown_function(static function () use ($tmpCfs): void {
+        if ($tmpCfs !== '' && is_file($tmpCfs)) {
+            @unlink($tmpCfs);
+        }
+    });
+    $rd = FfFile::read($person, $ref, '', $tmpCfs, SF_IMPORT_MAX_CFS);
+    if (empty($rd['ok'])) {
+        $e = (string)$rd['error'];
+        if ($e === 'too_large') {
             $failX(413, 'template_too_large');
         }
-        $failX(str_contains($m, 'Kein Zugriff') ? 403 : 502, str_contains($m, 'Kein Zugriff') ? 'template_denied' : 'template_fetch_failed');
+        if (in_array($e, ['no_access', 'no_person', 'gone'], true)) {
+            $failX(403, 'template_denied');
+        }
+        $failX(502, 'template_fetch_failed', in_array($e, ['read_only', 'ref_unavailable', 'peer_timeout', 'unreachable', 'changed'], true) ? $e : '');
     }
+    $t = ['path' => $tmpCfs, 'name' => $rd['name'] !== '' ? $rd['name'] : basename((string)(FfFile::parseRef($ref)['path'] ?? '')), 'size' => (int)@filesize($tmpCfs)];
     $ok = false;
     try {
         $z = PptxImporter::pruefeZip($t['path']);
@@ -1155,6 +1165,26 @@ try {
     $id = Presentation::create($person, $title, $vorlage['width'] ?? $W, $vorlage['height'] ?? $H);
     if (isset($vorlage['set'])) {
         Presentation::updateMeta($id, ['layout_set_id' => $vorlage['set']]);
+    } elseif (($vorlage['kind'] ?? '') === 'cfs' && count($vorlage['layouts']) > 1) {
+        // Vorlage ist ein Folien-Set (.cfs mit mehreren Layoutfolien) in FileForge (auch auf einem verbundenen Hub): als Arbeitskopie öffnen (wie
+        // TemplateStore) und deren Id als Folien-Set der neuen Präsentation setzen (Menüband, Vorlagenliste, Layouts); das Recht prüft FileForge als die Person
+        $ws = Workspace::open($person, (string)$vorlage['ref'], '');
+        if (!empty($ws['ok'])) {
+            Workspace::forgetRecent($person, (string)$vorlage['ref'], '');
+            $wid = (string)$ws['id'];
+            $wm = Presentation::getMeta($wid) ?? [];
+            $want = ['is_template' => true, 'is_layout_set' => true, 'template_shared' => false];
+            foreach ($want as $wk => $wv) {
+                if (($wm[$wk] ?? null) !== $wv) {
+                    Presentation::updateMeta($wid, $want);
+                    break;
+                }
+            }
+            Presentation::updateMeta($id, ['layout_set_id' => $wid]);
+            $vorlage['setAssigned'] = $wid;
+        } else {
+            $warn[] = ['code' => 'folienset_nicht_zugewiesen', 'hint' => (string)preg_replace('/[^a-z0-9_]/i', '', (string)$ws['error'])];
+        }
     }
     if ($imageFiles) {
         $assetsDir = Presentation::dir($id) . '/assets';

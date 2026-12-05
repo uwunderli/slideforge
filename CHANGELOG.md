@@ -12,6 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.39.0] - 2026-12-05
+
+### Added
+- `import-studyforge`/.cft: ist `vorlage{ref}` ein Folien-Set (.cfs mit mehreren Layoutfolien, auch auf einem verbundenen Hub), wird die Datei als Arbeitskopie geöffnet (wie `TemplateStore`) und ihre Id als `meta.layout_set_id` der neuen Präsentation gesetzt: Menüband «Folien-Set», Vorlagenliste und Layouts stimmen. Einzelvorlage (eine Folie): wie bisher nur die Layout-Inhalte. Das Lesen läuft als die Person über FileForge; scheitert die Zuweisung, bleibt die Präsentation mit den Layouts und der Warnung `folienset_nicht_zugewiesen`.
+- Beim Öffnen einer .cft zeigt ein kurzer Hinweis (HubConfirm) die Warnungen als Text (`ff.warn.*`): Layout nicht angewendet/unbekannt, Vorlagenwarnung, Liste ungültig usw. (bisher nur die Anzahl, still).
+
+### Changed
+- Klartext statt allgemeiner Meldung, wenn die Vorlage nicht gelesen werden kann (`template_denied`, `template_fetch_failed` mit `read_only`/`ref_unavailable`/`peer_timeout`/`unreachable`/`changed`, `template_too_large`, `template_invalid`, `layoutset_not_found`), in lang/de.php (du-Form).
+
 ## [4.38.3] - 2026-12-05
 
 ### Fixed

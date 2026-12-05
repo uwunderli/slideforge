@@ -204,7 +204,14 @@ switch ($action) {
                 $fail(in_array($c['error'], ['cft_invalid', 'cft_version', 'cft_no_slides', 'peer_not_supported'], true) ? $c['error'] : 'ff.err.' . $c['error']);
             }
             $r = Workspace::open($person, (string)$c['ref'], '');   // auch ein Verweis in einem verbundenen Hub; scheitert stat/read, lesbare Meldung
-            $r['ok'] ? $out(['ok' => true, 'id' => $r['id'], 'readOnly' => !empty($r['readOnly']), 'warnings' => count($c['warnings'] ?? [])]) : $fail('ff.err.' . $r['error']);
+            // Warnungen als kurze Hinweise (Text statt Anzahl), höchstens fünf
+            $hinweise = [];
+            foreach (array_slice((array)($c['warnings'] ?? []), 0, 5) as $wn) {
+                $wc = (string)($wn['code'] ?? '');
+                $wt = t('ff.warn.' . $wc, ['n' => (string)($wn['n'] ?? ''), 'layout' => mb_substr((string)($wn['layout'] ?? ''), 0, 80), 'text' => mb_substr((string)($wn['text'] ?? ''), 0, 200), 'hint' => (string)($wn['hint'] ?? '')]);
+                $hinweise[] = $wt !== 'ff.warn.' . $wc ? $wt : t('ff.warn.generic', ['code' => preg_replace('/[^a-z0-9_]/i', '', $wc)]);
+            }
+            $r['ok'] ? $out(['ok' => true, 'id' => $r['id'], 'readOnly' => !empty($r['readOnly']), 'warnings' => count($c['warnings'] ?? []), 'hinweise' => $hinweise]) : $fail('ff.err.' . $r['error']);
         }
         $r = Workspace::open($person, $s('ref'), $s('share'));
         if (!$r['ok'] && $r['error'] === 'gone' && !Workspace::markRecentGone($person, $s('ref'), $s('share'))) {
