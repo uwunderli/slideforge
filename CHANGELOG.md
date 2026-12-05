@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.33.1] - 2026-12-05
+
+### Changed
+- Vorlage (`PptxImporter::vorlage`): Medien in assets/ mit Pixelprüfung (12 000 px Kante, 100 MP) und Summengrenze 100 MB je Vorlage; Zeitgrenze 60 s; Grössen-Grenzen zählen die tatsächlich gelesenen Bytes (nicht die Angabe im ZIP-Verzeichnis). Controller V1/V2/V5.
+
 ## [4.33.0] - 2026-12-05
 
 ### Added

@@ -63,7 +63,7 @@ class PptxImporter
             throw new RuntimeException(t('import.pptx_open_failed'));
         }
 
-        $presXmlRaw = $zip->getFromName('ppt/presentation.xml');
+        $presXmlRaw = self::zipRead($zip, 'ppt/presentation.xml');
         if ($presXmlRaw === false) {
             $zip->close();
             throw new RuntimeException(t('import.pptx_invalid'));
@@ -114,6 +114,36 @@ class PptxImporter
         $zip->close();
 
         return ['slides' => $slides, 'width' => $width, 'height' => $height, 'warnings' => $warnings];
+    }
+
+    /** @var int|null 4.33.1: verbleibende gelesene Bytes (nur während vorlage(); null = unbegrenzt wie beim normalen Import) */
+    private static ?int $leseRest = null;
+    /** @var int|null 4.33.1: verbleibende Bytes Medien, die in assets/ landen dürfen (nur während vorlage()) */
+    private static ?int $medienRest = null;
+    private const VORLAGE_MAX_MEDIEN = 104857600;   // 100 MB je Vorlage
+    private const VORLAGE_MAX_KANTE = 12000;
+    private const VORLAGE_MAX_PIXEL = 100000000;
+
+    /**
+     * Teil lesen. Während vorlage() zählen die tatsächlich gelesenen Bytes (nicht die Angabe im ZIP-Verzeichnis): je Teil
+     * höchstens VORLAGE_MAX_PART (XML/rels VORLAGE_MAX_XML), insgesamt VORLAGE_MAX_TOTAL; Überschreitung → Ausnahme.
+     * @return string|false
+     */
+    private static function zipRead(ZipArchive $zip, string $name)
+    {
+        if (self::$leseRest === null) {
+            return $zip->getFromName($name);
+        }
+        $cap = preg_match('/\.(xml|rels)$/i', $name) === 1 ? self::VORLAGE_MAX_XML : self::VORLAGE_MAX_PART;
+        $data = $zip->getFromName($name, min($cap, self::$leseRest) + 1);
+        if ($data === false) {
+            return false;
+        }
+        if (strlen($data) > $cap || strlen($data) > self::$leseRest) {
+            throw new RuntimeException('zip_part_too_large');
+        }
+        self::$leseRest -= strlen($data);
+        return $data;
     }
 
     /** Grenzen für Vorlagen aus fremden Aufrufen (Zip-Bomben): Einträge, einzelne Teile, Summe entpackt, Verhältnis. */
@@ -183,8 +213,12 @@ class PptxImporter
         if ($zip->open($filePath) !== true) {
             throw new RuntimeException(t('import.pptx_open_failed'));
         }
+        @set_time_limit(60);
+        $ende = microtime(true) + 60;
+        self::$leseRest = self::VORLAGE_MAX_TOTAL;
+        self::$medienRest = self::VORLAGE_MAX_MEDIEN;
         try {
-            $presXmlRaw = $zip->getFromName('ppt/presentation.xml');
+            $presXmlRaw = self::zipRead($zip, 'ppt/presentation.xml');
             if ($presXmlRaw === false) {
                 throw new RuntimeException(t('import.pptx_invalid'));
             }
@@ -212,6 +246,9 @@ class PptxImporter
             $mediaIndex = 1;
             $layouts = [];
             foreach ($pfade as $layPfad) {
+                if (microtime(true) > $ende) {
+                    throw new RuntimeException('zeitgrenze');
+                }
                 $layDom = self::teil($zip, $layPfad);
                 if (!$layDom) {
                     continue;
@@ -288,6 +325,7 @@ class PptxImporter
             $zip->close();
             self::$teilCache = [];
             self::$presDom = self::$layoutDom = self::$masterDom = null;
+            self::$leseRest = self::$medienRest = null;
         }
     }
 
@@ -320,7 +358,7 @@ class PptxImporter
     /** @return array<string,string> rId => Target */
     private static function readRels(ZipArchive $zip, string $relsPath): array
     {
-        $raw = $zip->getFromName($relsPath);
+        $raw = self::zipRead($zip, $relsPath);
         if ($raw === false) return [];
         $dom = self::loadXml($raw);
         $map = [];
@@ -333,7 +371,7 @@ class PptxImporter
     /** Ziel der ersten Beziehung, deren Type auf `$typEnde` endet ('' = keine). */
     private static function relZielNachTyp(ZipArchive $zip, string $relsPath, string $typEnde): string
     {
-        $raw = $zip->getFromName($relsPath);
+        $raw = self::zipRead($zip, $relsPath);
         if ($raw === false) return '';
         foreach (self::loadXml($raw)->getElementsByTagName('Relationship') as $rel) {
             if (str_ends_with($rel->getAttribute('Type'), $typEnde) && $rel->getAttribute('TargetMode') !== 'External') {
@@ -352,7 +390,7 @@ class PptxImporter
 
     private static function parseSlide(ZipArchive $zip, string $slidePath, int $slideWidth, int $slideHeight, string $presentationId, int &$mediaIndex, array &$warnings, int $slideNum): array
     {
-        $raw = $zip->getFromName($slidePath);
+        $raw = self::zipRead($zip, $slidePath);
         if ($raw === false) {
             throw new RuntimeException(t('import.pptx_missing_part', ['part' => $slidePath]));
         }
@@ -374,7 +412,7 @@ class PptxImporter
                 break;
             }
             $teil = self::resolvePath(dirname($teil), $ziel);
-            $rawTeil = $zip->getFromName($teil);
+            $rawTeil = self::zipRead($zip, $teil);
             if ($rawTeil === false) {
                 break;
             }
@@ -505,7 +543,7 @@ class PptxImporter
         if ($rId === '' || !isset($rels[$rId])) return null;
         $target = $rels[$rId];
         $mediaPath = self::resolvePath($slideDir, $target);
-        $data = $zip->getFromName($mediaPath);
+        $data = self::zipRead($zip, $mediaPath);
         if ($data === false) {
             $warnings[] = t('import.pptx_media_missing', ['path' => $mediaPath]);
             return null;
@@ -528,6 +566,21 @@ class PptxImporter
                 return null;
             }
             $data = $clean;
+        }
+        if (self::$medienRest !== null) {   // Vorlage (4.33.1): Pixel- und Summengrenze wie bei Direktbildern des Hakens
+            if ($ext !== 'svg') {
+                $info = @getimagesizefromstring($data);
+                if (!is_array($info) || $info[0] < 1 || $info[1] < 1 || $info[0] > self::VORLAGE_MAX_KANTE || $info[1] > self::VORLAGE_MAX_KANTE
+                    || $info[0] * $info[1] > self::VORLAGE_MAX_PIXEL) {
+                    $warnings[] = t('import.pptx_unsupported_media', ['ext' => $ext]);
+                    return null;
+                }
+            }
+            if (strlen($data) > self::$medienRest) {
+                $warnings[] = t('import.pptx_unsupported_media', ['ext' => $ext]);
+                return null;
+            }
+            self::$medienRest -= strlen($data);
         }
         $filename = 'pptx_img' . $mediaIndex . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
         $mediaIndex++;
@@ -934,7 +987,7 @@ class PptxImporter
     private static function teil(ZipArchive $zip, string $pfad): ?DOMDocument
     {
         if (!isset(self::$teilCache[$pfad])) {
-            $raw = $zip->getFromName($pfad);
+            $raw = self::zipRead($zip, $pfad);
             if ($raw === false) return null;
             self::$teilCache[$pfad] = self::loadXml($raw);
         }
