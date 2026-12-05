@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **5.12. 4.34.1 (`entwickler/sf-vorlage-cfs-2` auf dc2677b):** Controller H1–H5 zu 4.34.0 (Typ-/Adressfilter, Grössengrenze, Listenzweig, ZIP-Meldung). Nicht ausgeliefert.
 - **5.12. 4.34.0 (`entwickler/sf-vorlage-cfs` auf f000496, Worktree `gemeinde/wt-sf-import-vorlage`):** import-studyforge nimmt `vorlage.ref` (.cfs aus FileForge), Aktion `cfs-vorlagen`. Nicht ausgeliefert, geht an Controller.
 - **5.12. 4.33.1 (`entwickler/sf-import-vorlage-2` auf ab1ef2f, Worktree `gemeinde/wt-sf-import-vorlage`):** Controller V1/V2/V5 (Medien-Pixel/Summe, Zeitgrenze, gelesene Bytes zählen). Nicht ausgeliefert.
 - **5.12. 4.33.0 (`entwickler/sf-import-vorlage`, Worktree `gemeinde/wt-sf-import-vorlage`, Basis d6a25a4 = origin/main lokal, fetch ging nicht; nicht ausgeliefert):** import-studyforge nimmt `vorlage` (PPTX/POTX), `layoutSet`, `slides[].layout`, `ziel`; Aktionen `layouts`/`vorlagen`. Bericht `_berichte/entwickler/slideforge-import-studyforge-vorlage-2026-12-05.md`. Offen: nicht gegen echte Vorlage/FileForge gelaufen, Gitwart-Meldung.

@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.34.1] - 2026-12-05
+
+### Changed
+- Vorlagen (PPTX/.cfs/Layout-Satz): Zierobjekte nur der Typen rect/ellipse/shape/image/line, Objekte mit fremden Adressen und Hintergründe ausser Farbe/Verlauf/Asset werden weggelassen; Foliengrösse 100–20 000 px und höchstens 10:1; Auflisten (`cfs-vorlagen`): Fehler je Datei gefangen, Zwischendateien im Fehlerfall gelöscht, Byte-Budget 300 MB; klare Meldung bei ZIP-Grenzen (Controller H1–H5).
+
 ## [4.34.0] - 2026-12-05
 
 ### Added
