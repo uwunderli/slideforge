@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **5.12. 4.39.5 (`entwickler/sf-rollen-liste` auf a32d0d8):** Rollen auf importierte Objekte, Listen-Layout und -Schrift. Nicht ausgeliefert, nicht gesehen.
 - **5.12. 4.39.4 (`entwickler/sf-zeitstrahl` auf 70c66c8):** Zeitstrahl (Markdown, Abstände, zentriert) und Tabellen (Schrift, Breiten) im Import. Nicht ausgeliefert, nicht gesehen.
 - **5.12. 4.39.3 (`entwickler/sf-layout-zuweisen-richtig` auf 0664f1d):** applyLayoutToSlide: Titel vor Untertitel, leere Platzhalter ohne Platzhaltertext. Nicht ausgeliefert.
 - **5.12. 4.39.2 (`entwickler/sf-import-wie-manuell` auf accf365):** Import wendet das gewählte Layout wie das manuelle Zuweisen an (applyLayoutToSlide). Nicht ausgeliefert, Ergebnis nicht gesehen.

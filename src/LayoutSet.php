@@ -1678,6 +1678,8 @@ class LayoutSet
             fn($obj) => ($obj['type'] ?? '') === 'text' && trim((string)($obj['text'] ?? '')) !== ''
                 && !self::isPlaceholderText((string)($obj['text'] ?? ''))
         ));
+        // Aufzählungen sind Inhalt, nie Titel: Texte ohne Aufzählung zuerst (4.39.5)
+        usort($freeTexts, static fn($a, $b) => (preg_match('/^\s*[-*+] /m', (string)($a['text'] ?? '')) === 1 ? 1 : 0) <=> (preg_match('/^\s*[-*+] /m', (string)($b['text'] ?? '')) === 1 ? 1 : 0));
         $stillNeeded = array_values(array_filter(
             $neededRoles,
             fn($role) => !isset($contentByRole[$role])

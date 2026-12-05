@@ -326,6 +326,7 @@ $layoutsAusFolien = static function (array $slides, string $dateiName = '') use 
         $prep = LayoutSet::prepareLayoutSlide($slide);
         $title = null;
         $body = null;
+        $subObj = null;
         $decor = [];
         $texts = [];
         foreach ((array)($prep['objects'] ?? []) as $o) {
@@ -341,6 +342,8 @@ $layoutsAusFolien = static function (array $slides, string $dateiName = '') use 
                     }
                 } elseif (in_array($role, ['normal', 'list_item', 'lighttext'], true) && $body === null) {
                     $body = $o;
+                } elseif ($role === 'subtitle' && $subObj === null) {
+                    $subObj = $o;   // Layout «Titel»: der Untertitel ist das Textfeld
                 }
                 continue;
             }
@@ -354,6 +357,9 @@ $layoutsAusFolien = static function (array $slides, string $dateiName = '') use 
             }
             $o['id'] = 'o' . bin2hex(random_bytes(4));
             $decor[] = $o;
+        }
+        if ($body === null && $subObj !== null) {
+            $body = $subObj;
         }
         if ($title === null && $body === null && $texts) {   // ohne Rollen: grösste Schrift = Titel, grösste Fläche der übrigen = Text
             usort($texts, static fn($a, $b) => (float)($b['fontSize'] ?? 0) <=> (float)($a['fontSize'] ?? 0));
@@ -380,6 +386,8 @@ $layoutsAusFolien = static function (array $slides, string $dateiName = '') use 
         }
         $slotObjs = $slotsAus($rollenPaare($prep));
         $layouts[] = ['name' => $key, 'slideId' => (string)($slide['id'] ?? ''), 'label' => $label, 'n' => $n0 + 1, 'slotObjs' => $slotObjs, 'slots' => array_merge($slotsZahlen($slotObjs), ['content' => max(count($slotObjs['content']), $body ? 1 : 0)]), 'background' => $bg, 'objects' => array_slice($decor, 0, 200),
+            'titleRole' => $titleObj ? LayoutSet::splitNumberedRole(LayoutSet::canonicalLogosRole((string)($titleObj['setRole'] ?? '')))[0] : '',
+            'bodyRole' => $body ? LayoutSet::splitNumberedRole(LayoutSet::canonicalLogosRole((string)($body['setRole'] ?? '')))[0] : '',
             'title' => $titleObj ? $box($titleObj) : null, 'body' => $body ? $box($body) : null,
             'titleStil' => $titleObj ? $stil($titleObj) : [], 'bodyStil' => $body ? $stil($body) : [],
             'bg' => $bgHex !== '' ? $bgHex : '111111', 'fg' => ($body ? $col($body['color'] ?? '') : '') ?: 'FFFFFF', 'accent' => 'F2C14E'];
@@ -1027,6 +1035,20 @@ foreach ($in['slides'] as $si => $s) {
             } else {
                 $lMark = true;
             }
+        } elseif ($listeP !== null) {   // aufbauende Liste ohne Layoutangabe: «Überschrift und Inhalt» (Soll für Listen), sonst Standardlayout
+            $cand = $byName['überschrift und inhalt'] ?? null;
+            if ($cand === null) {
+                foreach ($vorlage['layouts'] as $lc) {
+                    if (preg_match('/inhalt/i', (string)$lc['name']) === 1 && stripos((string)$lc['name'], 'zwei') === false) {
+                        $cand = $lc;
+                        break;
+                    }
+                }
+            }
+            if ($cand !== null) {
+                $L = $cand;
+                $lMark = true;
+            }
         }
     } elseif ($layoutName !== '') {
         $warn[] = ['code' => 'layout_ignored', 'n' => $nr, 'layout' => $layoutName, 'hint' => 'keine Vorlage angegeben'];
@@ -1071,7 +1093,8 @@ foreach ($in['slides'] as $si => $s) {
             $tSize = max(24, min(200, (int)round((float)($ts['sz'] ?? $size * 1.1) / $k)));
             $tOpts = array_filter(['fontFamily' => $okFont($ts['f'] ?? null) && !isset($set['fontFamily']) ? $ts['f'] : null,
                 'color' => !isset($set['color']) && preg_match('/^[0-9A-Fa-f]{6}$/', (string)($ts['c'] ?? '')) === 1 ? '#' . strtolower($ts['c']) : null,
-                'fontWeight' => !empty($ts['b']) ? 'bold' : null, 'italic' => !empty($ts['i']) ? true : null], static fn($v) => $v !== null);
+                'fontWeight' => !empty($ts['b']) ? 'bold' : null, 'italic' => !empty($ts['i']) ? true : null,
+                'setRole' => ($L['titleRole'] ?? '') !== '' ? $L['titleRole'] : null], static fn($v) => $v !== null);   // Rolle: die Verteilung beim Anwenden läuft nach Rollen
             // Erste Markdown-Überschrift der Folie («# Titel») wird zum Titel-Platzhalter, der Rest zum Text
             if ($text !== '' && preg_match('/\A#{1,3}[ \t]+([^\n]+)(?:\n+(.*))?\z/su', $text, $mt) === 1) {
                 $titleText = trim($mt[1]);
@@ -1159,7 +1182,7 @@ foreach ($in['slides'] as $si => $s) {
         $mainObjs[] = $obj($titleText, $titleBox[0], $titleBox[1], $titleBox[2], $titleBox[3], $tSize, $tOpts);
     }
     if ($text !== '') {
-        $mainObjs[] = $obj($text, $mx, $my, $mw, $below ? $tH : $mh, $size);
+        $mainObjs[] = $obj($text, $mx, $my, $mw, $below ? $tH : $mh, $size, ($L['bodyRole'] ?? '') !== '' ? ['setRole' => $L['bodyRole']] : []);
     }
     $imgTop = $text !== '' ? $my + $tH + 20 : $my;
     // Tabellen und Zeitstrahl teilen sich den Bereich unter dem Text; Bilder (falls auch da) bekommen den unteren Teil
@@ -1239,6 +1262,9 @@ foreach ($in['slides'] as $si => $s) {
     $mainObjs = array_merge($mainObjs, $blockObjs, $imgObjs);
     if ($mainObjs || $nativeMain || $notes !== '' || !$vs) {
         $slides[] = $slide($mainObjs, $notes, $bgSpec, $L, $lbg, $nativeMain, $lMark);
+        if ($listeP !== null) {
+            $slides[array_key_last($slides)]['_liste'] = count($listeP);   // Schrift der Liste nach dem Anwenden des Layouts an die Fläche anpassen
+        }
     }
     $rSlots = $L['slotObjs']['ref'] ?? [];
     $vSlots = $L['slotObjs']['verse'] ?? [];
@@ -1414,7 +1440,8 @@ try {
             $F = $layoutFull[mb_strtolower((string)($sl['_layout'] ?? ''))] ?? null;
             $lbgOn = !empty($sl['_lbg']);
             $lmark = !empty($sl['_lmark']);
-            unset($sl['_layout'], $sl['_lbg'], $sl['_lmark']);
+            $listeN = (int)($sl['_liste'] ?? 0);
+            unset($sl['_layout'], $sl['_lbg'], $sl['_lmark'], $sl['_liste']);
             if ($F === null) {
                 continue;
             }
@@ -1432,6 +1459,34 @@ try {
                 $layoutSlide = LayoutSet::findLayout($applySetId, (string)$F['name'], (string)($F['slideId'] ?? ''));
                 if ($layoutSlide !== null) {
                     $sl = LayoutSet::applyLayoutToSlide($sl, $layoutSlide);
+                    if ($listeN > 0) {   // Liste: Schrift so gross, dass alle Punkte in die Fläche unter der Überschrift passen (32…56 px bei 1920 Breite), Absatzformat bleibt
+                        $sw = (float)($vorlage['width'] ?? 1920);
+                        $shh = (float)($vorlage['height'] ?? 1080);
+                        $ksz = $sw / 1920;
+                        foreach ($sl['objects'] as $oi => $ob) {
+                            $ot = (string)($ob['text'] ?? '');
+                            if (($ob['type'] ?? '') !== 'text' || preg_match('/(^|\n)- /', $ot) !== 1) {
+                                continue;
+                            }
+                            $avail = max(100.0, $shh - (float)($ob['y'] ?? 0) - 80 * $ksz);
+                            $wd = max(100.0, (float)($ob['w'] ?? 1000) - 60 * $ksz);
+                            $pick = 32;
+                            for ($fsz = 56; $fsz >= 32; $fsz -= 4) {
+                                $need = 0.0;
+                                foreach (explode("\n", $ot) as $ln) {
+                                    $plain = (string)preg_replace('/\[\/?color[^\]]*\]|\*\*|^- |^# /u', '', $ln);
+                                    $need += $estLines($plain, $wd, $fsz * $ksz) * $fsz * $ksz * 1.35;
+                                }
+                                if ($need <= $avail) {
+                                    $pick = $fsz;
+                                    break;
+                                }
+                            }
+                            $sl['objects'][$oi]['fontSize'] = (int)round($pick * $ksz);
+                            $sl['objects'][$oi]['h'] = (int)round($avail);
+                            break;
+                        }
+                    }
                     continue;
                 }
             }
