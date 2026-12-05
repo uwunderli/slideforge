@@ -366,6 +366,7 @@ return [
     'ff.warn.layout_ignored' => 'Folie {n}: Layout «{layout}» wurde nicht angewendet, weil keine Vorlage mitgegeben wurde.',
     'ff.warn.layout_unknown' => 'Folie {n}: Das Layout «{layout}» gibt es in der Vorlage nicht. Es gilt «{fallback}».',
     'ff.warn.template_warning' => 'Vorlage: {text}',
+    'ff.warn.liste_layout_ersetzt' => 'Folie {n}: Die Liste stand auf dem Layout «{layout}». Sie steht jetzt auf «{fallback}».',
     'ff.warn.folienset_nicht_zugewiesen' => 'Das Folien-Set der Vorlage konnte nicht zugewiesen werden ({hint}). Die Layouts sind übernommen.',
     'ff.warn.liste_aktiv_invalid' => 'Folie {n}: Der markierte Listenpunkt gibt es nicht. Alle Punkte erscheinen normal.',
     'ff.warn.liste_farbe_invalid' => 'Folie {n}: Die Farbe der Liste ist ungültig. Es gilt die Akzentfarbe.',

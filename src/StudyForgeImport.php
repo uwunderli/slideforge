@@ -875,10 +875,10 @@ $estLines = static function (string $t, float $w, float $size, bool $bold = fals
  * @param list<list<string>> $rows @param list<float> $cw Anteile (Summe 1)
  * @return array{fs:int,pad:int,totH:int,small:bool}
  */
-$fitTable = static function (array $rows, bool $head, array $cw, float $availH, float $areaW) use ($estLines): array {
+$fitTable = static function (array $rows, bool $head, array $cw, float $availH, float $areaW, ?int $forceFs = null) use ($estLines): array {
     $R = count($rows);
     $best = null;
-    for ($fs = 40; $fs >= 12; $fs -= 2) {
+    for ($fs = $forceFs ?? 40; $fs >= ($forceFs ?? 12); $fs -= 2) {
         $pad = (int)round($fs * 0.35);
         $tot = 0.0;
         foreach ($rows as $ri => $row) {
@@ -888,7 +888,7 @@ $fitTable = static function (array $rows, bool $head, array $cw, float $availH, 
             }
             $tot += $mx * $fs * 1.25 + 2 * $pad;
         }
-        if ($tot <= $availH || $fs === 12) {
+        if ($tot <= $availH || $fs === 12 || $forceFs !== null) {   // mit `$forceFs`: gemeinsame Schrift aller Tabellen (4.39.9), nur Rand und Höhe rechnen
             $best = ['fs' => $fs, 'pad' => $pad, 'tot' => $tot];
             break;
         }
@@ -1012,6 +1012,7 @@ $listeText = static function (string $text, array $punkte, ?int $aktiv, string $
     return ($title !== '' ? '# ' . $title . "\n" : '') . implode("\n", $lines);
 };
 $font0 = $font;
+$tableFix = [];   // je Tabelle Messdaten, damit nach dem Aufbau eine gemeinsame Schrift gesetzt werden kann
 $fg0 = $fg;
 $size0 = $size;
 $accent0 = $accent;
@@ -1085,6 +1086,12 @@ foreach ($in['slides'] as $si => $s) {
                 $L = $cand;
                 $lMark = true;
             }
+        }
+        if ($listeP !== null && $inhaltL !== null && $L !== null && ($L['bodyRole'] ?? '') === 'subtitle' && $L['name'] !== $inhaltL['name']) {
+            // Listen sind Inhalt: ein Titel-/Abschnittslayout (Untertitel als Textfeld) wird durch «Überschrift und Inhalt» ersetzt, mit Hinweis
+            $warn[] = ['code' => 'liste_layout_ersetzt', 'n' => $nr, 'layout' => (string)($L['label'] ?? $L['name']), 'fallback' => (string)($inhaltL['label'] ?? $inhaltL['name'])];
+            $L = $inhaltL;
+            $lMark = true;
         }
     } elseif ($layoutName !== '') {
         $warn[] = ['code' => 'layout_ignored', 'n' => $nr, 'layout' => $layoutName, 'hint' => 'keine Vorlage angegeben'];
@@ -1256,9 +1263,12 @@ foreach ($in['slides'] as $si => $s) {
             }
             $fs = $fit['fs'];
             $tblY = $by + $capH + ($onlyOne ? (int)floor(($availH - $fit['totH']) / 2) : 0);
+            $tblId = 'o' . bin2hex(random_bytes(4));
+            $tableFix[] = ['id' => $tblId, 'rows' => $rows, 'head' => (bool)$hasHead, 'cwn' => array_map(static fn($x) => $x / $sumCw, $cw), 'areaW' => (float)$mw,
+                'availH' => (float)$availH, 'onlyOne' => $onlyOne, 'y0' => $by + $capH, 'fs' => $fs];
             $availH = $onlyOne ? $fit['totH'] : $availH;
             $blockObjs[] = [
-                'id' => 'o' . bin2hex(random_bytes(4)), 'type' => 'table', 'x' => $mx, 'y' => $tblY, 'w' => $mw, 'h' => $availH,
+                'id' => $tblId, 'type' => 'table', 'x' => $mx, 'y' => $tblY, 'w' => $mw, 'h' => $availH,
                 'rotation' => 0, 'opacity' => 1, 'rows' => $rows, 'colWidths' => $cw,
                 'fontFamily' => $font, 'fontSize' => $fs, 'color' => $fg, 'align' => 'left',
                 'borderColor' => $fg, 'borderWidth' => 2, 'cellPadding' => $fit['pad'], 'lineHeight' => 1.25,
@@ -1367,6 +1377,31 @@ foreach ($in['slides'] as $si => $s) {
     }
     if (count($slides) > SF_IMPORT_MAX_SLIDES) {
         $fail(422, 'limit', 'zu viele erzeugte Folien (höchstens ' . SF_IMPORT_MAX_SLIDES . ')');
+    }
+}
+// Eine Tabellenschrift je Präsentation (Urs 5.12.): die kleinste der angepassten Schriften gilt für alle Tabellen und Fortsetzungsfolien; Rand/Höhe neu gerechnet,
+// Tabelle bleibt in der Fläche zentriert. (Ein fester Wert von 28 px liesse zu lange Tabellen überlaufen; so bleibt jede lesbar und alle gleich.)
+if (count($tableFix) > 1) {
+    $common = min(array_column($tableFix, 'fs'));
+    foreach ($tableFix as $tfx) {
+        if ($tfx['fs'] === $common) {
+            continue;
+        }
+        $nf = $fitTable($tfx['rows'], $tfx['head'], $tfx['cwn'], $tfx['availH'], $tfx['areaW'], $common);
+        foreach ($slides as &$slx) {
+            foreach ($slx['objects'] as &$obx) {
+                if (($obx['id'] ?? '') === $tfx['id']) {
+                    $obx['fontSize'] = max(1, (int)round($common * $k));
+                    $obx['cellPadding'] = max(1, (int)round($nf['pad'] * $k));
+                    if ($tfx['onlyOne']) {
+                        $obx['h'] = max(1, (int)round($nf['totH'] * $k));
+                        $obx['y'] = (int)round(($tfx['y0'] + (int)floor(($tfx['availH'] - $nf['totH']) / 2)) * $k);
+                    }
+                }
+            }
+            unset($obx);
+        }
+        unset($slx);
     }
 }
 $title = $clean($in['title'] ?? '', 200);

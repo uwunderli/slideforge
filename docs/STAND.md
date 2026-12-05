@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **5.12. 4.39.9 (`entwickler/sf-tabellenschrift` auf b9f4df7):** eine Tabellenschrift je Präsentation, Listen nie auf Abschnitt/Titel. Nicht ausgeliefert.
 - **5.12. 4.39.8 (`entwickler/sf-layoutname` auf cba9bdf):** Layoutnamen robust zuordnen, Listen nie «Abschnitt». Nicht ausgeliefert.
 - **5.12. 4.39.7 (`entwickler/sf-zeitstrahl-2` auf 1c8492e):** Zeitstrahl ohne Überlappung, mittig, zentriert in der Fläche. Nicht ausgeliefert/gesehen.
 - **5.12. 4.39.6 (`entwickler/sf-rollen-liste-2` auf 50c66a1):** Controller-Befund zu 4.39.5 (CHANGELOG-Verlust wiederhergestellt, Zeitstrahl nur mit gap, legacyRanking). Nicht ausgeliefert.

@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.39.9] - 2026-12-05
+
+### Changed
+- Import: Eine Tabellenschrift je Präsentation: nach dem Aufbau aller Folien gilt die kleinste der angepassten Schriften (40…22 px, darunter Warnung `table_small`) für alle Tabellen und Fortsetzungsfolien; Zellenrand und Höhe werden dafür neu gerechnet, die Tabelle bleibt in der Fläche zentriert.
+- Aufbauende Listen, die auf einem Titel-/Abschnittslayout (Untertitel als Textfeld) stehen, werden auf «Überschrift und Inhalt» gesetzt; Hinweis `liste_layout_ersetzt` nennt beide Layouts.
+
 ## [4.39.8] - 2026-12-05
 
 ### Fixed
