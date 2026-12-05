@@ -215,7 +215,7 @@
       var ls = wrap(e.label, lblW, f.label, true), ss = wrap(e.sub, lblW, Math.round(f.label * 0.65), false);
       lblMax = Math.max(lblMax, ls.length * f.label * 1.15 + ss.length * Math.round(f.label * 0.65) * 1.2);
     });
-    if (lblMax > 0) stem = Math.max(stem, lblOff + lblMax + 12);
+    if (d.gap > 0 && lblMax > 0) stem = Math.max(stem, lblOff + lblMax + 12);   // nur neue Importe (gap gesetzt); bestehende Zeitstrahlen bleiben unverändert
     var bwid = b.borderWidth;
     var dash = dashOf(b.borderDash, bwid);
 

@@ -237,7 +237,7 @@ class TimelineRenderer
             $ss0 = round($f['label'] * 0.65);
             $lblMax = max($lblMax, count(self::wrap($e0['label'], $lblW, $f['label'], true)) * $f['label'] * 1.15 + count(self::wrap($e0['sub'], $lblW, $ss0, false)) * $ss0 * 1.2);
         }
-        if ($lblMax > 0) {
+        if ($d['gap'] > 0 && $lblMax > 0) {   // nur neue Importe (gap gesetzt); bestehende Zeitstrahlen bleiben unverändert
             $stem = max($stem, $lblOff + $lblMax + 12);
         }
         $bwid = $b['borderWidth'];

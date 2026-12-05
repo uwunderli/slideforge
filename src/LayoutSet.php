@@ -1398,7 +1398,8 @@ class LayoutSet
     /**
      * Wendet ein Layout aus einem Set auf eine Folie an — Inhalt (setRole-Objekte) bleibt erhalten.
      */
-    public static function applyLayoutToSlide(array $currentSlide, array $layoutSlide): array
+    /** `$legacyRanking`: alte Vorrangregel (primaryLogosRole) für Aufrufer, die sie brauchen; Editor und StudyForge-Import nutzen die Rollen-Rangfolge (4.39.3/4.39.5). */
+    public static function applyLayoutToSlide(array $currentSlide, array $layoutSlide, bool $legacyRanking = false): array
     {
         $layoutObjects = self::resolveLayoutObjectRoles(
             $layoutSlide['objects'] ?? [],
@@ -1433,7 +1434,8 @@ class LayoutSet
             $extraByRole,
             $freeObjects,
             $layoutObjects,
-            (string)($layoutSlide['layoutKey'] ?? '')
+            (string)($layoutSlide['layoutKey'] ?? ''),
+            $legacyRanking
         );
 
         $merged = [];
@@ -1631,7 +1633,8 @@ class LayoutSet
         array &$extraByRole,
         array &$freeObjects,
         array $layoutObjects,
-        string $layoutKey = ''
+        string $layoutKey = '',
+        bool $legacyRanking = false
     ): void
     {
         $neededRoles = [];
@@ -1679,7 +1682,7 @@ class LayoutSet
                 && !self::isPlaceholderText((string)($obj['text'] ?? ''))
         ));
         // Aufzählungen sind Inhalt, nie Titel: Texte ohne Aufzählung zuerst (4.39.5)
-        usort($freeTexts, static fn($a, $b) => (preg_match('/^\s*[-*+] /m', (string)($a['text'] ?? '')) === 1 ? 1 : 0) <=> (preg_match('/^\s*[-*+] /m', (string)($b['text'] ?? '')) === 1 ? 1 : 0));
+        if (!$legacyRanking) usort($freeTexts, static fn($a, $b) => (preg_match('/^\s*[-*+] /m', (string)($a['text'] ?? '')) === 1 ? 1 : 0) <=> (preg_match('/^\s*[-*+] /m', (string)($b['text'] ?? '')) === 1 ? 1 : 0));
         $stillNeeded = array_values(array_filter(
             $neededRoles,
             fn($role) => !isset($contentByRole[$role])
@@ -1688,6 +1691,15 @@ class LayoutSet
             return;
         }
 
+        if ($legacyRanking) {   // alte Regel: Rolle des ersten Rollenobjekts im Layout zuerst
+            $primaryRole = self::primaryLogosRole(['objects' => $layoutObjects]);
+            if ($primaryRole !== null && in_array($primaryRole, $stillNeeded, true)) {
+                $stillNeeded = array_values(array_merge(
+                    [$primaryRole],
+                    array_values(array_filter($stillNeeded, fn($r) => $r !== $primaryRole))
+                ));
+            }
+        }
         // Reihenfolge der Befüllung (4.39.3): Titelrollen zuerst (document_title, heading1–5), dann Inhalte, der Untertitel zuletzt. Eine Folie mit nur einem
         // Text («Abschnitt», «Titel») bekommt ihn so in den ersten Titel-Platzhalter und nicht in den Untertitel, der in der Objektreihenfolge vorn stehen kann.
         $rank = static function (string $r): int {
@@ -1699,7 +1711,9 @@ class LayoutSet
             }
             return $r === 'subtitle' ? 90 : 50;
         };
-        usort($stillNeeded, static fn($a, $b) => $rank($a) <=> $rank($b));
+        if (!$legacyRanking) {
+            usort($stillNeeded, static fn($a, $b) => $rank($a) <=> $rank($b));
+        }
 
         while ($stillNeeded !== [] && $freeTexts !== []) {
             $role = array_shift($stillNeeded);
