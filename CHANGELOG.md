@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.39.2] - 2026-12-05
+
+### Changed
+- Import (Haken und .cft): Folien mit ausdrücklich gewähltem Layout eines Folien-Sets (`layoutSet` oder Set-.cfs) laufen nach dem Aufbau durch denselben Codepfad wie das manuelle Zuweisen im Editor (`LayoutSet::findLayout` + `applyLayoutToSlide`): Inhalte in Lesereihenfolge auf die Rollen/Platzhalter (Titel, Untertitel, Bibelstelle, Inhalte …), Hintergrund, Schmuck, Schrift und Farben des Layouts, statt der eigenen Platzierung des Importcodes. Folien ohne gewähltes Layout, Einzelvorlagen und PPTX-Vorlagen unverändert.
+
 ## [4.39.1] - 2026-12-05
 
 ### Fixed

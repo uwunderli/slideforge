@@ -1280,6 +1280,16 @@ try {
                     $sl['layoutSetSlideId'] = (string)$F['slideId'];
                 }
             }
+            // Ausdrücklich gewähltes Layout eines Folien-Sets: genau der Codepfad des manuellen Zuweisens im Editor (api.php apply_layout_from_set →
+            // LayoutSet::findLayout + applyLayoutToSlide): Inhalte in Lesereihenfolge auf die Rollen/Platzhalter, Hintergrund und Schmuck des Layouts.
+            $applySetId = ($vorlage['kind'] ?? '') === 'set' ? (string)$vorlage['set'] : (string)($vorlage['setAssigned'] ?? '');
+            if ($lmark && $applySetId !== '') {
+                $layoutSlide = LayoutSet::findLayout($applySetId, (string)$F['name'], (string)($F['slideId'] ?? ''));
+                if ($layoutSlide !== null) {
+                    $sl = LayoutSet::applyLayoutToSlide($sl, $layoutSlide);
+                    continue;
+                }
+            }
             if ($lbgOn && is_array($F['background'])) {
                 $sl['background'] = $F['background'];
             }
