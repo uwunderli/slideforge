@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.35.0] - 2026-12-05
+
+### Added
+- `import-studyforge` (Layout aus Layout-Satz/.cfs): mehrfach vorkommende Rollen (Bibelstellen-Referenz/-Vers, Inhalte) als Platzhalter in Lesereihenfolge, nummerierte Rollen mit Vorrang; `slides[].verses` füllen Vers k in Platzhalter k, mehr Verse → weitere Folien mit demselben Layout, unbenutzte Platzhalter entfallen; `slides[].contents` für mehrere Inhaltsfelder; `layouts[].slots` ({verse, content}) in `layouts`, `cfs-vorlagen`, `vorlagen`. Platzhalterobjekte nach Positivliste bereinigt (`$textOk`), Füllung über `LayoutSet::mergePlaceholderObject`.
+
 ## [4.34.3] - 2026-12-05
 
 ### Changed

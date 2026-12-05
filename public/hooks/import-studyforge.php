@@ -45,6 +45,11 @@ declare(strict_types=1);
  *     .cfs ist ein Layout (Name = layoutKey, sonst Beschriftung, bei einer Einzelfolie der Dateiname); slides[].layout wählt per Schlüssel, Beschriftung oder
  *     Nummer ("2"). Hintergrund und Nicht-Text-Objekte (Logos, Formen, Bilder) kommen als Zierobjekte, Titel-/Textfeld nach Rolle oder (ohne Rollen) nach Schriftgrösse/Fläche.
  *     Nur Lesen: {action:"cfs-vorlagen", ref:"ff:<hub>:<ablage>:/Vorlagen/SlideForge/", layouts?:true} → items[{name,ref,mtime,layouts?}]. Fehler 403 template_denied, 502 template_fetch_failed.
+ *   Mehrere Verse/Inhalte je Folie (4.35.0, Layout aus Satz/.cfs): Rollen, die im Layout mehrfach vorkommen (scripture_ref, scripture_verse/-inline/-block, normal/list_item/lighttext),
+ *     gelten als Platzhalter in Lesereihenfolge (oben→unten, gleiche Höhe links→rechts, Toleranz halbe Zeilenhöhe); nummerierte Rollen (scripture_ref_2 …) haben Vorrang.
+ *     slides[].verses (verseMode "slides"): Vers k → k-ter Referenz- und Verstext-Platzhalter; mehr Verse als Platzhalter → weitere Folien mit demselben Layout (je Folie so viele
+ *     Verse wie Platzhalter); unbenutzte Platzhalter entfallen. Ohne Verse-Platzhalter im Layout wie bisher eine Folie je Vers. slides[].contents:[Text,…] füllt die Inhaltsplatzhalter
+ *     (überzählig → Warnung contents_overflow; `text` liefert dann nur den Titel). layouts[].slots = {verse, content} in den Aktionen layouts/cfs-vorlagen/vorlagen.
  *   Zierobjekte fremder Vorlagen (.cfs/Layout-Satz, 4.34.2): nur Typen rect/ellipse/shape/image/line und nur erlaubte Felder je Typ (Zahlen, Farben, Aufzählungen,
  *     asset-Verweis; Positivliste, alles andere wird verworfen); Hintergrund nur Farbe/Verlauf/asset-Bild. Foliengrösse der Vorlage 100–20 000 px, Seitenverhältnis höchstens 10:1. Vorlagen über 300 MB entpackt
  *     werden abgelehnt (422 template_invalid, hint «entpackt über 300 MB»).
@@ -246,11 +251,113 @@ $bgOk = static function ($bg): array {
     }
     return ['type' => 'color', 'value' => '#111111'];
 };
+/** Textobjekt (Platzhalter) aus fremder Vorlage bereinigen: Positivliste, `text` wird geleert (kommt vom Aufrufer). null = verwerfen. */
+$textOk = static function ($o): ?array {
+    if (!is_array($o) || ($o['type'] ?? '') !== 'text') {
+        return null;
+    }
+    $num = static fn($v): bool => (is_int($v) || is_float($v)) && is_finite((float)$v);
+    $out = ['type' => 'text', 'text' => '', 'animType' => 'none', 'animOrder' => 1];
+    foreach (['x', 'y', 'w', 'h'] as $k) {
+        if (!$num($o[$k] ?? null)) {
+            return null;
+        }
+        $out[$k] = $o[$k];
+    }
+    foreach (['rotation', 'opacity', 'fontSize', 'lineHeight', 'letterSpacing'] as $k) {
+        if ($num($o[$k] ?? null)) {
+            $out[$k] = $o[$k];
+        }
+    }
+    if (is_string($o['fontFamily'] ?? null) && preg_match('/^[\p{L}\p{N} \-]{1,60}\z/u', $o['fontFamily']) === 1) {
+        $out['fontFamily'] = $o['fontFamily'];
+    }
+    if (is_string($o['color'] ?? null) && preg_match(SF_IMPORT_COLOR_RE, $o['color']) === 1) {
+        $out['color'] = $o['color'];
+    }
+    if (is_string($o['fontWeight'] ?? null) && preg_match('/^(normal|bold|[1-9]00)\z/', $o['fontWeight']) === 1) {
+        $out['fontWeight'] = $o['fontWeight'];
+    }
+    foreach (['align' => ['left', 'center', 'right', 'justify'], 'verticalAlign' => ['top', 'middle', 'bottom']] as $k => $allowed) {
+        if (in_array($o[$k] ?? null, $allowed, true)) {
+            $out[$k] = $o[$k];
+        }
+    }
+    foreach (['italic', 'underline', 'strikethrough', 'uppercase', 'smallCaps', 'autoGrow'] as $k) {
+        if (is_bool($o[$k] ?? null)) {
+            $out[$k] = $o[$k];
+        }
+    }
+    if (is_string($o['setRole'] ?? null) && preg_match('/^[a-z0-9_]{1,40}\z/', $o['setRole']) === 1) {
+        $out['setRole'] = $o['setRole'];
+    }
+    return $out;
+};
+/** Rollen-Textobjekte einer vorbereiteten Layout-Folie: Liste von [Rolle, Objekt] (nur Rollen für Bibelverse und Inhalte). */
+$rollenPaare = static function (array $prep): array {
+    $pairs = [];
+    foreach ((array)($prep['objects'] ?? []) as $o) {
+        if (is_array($o) && ($o['type'] ?? '') === 'text' && is_string($o['setRole'] ?? null) && $o['setRole'] !== '') {
+            $pairs[] = [LayoutSet::canonicalLogosRole($o['setRole']), $o];
+        }
+    }
+    return $pairs;
+};
+/**
+ * Mehrfach vorkommende Rollen (4.35.0): je Familie (ref = scripture_ref, verse = scripture_verse/-inline/-block, content = normal/list_item/lighttext)
+ * die Platzhalter in Lesereihenfolge (oben → unten, bei gleicher Höhe links → rechts, Toleranz eine halbe Zeilenhöhe). Nummerierte Rollen
+ * (scripture_ref_2, scripture_verse_1 …) haben Vorrang vor der Reihenfolge. @return array{ref:list<array>,verse:list<array>,content:list<array>}
+ */
+$slotsAus = static function (array $pairs) use ($textOk): array {
+    $fam = ['scripture_ref' => 'ref', 'scripture_verse' => 'verse', 'scripture_inline' => 'verse', 'scripture_block' => 'verse',
+        'normal' => 'content', 'list_item' => 'content', 'lighttext' => 'content'];
+    $groups = ['ref' => [], 'verse' => [], 'content' => []];
+    foreach ($pairs as [$role, $o]) {
+        $num = 0;
+        $base = $role;
+        if (preg_match('/^(.+)_([1-9][0-9]?)\z/', $role, $m) === 1 && isset($fam[$m[1]])) {
+            [$base, $num] = [$m[1], (int)$m[2]];
+        }
+        if (!isset($fam[$base]) || ($c = $textOk($o)) === null) {
+            continue;
+        }
+        $c['setRole'] = $base;
+        $groups[$fam[$base]][] = ['num' => $num, 'o' => $c];
+    }
+    $out = [];
+    foreach ($groups as $g => $items) {
+        $numbered = [];
+        $rest = [];
+        foreach ($items as $it) {
+            if ($it['num'] > 0 && !isset($numbered[$it['num']])) {
+                $numbered[$it['num']] = $it['o'];
+            } else {
+                $rest[] = $it['o'];
+            }
+        }
+        usort($rest, static function ($a, $b): int {
+            $tol = 0.6 * min((float)($a['fontSize'] ?? 30), (float)($b['fontSize'] ?? 30));
+            return abs($a['y'] - $b['y']) <= $tol ? $a['x'] <=> $b['x'] : $a['y'] <=> $b['y'];
+        });
+        $res = [];
+        for ($i = 1, $total = count($items), $limit = $total + ($numbered ? max(array_keys($numbered)) : 0); $i <= $limit && count($res) < $total; $i++) {
+            if (isset($numbered[$i])) {
+                $res[] = $numbered[$i];
+            } elseif ($rest) {
+                $res[] = array_shift($rest);
+            }
+        }
+        $out[$g] = $res;
+    }
+    return $out;
+};
+/** Platzhalterzahl je Layout für StudyForge: verse = Bibelverse je Folie, content = Inhaltsfelder. */
+$slotsZahlen = static fn(array $sl): array => ['verse' => max(count($sl['ref']), count($sl['verse'])), 'content' => count($sl['content'])];
 /**
  * Folien eines Layout-Satzes bzw. einer Vorlagen-.cfs als Layouts im Format einer PPTX-Vorlage (Titel-/Textfeld aus den Rollen oder,
  * ohne Rollen, nach Grösse/Lage der Textobjekte; Rest = Zierobjekte). Je Folie ein Layout; `n` = Nummer (1…), `label` = Beschriftung.
  */
-$layoutsAusFolien = static function (array $slides, string $dateiName = '') use ($failX, $decorOk, $bgOk): array {
+$layoutsAusFolien = static function (array $slides, string $dateiName = '') use ($failX, $decorOk, $bgOk, $rollenPaare, $slotsAus, $slotsZahlen): array {
     $col = static fn($c) => is_string($c) && preg_match('/^#[0-9a-fA-F]{6}\z/', $c) === 1 ? strtoupper(substr($c, 1)) : '';
     $stil = static fn(array $o) => ['sz' => (float)($o['fontSize'] ?? 54), 'b' => ($o['fontWeight'] ?? '') === 'bold', 'i' => !empty($o['italic']),
         'c' => $col($o['color'] ?? ''), 'f' => (string)($o['fontFamily'] ?? '')];
@@ -318,7 +425,8 @@ $layoutsAusFolien = static function (array $slides, string $dateiName = '') use 
         if ($seen[mb_strtolower($label)] > 1) {
             $label .= ' (' . $seen[mb_strtolower($label)] . ')';   // doppelte Namen: « (2)», « (3)»
         }
-        $layouts[] = ['name' => $key, 'label' => $label, 'n' => $n0 + 1, 'background' => $bg, 'objects' => array_slice($decor, 0, 200),
+        $slotObjs = $slotsAus($rollenPaare($prep));
+        $layouts[] = ['name' => $key, 'label' => $label, 'n' => $n0 + 1, 'slotObjs' => $slotObjs, 'slots' => array_merge($slotsZahlen($slotObjs), ['content' => max(count($slotObjs['content']), $body ? 1 : 0)]), 'background' => $bg, 'objects' => array_slice($decor, 0, 200),
             'title' => $titleObj ? $box($titleObj) : null, 'body' => $body ? $box($body) : null,
             'titleStil' => $titleObj ? $stil($titleObj) : [], 'bodyStil' => $body ? $stil($body) : [],
             'bg' => $bgHex !== '' ? $bgHex : '111111', 'fg' => ($body ? $col($body['color'] ?? '') : '') ?: 'FFFFFF', 'accent' => 'F2C14E'];
@@ -430,7 +538,7 @@ if ($action === 'vorlagen') {   // 4.33.0, nur lesen: Layout-Sätze der Person (
             foreach (array_slice(LayoutSet::layoutsInOrder($sid), 0, 100) as $sl) {
                 $key = LayoutSet::resolveSlideLayoutKey($sl);
                 if ($key !== '') {
-                    $lay[] = ['key' => $key, 'title' => LayoutSet::slideLabel($sl)];
+                    $lay[] = ['key' => $key, 'title' => LayoutSet::slideLabel($sl), 'slots' => $slotsZahlen($slotsAus($rollenPaare(LayoutSet::prepareLayoutSlide($sl))))];
                 }
             }
             $sets[] = ['id' => $sid, 'title' => (string)($m['title'] ?? ''), 'access' => $kind, 'width' => (int)($m['width'] ?? 1920),
@@ -471,7 +579,7 @@ if ($action === 'cfs-vorlagen') {   // nur lesen: .cfs-Vorlagen eines FileForge-
                 $soft = true;
                 $v = $loadVorlageCfs($it['ref'], $person);
                 $fetched += (int)@filesize($v['file']);
-                $row['layouts'] = array_map(static fn($l) => ['n' => $l['n'], 'key' => $l['name'], 'title' => $l['label']], $v['layouts']);
+                $row['layouts'] = array_map(static fn($l) => ['n' => $l['n'], 'key' => $l['name'], 'title' => $l['label'], 'slots' => $l['slots']], $v['layouts']);
                 @unlink($v['file']);
             } catch (Throwable $e) {
                 $row['layouts'] = null;
@@ -513,7 +621,7 @@ if ($action === 'layouts') {   // nur lesen: Layout-Namen der Vorlage, nichts wi
         $fail(400, 'bad_request', 'vorlage fehlt');
     }
     echo json_encode(['ok' => true, 'template' => ['name' => $vorlage['name'], 'width' => $vorlage['width'], 'height' => $vorlage['height'],
-        'layouts' => array_map(static fn($i, $l) => ['n' => $l['n'] ?? $i + 1, 'key' => $l['name'], 'title' => $l['label'] ?? $l['name']], array_keys($vorlage['layouts']), $vorlage['layouts'])]], JSON_UNESCAPED_UNICODE);
+        'layouts' => array_map(static fn($i, $l) => ['n' => $l['n'] ?? $i + 1, 'key' => $l['name'], 'title' => $l['label'] ?? $l['name'], 'slots' => $l['slots'] ?? ['verse' => 0, 'content' => $l['body'] ? 1 : 0]], array_keys($vorlage['layouts']), $vorlage['layouts'])]], JSON_UNESCAPED_UNICODE);
     exit;
 }
 if ($action !== '' && $action !== 'import') {
@@ -738,10 +846,11 @@ $scale = static function (array $o) use (&$scale, $k): array {
     }
     return $o;
 };
-$slide = static function (array $objects, string $notes, array $bgSpec, ?array $L, bool $lbg) use ($trans, $scale, $k): array {
+$slide = static function (array $objects, string $notes, array $bgSpec, ?array $L, bool $lbg, array $native = []) use ($trans, $scale, $k): array {
     if (abs($k - 1.0) > 1e-9) {
         $objects = array_map($scale, $objects);
     }
+    $objects = array_merge($objects, $native);   // Platzhalter der Vorlage: schon in Folienpixeln der Vorlage, nicht umrechnen
     $sl = array_filter([
         'id' => Storage::generateId(4), 'background' => $bgSpec, 'transition' => $trans,
         'objects' => $objects, 'notes' => $notes,
@@ -764,6 +873,13 @@ foreach ($in['slides'] as $si => $s) {
     }
     $text = $clean($s['text'] ?? '');
     $notes = $clean($s['notes'] ?? '');
+    // Inhaltsfelder (4.35.0): slides[].contents = Texte für mehrfach vorkommende Inhaltsplatzhalter (Lesereihenfolge), nur mit Layout aus Satz/.cfs
+    $contents = [];
+    if (is_array($s['contents'] ?? null) && array_is_list($s['contents'])) {
+        foreach (array_slice($s['contents'], 0, 10) as $c) {
+            $contents[] = $clean($c, SF_IMPORT_MAX_ONE);
+        }
+    }
     // Layout je Folie (4.33.0): Name aus der Vorlage (ohne Beachtung der Gross-/Kleinschreibung); unbekannt → Standardlayout + Warnung
     $nr = is_int($s['n'] ?? null) ? $s['n'] : $si + 1;
     $layoutName = is_string($s['layout'] ?? null) ? $clean($s['layout'], 100) : '';
@@ -824,6 +940,25 @@ foreach ($in['slides'] as $si => $s) {
                 $text = trim($mt[2] ?? '');
             }
         }
+    }
+    $nativeMain = [];
+    $cSlots = $L['slotObjs']['content'] ?? [];
+    if ($contents && $L !== null && $cSlots) {   // Inhalt k → k-ter Inhaltsplatzhalter; überzählige Texte → Warnung; leere Platzhalter bleiben leer (weggelassen)
+        foreach ($contents as $ci => $ct) {
+            if (!isset($cSlots[$ci])) {
+                $warn[] = ['code' => 'contents_overflow', 'n' => $nr, 'layout' => $L['name'], 'slots' => count($cSlots)];
+                break;
+            }
+            if ($ct !== '') {
+                $nativeMain[] = LayoutSet::mergePlaceholderObject($cSlots[$ci], ['text' => $ct, 'setRole' => $cSlots[$ci]['setRole']]);
+            }
+        }
+        if ($text !== '') {
+            $warn[] = ['code' => 'text_ignored_with_contents', 'n' => $nr];
+            $text = '';
+        }
+    } elseif ($contents) {
+        $text = trim($text . "\n\n" . implode("\n\n", array_filter($contents, static fn($c) => $c !== '')));   // ohne Platzhalter: alles in den Text
     }
     $tH = $L !== null ? (int)round($mh * 0.25) : (int)($H * 0.2);   // Höhe des Folientexts, wenn Tabelle/Zeitstrahl/Bilder folgen
     $verses = is_array($s['verses'] ?? null) && array_is_list($s['verses']) ? $s['verses'] : [];
@@ -944,10 +1079,43 @@ foreach ($in['slides'] as $si => $s) {
         $mainObjs[] = $obj(implode("\n\n", $blocks), $mx, $y, $mw, ($L !== null ? $my + $mh : $H - 60) - $y, (int)($size * 0.85), ['italic' => true, 'color' => $accent]);
     }
     $mainObjs = array_merge($mainObjs, $blockObjs, $imgObjs);
-    if ($mainObjs || $notes !== '' || !$vs) {
-        $slides[] = $slide($mainObjs, $notes, $bgSpec, $L, $lbg);
+    if ($mainObjs || $nativeMain || $notes !== '' || !$vs) {
+        $slides[] = $slide($mainObjs, $notes, $bgSpec, $L, $lbg, $nativeMain);
     }
-    if ($verseMode === 'slides') {
+    $rSlots = $L['slotObjs']['ref'] ?? [];
+    $vSlots = $L['slotObjs']['verse'] ?? [];
+    $cap = $L !== null ? max(count($rSlots), count($vSlots)) : 0;
+    if ($verseMode === 'slides' && $cap > 0) {
+        // Bibelverse in die Platzhalter des Layouts (4.35.0): Vers k → k-ter Referenz- und k-ter Verstext-Platzhalter; mehr Verse als Platzhalter → weitere
+        // Folien mit demselben Layout (je Folie so viele Verse wie Platzhalter); unbenutzte Platzhalter werden weggelassen (nicht mit Platzhaltertext stehen gelassen).
+        foreach (array_chunk($vs, $cap) as $grp) {
+            $nat = [];
+            foreach ($grp as $gi => $v) {
+                $title = $v['ref'] . ($v['ref'] !== '' && $v['bible'] !== '' ? ' (' . $v['bible'] . ')' : '');
+                $rO = $rSlots[$gi] ?? null;
+                $vO = $vSlots[$gi] ?? null;
+                if ($rO !== null && $title !== '') {
+                    $nat[] = LayoutSet::mergePlaceholderObject($rO, ['text' => $title, 'setRole' => $rO['setRole']]);
+                }
+                $vt = $v['text'];
+                if ($rO === null && $title !== '') {
+                    $vt = '**' . $title . "**\n" . $vt;   // Layout ohne Referenzfeld: Referenz vor den Vers
+                }
+                if ($vO !== null && trim($vt) !== '') {
+                    $vo2 = LayoutSet::mergePlaceholderObject($vO, ['text' => $vt, 'setRole' => $vO['setRole']]);
+                    if (in_array($v['style'], ['quote', 'zitat'], true)) {
+                        $vo2['italic'] = true;
+                    } elseif (in_array($v['style'], ['highlight', 'hervorgehoben'], true) && preg_match('/^#[0-9a-fA-F]{6}\z/', $accent) === 1) {
+                        $vo2['color'] = $accent;
+                    }
+                    $nat[] = $vo2;
+                }
+            }
+            if ($nat) {
+                $slides[] = $slide([], '', $bgSpec, $L, $lbg, $nat);
+            }
+        }
+    } elseif ($verseMode === 'slides') {
         foreach ($vs as $v) {
             $o = [];
             if (in_array($v['style'], ['quote', 'zitat'], true)) {
