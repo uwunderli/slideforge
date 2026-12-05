@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **5.12. 4.38.0 (`entwickler/sf-cft-oeffnen` auf e035f38):** .cft aus FileForge öffnen (`CftFile`), Hakencode als Funktion `sf_import_studyforge`. Nicht ausgeliefert, nichts gegen echte .cft getestet. FileForge braucht für «Öffnen mit» eine Änderung (siehe Bericht).
 - **5.12. 4.37.1 (`entwickler/sf-liste-farbe` auf abb0392):** `liste.farbe` für den aktiven Punkt. Nicht ausgeliefert.
 - **5.12. 4.37.0 (`entwickler/sf-liste-aufbauend` auf 7f11793):** Hook nimmt `slides[].liste` (aufbauende Liste). Nicht ausgeliefert. Achtung Name: der WIP «mehrere Ordner» auf `entwickler/sf-mehrere-ordner` (f936007) wird beim Neuaufsetzen 4.38.0.
 - **5.12. 4.36.3 (`entwickler/sf-sets-im-ordner-4` auf 1a8bc18):** Liste des Vorlagen-Ordners wird nicht mehr durch Teilfehler/Gleichzeitigkeit geleert. Nicht ausgeliefert.

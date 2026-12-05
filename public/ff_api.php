@@ -56,6 +56,10 @@ $messages = [
     'import_failed' => 'Die Datei liess sich nicht übernehmen.',
     'bad_type' => 'Diese Datei kann die FolienSchmiede nicht öffnen.',
     'empty' => 'Nicht gespeichert: Die Präsentation hat keine Folien. Die Datei in FileForge bleibt unverändert.',
+    'cft_invalid' => 'Die Datei ist keine gültige .cft-Datei von StudyForge.',
+    'cft_version' => 'Diese .cft-Datei ist neuer als diese FolienSchmiede versteht. Bitte die FolienSchmiede aktualisieren.',
+    'cft_no_slides' => 'In dieser .cft-Datei sind keine Folien markiert. Markiere in StudyForge zuerst Folien.',
+    'peer_not_supported' => 'Dateien eines verbundenen Hubs kann die FolienSchmiede hier noch nicht öffnen.',
     'no_template_dir' => 'Lege zuerst in den Einstellungen einen Ordner für Vorlagen fest.',
 ];
 /**
@@ -188,6 +192,16 @@ $meldeMedien = static function (string $id, string $schluessel = '', string $tit
 
 switch ($action) {
     case 'open':
+        if ($s('ref') !== '' && preg_match('/\.cft\z/i', (string)(FfFile::parseRef($s('ref'))['path'] ?? '')) === 1) {
+            // .cft (StudyForge): in eine Präsentation (.cfs) im selben Ordner umwandeln (derselbe Importcode wie der Haken) und diese öffnen
+            $c = CftFile::convert($person, $s('ref'));
+            if (empty($c['ok'])) {
+                error_log('SlideForge: .cft nicht geöffnet (' . $c['error'] . (($c['hint'] ?? '') !== '' ? ': ' . $c['hint'] : '') . ')');
+                $fail(in_array($c['error'], ['cft_invalid', 'cft_version', 'cft_no_slides', 'peer_not_supported', 'no_access', 'too_large', 'unreachable'], true) ? $c['error'] : 'import_failed');
+            }
+            $r = Workspace::open($person, (string)$c['ref'], '');
+            $r['ok'] ? $out(['ok' => true, 'id' => $r['id'], 'readOnly' => !empty($r['readOnly']), 'warnings' => count($c['warnings'] ?? [])]) : $fail($r['error']);
+        }
         $r = Workspace::open($person, $s('ref'), $s('share'));
         if (!$r['ok'] && $r['error'] === 'gone' && !Workspace::markRecentGone($person, $s('ref'), $s('share'))) {
             $out(['ok' => false, 'error' => 'gone', 'message' => $messages['gone_marked']]);   // 4.9.2: nur vorgemerkt

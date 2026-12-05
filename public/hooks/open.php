@@ -8,7 +8,7 @@ declare(strict_types=1);
  *   Die Datei lädt erst die Startseite im Browser (beliebig gross, ohne Zeitfenster des App-Aufrufs).
  *
  * Nur mit gültiger Signatur einer im Hub registrierten App. Die Person (`_ap`) steht im signierten Pfad; ihr Recht an der Datei
- * prüft FileForge (stat/read als die Person). Genau eine Datei: .cfs, .pptx oder .odp.
+ * prüft FileForge (stat/read als die Person). Genau eine Datei: .cfs, .cft (StudyForge, wird beim Öffnen in eine Präsentation im selben Ordner umgewandelt: CftFile::convert), .pptx oder .odp.
  */
 require dirname(__DIR__, 2) . '/config.php';
 
@@ -50,7 +50,7 @@ if (!$st['ok'] || empty($st['canRead'])) {
     $fail($st['ok'] ? 403 : 502, $st['ok'] ? 'no_access' : ($st['error'] !== '' ? $st['error'] : 'unreachable'));
 }
 $ext = strtolower(pathinfo((string)$st['name'], PATHINFO_EXTENSION));
-if ($ext !== 'cfs' && !in_array($ext, Workspace::IMPORT_EXT, true)) {
+if ($ext !== 'cfs' && $ext !== 'cft' && !in_array($ext, Workspace::IMPORT_EXT, true)) {
     $fail(400, 'bad_type');
 }
 if ($ext === 'ppt') {

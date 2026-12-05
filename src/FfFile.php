@@ -79,9 +79,9 @@ final class FfFile
     }
 
     /** Datei in `$dest` laden. @return array{ok:bool,error:string,oid:string,name:string,size:int} */
-    public static function read(string $person, string $ref, string $share, string $dest): array
+    public static function read(string $person, string $ref, string $share, string $dest, int $maxBytes = self::MAX_BYTES): array
     {
-        $r = HubApp::download('fileforge', '/hooks/app-file.php?action=read&' . self::target($ref, $share), $dest, $person, self::MAX_BYTES);
+        $r = HubApp::download('fileforge', '/hooks/app-file.php?action=read&' . self::target($ref, $share), $dest, $person, $maxBytes);
         if (empty($r['ok'])) {
             return ['ok' => false, 'error' => $r['error'], 'oid' => '', 'name' => '', 'size' => 0];
         }

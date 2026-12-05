@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.38.0] - 2026-12-05
+
+### Added
+- `.cft` (StudyForge) aus FileForge öffnen: ZIP mit `manifest.json` (`folienVersion` 1) und `folien.json` (= Nutzlast von `import-studyforge`, ohne `ziel`); SlideForge liest sie über FileForge als die Person, prüft sie (ZIP-Grenzen, `folien.json` bis 64 MB gezählt gelesen), ruft denselben Importcode wie der Haken und legt die .cfs im Ordner der .cft ab (Name = Titel, belegt → «Name (1).cfs», nie ersetzen). `hooks/open.php` und «Öffnen» (`ff_api` `open`) nehmen `.cft`; Fehler `cft_invalid`, `cft_version`, `cft_no_slides`, `peer_not_supported`.
+
+### Changed
+- Der Import des Hakens `import-studyforge` steht jetzt als Funktion `sf_import_studyforge()` in `src/StudyForgeImport.php` (Haken = nur Antwortrahmen); `PptxImporter::pruefeZip` und `FfFile::read` nehmen Grenzen als Parameter.
+
 ## [4.37.1] - 2026-12-05
 
 ### Added

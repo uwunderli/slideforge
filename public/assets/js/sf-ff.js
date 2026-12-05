@@ -710,7 +710,7 @@
         }).catch(other);
       },
       open: function () {
-        choose(['file'], ['cfs'], 'Präsentation öffnen').then(function (r) { if (r && r.ref) openTarget(r.ref, ''); }).catch(pickError);
+        choose(['file'], ['cfs', 'cft'], 'Präsentation öffnen').then(function (r) { if (r && r.ref) openTarget(r.ref, ''); }).catch(pickError);
       },
       /* Logos-Predigt (HTML-Export) aus FileForge wählen, dann Import-Seite mit Vorschau/Optionen (Urs 27.11.). */
       importLogos: function () {

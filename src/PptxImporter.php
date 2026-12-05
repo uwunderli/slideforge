@@ -157,14 +157,14 @@ class PptxImporter
      * ZIP vorab prüfen, ohne etwas zu entpacken (Zip-Bombe, Pfad-Tricks). Liest nur das Verzeichnis.
      * @return string '' = in Ordnung, sonst Fehlercode (zip_invalid | zip_too_many | zip_part_too_large | zip_too_large | zip_ratio | zip_path)
      */
-    public static function pruefeZip(string $filePath): string
+    public static function pruefeZip(string $filePath, int $maxPart = self::VORLAGE_MAX_PART, int $maxTotal = self::VORLAGE_MAX_TOTAL, int $maxEntries = self::VORLAGE_MAX_ENTRIES): string
     {
         $zip = new ZipArchive();
         if ($zip->open($filePath) !== true) {
             return 'zip_invalid';
         }
         try {
-            if ($zip->numFiles < 1 || $zip->numFiles > self::VORLAGE_MAX_ENTRIES) {
+            if ($zip->numFiles < 1 || $zip->numFiles > $maxEntries) {
                 return $zip->numFiles < 1 ? 'zip_invalid' : 'zip_too_many';
             }
             $sum = 0;
@@ -180,14 +180,14 @@ class PptxImporter
                 $size = (int)$st['size'];
                 $comp = max(1, (int)$st['comp_size']);
                 $isXml = preg_match('/\.(xml|rels)$/i', $n) === 1;
-                if ($size > self::VORLAGE_MAX_PART || ($isXml && $size > self::VORLAGE_MAX_XML)) {
+                if ($size > $maxPart || ($isXml && $size > self::VORLAGE_MAX_XML)) {
                     return 'zip_part_too_large';
                 }
                 if ($size > 1048576 && $size / $comp > 200) {
                     return 'zip_ratio';
                 }
                 $sum += $size;
-                if ($sum > self::VORLAGE_MAX_TOTAL) {
+                if ($sum > $maxTotal) {
                     return 'zip_too_large';
                 }
             }
