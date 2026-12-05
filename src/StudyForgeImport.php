@@ -145,7 +145,17 @@ $parseZiel = static function ($z) use ($fail): array {
         }
     }
     $name = is_string($z['name'] ?? null) ? trim((string)preg_replace('/[\x00-\x1f\x7f]/', '', $z['name'])) : '';
-    return ['repo' => $repo, 'dir' => '/' . ($teile ? implode('/', $teile) . '/' : ''), 'name' => mb_substr($name, 0, 200)];
+    $dirNorm = '/' . ($teile ? implode('/', $teile) . '/' : '');
+    // ursprünglicher Ordner-Verweis (mit Hub-Kennung) für verbundene Hubs; nur bei der Form {ref}, mit normalisiertem Pfad
+    $folder = '';
+    if (is_string($z['ref'] ?? null) && $z['ref'] !== '') {
+        $pp = explode(':', $z['ref'], 4);
+        if (preg_match('/^[A-Za-z0-9][A-Za-z0-9.-]{0,251}\z/', $pp[1] ?? '') !== 1) {
+            $fail(422, 'target_invalid', 'hub');
+        }
+        $folder = 'ff:' . $pp[1] . ':' . $repo . ':' . $dirNorm;
+    }
+    return ['repo' => $repo, 'dir' => $dirNorm, 'folder' => $folder, 'name' => mb_substr($name, 0, 200)];
 };
 $soft = false;   // beim Auflisten (cfs-vorlagen) werfen Fehler statt die Anfrage zu beenden, damit pro Datei gefangen wird
 $failX = static function (int $code, string $error, string $hint = '') use ($fail, &$soft): never {
@@ -1255,7 +1265,7 @@ try {
 }
 $out = ['ok' => true, 'id' => $id, 'url' => sf_base() . '/editor.php?id=' . rawurlencode($id)];
 if ($ziel !== null) {   // 4.33.0: als neue .cfs in FileForge ablegen (Rechte der Person prüft FileForge), bei Fehler nichts zurücklassen
-    $r = Workspace::alsNeueDatei($id, $person, $ziel['repo'], $ziel['dir'], $ziel['name'] !== '' ? $ziel['name'] : $title, true);
+    $r = Workspace::alsNeueDatei($id, $person, $ziel['repo'], $ziel['dir'], $ziel['name'] !== '' ? $ziel['name'] : $title, true, '', (string)$ziel['folder']);
     if (empty($r['ok'])) {
         Presentation::delete($id);
         $code = preg_match('/^[a-z0-9_]{1,40}\z/i', (string)$r['error']) === 1 ? (string)$r['error'] : 'unknown';

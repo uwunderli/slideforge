@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.38.2] - 2026-12-05
+
+### Added
+- Ordner in verbundenen Hubs: `ziel.ref` (und damit das Ablegen beim Öffnen einer .cft) behält die Hub-Kennung; bei fremder Hub-Kennung (oder wenn die eigene nicht bekannt ist: `hub.refsHub`/`hub.publicHost`/Host von `hub.apiBaseUrl`) geht `action=create&folder=<ff:Hub:Ablage:Pfad/>` an FileForge statt `repo`+`dir` (nie in eine gleichnamige lokale Ablage); lokal unverändert.
+- Beim Öffnen einer .cft werden die FileForge-Codes `read_only`, `changed`, `ref_unavailable`, `peer_timeout`, `unreachable`, `no_access`, `too_large` durchgereicht (Lesen und Ablegen) und als lesbare Meldungen gezeigt (`ff.err.*` in lang/de.php, du-Form), auch wenn `Workspace::open` mit dem Peer-Verweis scheitert.
+
 ## [4.38.1] - 2026-12-05
 
 ### Fixed

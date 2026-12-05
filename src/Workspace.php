@@ -433,12 +433,12 @@ final class Workspace
      *
      * @return array{ok:bool,error:string,ref?:string,name?:string}
      */
-    public static function alsNeueDatei(string $id, string $person, string $repo, string $dir, string $name, bool $mkdirs, string $ersetzeIn = ''): array
+    public static function alsNeueDatei(string $id, string $person, string $repo, string $dir, string $name, bool $mkdirs, string $ersetzeIn = '', string $folderRef = ''): array
     {
         $tmp = self::tmp('.cfs');
         try {
             $p = CfsFile::pack($id, $tmp, null);
-            $c = $p['ok'] ? self::ablegen($person, $repo, $dir, self::cfsName($name), $tmp, $ersetzeIn, $mkdirs) : ['ok' => false, 'error' => $p['error']];
+            $c = $p['ok'] ? self::ablegen($person, $repo, $dir, self::cfsName($name), $tmp, $ersetzeIn, $mkdirs, $folderRef) : ['ok' => false, 'error' => $p['error']];
         } finally {
             @unlink($tmp);
         }
@@ -461,7 +461,7 @@ final class Workspace
      *
      * @return array{ok:bool,error:string,ref:string,name:string,oid:string}
      */
-    private static function ablegen(string $person, string $repo, string $dir, string $name, string $file, string $ersetzeIn, bool $mkdirs = false): array
+    private static function ablegen(string $person, string $repo, string $dir, string $name, string $file, string $ersetzeIn, bool $mkdirs = false, string $folderRef = ''): array
     {
         if ($ersetzeIn !== '' && str_ends_with($ersetzeIn, '/')) {
             $ref = $ersetzeIn . $name;
@@ -477,7 +477,7 @@ final class Workspace
                 return ['ok' => true, 'error' => '', 'ref' => (string)(($st['ref'] ?? '') !== '' ? $st['ref'] : $ref), 'name' => $name, 'oid' => $r['oid']];
             }
         }
-        return FfFile::create($person, $repo, $dir, $name, $file, $mkdirs);
+        return FfFile::create($person, $repo, $dir, $name, $file, $mkdirs, $folderRef);
     }
 
     private static function cfsName(string $name): string

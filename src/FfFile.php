@@ -180,11 +180,50 @@ final class FfFile
         return ['ok' => true, 'error' => '', 'oid' => (string)($j['oid'] ?? '')];
     }
 
-    /** Neue Datei anlegen (ersetzt nie; belegt → «Name (1).ext»). @return array{ok:bool,error:string,ref:string,name:string,oid:string} */
-    public static function create(string $person, string $repo, string $dir, string $name, string $file, bool $mkdirs = false): array
+    /**
+     * Kennung dieses Hubs in Datei-Verweisen (`ff:<Hub>:…`), wie FileForge sie bildet: `hub.refsHub`, sonst `hub.publicHost`, sonst der Host von
+     * `hub.apiBaseUrl` (nicht bei einer IP/lokalen Adresse). '' = nicht bekannt.
+     */
+    public static function localHubId(): string
+    {
+        $hub = Config::get('hub', []);
+        $hub = is_array($hub) ? $hub : [];
+        $h = strtolower(trim((string)($hub['refsHub'] ?? ($hub['publicHost'] ?? ''))));
+        if ($h === '') {
+            $h = strtolower((string)(parse_url(trim((string)($hub['apiBaseUrl'] ?? '')), PHP_URL_HOST) ?: ''));
+            if ($h === 'localhost' || str_starts_with($h, '127.') || $h === '::1' || filter_var($h, FILTER_VALIDATE_IP) !== false) {
+                $h = '';
+            }
+        }
+        return preg_match('/^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/', $h) === 1 ? $h : '';
+    }
+
+    /**
+     * Soll der Ordner-Verweis als `folder=` an FileForge gehen? Ja bei fremder Hub-Kennung (verbundener Hub) und, wenn die eigene Kennung nicht
+     * bekannt ist, immer (FileForge löst den Verweis selbst auf; nie raten und in eine gleichnamige lokale Ablage zielen).
+     */
+    public static function folderMode(string $folderRef): bool
+    {
+        $p = explode(':', $folderRef, 4);
+        if (count($p) !== 4 || $p[0] !== 'ff' || $p[1] === '') {
+            return false;
+        }
+        $local = self::localHubId();
+        return $local === '' || strtolower($p[1]) !== $local;
+    }
+
+    /**
+     * Neue Datei anlegen (ersetzt nie; belegt → «Name (1).ext»). Mit `$folderRef` (Ordner-Verweis `ff:<Hub>:<Ablage>:<Pfad>/`, 4.38.2) und
+     * fremder Hub-Kennung geht der Verweis ganz als `folder=` an FileForge (verbundener Hub, Stufe «Bearbeiten» nötig), sonst wie bisher `repo`+`dir`.
+     * @return array{ok:bool,error:string,ref:string,name:string,oid:string}
+     */
+    public static function create(string $person, string $repo, string $dir, string $name, string $file, bool $mkdirs = false, string $folderRef = ''): array
     {
         // repo 'own' = eigene Ablage der Person; mkdirs legt fehlende Ordner an (FileForge ≥ 1.18.1)
-        $q = 'action=create&repo=' . rawurlencode($repo) . '&dir=' . rawurlencode($dir) . '&name=' . rawurlencode($name) . ($mkdirs ? '&mkdirs=1' : '');
+        $q = ($folderRef !== '' && str_ends_with($folderRef, '/') && self::parseRef($folderRef) !== null && self::folderMode($folderRef)
+                ? 'action=create&folder=' . rawurlencode($folderRef)
+                : 'action=create&repo=' . rawurlencode($repo) . '&dir=' . rawurlencode($dir))
+            . '&name=' . rawurlencode($name) . ($mkdirs ? '&mkdirs=1' : '');
         $r = self::hochladen('/hooks/app-file.php?' . $q, $file, $person);
         $j = is_array($r['json']) ? $r['json'] : [];
         if (empty($r['ok']) || empty($j['ok'])) {

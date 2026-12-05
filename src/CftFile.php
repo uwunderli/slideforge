@@ -34,8 +34,9 @@ final class CftFile
         try {
             $r = FfFile::read($person, $ref, '', $tmp, self::MAX_FILE);
             if (empty($r['ok'])) {
-                $e = (string)$r['error'];
-                return ['ok' => false, 'error' => $e === 'too_large' ? 'too_large' : (in_array($e, ['no_access', 'no_person', 'gone'], true) ? 'no_access' : 'unreachable')];
+                $e = (string)$r['error'];   // FileForge-Codes durchreichen (ff_api übersetzt sie in lesbare Meldungen)
+                return ['ok' => false, 'error' => in_array($e, ['too_large', 'read_only', 'ref_unavailable', 'peer_timeout', 'unreachable', 'changed'], true) ? $e
+                    : (in_array($e, ['no_access', 'no_person', 'gone'], true) ? 'no_access' : 'unreachable')];
             }
             if ((int)@filesize($tmp) > self::MAX_FILE) {
                 return ['ok' => false, 'error' => 'too_large'];
@@ -84,7 +85,11 @@ final class CftFile
                 $res = sf_import_studyforge($in, $person, $fail);
             } catch (RuntimeException $e) {
                 [$code, $hint] = array_pad(explode(':', $e->getMessage(), 2), 2, '');
-                return ['ok' => false, 'error' => preg_match('/^[a-z0-9_]{1,40}\z/', $code) === 1 ? $code : 'import_failed', 'hint' => $hint];
+                $code = preg_match('/^[a-z0-9_]{1,40}\z/', $code) === 1 ? $code : 'import_failed';
+                if (in_array($code, ['target_denied', 'target_failed'], true) && preg_match('/^[a-z0-9_]{1,40}\z/i', $hint) === 1) {
+                    return ['ok' => false, 'error' => $hint, 'hint' => $code];   // Code von FileForge beim Ablegen (z. B. read_only, ref_unavailable)
+                }
+                return ['ok' => false, 'error' => $code, 'hint' => $hint];
             }
             $zref = (string)($res['ziel']['ref'] ?? '');
             if (empty($res['ok']) || $zref === '') {

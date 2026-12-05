@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **5.12. 4.38.2 (`entwickler/sf-peer-ablegen` auf 3a37884):** Ablegen/Öffnen in Ordnern verbundener Hubs (`folder=`), lesbare FileForge-Fehler beim Öffnen einer .cft. Nicht ausgeliefert, nicht mit FileForge 1.43/Peer getestet.
 - **5.12. 4.38.1 (`entwickler/sf-cft-oeffnen-2` auf 3b8385c):** Speicher vor dem Lesen von folien.json anheben. Nicht ausgeliefert.
 - **5.12. 4.38.0 (`entwickler/sf-cft-oeffnen` auf e035f38):** .cft aus FileForge öffnen (`CftFile`), Hakencode als Funktion `sf_import_studyforge`. Nicht ausgeliefert, nichts gegen echte .cft getestet. FileForge braucht für «Öffnen mit» eine Änderung (siehe Bericht).
 - **5.12. 4.37.1 (`entwickler/sf-liste-farbe` auf abb0392):** `liste.farbe` für den aktiven Punkt. Nicht ausgeliefert.

@@ -67,6 +67,10 @@ $messages = [
  * Grösse und Dauer kommen vom letzten Hochladen (FfFile::$letztesHochladen), sofern es eines gab.
  */
 $meldung = static function (string $error) use ($messages): string {
+    if (str_starts_with($error, 'ff.err.')) {   // 4.38.2: FileForge-Codes beim Öffnen/Anlegen in (auch verbundenen) Ordnern, nie roh anzeigen
+        $t = t($error);
+        return $t !== $error ? $t : t('ff.err.generic');
+    }
     if (isset($messages[$error])) {
         return $messages[$error];
     }
@@ -197,10 +201,10 @@ switch ($action) {
             $c = CftFile::convert($person, $s('ref'));
             if (empty($c['ok'])) {
                 error_log('SlideForge: .cft nicht geöffnet (' . $c['error'] . (($c['hint'] ?? '') !== '' ? ': ' . $c['hint'] : '') . ')');
-                $fail(in_array($c['error'], ['cft_invalid', 'cft_version', 'cft_no_slides', 'peer_not_supported', 'no_access', 'too_large', 'unreachable'], true) ? $c['error'] : 'import_failed');
+                $fail(in_array($c['error'], ['cft_invalid', 'cft_version', 'cft_no_slides', 'peer_not_supported'], true) ? $c['error'] : 'ff.err.' . $c['error']);
             }
-            $r = Workspace::open($person, (string)$c['ref'], '');
-            $r['ok'] ? $out(['ok' => true, 'id' => $r['id'], 'readOnly' => !empty($r['readOnly']), 'warnings' => count($c['warnings'] ?? [])]) : $fail($r['error']);
+            $r = Workspace::open($person, (string)$c['ref'], '');   // auch ein Verweis in einem verbundenen Hub; scheitert stat/read, lesbare Meldung
+            $r['ok'] ? $out(['ok' => true, 'id' => $r['id'], 'readOnly' => !empty($r['readOnly']), 'warnings' => count($c['warnings'] ?? [])]) : $fail('ff.err.' . $r['error']);
         }
         $r = Workspace::open($person, $s('ref'), $s('share'));
         if (!$r['ok'] && $r['error'] === 'gone' && !Workspace::markRecentGone($person, $s('ref'), $s('share'))) {
