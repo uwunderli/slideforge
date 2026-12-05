@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.36.3] - 2026-12-05
+
+### Fixed
+- Vorlagen-Ordner: Die Liste konnte leer werden (Biel 5.12. 10:48). Ursache (wahrscheinlich, nicht reproduziert): Seite und Liste frischen gleichzeitig auf, öffnen dieselben Arbeitskopien, ein Teil scheitert vorübergehend und überschreibt den Stand mit weniger oder keinen Dateien. Jetzt: eine Auffrischung je Person (Sperre), je Datei abgefangen, bei Fehler/Zeitgrenze bleibt der alte Stand der Datei und es wird nach 15 s erneut versucht; Fehler bei Folienzahl/Grösse werfen die Datei nicht aus der Liste («? Folien», Einzelvorlage).
+
 ## [4.36.2] - 2026-12-05
 
 ### Changed

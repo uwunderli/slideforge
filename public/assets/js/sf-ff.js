@@ -780,7 +780,7 @@
     function setState(t) { if (stateEl) stateEl.textContent = t || ''; }
     function rowHtml(it, i) {
       var mb = it.size ? (it.size >= 1048576 ? (it.size / 1048576).toFixed(it.size >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(it.size / 1024)) + ' KB') : '';
-      var info = [it.slides ? it.slides + (it.slides === 1 ? ' Folie' : ' Folien') : '', mb].filter(Boolean).join(' · ');
+      var info = [it.slides > 0 ? it.slides + (it.slides === 1 ? ' Folie' : ' Folien') : (it.slides < 0 ? '? Folien' : ''), mb].filter(Boolean).join(' · ');
       return '<tr data-i="' + i + '"><td class="hub-list__zelle">' + esc(it.name) + (it.readOnly ? ' <span class="muted small">(nur lesen)</span>' : '') +
         (info ? ' <span class="sf-tplf__info">' + esc(info) + '</span>' : '') + '</td>' +
         '<td><label class="hub-admin-field sf-tplf__feld"><span class="sr-only">Anzeigename</span><input type="text" class="sf-tplf__name" value="' + esc(it.title) + '" maxlength="200" autocomplete="off"></label></td>' +
