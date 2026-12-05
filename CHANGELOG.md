@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.34.3] - 2026-12-05
+
+### Changed
+- `import-studyforge` (`layouts`, `cfs-vorlagen`, Auflösen von `slides[].layout`): Layout-Namen wie im Editor (`LayoutSet::slideLabel`: Beschriftung → layoutKey → Rolle; nur ohne alles Dateiname + Nummer), doppelte Namen « (2)», « (3)»; `layouts` liefert je Layout `{n, key, title}`.
+
 ## [4.34.2] - 2026-12-05
 
 ### Fixed

@@ -39,7 +39,7 @@ declare(strict_types=1);
  *   ziel:{ablage:"own|<Ablage>", pfad:"/Ordner/Unter/", name?} oder {ref:"ff:<hub>:<ablage>:/Ordner/"}: neue .cfs in FileForge (Rechte der Person
  *     prüft FileForge, fehlende Ordner werden angelegt, belegter Name → «Name (1).cfs»); Antwort ziel:{ref,name}. Fehler 403 target_denied / 502 target_failed
  *     (hint = FileForge-Code), 422 target_invalid (Pfad mit .., Steuerzeichen, \ …); bei Fehler bleibt keine Präsentation zurück.
- *   Nur lesen: {action:"layouts", vorlage:{…}} → {ok, template:{name,width,height,layouts:[Name,…]}}; {action:"vorlagen"} → Layout-Sätze der Person
+ *   Nur lesen: {action:"layouts", vorlage:{…}} → {ok, template:{name,width,height,layouts:[{n,key,title},…]}} (title bei .cfs/Layout-Satz wie im Editor: Beschriftung → layoutKey → Rolle, nur ohne alles Dateiname + Nummer; doppelte « (2)»; slides[].layout nimmt title, key oder n); {action:"vorlagen"} → Layout-Sätze der Person
  *     (layoutSets[{id,title,access,width,height,layouts[{key,title}]}]) und Import-Vorlagen (importTemplates, nur zur Anzeige, App-weit).
  *   vorlage:{ref:"ff:<hub>:<ablage>:/Vorlagen/SlideForge/Titel.cfs"} (4.34.0): .cfs aus FileForge als die Person (höchstens 100 MB, ZIP-Prüfung). Jede Folie der
  *     .cfs ist ein Layout (Name = layoutKey, sonst Beschriftung, bei einer Einzelfolie der Dateiname); slides[].layout wählt per Schlüssel, Beschriftung oder
@@ -256,6 +256,7 @@ $layoutsAusFolien = static function (array $slides, string $dateiName = '') use 
         'c' => $col($o['color'] ?? ''), 'f' => (string)($o['fontFamily'] ?? '')];
     $box = static fn(array $o) => ['x' => (int)($o['x'] ?? 0), 'y' => (int)($o['y'] ?? 0), 'w' => max(10, (int)($o['w'] ?? 100)), 'h' => max(10, (int)($o['h'] ?? 100))];
     $layouts = [];
+    $seen = [];
     $slides = array_slice(array_values($slides), 0, 100);
     foreach ($slides as $n0 => $slide) {
         $key = LayoutSet::resolveSlideLayoutKey($slide);
@@ -307,11 +308,17 @@ $layoutsAusFolien = static function (array $slides, string $dateiName = '') use 
         $bg = $bgOk($prep['background'] ?? null);
         $bgHex = ($bg['type'] ?? '') === 'color' ? $col($bg['value'] ?? '') : '';
         $titleObj = $title[1] ?? null;
-        $label = trim((string)($slide['label'] ?? ''));
-        if ($label === '') {
-            $label = $dateiName !== '' ? (count($slides) === 1 ? $dateiName : $dateiName . ' ' . ($n0 + 1)) : LayoutSet::slideLabel($prep);
+        // Anzeigename wie im Editor (LayoutSet::slideLabel: Beschriftung → layoutKey → Rolle); nur wenn alles leer ist: Dateiname + Nummer
+        $label = LayoutSet::slideLabel($slide);
+        if ($dateiName !== '' && $label === t('editor.unnamed_slide')) {
+            $label = count($slides) === 1 ? $dateiName : $dateiName . ' ' . ($n0 + 1);
         }
-        $layouts[] = ['name' => $key, 'label' => mb_substr($label, 0, 100), 'n' => $n0 + 1, 'background' => $bg, 'objects' => array_slice($decor, 0, 200),
+        $label = mb_substr($label, 0, 100);
+        $seen[mb_strtolower($label)] = ($seen[mb_strtolower($label)] ?? 0) + 1;
+        if ($seen[mb_strtolower($label)] > 1) {
+            $label .= ' (' . $seen[mb_strtolower($label)] . ')';   // doppelte Namen: « (2)», « (3)»
+        }
+        $layouts[] = ['name' => $key, 'label' => $label, 'n' => $n0 + 1, 'background' => $bg, 'objects' => array_slice($decor, 0, 200),
             'title' => $titleObj ? $box($titleObj) : null, 'body' => $body ? $box($body) : null,
             'titleStil' => $titleObj ? $stil($titleObj) : [], 'bodyStil' => $body ? $stil($body) : [],
             'bg' => $bgHex !== '' ? $bgHex : '111111', 'fg' => ($body ? $col($body['color'] ?? '') : '') ?: 'FFFFFF', 'accent' => 'F2C14E'];
@@ -506,7 +513,7 @@ if ($action === 'layouts') {   // nur lesen: Layout-Namen der Vorlage, nichts wi
         $fail(400, 'bad_request', 'vorlage fehlt');
     }
     echo json_encode(['ok' => true, 'template' => ['name' => $vorlage['name'], 'width' => $vorlage['width'], 'height' => $vorlage['height'],
-        'layouts' => array_values(array_map(static fn($l) => $vorlage['kind'] === 'cfs' ? $l['label'] : $l['name'], $vorlage['layouts']))]], JSON_UNESCAPED_UNICODE);
+        'layouts' => array_map(static fn($i, $l) => ['n' => $l['n'] ?? $i + 1, 'key' => $l['name'], 'title' => $l['label'] ?? $l['name']], array_keys($vorlage['layouts']), $vorlage['layouts'])]], JSON_UNESCAPED_UNICODE);
     exit;
 }
 if ($action !== '' && $action !== 'import') {
