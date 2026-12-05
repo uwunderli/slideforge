@@ -118,6 +118,100 @@ final class CfsFile
         }
     }
 
+    /**
+     * .cfs als Vorlage lesen (4.34.0): nur meta.json und slides.json, begrenzt gelesen (tatsächliche Bytes). Das ZIP-Verzeichnis wurde
+     * vorher mit PptxImporter::pruefeZip geprüft. Nichts wird entpackt.
+     *
+     * @return array{ok:bool,error:string,meta?:array<string,mixed>,slides?:list<array<string,mixed>>}
+     */
+    public static function vorlageLesen(string $file): array
+    {
+        $zip = new ZipArchive();
+        if ($zip->open($file, ZipArchive::RDONLY) !== true) {
+            return ['ok' => false, 'error' => 'not_cfs'];
+        }
+        try {
+            $m = $zip->getFromName('meta.json', 1048577);
+            $sl = $zip->getFromName('slides.json', 20971521);
+            if (!is_string($m) || !is_string($sl) || strlen($m) > 1048576 || strlen($sl) > 20971520) {
+                return ['ok' => false, 'error' => is_string($sl) && strlen($sl) > 20971520 ? 'too_large' : 'not_cfs'];
+            }
+            $meta = json_decode($m, true, 32);
+            $slides = json_decode($sl, true, 64);
+            if (!is_array($meta) || (int)($meta['cfs'] ?? 0) < 1 || !is_array($slides)) {
+                return ['ok' => false, 'error' => 'not_cfs'];
+            }
+            if ((int)$meta['cfs'] > self::VERSION) {
+                return ['ok' => false, 'error' => 'cfs_too_new'];
+            }
+            $list = array_values(array_filter((array)($slides['slides'] ?? []), 'is_array'));
+            return $list ? ['ok' => true, 'error' => '', 'meta' => $meta, 'slides' => array_slice($list, 0, 100)] : ['ok' => false, 'error' => 'not_cfs'];
+        } finally {
+            $zip->close();
+        }
+    }
+
+    /**
+     * Medien (assets/<name>) einer Vorlagen-.cfs in assets/ der Präsentation `$id` holen, mit Grenzen wie bei Direktbildern:
+     * Raster höchstens 12 000 px Kante / 100 MP, je Datei 50 MB, insgesamt `$budget` Bytes (gelesene Bytes zählen). Name im Ziel `vl_<name>`.
+     *
+     * @param list<string> $names
+     * @return array<string,string> alter Name => neuer Name (nur übernommene)
+     */
+    public static function vorlageMedien(string $file, array $names, string $id, int $budget, array &$warnings): array
+    {
+        $zip = new ZipArchive();
+        if ($zip->open($file, ZipArchive::RDONLY) !== true) {
+            return [];
+        }
+        $dir = Presentation::dir($id) . '/assets';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0770, true);
+        }
+        $out = [];
+        try {
+            foreach (array_slice(array_unique($names), 0, 300) as $n) {
+                if ($n === '' || basename($n) !== $n || $n[0] === '.' || preg_match('/[\x00-\x1f\x7f\\\\]/', $n) === 1) {
+                    continue;
+                }
+                $data = $zip->getFromName('assets/' . $n, min(52428800, $budget) + 1);
+                if (!is_string($data)) {
+                    $warnings[] = ['code' => 'template_media_missing', 'text' => mb_substr($n, 0, 100)];
+                    continue;
+                }
+                if (strlen($data) > 52428800 || strlen($data) > $budget) {
+                    $warnings[] = ['code' => 'template_media_too_large', 'text' => mb_substr($n, 0, 100)];
+                    continue;
+                }
+                $ext = strtolower(pathinfo($n, PATHINFO_EXTENSION));
+                if (in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'webp'], true)) {
+                    $i = @getimagesizefromstring($data);
+                    if (!is_array($i) || $i[0] < 1 || $i[1] < 1 || $i[0] > 12000 || $i[1] > 12000 || $i[0] * $i[1] > 100000000) {
+                        $warnings[] = ['code' => 'template_media_invalid', 'text' => mb_substr($n, 0, 100)];
+                        continue;
+                    }
+                } elseif ($ext === 'svg') {
+                    $data = SvgHelper::sanitize($data);
+                    if ($data === null) {
+                        continue;
+                    }
+                } elseif (!in_array($ext, ['mp4', 'webm', 'mp3', 'ogg', 'm4a'], true)) {
+                    continue;   // nur bekannte Medienarten
+                }
+                $budget -= strlen($data);
+                $neu = 'vl_' . $n;
+                if (file_put_contents($dir . '/' . $neu, $data) === false) {
+                    continue;
+                }
+                @chmod($dir . '/' . $neu, 0640);
+                $out[$n] = $neu;
+            }
+        } finally {
+            $zip->close();
+        }
+        return $out;
+    }
+
     /** 4.20.5: Grenze des Servers vor FileForge für eine .cfs (data/config.json `paket_max_mb`, Vorgabe 500 MB wie Biel seit 30.11.). */
     public static function grenze(): int
     {

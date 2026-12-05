@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.34.0] - 2026-12-05
+
+### Added
+- `import-studyforge`: `vorlage:{ref:"ff:…/Titel.cfs"}` (Vorlagen-.cfs aus FileForge als die Person, 100 MB, ZIP-Prüfung; jede Folie = ein Layout, Auswahl per Schlüssel/Beschriftung/Nummer, Medien mit Pixel-/Summengrenze) und Lese-Aktion `cfs-vorlagen` (Ordner-Verweis → .cfs-Dateien, optional mit Layouts). `CfsFile::vorlageLesen/vorlageMedien`.
+
 ## [4.33.1] - 2026-12-05
 
 ### Changed
