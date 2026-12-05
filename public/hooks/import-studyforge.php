@@ -50,6 +50,9 @@ declare(strict_types=1);
  *     slides[].verses (verseMode "slides"): Vers k → k-ter Referenz- und Verstext-Platzhalter; mehr Verse als Platzhalter → weitere Folien mit demselben Layout (je Folie so viele
  *     Verse wie Platzhalter); unbenutzte Platzhalter entfallen. Ohne Verse-Platzhalter im Layout wie bisher eine Folie je Vers. slides[].contents:[Text,…] füllt die Inhaltsplatzhalter
  *     (überzählig → Warnung contents_overflow; `text` liefert dann nur den Titel). layouts[].slots = {verse, content} in den Aktionen layouts/cfs-vorlagen/vorlagen.
+ *   Aufbauende Liste (4.37.0): slides[].liste:{punkte:[…≤30], aktiv:0-basiert|null}. Punkte als Aufzählung (Inhaltsfeld des Layouts, sonst Textfeld), aktiver Punkt in der
+ *     Akzentfarbe und fett, die übrigen auf 40 % abgeblendet, aktiv null = alle normal; ungültiger aktiv → alle normal + Warnung liste_aktiv_invalid. Titel = erste Markdown-Überschrift
+ *     von `text`; die Aufzählung in `text` (Rückfall) wird ersetzt. Ohne `liste` unverändert.
  *   Zierobjekte fremder Vorlagen (.cfs/Layout-Satz, 4.34.2): nur Typen rect/ellipse/shape/image/line und nur erlaubte Felder je Typ (Zahlen, Farben, Aufzählungen,
  *     asset-Verweis; Positivliste, alles andere wird verworfen); Hintergrund nur Farbe/Verlauf/asset-Bild. Foliengrösse der Vorlage 100–20 000 px, Seitenverhältnis höchstens 10:1. Vorlagen über 300 MB entpackt
  *     werden abgelehnt (422 template_invalid, hint «entpackt über 300 MB»).
@@ -853,6 +856,38 @@ $slide = static function (array $objects, string $notes, array $bgSpec, ?array $
     }
     return $sl;
 };
+/**
+ * Aufbauende Liste (4.37.0): slides[].liste = {punkte:[…], aktiv:int|null} → Aufzählung; der aktive Punkt in der Akzentfarbe und fett, die anderen auf
+ * 40 % abgeblendet (Farbe der Schrift zu 40 % über den Hintergrund gemischt); aktiv null = alle normal. Titel = erste Markdown-Überschrift
+ * (sonst erste Textzeile ohne Aufzählungszeichen) des Folientexts; die Aufzählung des Textes (Rückfall) wird ersetzt.
+ * @param list<string> $punkte
+ */
+$listeText = static function (string $text, array $punkte, ?int $aktiv, string $fgc, string $accentc, string $bgc): string {
+    $hex = static fn(string $c, string $def): string => preg_match('/^#[0-9a-fA-F]{6}\z/', $c) === 1 ? strtolower($c) : $def;
+    $fgc = $hex($fgc, '#ffffff');
+    $accentc = $hex($accentc, '#f2c14e');
+    $bgc = $hex($bgc, '#111111');
+    $mix = static function (string $a, string $b, float $t): string {   // t Anteil von $a über $b
+        $o = '#';
+        for ($i = 1; $i <= 5; $i += 2) {
+            $o .= sprintf('%02x', (int)round(hexdec(substr($b, $i, 2)) + ($t * (hexdec(substr($a, $i, 2)) - hexdec(substr($b, $i, 2))))));
+        }
+        return $o;
+    };
+    $dim = $mix($fgc, $bgc, 0.4);
+    $title = '';
+    if (preg_match('/\A#{1,3}[ \t]+([^\n]+)/u', $text, $m) === 1) {
+        $title = trim($m[1]);
+    } elseif ($text !== '') {
+        $first = trim((string)strtok($text, "\n"));
+        $title = $first !== '' && preg_match('/^[-*+][ \t]/', $first) !== 1 ? $first : '';
+    }
+    $lines = [];
+    foreach (array_values($punkte) as $i => $p) {
+        $lines[] = '- ' . ($aktiv === null ? $p : ($i === $aktiv ? '[color=' . $accentc . ']**' . $p . '**[/color]' : '[color=' . $dim . ']' . $p . '[/color]'));
+    }
+    return ($title !== '' ? '# ' . $title . "\n" : '') . implode("\n", $lines);
+};
 $font0 = $font;
 $fg0 = $fg;
 $size0 = $size;
@@ -871,6 +906,31 @@ foreach ($in['slides'] as $si => $s) {
         foreach (array_slice($s['contents'], 0, 10) as $c) {
             $contents[] = $clean($c, SF_IMPORT_MAX_ONE);
         }
+    }
+    // Aufbauende Liste (4.37.0): slides[].liste {punkte, aktiv}
+    $listeP = null;
+    $listeAktiv = null;
+    if (($s['liste'] ?? null) !== null) {
+        $ls = $s['liste'];
+        if (!is_array($ls) || !is_array($ls['punkte'] ?? null) || !array_is_list($ls['punkte'])) {
+            $fail(400, 'bad_request', 'liste.punkte muss eine Liste sein');
+        }
+        if (count($ls['punkte']) > 30) {
+            $fail(422, 'limit', 'höchstens 30 Punkte je Liste');
+        }
+        $listeP = [];
+        foreach ($ls['punkte'] as $pt) {
+            $pt = trim(str_replace("\n", ' ', $clean($pt, SF_IMPORT_MAX_ONE)));
+            if ($pt !== '') {
+                $listeP[] = $pt;
+            }
+        }
+        $ak = $ls['aktiv'] ?? null;
+        if ($ak !== null && (!is_int($ak) || $ak < 0 || $ak >= count($listeP))) {
+            $warn[] = ['code' => 'liste_aktiv_invalid', 'n' => $s['n'] ?? $si + 1];
+            $ak = null;
+        }
+        $listeAktiv = $ak;
     }
     // Layout je Folie (4.33.0): Name aus der Vorlage (ohne Beachtung der Gross-/Kleinschreibung); unbekannt → Standardlayout + Warnung
     $nr = is_int($s['n'] ?? null) ? $s['n'] : $si + 1;
@@ -919,6 +979,9 @@ foreach ($in['slides'] as $si => $s) {
             $lbg = true;
             $bgSpec = ['type' => 'color', 'value' => '#' . strtolower($L['bg'])];
         }
+        if ($listeP !== null) {   // aufbauende Liste: Farben (Schrift, Akzent, Hintergrund) stehen jetzt fest
+            $text = $listeText($text, $listeP, $listeAktiv, (string)$fg, (string)$accent, ($bgSpec['type'] ?? '') === 'color' ? (string)$bgSpec['value'] : (string)$bg);
+        }
         if ($L['title']) {
             $ts = is_array($L['titleStil']) && $L['titleStil'] ? $L['titleStil'] : $bs;
             $titleBox = [$toH($L['title']['x']), $toH($L['title']['y']), max(10, $toH($L['title']['w'])), max(10, $toH($L['title']['h']))];
@@ -932,6 +995,13 @@ foreach ($in['slides'] as $si => $s) {
                 $text = trim($mt[2] ?? '');
             }
         }
+    }
+    if ($listeP !== null && $L === null) {
+        $text = $listeText($text, $listeP, $listeAktiv, (string)$fg, (string)$accent, (string)$bg);
+    }
+    if ($listeP !== null && $L !== null && !$contents && ($L['slotObjs']['content'] ?? [])) {
+        $contents = [$text];   // Liste ins Inhaltsfeld des Layouts (Lage und Schrift der Vorlage); Titel ging ins Titelfeld
+        $text = '';
     }
     $nativeMain = [];
     $cSlots = $L['slotObjs']['content'] ?? [];

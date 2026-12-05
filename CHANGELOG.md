@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.37.0] - 2026-12-05
+
+### Added
+- `import-studyforge`: `slides[].liste:{punkte:[…≤30], aktiv:0-basiert|null}` (aufbauende Liste): Aufzählung im Inhaltsfeld des Layouts (Mehrfachrollen-/Slot-Logik wiederverwendet) bzw. im Textfeld, aktiver Punkt in der Akzentfarbe und fett, die übrigen zu 40 % abgeblendet (Schriftfarbe über den Hintergrund gemischt, als `[color=…]`), `aktiv` null = alle normal; ungültiger Index → alle normal + Warnung `liste_aktiv_invalid`; Titel = erste Markdown-Überschrift von `text`, dessen Aufzählung (Rückfall) wird ersetzt. Ohne `liste` unverändert.
+
 ## [4.36.3] - 2026-12-05
 
 ### Fixed
