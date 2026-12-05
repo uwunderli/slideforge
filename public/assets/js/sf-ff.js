@@ -444,7 +444,8 @@
     if (global.HubFiles) return Promise.resolve();
     return new Promise(function (resolve, reject) {
       var sc = document.createElement('script');
-      sc.src = location.origin + '/assets/js/hub-files.js';
+      // versionierte Hub-Adresse wie die anderen Hub-Bausteine (sf_hub_asset im Kopf); ohne Version blieb ein altes hub-files.js im Zwischenspeicher (4.38.3)
+      sc.src = global.SF_HUB_FILES_SRC || (location.origin + '/assets/js/hub-files.js');
       sc.onload = function () { global.HubFiles ? resolve() : reject(new Error('not_available')); };
       sc.onerror = function () { reject(new Error('not_available')); };
       document.head.appendChild(sc);

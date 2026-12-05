@@ -81,6 +81,7 @@ window.HUB_FLOAT_DIALOG_I18N = <?= json_encode([
     'close' => t('dialog.close'),
 ], JSON_UNESCAPED_UNICODE) ?>;
 </script>
+<script>window.SF_HUB_FILES_SRC = <?= json_encode(sf_hub_asset('js/hub-files.js'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) ?>;</script>
 <script src="<?= h(sf_hub_asset('js/hub-float-dialog.js')) ?>"></script>
 <script src="assets/js/sf-float-bridge.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="<?= h(sf_hub_asset('js/hub-confirm.js')) ?>"></script>

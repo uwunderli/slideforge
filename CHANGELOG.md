@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.38.3] - 2026-12-05
+
+### Fixed
+- Dateidialog (FileForge): `hub-files.js` wird mit der versionierten Hub-Adresse geladen (`sf_hub_asset`, wie die anderen Hub-Bausteine); ohne Version blieb ein altes Skript ohne «Freigaben» und «<Hub> (verbunden)» im Zwischenspeicher.
+
 ## [4.38.2] - 2026-12-05
 
 ### Added
