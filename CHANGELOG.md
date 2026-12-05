@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.39.8] - 2026-12-05
+
+### Fixed
+- Import: Layoutname aus `slides[].layout` wird robuster aufgelöst (Unicode-NFC, Leerraum/NBSP, Gross-/Kleinschreibung, Umlaute als ae/oe/ue, Schlüssel «ueberschrift_und_inhalt» = «Überschrift und Inhalt», Aliase «Titel und Inhalt»/«Title and Content»); ein Treffer hat Vorrang vor jeder Heuristik. Standardlayout ist «Überschrift und Inhalt» (sonst erstes mit Titel- und Inhaltsrolle); seit 4.39.5 wählte der Rückfall durch das Untertitelfeld «Titel»/«Abschnitt». Aufbauende Listen fallen nie auf «Abschnitt», sondern auf «Überschrift und Inhalt». Layouts mit rollenlosem Inhaltsfeld (Set «Schlicht») geben dessen Lage und Schrift.
+- Warnung `layout_unknown` nennt jetzt den gewählten Layoutnamen und das stattdessen genommene Layout.
+
 ## [4.39.7] - 2026-12-05
 
 ### Changed

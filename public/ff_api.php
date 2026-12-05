@@ -208,7 +208,7 @@ switch ($action) {
             $hinweise = [];
             foreach (array_slice((array)($c['warnings'] ?? []), 0, 5) as $wn) {
                 $wc = (string)($wn['code'] ?? '');
-                $wt = t('ff.warn.' . $wc, ['n' => (string)($wn['n'] ?? ''), 'layout' => mb_substr((string)($wn['layout'] ?? ''), 0, 80), 'text' => mb_substr((string)($wn['text'] ?? ''), 0, 200), 'hint' => (string)($wn['hint'] ?? '')]);
+                $wt = t('ff.warn.' . $wc, ['n' => (string)($wn['n'] ?? ''), 'layout' => mb_substr((string)($wn['layout'] ?? ''), 0, 80), 'text' => mb_substr((string)($wn['text'] ?? ''), 0, 200), 'hint' => (string)($wn['hint'] ?? ''), 'fallback' => mb_substr((string)($wn['fallback'] ?? ''), 0, 80)]);
                 $hinweise[] = $wt !== 'ff.warn.' . $wc ? $wt : t('ff.warn.generic', ['code' => preg_replace('/[^a-z0-9_]/i', '', $wc)]);
             }
             $r['ok'] ? $out(['ok' => true, 'id' => $r['id'], 'readOnly' => !empty($r['readOnly']), 'warnings' => count($c['warnings'] ?? []), 'hinweise' => $hinweise]) : $fail('ff.err.' . $r['error']);

@@ -361,6 +361,10 @@ $layoutsAusFolien = static function (array $slides, string $dateiName = '') use 
         if ($body === null && $subObj !== null) {
             $body = $subObj;
         }
+        if ($body === null && $title !== null && $texts) {   // Layout «Überschrift und Inhalt»: Inhaltsfeld ohne Rolle (grösste Textfläche) gibt Lage und Schrift
+            usort($texts, static fn($a, $b) => ((float)($b['w'] ?? 0) * (float)($b['h'] ?? 0)) <=> ((float)($a['w'] ?? 0) * (float)($a['h'] ?? 0)));
+            $body = $texts[0];
+        }
         if ($title === null && $body === null && $texts) {   // ohne Rollen: grösste Schrift = Titel, grösste Fläche der übrigen = Text
             usort($texts, static fn($a, $b) => (float)($b['fontSize'] ?? 0) <=> (float)($a['fontSize'] ?? 0));
             if (count($texts) >= 2) {
@@ -611,16 +615,42 @@ $verseMode = ($set['verseMode'] ?? 'slides') === 'inline' ? 'inline' : 'slides';
 // Vorlage (4.33.0): Rechengrösse bleibt 1920 breit, die Folien werden am Ende auf die Grösse der Vorlage umgerechnet ($k)
 $k = 1.0;
 $byName = [];
+$byAlnum = [];
 $defaultL = null;
+$inhaltL = null;   // Layout «Überschrift und Inhalt» (Standard für Listen und ohne Layoutangabe)
 $warn = [];
+/** Layoutname vergleichbar machen: Unicode-NFC, Leerraum (auch NBSP) zusammenfassen, klein, Umlaute als ae/oe/ue/ss. */
+$normName = static function (string $t): string {
+    if (class_exists('Normalizer')) {
+        $t = (string)Normalizer::normalize($t, Normalizer::FORM_C);
+    }
+    $t = trim((string)preg_replace('/[\s\x{00A0}\x{200B}]+/u', ' ', $t));
+    return strtr(mb_strtolower($t), ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss']);
+};
+$alnumName = static fn(string $t): string => (string)preg_replace('/[^a-z0-9]+/', '', $normName($t));
 if ($vorlage !== null) {
     $k = $vorlage['width'] / 1920;
     $W = 1920;
     $H = max(200, min(6000, (int)round(1920 * $vorlage['height'] / $vorlage['width'])));
     foreach ($vorlage['layouts'] as $l) {
-        $byName[mb_strtolower($l['name'])] ??= $l;
-        if (isset($l['label'])) {
-            $byName[mb_strtolower($l['label'])] ??= $l;   // Layout-Satz/.cfs: auch die Beschriftung gilt
+        foreach (array_filter([$l['name'], $l['label'] ?? null], static fn($x) => is_string($x) && $x !== '') as $nm) {   // Schlüssel und Beschriftung
+            $byName[$normName($nm)] ??= $l;
+            $byAlnum[$alnumName($nm)] ??= $l;   // «ueberschrift_und_inhalt» = «Überschrift und Inhalt»
+        }
+    }
+    // Aliase (StudyForge-/PowerPoint-Namen)
+    foreach (['titel und inhalt' => 'ueberschrift und inhalt', 'title and content' => 'ueberschrift und inhalt', 'title slide' => 'titel', 'section header' => 'abschnitt'] as $alias => $target) {
+        if (!isset($byName[$alias]) && isset($byName[$target])) {
+            $byName[$alias] = $byName[$target];
+        }
+    }
+    $inhaltL = $byName['ueberschrift und inhalt'] ?? null;
+    if ($inhaltL === null) {
+        foreach ($vorlage['layouts'] as $lc) {
+            if (preg_match('/inhalt/i', (string)$lc['name']) === 1 && stripos((string)$lc['name'], 'zwei') === false) {
+                $inhaltL = $lc;
+                break;
+            }
         }
     }
     foreach ($vorlage['layouts'] as $l) {
@@ -628,7 +658,10 @@ if ($vorlage !== null) {
             $byName[(string)$l['n']] ??= $l;   // … und die Nummer der Folie (1 = erste)
         }
     }
-    foreach ([static fn($l) => $l['title'] && $l['body'], static fn($l) => (bool)$l['body'], static fn($l) => true] as $pred) {
+    // Standardlayout: «Überschrift und Inhalt», sonst erstes mit Titel und Inhaltsrolle (nie «Titel»/«Abschnitt» nur wegen des Untertitelfelds)
+    $inhaltRolle = static fn($l) => in_array($l['bodyRole'] ?? '', ['normal', 'list_item', 'lighttext'], true);
+    $defaultL = $inhaltL;
+    foreach ($defaultL === null ? [static fn($l) => $l['title'] && $inhaltRolle($l), static fn($l) => (bool)$inhaltRolle($l), static fn($l) => $l['title'] && $l['body'], static fn($l) => (bool)$l['body'], static fn($l) => true] : [] as $pred) {
         foreach ($vorlage['layouts'] as $l) {
             if ($pred($l)) {
                 $defaultL = $l;
@@ -1039,23 +1072,15 @@ foreach ($in['slides'] as $si => $s) {
     if ($vorlage !== null) {
         $L = $defaultL;
         if ($layoutName !== '') {
-            $L = $byName[mb_strtolower($layoutName)] ?? null;
+            $L = $byName[$normName($layoutName)] ?? $byAlnum[$alnumName($layoutName)] ?? null;   // Treffer hat Vorrang vor jeder Heuristik
             if ($L === null) {
-                $L = $defaultL;
-                $warn[] = ['code' => 'layout_unknown', 'n' => $nr, 'layout' => $layoutName];
+                $L = $listeP !== null && $inhaltL !== null ? $inhaltL : $defaultL;   // Liste: nie «Abschnitt»
+                $warn[] = ['code' => 'layout_unknown', 'n' => $nr, 'layout' => $layoutName, 'fallback' => (string)($L['label'] ?? $L['name'] ?? '')];
             } else {
                 $lMark = true;
             }
         } elseif ($listeP !== null) {   // aufbauende Liste ohne Layoutangabe: «Überschrift und Inhalt» (Soll für Listen), sonst Standardlayout
-            $cand = $byName['überschrift und inhalt'] ?? null;
-            if ($cand === null) {
-                foreach ($vorlage['layouts'] as $lc) {
-                    if (preg_match('/inhalt/i', (string)$lc['name']) === 1 && stripos((string)$lc['name'], 'zwei') === false) {
-                        $cand = $lc;
-                        break;
-                    }
-                }
-            }
+            $cand = $inhaltL;
             if ($cand !== null) {
                 $L = $cand;
                 $lMark = true;
