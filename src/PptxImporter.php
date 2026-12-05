@@ -282,6 +282,24 @@ class PptxImporter
                         break;
                     }
                 }
+                $L['bodies'] = [];   // alle Textplatzhalter in Lesereihenfolge (4.35.1)
+                foreach ($layDom->getElementsByTagName('sp') as $sp) {
+                    $ph = self::phOf($sp);
+                    if (!$ph || self::phGruppe($ph['type']) !== 'body') {
+                        continue;
+                    }
+                    $xfrm = self::xfrmOf($sp);
+                    if (!$xfrm) {
+                        foreach (self::phVorlagen($ph) as $v) {
+                            if ($xfrm = self::xfrmOf($v)) { break; }
+                        }
+                    }
+                    if ($xfrm) {
+                        [$x, $y, $w, $h] = self::resolveGeometry($xfrm, 0, 0, 1, 1);
+                        $L['bodies'][] = ['x' => (int)round($x), 'y' => (int)round($y), 'w' => (int)round($w), 'h' => (int)round($h)];
+                    }
+                }
+                $L['bodies'] = array_slice(LayoutSet::sortReadingOrder($L['bodies']), 0, 10);
                 if (!$mitInhalt || ($nur !== null && !in_array(mb_strtolower($name), $nur, true))) {
                     $layouts[] = $L;
                     continue;

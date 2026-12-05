@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **5.12. 4.35.1 (`entwickler/sf-layout-mehrfachrollen` auf 37461f2):** Mehrfachrollen im Editor-Layout-Anwenden und Befüllen (alle Platzhalter gleicher Rolle), Hook-Grenzen H6. Nicht ausgeliefert, Editor nicht im Browser geprüft. Falle: `prepareLayoutSlide` legte gleiche Rollen zusammen, deshalb ging auch 4.35.0 im Haken bei echten Layouts ins Leere.
 - **5.12. 4.35.0 (`entwickler/sf-verse-slots` auf f45b2d7):** mehrere Verse/Inhalte je Folie über Rollen-Platzhalter, `layouts[].slots`. Nicht ausgeliefert, nicht mit der echten .cfs geprüft.
 - **5.12. 4.34.3 (`entwickler/sf-vorlage-cfs-3` auf e2208b4):** Layout-Namen wie im Editor (slideLabel), `layouts` mit {n,key,title}. Nicht ausgeliefert.
 - **5.12. 4.34.2 (`entwickler/sf-vorlage-cfs-2`):** Controller B1 (Closure-Reihenfolge, 4.34.1 nicht ausliefern) + H1-Positivliste. Nicht ausgeliefert. Falle: `use` nimmt den Wert beim Anlegen; php -l sieht das nicht.

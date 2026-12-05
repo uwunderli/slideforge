@@ -139,6 +139,24 @@ $loadVorlage = static function (&$v) use ($fail, &$tmpFiles): array {
         error_log('SlideForge: Vorlage nicht lesbar: ' . $e->getMessage());
         $fail(422, 'template_invalid', 'keine lesbare Vorlage');
     }
+    foreach ($info['layouts'] as &$pl) {   // Textplatzhalter der PPTX-Layouts als Inhaltsfelder (Lesereihenfolge)
+        $st = is_array($pl['bodyStil'] ?? null) ? $pl['bodyStil'] : [];
+        $objs = [];
+        foreach ((array)($pl['bodies'] ?? []) as $bx) {
+            $o = ['type' => 'text', 'text' => '', 'animType' => 'none', 'animOrder' => 1, 'setRole' => 'normal', 'x' => $bx['x'], 'y' => $bx['y'], 'w' => max(10, $bx['w']), 'h' => max(10, $bx['h']),
+                'fontSize' => max(10, min(400, (float)($st['sz'] ?? 54)))];
+            if (is_string($st['f'] ?? null) && preg_match('/^[\p{L}\p{N} \-]{1,60}\z/u', $st['f']) === 1) {
+                $o['fontFamily'] = $st['f'];
+            }
+            if (is_string($st['c'] ?? null) && preg_match('/^[0-9A-Fa-f]{6}\z/', $st['c']) === 1) {
+                $o['color'] = '#' . $st['c'];
+            }
+            $objs[] = $o;
+        }
+        $pl['slotObjs'] = ['ref' => [], 'verse' => [], 'content' => $objs];
+        $pl['slots'] = ['verse' => 0, 'content' => count($objs)];
+    }
+    unset($pl);
     return ['kind' => 'pptx', 'file' => $f, 'name' => mb_substr($name, 0, 200)] + $info;
 };
 /** Speicherziel prüfen: {ref:"ff:<hub>:<ablage>:/Ordner/"} oder {ablage, pfad}, optional name. Kein Pfad-Trick (.., Steuerzeichen, \). */
@@ -313,41 +331,15 @@ $slotsAus = static function (array $pairs) use ($textOk): array {
         'normal' => 'content', 'list_item' => 'content', 'lighttext' => 'content'];
     $groups = ['ref' => [], 'verse' => [], 'content' => []];
     foreach ($pairs as [$role, $o]) {
-        $num = 0;
-        $base = $role;
-        if (preg_match('/^(.+)_([1-9][0-9]?)\z/', $role, $m) === 1 && isset($fam[$m[1]])) {
-            [$base, $num] = [$m[1], (int)$m[2]];
+        $base = LayoutSet::splitNumberedRole($role)[0];
+        $c = isset($fam[$base]) ? $textOk(['setRole' => $role] + $o) : null;
+        if ($c !== null) {
+            $groups[$fam[$base]][] = $c;
         }
-        if (!isset($fam[$base]) || ($c = $textOk($o)) === null) {
-            continue;
-        }
-        $c['setRole'] = $base;
-        $groups[$fam[$base]][] = ['num' => $num, 'o' => $c];
     }
     $out = [];
-    foreach ($groups as $g => $items) {
-        $numbered = [];
-        $rest = [];
-        foreach ($items as $it) {
-            if ($it['num'] > 0 && !isset($numbered[$it['num']])) {
-                $numbered[$it['num']] = $it['o'];
-            } else {
-                $rest[] = $it['o'];
-            }
-        }
-        usort($rest, static function ($a, $b): int {
-            $tol = 0.6 * min((float)($a['fontSize'] ?? 30), (float)($b['fontSize'] ?? 30));
-            return abs($a['y'] - $b['y']) <= $tol ? $a['x'] <=> $b['x'] : $a['y'] <=> $b['y'];
-        });
-        $res = [];
-        for ($i = 1, $total = count($items), $limit = $total + ($numbered ? max(array_keys($numbered)) : 0); $i <= $limit && count($res) < $total; $i++) {
-            if (isset($numbered[$i])) {
-                $res[] = $numbered[$i];
-            } elseif ($rest) {
-                $res[] = array_shift($rest);
-            }
-        }
-        $out[$g] = $res;
+    foreach ($groups as $g => $items) {   // Reihenfolge und nummerierte Rollen: gemeinsame Regel in LayoutSet (auch Editor und Import-Befüllen)
+        $out[$g] = array_map(static fn($o) => ['setRole' => LayoutSet::splitNumberedRole((string)$o['setRole'])[0]] + $o, LayoutSet::placeholderOrder($items));
     }
     return $out;
 };
@@ -1089,6 +1081,9 @@ foreach ($in['slides'] as $si => $s) {
         // Bibelverse in die Platzhalter des Layouts (4.35.0): Vers k → k-ter Referenz- und k-ter Verstext-Platzhalter; mehr Verse als Platzhalter → weitere
         // Folien mit demselben Layout (je Folie so viele Verse wie Platzhalter); unbenutzte Platzhalter werden weggelassen (nicht mit Platzhaltertext stehen gelassen).
         foreach (array_chunk($vs, $cap) as $grp) {
+            if (count($slides) >= SF_IMPORT_MAX_SLIDES) {
+                $fail(422, 'limit', 'zu viele erzeugte Folien (höchstens ' . SF_IMPORT_MAX_SLIDES . ')');
+            }
             $nat = [];
             foreach ($grp as $gi => $v) {
                 $title = $v['ref'] . ($v['ref'] !== '' && $v['bible'] !== '' ? ' (' . $v['bible'] . ')' : '');
@@ -1117,6 +1112,9 @@ foreach ($in['slides'] as $si => $s) {
         }
     } elseif ($verseMode === 'slides') {
         foreach ($vs as $v) {
+            if (count($slides) >= SF_IMPORT_MAX_SLIDES) {
+                $fail(422, 'limit', 'zu viele erzeugte Folien (höchstens ' . SF_IMPORT_MAX_SLIDES . ')');
+            }
             $o = [];
             if (in_array($v['style'], ['quote', 'zitat'], true)) {
                 $o = ['italic' => true];
@@ -1139,7 +1137,7 @@ foreach ($in['slides'] as $si => $s) {
         }
     }
     if (count($slides) > SF_IMPORT_MAX_SLIDES) {
-        $fail(422, 'limit');
+        $fail(422, 'limit', 'zu viele erzeugte Folien (höchstens ' . SF_IMPORT_MAX_SLIDES . ')');
     }
 }
 $title = $clean($in['title'] ?? '', 200);
@@ -1225,6 +1223,7 @@ try {
                 }
             }
         }
+        $decorTotal = 0;
         foreach ($slides as &$sl) {
             $F = $layoutFull[mb_strtolower((string)($sl['_layout'] ?? ''))] ?? null;
             $lbgOn = !empty($sl['_lbg']);
@@ -1236,6 +1235,11 @@ try {
                 $sl['background'] = $F['background'];
             }
             $decor = [];
+            $decorTotal += min(200, count($F['objects']));
+            if ($decorTotal > 20000) {   // Zierobjekte der Vorlage × erzeugte Folien
+                Presentation::delete($id);
+                $fail(422, 'limit', 'Zierobjekte der Vorlage × Folien zu viel (höchstens 20 000)');
+            }
             foreach (array_slice($F['objects'], 0, 200) as $o) {
                 $o['id'] = 'o' . bin2hex(random_bytes(4));
                 $decor[] = $o;

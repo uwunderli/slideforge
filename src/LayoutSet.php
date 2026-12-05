@@ -492,6 +492,122 @@ class LayoutSet
         return false;
     }
 
+    /**
+     * Nummerierte Rolle (4.35.1): `scripture_ref_2` → ['scripture_ref', 2]; sonst [Rolle, 0]. Nur für bekannte Rollen.
+     * @return array{0:string,1:int}
+     */
+    public static function splitNumberedRole(string $role): array
+    {
+        if (preg_match('/^(.+)_([1-9][0-9]?)\z/', $role, $m) === 1 && (in_array($m[1], self::LOGOS_ROLES, true) || $m[1] === 'subtitle')) {
+            return [$m[1], (int)$m[2]];
+        }
+        return [$role, 0];
+    }
+
+    /** Grundrolle eines Objekts (Nummer abgeschnitten). */
+    private static function readBaseRole(array $obj): string
+    {
+        return self::splitNumberedRole(self::readSetRole($obj))[0];
+    }
+
+    /**
+     * Lesereihenfolge (4.35.1): oben → unten; bei etwa gleicher Höhe (Toleranz eine halbe Zeilenhöhe) links → rechts.
+     * @param list<array> $objs @return list<array>
+     */
+    public static function sortReadingOrder(array $objs): array
+    {
+        $objs = array_values($objs);
+        usort($objs, static function ($a, $b): int {
+            $tol = 0.6 * min((float)($a['fontSize'] ?? 30), (float)($b['fontSize'] ?? 30));
+            $ay = (float)($a['y'] ?? 0);
+            $by = (float)($b['y'] ?? 0);
+            return abs($ay - $by) <= $tol ? (float)($a['x'] ?? 0) <=> (float)($b['x'] ?? 0) : $ay <=> $by;
+        });
+        return $objs;
+    }
+
+    /**
+     * Platzhalter einer Gruppe gleicher Rolle in die Reihenfolge der Befüllung bringen: nummerierte Rollen (`…_2`) stehen an ihrer Stelle,
+     * die übrigen füllen die freien Stellen in Lesereihenfolge. Gemeinsame Regel für Editor (Layout anwenden, neue Folie), Import-Befüllen
+     * und den Haken import-studyforge.
+     * @param list<array> $objs Textobjekte mit setRole (ggf. nummeriert) @return list<array>
+     */
+    public static function placeholderOrder(array $objs): array
+    {
+        $numbered = [];
+        $rest = [];
+        foreach ($objs as $o) {
+            $n = self::splitNumberedRole(self::readSetRole($o))[1];
+            if ($n > 0 && !isset($numbered[$n])) {
+                $numbered[$n] = $o;
+            } else {
+                $rest[] = $o;
+            }
+        }
+        $rest = self::sortReadingOrder($rest);
+        $res = [];
+        $total = count($objs);
+        for ($i = 1, $limit = $total + ($numbered ? max(array_keys($numbered)) : 0); $i <= $limit && count($res) < $total; $i++) {
+            if (isset($numbered[$i])) {
+                $res[] = $numbered[$i];
+            } elseif ($rest) {
+                $res[] = array_shift($rest);
+            }
+        }
+        return $res;
+    }
+
+    /**
+     * Platzhalter je Grundrolle in Befüllreihenfolge: [Grundrolle => Liste Textobjekte].
+     * @param list<array> $objects @return array<string,list<array>>
+     */
+    public static function placeholderSlots(array $objects): array
+    {
+        $by = [];
+        foreach ($objects as $o) {
+            if (is_array($o) && ($o['type'] ?? '') === 'text' && self::readSetRole($o) !== '') {
+                $by[self::readBaseRole($o)][] = $o;
+            }
+        }
+        return array_map([self::class, 'placeholderOrder'], $by);
+    }
+
+    /** Schlüssel der Layout-Objekte → Nummer des Platzhalters innerhalb ihrer Grundrolle (0 = erster). @return array<int,int> */
+    private static function slotIndexMap(array $layoutObjects): array
+    {
+        $by = [];
+        foreach ($layoutObjects as $i => $o) {
+            if (is_array($o) && ($o['type'] ?? '') === 'text' && self::readSetRole($o) !== '') {
+                $by[self::readBaseRole($o)][$i] = $o;
+            }
+        }
+        $map = [];
+        foreach ($by as $items) {
+            $tagged = [];
+            foreach ($items as $i => $o) {
+                $tagged[] = $o + ['__k' => $i];
+            }
+            foreach (self::placeholderOrder($tagged) as $k => $o) {
+                $map[(int)$o['__k']] = $k;
+            }
+        }
+        return $map;
+    }
+
+    /** Überdecken sich zwei Objekte zu mehr als der Hälfte der kleineren Fläche? (Beispiel-/Doppeltext statt zweitem Platzhalter) */
+    private static function objectsOverlap(array $a, array $b): bool
+    {
+        foreach (['x', 'y', 'w', 'h'] as $k) {
+            if (!is_numeric($a[$k] ?? null) || !is_numeric($b[$k] ?? null)) {
+                return true;   // ohne Lage wie bisher als Doppel behandeln
+            }
+        }
+        $w = min($a['x'] + $a['w'], $b['x'] + $b['w']) - max($a['x'], $b['x']);
+        $h = min($a['y'] + $a['h'], $b['y'] + $b['h']) - max($a['y'], $b['y']);
+        $min = min($a['w'] * $a['h'], $b['w'] * $b['h']);
+        return $w > 0 && $h > 0 && $min > 0 && ($w * $h) / $min > 0.5;
+    }
+
     /** Einheitliche Logos-Rollen (layoutKey-Aliase, Schreibweisen). */
     public static function canonicalLogosRole(string $role): string
     {
@@ -537,6 +653,13 @@ class LayoutSet
             if ($canonical === '') {
                 continue;
             }
+            if (is_array($value) && array_is_list($value)) {   // mehrere Platzhalter gleicher Rolle: Liste (k-ter Text → k-ter Platzhalter)
+                $list = array_map(static fn($v) => trim(is_array($v) ? (string)($v['text'] ?? '') : (string)$v), $value);
+                if (array_filter($list, static fn($t) => $t !== '')) {
+                    $out[self::splitNumberedRole($canonical)[0]] = $list;
+                }
+                continue;
+            }
             $text = is_array($value) ? trim((string)($value['text'] ?? '')) : trim((string)$value);
             if ($text === '') {
                 continue;
@@ -555,6 +678,7 @@ class LayoutSet
     private static function dedupeLayoutObjects(array $objects, string $layoutKey): array
     {
         $byRole = [];
+        $byRoleList = [];
         $unroledText = [];
         $nonText = [];
 
@@ -566,12 +690,28 @@ class LayoutSet
             $role = self::readSetRole($obj);
             if ($role !== '') {
                 $obj['setRole'] = $role;
-                if (!isset($byRole[$role]) || self::preferLayoutTextObject($obj, $byRole[$role])) {
-                    $byRole[$role] = $obj;
+                /* Mehrere Platzhalter mit gleicher Rolle (zwei Spalten, zwei Bibelstellen) bleiben erhalten (4.35.1); nur deckungsgleiche
+                   Objekte gelten als Beispiel-/Doppeltext und werden zu einem zusammengelegt. */
+                $base = self::splitNumberedRole($role)[0];
+                $placed = false;
+                foreach ($byRoleList[$base] ?? [] as $i => $ex) {
+                    if (self::objectsOverlap($obj, $ex)) {
+                        if (self::preferLayoutTextObject($obj, $ex)) {
+                            $byRoleList[$base][$i] = $obj;
+                        }
+                        $placed = true;
+                        break;
+                    }
+                }
+                if (!$placed) {
+                    $byRoleList[$base][] = $obj;
                 }
                 continue;
             }
             $unroledText[] = $obj;
+        }
+        foreach ($byRoleList as $base => $list) {
+            $byRole[$base] = $list[0];   // für die Textvergleiche unten genügt je Rolle der erste
         }
 
         if (!$byRole && !$unroledText) {
@@ -579,7 +719,7 @@ class LayoutSet
         }
 
         $rolesPresent = array_fill_keys(array_keys($byRole), true);
-        $out = array_values($byRole);
+        $out = $byRoleList ? array_merge(...array_values($byRoleList)) : [];
         foreach ($unroledText as $obj) {
             $text = trim((string)($obj['text'] ?? ''));
             if ($text === '') {
@@ -1269,17 +1409,22 @@ class LayoutSet
         $contentByRole = [];
         $extraByRole = [];
         $freeObjects = [];
+        $roleObjs = [];
         foreach ($currentObjects as $obj) {
             $role = self::readSetRole($obj);
             if ($role !== '') {
                 $obj['setRole'] = $role;
-                if (!isset($contentByRole[$role])) {
-                    $contentByRole[$role] = $obj;
-                } else {
-                    $extraByRole[$role][] = $obj;
-                }
+                $roleObjs[self::splitNumberedRole($role)[0]][] = $obj;
             } else {
                 $freeObjects[] = $obj;
+            }
+        }
+        foreach ($roleObjs as $role => $list) {
+            // 4.35.1: vorhandene Inhalte gleicher Rolle in Lesereihenfolge (nummerierte vorrangig) auf die Platzhalter verteilen
+            $list = (($list[0]['type'] ?? '') === 'text' && count($list) > 1) ? self::placeholderOrder($list) : $list;
+            $contentByRole[$role] = $list[0];
+            foreach (array_slice($list, 1) as $more) {
+                $extraByRole[$role][] = $more;
             }
         }
 
@@ -1294,11 +1439,19 @@ class LayoutSet
         $merged = [];
         $filledRoles = [];
         $placedTexts = [];
+        $slotOf = self::slotIndexMap($layoutObjects);
 
-        foreach ($layoutObjects as $layoutObj) {
+        foreach ($layoutObjects as $li => $layoutObj) {
             $role = self::readSetRole($layoutObj);
             if ($role !== '') {
-                if (!empty($filledRoles[$role])) {
+                $role = self::splitNumberedRole($role)[0];
+                if (($slotOf[$li] ?? 0) > 0) {
+                    // weiterer Platzhalter gleicher Rolle: nimmt den nächsten vorhandenen Inhalt dieser Rolle, sonst bleibt der Platzhaltertext
+                    $content = !empty($extraByRole[$role]) ? array_shift($extraByRole[$role]) : null;
+                    $merged[] = self::mergePlaceholderObject($layoutObj, $content);
+                    if ($content !== null && trim((string)($content['text'] ?? '')) !== '') {
+                        $placedTexts[] = self::normalizePlaceholderText((string)$content['text']);
+                    }
                     continue;
                 }
                 $content = $contentByRole[$role] ?? null;
@@ -1824,10 +1977,23 @@ class LayoutSet
     }
 
     /** @param array<string, string|array> $contentByRole */
+    /** Text für den k-ten Platzhalter einer Rolle: Liste → k-ter Eintrag, sonst nur der erste Platzhalter bekommt den Text. */
+    private static function contentTextForSlot(array $contentByRole, string $role, int $k): string
+    {
+        $value = $contentByRole[$role] ?? null;
+        if (is_array($value) && array_is_list($value)) {
+            return trim((string)($value[$k] ?? ''));
+        }
+        return $k === 0 ? self::contentTextFromRoleMap($contentByRole, $role) : '';
+    }
+
     private static function contentTextFromRoleMap(array $contentByRole, string $role): string
     {
         if (array_key_exists($role, $contentByRole)) {
             $value = $contentByRole[$role];
+            if (is_array($value) && array_is_list($value)) {
+                return trim((string)($value[0] ?? ''));
+            }
             if (is_array($value)) {
                 return trim((string)($value['text'] ?? ''));
             }
@@ -1873,7 +2039,8 @@ class LayoutSet
             }
             $norm = self::normalizePlaceholderText($text);
             $role = (string)($obj['setRole'] ?? '');
-            $key = $role !== '' ? ('role:' . $role . ':text:' . $norm) : ('text:' . $norm);
+            // Platzhalter gleicher Rolle und gleichen Platzhaltertexts an verschiedenen Stellen (zwei Spalten «Text») sind zwei Felder (4.35.1)
+            $key = $role !== '' ? ('role:' . $role . ':text:' . $norm . ':' . (int)round((float)($obj['x'] ?? 0)) . ',' . (int)round((float)($obj['y'] ?? 0))) : ('text:' . $norm);
             if (!isset($kept[$key])) {
                 $kept[$key] = $idx;
                 continue;
@@ -2127,13 +2294,15 @@ class LayoutSet
         $objects = [];
         $filledRoles = [];
         $placedTexts = [];
-        foreach ($layoutObjects as $layoutObj) {
+        $slotOf = self::slotIndexMap($layoutObjects);   // 4.35.1: alle Platzhalter einer Rolle, in Lesereihenfolge (nummerierte vorrangig)
+        $slotCount = [];
+        foreach ($layoutObjects as $li => $layoutObj) {
             $role = self::readSetRole($layoutObj);
             if ($role !== '') {
-                if (!empty($filledRoles[$role])) {
-                    continue;
-                }
-                $text = self::contentTextFromRoleMap($contentByRole, $role);
+                $role = self::splitNumberedRole($role)[0];
+                $k = $slotOf[$li] ?? 0;
+                $slotCount[$role] = ($slotCount[$role] ?? 0) + 1;
+                $text = self::contentTextForSlot($contentByRole, $role, $k);
                 if ($text === '') {
                     // Unbefüllte Rolle: reinen «…»-Platzhalter nicht in die erzeugte
                     // Folie übernehmen (sonst steht z. B. «Untertitel» sichtbar drauf).
@@ -2173,6 +2342,14 @@ class LayoutSet
         }
         foreach ($contentByRole as $role => $text) {
             $role = self::canonicalLogosRole((string)$role);
+            if (is_array($text)) {   // Liste: Einträge über die Platzhalter hinaus als eigene Textobjekte (nichts geht verloren)
+                foreach (array_slice($text, $slotCount[$role] ?? 0) as $more) {
+                    if (trim((string)$more) !== '') {
+                        $objects[] = self::makeRoleTextObject($role, trim((string)$more), [], $setMeta);
+                    }
+                }
+                continue;
+            }
             $text = trim((string)$text);
             if ($text === '' || !empty($filledRoles[$role])) {
                 continue;

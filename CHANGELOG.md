@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.35.1] - 2026-12-05
+
+### Fixed
+- Layout anwenden / Folie aus Layout / Layout-Satz / Import-Befüllen: Platzhalter mit gleicher Rolle (zwei Inhalte, Vergleich, zwei Bibelstellen) werden alle übernommen statt nur der erste (`LayoutSet::dedupeLayoutObjects` legte gleiche Rollen zusammen, `applyLayoutToSlide`/`fillSlideFromLayout` füllten je Rolle nur ein Feld, `compactDuplicateTextObjects` verwarf zweiten Platzhalter mit gleichem Text). Gemeinsame Regel in `LayoutSet` (`placeholderOrder`, `placeholderSlots`, `sortReadingOrder`, nummerierte Rollen `…_2`), vom Haken `import-studyforge` mitbenutzt. Beim Ändern des Layouts einer Folie werden vorhandene Inhalte gleicher Rolle in Lesereihenfolge auf die Platzhalter verteilt, Überzähliges bleibt erhalten. `fillSlideFromLayout` nimmt je Rolle auch eine Liste von Texten.
+- `import-studyforge`: PPTX-Layouts mit mehreren Textplatzhaltern liefern mehrere Inhaltsfelder; feste Grenze erzeugter Folien (500, 422 `limit` mit Hinweis, auch innerhalb einer Folie) und höchstens 20 000 Zierobjekte der Vorlage insgesamt (Controller H6).
+
 ## [4.35.0] - 2026-12-05
 
 ### Added
