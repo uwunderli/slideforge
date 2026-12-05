@@ -379,7 +379,7 @@ $layoutsAusFolien = static function (array $slides, string $dateiName = '') use 
             $label .= ' (' . $seen[mb_strtolower($label)] . ')';   // doppelte Namen: « (2)», « (3)»
         }
         $slotObjs = $slotsAus($rollenPaare($prep));
-        $layouts[] = ['name' => $key, 'label' => $label, 'n' => $n0 + 1, 'slotObjs' => $slotObjs, 'slots' => array_merge($slotsZahlen($slotObjs), ['content' => max(count($slotObjs['content']), $body ? 1 : 0)]), 'background' => $bg, 'objects' => array_slice($decor, 0, 200),
+        $layouts[] = ['name' => $key, 'slideId' => (string)($slide['id'] ?? ''), 'label' => $label, 'n' => $n0 + 1, 'slotObjs' => $slotObjs, 'slots' => array_merge($slotsZahlen($slotObjs), ['content' => max(count($slotObjs['content']), $body ? 1 : 0)]), 'background' => $bg, 'objects' => array_slice($decor, 0, 200),
             'title' => $titleObj ? $box($titleObj) : null, 'body' => $body ? $box($body) : null,
             'titleStil' => $titleObj ? $stil($titleObj) : [], 'bodyStil' => $body ? $stil($body) : [],
             'bg' => $bgHex !== '' ? $bgHex : '111111', 'fg' => ($body ? $col($body['color'] ?? '') : '') ?: 'FFFFFF', 'accent' => 'F2C14E'];
@@ -779,7 +779,7 @@ $scale = static function (array $o) use (&$scale, $k): array {
     }
     return $o;
 };
-$slide = static function (array $objects, string $notes, array $bgSpec, ?array $L, bool $lbg, array $native = []) use ($trans, $scale, $k): array {
+$slide = static function (array $objects, string $notes, array $bgSpec, ?array $L, bool $lbg, array $native = [], bool $mark = false) use ($trans, $scale, $k): array {
     if (abs($k - 1.0) > 1e-9) {
         $objects = array_map($scale, $objects);
     }
@@ -791,6 +791,7 @@ $slide = static function (array $objects, string $notes, array $bgSpec, ?array $
     if ($L !== null) {   // Name merken, Hintergrund/Zierobjekte der Vorlage kommen nach Presentation::create dazu
         $sl['_layout'] = $L['name'];
         $sl['_lbg'] = $lbg;
+        $sl['_lmark'] = $mark;   // Layout ausdrücklich gewählt (nicht Standardlayout): im Vorlagen-Panel markieren
     }
     return $sl;
 };
@@ -883,6 +884,7 @@ foreach ($in['slides'] as $si => $s) {
     $nr = is_int($s['n'] ?? null) ? $s['n'] : $si + 1;
     $layoutName = is_string($s['layout'] ?? null) ? $clean($s['layout'], 100) : '';
     $L = null;
+    $lMark = false;
     if ($vorlage !== null) {
         $L = $defaultL;
         if ($layoutName !== '') {
@@ -890,6 +892,8 @@ foreach ($in['slides'] as $si => $s) {
             if ($L === null) {
                 $L = $defaultL;
                 $warn[] = ['code' => 'layout_unknown', 'n' => $nr, 'layout' => $layoutName];
+            } else {
+                $lMark = true;
             }
         }
     } elseif ($layoutName !== '') {
@@ -1089,7 +1093,7 @@ foreach ($in['slides'] as $si => $s) {
     }
     $mainObjs = array_merge($mainObjs, $blockObjs, $imgObjs);
     if ($mainObjs || $nativeMain || $notes !== '' || !$vs) {
-        $slides[] = $slide($mainObjs, $notes, $bgSpec, $L, $lbg, $nativeMain);
+        $slides[] = $slide($mainObjs, $notes, $bgSpec, $L, $lbg, $nativeMain, $lMark);
     }
     $rSlots = $L['slotObjs']['ref'] ?? [];
     $vSlots = $L['slotObjs']['verse'] ?? [];
@@ -1124,7 +1128,7 @@ foreach ($in['slides'] as $si => $s) {
                 }
             }
             if ($nat) {
-                $slides[] = $slide([], '', $bgSpec, $L, $lbg, $nat);
+                $slides[] = $slide([], '', $bgSpec, $L, $lbg, $nat, $lMark);
             }
         }
     } elseif ($verseMode === 'slides') {
@@ -1149,7 +1153,7 @@ foreach ($in['slides'] as $si => $s) {
                 $vo[] = $L !== null && $L['body'] ? $obj($v['text'], $mx, $my, $mw, $mh, $size, $o) : $obj($v['text'], 100, 240, $W - 200, $H - 340, $size, $o);
             }
             if ($vo) {
-                $slides[] = $slide($vo, '', $bgSpec, $L, $lbg);
+                $slides[] = $slide($vo, '', $bgSpec, $L, $lbg, [], $lMark);
             }
         }
     }
@@ -1264,9 +1268,17 @@ try {
         foreach ($slides as &$sl) {
             $F = $layoutFull[mb_strtolower((string)($sl['_layout'] ?? ''))] ?? null;
             $lbgOn = !empty($sl['_lbg']);
-            unset($sl['_layout'], $sl['_lbg']);
+            $lmark = !empty($sl['_lmark']);
+            unset($sl['_layout'], $sl['_lbg'], $sl['_lmark']);
             if ($F === null) {
                 continue;
+            }
+            // Folien-Set zugewiesen (layoutSet oder Set-.cfs): dieselbe Kennung wie beim Anwenden im Editor (applyLayoutToSlide), damit das Vorlagen-Panel markiert
+            if ($lmark && (($vorlage['kind'] ?? '') === 'set' || isset($vorlage['setAssigned']))) {
+                $sl['layoutKey'] = (string)$F['name'];
+                if (($F['slideId'] ?? '') !== '') {
+                    $sl['layoutSetSlideId'] = (string)$F['slideId'];
+                }
             }
             if ($lbgOn && is_array($F['background'])) {
                 $sl['background'] = $F['background'];

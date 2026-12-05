@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **5.12. 4.39.1 (`entwickler/sf-vorlage-markieren` auf bf9f085):** importierte Folien tragen `layoutKey`/`layoutSetSlideId` (Vorlagen-Panel markiert). Nicht ausgeliefert.
 - **5.12. 4.39.0 (`entwickler/sf-folienset-zuweisen` auf efcf04d):** Folien-Set aus `vorlage{ref}` (Set-.cfs) der neuen Präsentation zuweisen, Klartext-Fehler beim Lesen der Vorlage, Hinweise beim Öffnen einer .cft. Nicht ausgeliefert, nicht mit Peer-Hub getestet.
 - **5.12. 4.38.3 (`entwickler/sf-hubfiles-version` auf d765ba4):** `hub-files.js` versioniert laden (Zwischenspeicher-Falle: «Freigaben»/«verbunden» fehlten). Nicht ausgeliefert.
 - **5.12. 4.38.2 (`entwickler/sf-peer-ablegen` auf 3a37884):** Ablegen/Öffnen in Ordnern verbundener Hubs (`folder=`), lesbare FileForge-Fehler beim Öffnen einer .cft. Nicht ausgeliefert, nicht mit FileForge 1.43/Peer getestet.

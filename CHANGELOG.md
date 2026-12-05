@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.39.1] - 2026-12-05
+
+### Fixed
+- Import (Haken und .cft): Folien mit ausdrücklich gewähltem Layout (`slides[].layout`) bekommen `layoutKey` und `layoutSetSlideId` des Layouts des Folien-Sets (`layoutSet` oder Set-.cfs), wie `LayoutSet::applyLayoutToSlide` sie beim Anwenden im Editor setzt; das Vorlagen-Panel markiert dann die passende Vorlage. Bei Rückfall auf das Standardlayout keine Markierung.
+
 ## [4.39.0] - 2026-12-05
 
 ### Added
