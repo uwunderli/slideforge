@@ -45,8 +45,8 @@ declare(strict_types=1);
  *     .cfs ist ein Layout (Name = layoutKey, sonst Beschriftung, bei einer Einzelfolie der Dateiname); slides[].layout wählt per Schlüssel, Beschriftung oder
  *     Nummer ("2"). Hintergrund und Nicht-Text-Objekte (Logos, Formen, Bilder) kommen als Zierobjekte, Titel-/Textfeld nach Rolle oder (ohne Rollen) nach Schriftgrösse/Fläche.
  *     Nur Lesen: {action:"cfs-vorlagen", ref:"ff:<hub>:<ablage>:/Vorlagen/SlideForge/", layouts?:true} → items[{name,ref,mtime,layouts?}]. Fehler 403 template_denied, 502 template_fetch_failed.
- *   Zierobjekte fremder Vorlagen (PPTX/.cfs/Layout-Satz, 4.34.1): nur Typen rect/ellipse/shape/image/line; Objekte mit fremden Adressen (https://, //, data:, javascript:, url())
- *     werden weggelassen, Bilder nur asset.php/asset:-Verweise. Foliengrösse der Vorlage 100–20 000 px, Seitenverhältnis höchstens 10:1. Vorlagen über 300 MB entpackt
+ *   Zierobjekte fremder Vorlagen (.cfs/Layout-Satz, 4.34.2): nur Typen rect/ellipse/shape/image/line und nur erlaubte Felder je Typ (Zahlen, Farben, Aufzählungen,
+ *     asset-Verweis; Positivliste, alles andere wird verworfen); Hintergrund nur Farbe/Verlauf/asset-Bild. Foliengrösse der Vorlage 100–20 000 px, Seitenverhältnis höchstens 10:1. Vorlagen über 300 MB entpackt
  *     werden abgelehnt (422 template_invalid, hint «entpackt über 300 MB»).
  *   Fehler Vorlage: 413 template_too_large, 422 template_invalid (hint: zip_*, kein ZIP, kein Base64 …), 404 layoutset_not_found, 422 layoutset_empty/layoutset_invalid.
  * Grenzen: 500 Folien, 50 Verse je Folie, 1 MB Gesamttext, 20 000 Zeichen je Text; Bilder: 8 MB roh je Bild, 20 je Folie,
@@ -81,7 +81,7 @@ const SF_IMPORT_MAX_PIXELS = 100000000;
 $sfMl = trim((string)ini_get('memory_limit'));
 $sfMlBytes = (int)$sfMl * (['g' => 1073741824, 'm' => 1048576, 'k' => 1024][strtolower(substr($sfMl, -1))] ?? 1);
 if ($sfMlBytes !== -1 && $sfMlBytes < 536870912) {
-    @ini_set('memory_limit', '512M');   // Körper bis 64 MB: JSON + Base64 + Rohdaten
+    @ini_set('memory_limit', '512M');   // Körper bis 64 MB: JSON + Base64 + Rohdaten; gilt nur in diesem Haken (Vorlage 30 MB: Base64 40 + Rohdaten 30 + ZIP-Lesen, Spitze ca. 100–150 MB)
 }
 
 $fail = static function (int $code, string $error, string $hint = ''): never {
@@ -96,7 +96,7 @@ register_shutdown_function(static function () use (&$tmpFiles): void {
     }
 });
 /** Vorlage prüfen und lesen (ohne Inhalt, ohne Schreiben in assets/): Base64, Grösse, ZIP-Verzeichnis, Layouts. */
-$loadVorlage = static function ($v) use ($fail, &$tmpFiles): array {
+$loadVorlage = static function (&$v) use ($fail, &$tmpFiles): array {
     if (!is_array($v) || !is_string($v['data'] ?? null) || $v['data'] === '') {
         $fail(422, 'template_invalid', 'vorlage.data fehlt');
     }
@@ -108,6 +108,7 @@ $loadVorlage = static function ($v) use ($fail, &$tmpFiles): array {
         $fail(413, 'template_too_large');
     }
     $bin = base64_decode($v['data'], true);
+    $v['data'] = '';   // Base64-Kopie (bis 40 MB) sofort freigeben
     if ($bin === false || $bin === '') {
         $fail(422, 'template_invalid', 'kein Base64');
     }
@@ -170,6 +171,81 @@ $parseZiel = static function ($z) use ($fail): array {
     $name = is_string($z['name'] ?? null) ? trim((string)preg_replace('/[\x00-\x1f\x7f]/', '', $z['name'])) : '';
     return ['repo' => $repo, 'dir' => '/' . ($teile ? implode('/', $teile) . '/' : ''), 'name' => mb_substr($name, 0, 200)];
 };
+$soft = false;   // beim Auflisten (cfs-vorlagen) werfen Fehler statt die Anfrage zu beenden, damit pro Datei gefangen wird
+$failX = static function (int $code, string $error, string $hint = '') use ($fail, &$soft): never {
+    if ($soft) {
+        throw new RuntimeException($error . ($hint !== '' ? ': ' . $hint : ''));
+    }
+    $fail($code, $error, $hint);
+};
+const SF_IMPORT_ASSET_RE = '/^(asset\.php\?id=[a-f0-9]{1,64}&file=[^&"\s\x00-\x1f\x7f\\\\]{1,200}|asset:[^"&\s\x00-\x1f\x7f\\\\]{1,200})\z/';
+const SF_IMPORT_COLOR_RE = '/^(#[0-9a-fA-F]{3,8}|transparent|rgba?\(\s*[0-9.]+%?\s*(,\s*[0-9.]+%?\s*){2,3}\))\z/';
+/**
+ * Zierobjekt aus fremder Vorlage (PPTX/.cfs/Layout-Satz) bereinigen: nur Typen rect/ellipse/shape/image/line und nur erlaubte Felder je Typ
+ * mit streng geprüften Werten (Zahl, Farbe, Aufzählung, asset-Verweis); alles andere wird verworfen. null = Objekt weglassen.
+ */
+$decorOk = static function ($o): ?array {
+    if (!is_array($o) || !in_array($o['type'] ?? '', ['rect', 'ellipse', 'shape', 'image', 'line'], true)) {
+        return null;
+    }
+    $num = static fn($v): bool => (is_int($v) || is_float($v)) && is_finite((float)$v);
+    $out = ['type' => $o['type']];
+    foreach (['x', 'y', 'w', 'h'] as $k) {
+        if (!$num($o[$k] ?? null)) {
+            return null;
+        }
+        $out[$k] = $o[$k];
+    }
+    foreach (['rotation', 'opacity', 'strokeWidth', 'gradAlpha1', 'gradAlpha2', 'gradAngle', 'starPoints', 'cornerRadius', 'radius'] as $k) {
+        if ($num($o[$k] ?? null)) {
+            $out[$k] = $o[$k];
+        }
+    }
+    foreach (['stroke', 'fill', 'gradColor1', 'gradColor2'] as $k) {
+        if (is_string($o[$k] ?? null) && preg_match(SF_IMPORT_COLOR_RE, $o[$k]) === 1) {
+            $out[$k] = $o[$k];
+        }
+    }
+    foreach (['fillType', 'shapeType', 'arrowStyle', 'bracketStyle', 'bubbleStyle'] as $k) {
+        if (is_string($o[$k] ?? null) && preg_match('/^[a-z0-9-]{1,30}\z/', $o[$k]) === 1) {
+            $out[$k] = $o[$k];
+        }
+    }
+    foreach (['spiegelH', 'spiegelV'] as $k) {
+        if (($o[$k] ?? null) === true) {
+            $out[$k] = true;
+        }
+    }
+    if (is_array($o['gradStops'] ?? null) && array_is_list($o['gradStops']) && count($o['gradStops']) <= 20) {
+        $stops = [];
+        foreach ($o['gradStops'] as $st) {
+            $row = [];
+            foreach ((is_array($st) ? $st : []) as $sk => $sv) {
+                if (is_string($sk) && preg_match('/^[a-zA-Z]{1,10}\z/', $sk) === 1 && ($num($sv) || (is_string($sv) && preg_match(SF_IMPORT_COLOR_RE, $sv) === 1))) {
+                    $row[$sk] = $sv;
+                }
+            }
+            $stops[] = $row;
+        }
+        $out['gradStops'] = $stops;
+    }
+    if ($o['type'] === 'image') {
+        if (!is_string($o['src'] ?? null) || preg_match(SF_IMPORT_ASSET_RE, $o['src']) !== 1) {
+            return null;
+        }
+        $out['src'] = $o['src'];
+    }
+    return $out;
+};
+$bgOk = static function ($bg): array {
+    $v = is_array($bg) ? (string)($bg['value'] ?? '') : '';
+    $t = is_array($bg) ? (string)($bg['type'] ?? '') : '';
+    if (($t === 'color' && preg_match('/^#[0-9a-fA-F]{3,8}\z/', $v) === 1) || ($t === 'image' && preg_match(SF_IMPORT_ASSET_RE, $v) === 1)
+        || ($t === 'gradient' && preg_match('/^[a-z-]{1,30}\([0-9a-z%., #()-]{1,300}\)\z/', $v) === 1)) {
+        return ['type' => $t, 'value' => $v];
+    }
+    return ['type' => 'color', 'value' => '#111111'];
+};
 /**
  * Folien eines Layout-Satzes bzw. einer Vorlagen-.cfs als Layouts im Format einer PPTX-Vorlage (Titel-/Textfeld aus den Rollen oder,
  * ohne Rollen, nach Grösse/Lage der Textobjekte; Rest = Zierobjekte). Je Folie ein Layout; `n` = Nummer (1…), `label` = Beschriftung.
@@ -211,8 +287,9 @@ $layoutsAusFolien = static function (array $slides, string $dateiName = '') use 
                 $texts[] = $o;   // Platzhaltertexte ohne Rolle: nicht übernehmen, ohne Rollen nur für die Lage-Schätzung
                 continue;
             }
-            if (!$decorOk($o)) {
-                continue;   // fremde Typen/Adressen nicht übernehmen
+            $o = $decorOk($o);   // nur erlaubte Typen und Felder mit geprüften Werten
+            if ($o === null) {
+                continue;
             }
             $o['id'] = 'o' . bin2hex(random_bytes(4));
             $decor[] = $o;
@@ -268,42 +345,6 @@ $checkFileRef = static function (string $ref, string $ext) use ($failX): array {
     return $loc;
 };
 /** Vorlagen-.cfs aus FileForge holen (als die Person, FileForge prüft das Leserecht), ZIP prüfen, Layouts = Folien. */
-$soft = false;   // beim Auflisten (cfs-vorlagen) werfen Fehler statt die Anfrage zu beenden, damit pro Datei gefangen wird
-$failX = static function (int $code, string $error, string $hint = '') use ($fail, &$soft): never {
-    if ($soft) {
-        throw new RuntimeException($error . ($hint !== '' ? ': ' . $hint : ''));
-    }
-    $fail($code, $error, $hint);
-};
-/** Zierobjekte aus fremden Vorlagen: nur diese Typen, keine fremden Adressen (https://, //, data:, javascript:, url()); Bilder nur asset.php/asset:. */
-$decorOk = static function ($o): bool {
-    if (!is_array($o) || !in_array($o['type'] ?? '', ['rect', 'ellipse', 'shape', 'image', 'line'], true)) {
-        return false;
-    }
-    $bad = false;
-    $scan = static function ($v) use (&$scan, &$bad): void {
-        if (is_array($v)) {
-            array_map($scan, $v);
-        } elseif (is_string($v) && preg_match('~(?:^|[\s(\'"])(?:[a-z][a-z0-9+.-]*:)?//|data:|javascript:|url\s*\(|^[a-z][a-z0-9+.-]*:(?!//)~i', $v) === 1 && preg_match('/^(asset\.php\?id=[a-f0-9]+&file=[^&"\s]+|asset:[^"&\\\s]+)\z/', $v) !== 1) {
-            $bad = true;
-        }
-    };
-    $scan($o);
-    if (($o['type'] ?? '') === 'image' && preg_match('/^(asset\.php\?id=[a-f0-9]+&file=[^&"\s]+|asset:[^"&\\\s]+)\z/', (string)($o['src'] ?? '')) !== 1) {
-        return false;
-    }
-    return !$bad;
-};
-$bgOk = static function ($bg): array {
-    $v = is_array($bg) ? (string)($bg['value'] ?? '') : '';
-    $t = is_array($bg) ? (string)($bg['type'] ?? '') : '';
-    $asset = preg_match('/^(asset\.php\?id=[a-f0-9]+&file=[^&"\s]+|asset:[^"&\\\s]+)\z/', $v) === 1;
-    if (($t === 'color' && preg_match('/^#[0-9a-fA-F]{3,8}\z/', $v) === 1) || ($t === 'image' && $asset)
-        || ($t === 'gradient' && preg_match('/^[a-z-]+\([0-9a-z%., #()-]{1,300}\)\z/i', $v) === 1 && stripos($v, 'url') === false)) {
-        return $bg;
-    }
-    return ['type' => 'color', 'value' => '#111111'];
-};
 $zipHint = ['zip_too_large' => 'entpackt über 300 MB', 'zip_part_too_large' => 'ein Teil über 50 MB (XML 5 MB)', 'zip_too_many' => 'zu viele Dateien', 'zip_ratio' => 'verdächtig hohe Kompression', 'zip_path' => 'ungültiger Pfad im ZIP', 'zip_invalid' => 'kein gültiges ZIP'];
 $loadVorlageCfs = static function (string $ref, string $person) use ($failX, $checkFileRef, $layoutsAusFolien, $zipHint): array {
     $loc = $checkFileRef($ref, 'cfs');
@@ -364,6 +405,7 @@ if ($person === '') {
 }
 $in = json_decode($raw, true, 16);
 unset($raw);
+@set_time_limit(120);   // Vorlage lesen/bauen darf länger dauern als die 30 s der Vorgabe (Proxy: fastcgi_read_timeout 300)
 if (!is_array($in)) {
     $fail(400, 'bad_request');
 }
@@ -446,7 +488,7 @@ if (($in['vorlage'] ?? null) !== null) {
     if (is_array($in['vorlage']) && is_string($in['vorlage']['ref'] ?? null) && !isset($in['vorlage']['data'])) {
         $vorlage = $loadVorlageCfs($in['vorlage']['ref'], $person);   // .cfs aus FileForge (Rechte der Person)
     } else {
-        $vorlage = $loadVorlage($in['vorlage']);
+        $vorlage = $loadVorlage($in['vorlage']);   // Referenz: gibt die Base64-Daten nach dem Decodieren frei
     }
     $in['vorlage'] = null;
 } elseif ($setId !== null) {

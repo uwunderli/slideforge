@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.34.2] - 2026-12-05
+
+### Fixed
+- `import-studyforge`: Closures `$failX`/`$decorOk`/`$bgOk` standen hinter `$layoutsAusFolien`/`$checkFileRef` und waren dort null → `layoutSet` und `vorlage.ref` scheiterten immer (500). Definitionen vor die Nutzer verschoben, alle `use`-Listen durchgesehen (Controller B1).
+
+### Changed
+- Zierobjekte fremder Vorlagen nach Positivliste: nur erlaubte Felder je Typ mit streng geprüften Werten, alles andere verworfen (Controller H1).
+
 ## [4.34.1] - 2026-12-05
 
 ### Changed

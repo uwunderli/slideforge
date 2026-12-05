@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **5.12. 4.34.2 (`entwickler/sf-vorlage-cfs-2`):** Controller B1 (Closure-Reihenfolge, 4.34.1 nicht ausliefern) + H1-Positivliste. Nicht ausgeliefert. Falle: `use` nimmt den Wert beim Anlegen; php -l sieht das nicht.
 - **5.12. 4.34.1 (`entwickler/sf-vorlage-cfs-2` auf dc2677b):** Controller H1–H5 zu 4.34.0 (Typ-/Adressfilter, Grössengrenze, Listenzweig, ZIP-Meldung). Nicht ausgeliefert.
 - **5.12. 4.34.0 (`entwickler/sf-vorlage-cfs` auf f000496, Worktree `gemeinde/wt-sf-import-vorlage`):** import-studyforge nimmt `vorlage.ref` (.cfs aus FileForge), Aktion `cfs-vorlagen`. Nicht ausgeliefert, geht an Controller.
 - **5.12. 4.33.1 (`entwickler/sf-import-vorlage-2` auf ab1ef2f, Worktree `gemeinde/wt-sf-import-vorlage`):** Controller V1/V2/V5 (Medien-Pixel/Summe, Zeitgrenze, gelesene Bytes zählen). Nicht ausgeliefert.
