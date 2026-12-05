@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.37.1] - 2026-12-05
+
+### Added
+- `import-studyforge`: `slides[].liste.farbe` (`#rrggbb`, Alias `slides[].farbe`) = Farbe des aktiven Listenpunkts statt Akzentfarbe; ungültig → Warnung `liste_farbe_invalid` und Akzentfarbe; übrige Punkte weiter zu 40 % abgeblendet.
+
 ## [4.37.0] - 2026-12-05
 
 ### Added

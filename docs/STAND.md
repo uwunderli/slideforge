@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **5.12. 4.37.1 (`entwickler/sf-liste-farbe` auf abb0392):** `liste.farbe` für den aktiven Punkt. Nicht ausgeliefert.
 - **5.12. 4.37.0 (`entwickler/sf-liste-aufbauend` auf 7f11793):** Hook nimmt `slides[].liste` (aufbauende Liste). Nicht ausgeliefert. Achtung Name: der WIP «mehrere Ordner» auf `entwickler/sf-mehrere-ordner` (f936007) wird beim Neuaufsetzen 4.38.0.
 - **5.12. 4.36.3 (`entwickler/sf-sets-im-ordner-4` auf 1a8bc18):** Liste des Vorlagen-Ordners wird nicht mehr durch Teilfehler/Gleichzeitigkeit geleert. Nicht ausgeliefert.
 - **5.12. 4.36.2 (`entwickler/sf-sets-im-ordner-3` auf b06c178):** Art-Vorbelegung, Gruppen in Dateiliste und Listen, Doppelte ausgeblendet. Nicht ausgeliefert. 4.37.0 (mehrere Ordner) als WIP auf `entwickler/sf-mehrere-ordner` (f936007), danach auf 4.36.2 neu aufsetzen.

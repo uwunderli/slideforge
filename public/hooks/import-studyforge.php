@@ -50,7 +50,7 @@ declare(strict_types=1);
  *     slides[].verses (verseMode "slides"): Vers k → k-ter Referenz- und Verstext-Platzhalter; mehr Verse als Platzhalter → weitere Folien mit demselben Layout (je Folie so viele
  *     Verse wie Platzhalter); unbenutzte Platzhalter entfallen. Ohne Verse-Platzhalter im Layout wie bisher eine Folie je Vers. slides[].contents:[Text,…] füllt die Inhaltsplatzhalter
  *     (überzählig → Warnung contents_overflow; `text` liefert dann nur den Titel). layouts[].slots = {verse, content} in den Aktionen layouts/cfs-vorlagen/vorlagen.
- *   Aufbauende Liste (4.37.0): slides[].liste:{punkte:[…≤30], aktiv:0-basiert|null}. Punkte als Aufzählung (Inhaltsfeld des Layouts, sonst Textfeld), aktiver Punkt in der
+ *   Aufbauende Liste (4.37.0): slides[].liste:{punkte:[…≤30], aktiv:0-basiert|null, farbe?:"#rrggbb"} (farbe = Farbe des aktiven Punkts statt Akzent; Alias slides[].farbe; ungültig → Warnung liste_farbe_invalid). Punkte als Aufzählung (Inhaltsfeld des Layouts, sonst Textfeld), aktiver Punkt in der
  *     Akzentfarbe und fett, die übrigen auf 40 % abgeblendet, aktiv null = alle normal; ungültiger aktiv → alle normal + Warnung liste_aktiv_invalid. Titel = erste Markdown-Überschrift
  *     von `text`; die Aufzählung in `text` (Rückfall) wird ersetzt. Ohne `liste` unverändert.
  *   Zierobjekte fremder Vorlagen (.cfs/Layout-Satz, 4.34.2): nur Typen rect/ellipse/shape/image/line und nur erlaubte Felder je Typ (Zahlen, Farben, Aufzählungen,
@@ -910,6 +910,7 @@ foreach ($in['slides'] as $si => $s) {
     // Aufbauende Liste (4.37.0): slides[].liste {punkte, aktiv}
     $listeP = null;
     $listeAktiv = null;
+    $listeFarbe = null;   // Hervorhebungsfarbe des aktiven Punkts (4.37.1), null = Akzentfarbe
     if (($s['liste'] ?? null) !== null) {
         $ls = $s['liste'];
         if (!is_array($ls) || !is_array($ls['punkte'] ?? null) || !array_is_list($ls['punkte'])) {
@@ -931,6 +932,14 @@ foreach ($in['slides'] as $si => $s) {
             $ak = null;
         }
         $listeAktiv = $ak;
+        $fa = $ls['farbe'] ?? ($s['farbe'] ?? null);   // slides[].farbe als Alias, liste.farbe hat Vorrang
+        if ($fa !== null) {
+            if (is_string($fa) && preg_match('/^#[0-9a-fA-F]{6}\z/', $fa) === 1) {
+                $listeFarbe = strtolower($fa);
+            } else {
+                $warn[] = ['code' => 'liste_farbe_invalid', 'n' => $s['n'] ?? $si + 1];
+            }
+        }
     }
     // Layout je Folie (4.33.0): Name aus der Vorlage (ohne Beachtung der Gross-/Kleinschreibung); unbekannt → Standardlayout + Warnung
     $nr = is_int($s['n'] ?? null) ? $s['n'] : $si + 1;
@@ -980,7 +989,7 @@ foreach ($in['slides'] as $si => $s) {
             $bgSpec = ['type' => 'color', 'value' => '#' . strtolower($L['bg'])];
         }
         if ($listeP !== null) {   // aufbauende Liste: Farben (Schrift, Akzent, Hintergrund) stehen jetzt fest
-            $text = $listeText($text, $listeP, $listeAktiv, (string)$fg, (string)$accent, ($bgSpec['type'] ?? '') === 'color' ? (string)$bgSpec['value'] : (string)$bg);
+            $text = $listeText($text, $listeP, $listeAktiv, (string)$fg, $listeFarbe ?? (string)$accent, ($bgSpec['type'] ?? '') === 'color' ? (string)$bgSpec['value'] : (string)$bg);
         }
         if ($L['title']) {
             $ts = is_array($L['titleStil']) && $L['titleStil'] ? $L['titleStil'] : $bs;
@@ -997,7 +1006,7 @@ foreach ($in['slides'] as $si => $s) {
         }
     }
     if ($listeP !== null && $L === null) {
-        $text = $listeText($text, $listeP, $listeAktiv, (string)$fg, (string)$accent, (string)$bg);
+        $text = $listeText($text, $listeP, $listeAktiv, (string)$fg, $listeFarbe ?? (string)$accent, (string)$bg);
     }
     if ($listeP !== null && $L !== null && !$contents && ($L['slotObjs']['content'] ?? [])) {
         $contents = [$text];   // Liste ins Inhaltsfeld des Layouts (Lage und Schrift der Vorlage); Titel ging ins Titelfeld
