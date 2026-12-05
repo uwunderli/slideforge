@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.39.7] - 2026-12-05
+
+### Changed
+- Zeitstrahl (neue Importe, `gap` gesetzt, ab drei Ereignissen): gleiche Kastenbreite ≤ (2 Plätze der Seite − `gap`), Kasten mittig auf dem Ereignis, Ereignisse gleichmässig zwischen halber Kastenbreite und Strahlende verteilt (kein Klemmen an den Rand, das die Kästen ineinander schob), Nachbarn einer Seite mindestens `gap` auseinander; unter 300 px Kastenbreite zwei Ebenen je Seite (nah/fern). Jahresbeschriftungen an der Achse, Kästen mit Abstand dahinter. Gleiche Rechnung in `sf-timeline.js` und `TimelineRenderer.php`; bestehende Zeitstrahlen unverändert.
+- Import: Blöcke (Zeitstrahl, Tabelle, Bilder) in Layouts mit niedrigem Inhaltsfeld reichen bis 80 px über den unteren Rand (bisher nur die Feldhöhe → Zeitstrahl oben, untere Hälfte leer); der einzige Block ist in der Fläche unter der Überschrift zentriert. Das behebt auch die winzige Tabellenschrift (Tabellen bekamen nur ~100 px Höhe und fielen auf 12 px zurück): 7 Zeilen füllen jetzt ca. 700 px mit ca. 30 px Schrift.
+
 ## [4.39.6] - 2026-12-05
 
 ### Fixed

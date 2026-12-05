@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **5.12. 4.39.7 (`entwickler/sf-zeitstrahl-2` auf 1c8492e):** Zeitstrahl ohne Überlappung, mittig, zentriert in der Fläche. Nicht ausgeliefert/gesehen.
 - **5.12. 4.39.6 (`entwickler/sf-rollen-liste-2` auf 50c66a1):** Controller-Befund zu 4.39.5 (CHANGELOG-Verlust wiederhergestellt, Zeitstrahl nur mit gap, legacyRanking). Nicht ausgeliefert.
 - **5.12. 4.39.5 (`entwickler/sf-rollen-liste` auf a32d0d8):** Rollen auf importierte Objekte, Listen-Layout und -Schrift. Nicht ausgeliefert, nicht gesehen.
 - **5.12. 4.39.4 (`entwickler/sf-zeitstrahl` auf 70c66c8):** Zeitstrahl (Markdown, Abstände, zentriert) und Tabellen (Schrift, Breiten) im Import. Nicht ausgeliefert, nicht gesehen.

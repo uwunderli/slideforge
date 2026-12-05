@@ -224,6 +224,26 @@
       return { e: e, i: i, cx: slot * (i + 0.5), side: side, cat: catOf[e.cat] || d.cats[0] };
     });
 
+    /* Neue Importe (gap > 0), ab drei Ereignissen (4.39.7): gleiche Kastenbreite, Kasten mittig auf dem Ereignis, Ereignisse gleichmässig zwischen
+       halber Kastenbreite und Strahlende verteilt (nichts wird an den Rand geklemmt), Nachbarn einer Seite mindestens `gap` auseinander; reicht die Breite
+       nicht (Kasten unter 300 px), zwei Ebenen je Seite (nah/fern). */
+    var spaced = d.gap > 0 && n >= 3, bwS = 0, lvN = 1, lvH = {};
+    if (spaced) {
+      var axEnd = W - arrowLen;
+      var bwFor = function (k) { return (k * axEnd - gap * (n - 1)) / (n - 1 + k); };
+      lvN = (Math.min(W * 0.4, bwFor(2)) >= 300 || n < 5) ? 1 : 2;
+      bwS = Math.max(120, Math.min(W * 0.4, bwFor(lvN * 2)));
+      var Dx = (axEnd - bwS) / (n - 1), cntS = { top: 0, bottom: 0 }, padS = Math.round(f.text * 0.55);
+      evs.forEach(function (v, i) {
+        v.cx = bwS / 2 + i * Dx;
+        v.level = (cntS[v.side]++) % lvN;
+        var tl = wrap(v.e.title, bwS - 2 * padS, f.title, true), xl = wrap(v.e.text, bwS - 2 * padS, f.text, false);
+        v.bhS = Math.max(tl.length * f.title * 1.2 + (tl.length && xl.length ? f.text * 0.35 : 0) + xl.length * f.text * 1.25 + 2 * padS, f.text * 1.6);
+        var key = v.side + v.level;
+        lvH[key] = Math.max(lvH[key] || 0, v.bhS);
+      });
+    }
+
     var axisEnd = W - arrowLen;
     out.push({ k: 'line', x1: 0, y1: axisY, x2: r1(ax.arrow ? axisEnd + 1 : W), y2: axisY, stroke: ax.color, sw: aw, part: 'axis' });
     if (ax.arrow) {
@@ -235,8 +255,8 @@
     evs.forEach(function (v) {
       var near = Infinity;
       evs.forEach(function (o) { if (o !== v && o.side === v.side) near = Math.min(near, Math.abs(o.cx - v.cx)); });
-      var bw = Math.max(60, Math.min(near - gap, W * 0.4));
-      var bx = Math.max(0, Math.min(W - bw, v.cx - bw / 2));
+      var bw = spaced ? bwS : Math.max(60, Math.min(near - gap, W * 0.4));
+      var bx = spaced ? v.cx - bw / 2 : Math.max(0, Math.min(W - bw, v.cx - bw / 2));
       var pad = Math.round(f.text * 0.55);
       var tw = bw - 2 * pad;
       var tLines = wrap(v.e.title, tw, f.title, true);
@@ -245,7 +265,10 @@
       var contentH = tLines.length * lhT + (tLines.length && xLines.length ? f.text * 0.35 : 0) + xLines.length * lhX;
       var bh = Math.max(contentH + 2 * pad, f.text * 1.6);
       var by;
-      if (v.side === 'top') {
+      if (spaced) {   // Ebene 0 nah an der Achse, Ebene 1 dahinter mit Abstand
+        var off0 = v.level === 1 ? (lvH[v.side + '0'] || 0) + gap : 0;
+        by = v.side === 'top' ? axisY - stem - off0 - bh : axisY + stem + off0;
+      } else if (v.side === 'top') {
         by = Math.max(0, axisY - stem - bh);
         if (by + bh > axisY - dotR - 4) by = axisY - dotR - 4 - bh;
       } else {

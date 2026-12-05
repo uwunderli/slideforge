@@ -249,6 +249,31 @@ class TimelineRenderer
             $evs[] = ['e' => $e, 'i' => $i, 'cx' => $slot * ($i + 0.5), 'side' => $side, 'cat' => $catOf[$e['cat']] ?? $d['cats'][0]];
         }
 
+        // Neue Importe (gap > 0), ab drei Ereignissen (4.39.7): gleiche Kastenbreite, Kasten mittig auf dem Ereignis, Ereignisse gleichmässig zwischen halber
+        // Kastenbreite und Strahlende verteilt (nichts wird an den Rand geklemmt), Nachbarn einer Seite mindestens `gap` auseinander; reicht die Breite nicht
+        // (Kasten unter 300 px), zwei Ebenen je Seite (nah/fern). Gleiche Rechnung wie SfTimeline.layout.
+        $spaced = $d['gap'] > 0 && $n >= 3;
+        $bwS = 0.0;
+        $lvH = [];
+        if ($spaced) {
+            $axEnd = $W - $arrowLen;
+            $bwFor = static fn(int $k): float => ($k * $axEnd - $gap * ($n - 1)) / ($n - 1 + $k);
+            $lvN = (min($W * 0.4, $bwFor(2)) >= 300 || $n < 5) ? 1 : 2;
+            $bwS = max(120, min($W * 0.4, $bwFor($lvN * 2)));
+            $Dx = ($axEnd - $bwS) / ($n - 1);
+            $cntS = ['top' => 0, 'bottom' => 0];
+            $padS = round($f['text'] * 0.55);
+            foreach ($evs as $i => $v) {
+                $evs[$i]['cx'] = $bwS / 2 + $i * $Dx;
+                $evs[$i]['level'] = $cntS[$v['side']]++ % $lvN;
+                $tl = self::wrap($v['e']['title'], $bwS - 2 * $padS, $f['title'], true);
+                $xl = self::wrap($v['e']['text'], $bwS - 2 * $padS, $f['text'], false);
+                $bhS = max(count($tl) * $f['title'] * 1.2 + (($tl && $xl) ? $f['text'] * 0.35 : 0) + count($xl) * $f['text'] * 1.25 + 2 * $padS, $f['text'] * 1.6);
+                $key = $v['side'] . $evs[$i]['level'];
+                $lvH[$key] = max($lvH[$key] ?? 0, $bhS);
+            }
+        }
+
         $axisEnd = $W - $arrowLen;
         $out[] = ['k' => 'line', 'x1' => 0, 'y1' => $axisY, 'x2' => self::r1($ax['arrow'] ? $axisEnd + 1 : $W), 'y2' => $axisY, 'stroke' => $ax['color'], 'sw' => $aw];
         if ($ax['arrow']) {
@@ -264,8 +289,8 @@ class TimelineRenderer
                     $near = min($near, abs($o['cx'] - $v['cx']));
                 }
             }
-            $bw = max(60, min($near - $gap, $W * 0.4));
-            $bx = max(0, min($W - $bw, $v['cx'] - $bw / 2));
+            $bw = $spaced ? $bwS : max(60, min($near - $gap, $W * 0.4));
+            $bx = $spaced ? $v['cx'] - $bw / 2 : max(0, min($W - $bw, $v['cx'] - $bw / 2));
             $pad = round($f['text'] * 0.55);
             $tw = $bw - 2 * $pad;
             $tLines = self::wrap($v['e']['title'], $tw, $f['title'], true);
@@ -274,7 +299,10 @@ class TimelineRenderer
             $lhX = $f['text'] * 1.25;
             $contentH = count($tLines) * $lhT + (($tLines && $xLines) ? $f['text'] * 0.35 : 0) + count($xLines) * $lhX;
             $bh = max($contentH + 2 * $pad, $f['text'] * 1.6);
-            if ($v['side'] === 'top') {
+            if ($spaced) {   // Ebene 0 nah an der Achse, Ebene 1 dahinter mit Abstand
+                $off0 = $v['level'] === 1 ? ($lvH[$v['side'] . '0'] ?? 0) + $gap : 0;
+                $by = $v['side'] === 'top' ? $axisY - $stem - $off0 - $bh : $axisY + $stem + $off0;
+            } elseif ($v['side'] === 'top') {
                 $by = max(0, $axisY - $stem - $bh);
                 if ($by + $bh > $axisY - $dotR - 4) {
                     $by = $axisY - $dotR - 4 - $bh;

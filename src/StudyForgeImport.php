@@ -877,30 +877,41 @@ $fitTimeline = static function (array $evs, float $W, float $H) use ($estLines):
     $arrow = 21.0;
     $slot = ($W - $arrow) / $n;
     $dotR = 12.0;
+    $axEnd = $W - $arrow;
     $lab0 = (int)max(22, min(32, 36 - $n * 0.5));
     for ($lab = $lab0; $lab >= 22; $lab -= 2) {
         $title = (int)round($lab * 0.85);
         $text = (int)round($lab * 0.75);
         $pad = (int)round($text * 0.55);
         $ss = (int)round($lab * 0.65);
+        // Kastenbreite/Ebenen wie der Zeichner (gap > 0, ab drei Ereignissen): gleiche Breite, mittig, gleichmässig verteilt
+        $lv = 1;
+        if ($n >= 3) {
+            $bwFor = static fn(int $k): float => ($k * $axEnd - $gap * ($n - 1)) / ($n - 1 + $k);
+            $lv = (min($W * 0.4, $bwFor(2)) >= 300 || $n < 5) ? 1 : 2;
+            $bw = max(120.0, min($W * 0.4, $bwFor($lv * 2)));
+        } else {
+            $bw = min($W * 0.4, $slot * 2 - $gap);
+        }
+        $tw = $bw - 2 * $pad;
         $lblMax = 0.0;
-        $maxBh = 0.0;
+        $lvH = [];
+        $cnt = ['t' => 0, 'b' => 0];
         foreach ($evs as $i => $e) {
             $lblMax = max($lblMax, $estLines((string)$e['label'], $slot * 0.96, $lab, true) * $lab * 1.15 + ((string)$e['sub'] !== '' ? $estLines((string)$e['sub'], $slot * 0.96, $ss) * $ss * 1.2 : 0));
-            $near = INF;
-            foreach ($evs as $j => $o) {
-                if ($j !== $i && ($j % 2) === ($i % 2)) {
-                    $near = min($near, abs($j - $i) * $slot);
-                }
-            }
-            $bw = max(60.0, min($near - $gap, $W * 0.4));
-            $tw = $bw - 2 * $pad;
             $tl = (string)$e['title'] !== '' ? $estLines((string)$e['title'], $tw, $title, true) : 0;
             $xl = (string)$e['text'] !== '' ? $estLines((string)$e['text'], $tw, $text) : 0;
-            $maxBh = max($maxBh, max($tl * $title * 1.2 + ($tl && $xl ? $text * 0.35 : 0) + $xl * $text * 1.25 + 2 * $pad, $text * 1.6));
+            $bh = max($tl * $title * 1.2 + ($tl && $xl ? $text * 0.35 : 0) + $xl * $text * 1.25 + 2 * $pad, $text * 1.6);
+            $side = ($i % 2 === 0) ? 't' : 'b';
+            $level = $cnt[$side]++ % $lv;
+            $lvH[$side . $level] = max($lvH[$side . $level] ?? 0, $bh);
         }
         $stem = max($dotR + 24, $H * 0.12, $dotR + max(8, $lab * 0.3) + $lblMax + 12);
-        if ($maxBh <= $H / 2 - $stem - 4) {
+        $need = 0.0;
+        foreach (['t', 'b'] as $sd) {
+            $need = max($need, ($lvH[$sd . '0'] ?? 0) + ($lv === 2 ? $gap + ($lvH[$sd . '1'] ?? 0) : 0));
+        }
+        if ($need <= $H / 2 - $stem - 4) {
             return ['lab' => $lab, 'gap' => $gap, 'dense' => false];
         }
     }
@@ -1187,7 +1198,8 @@ foreach ($in['slides'] as $si => $s) {
     $imgTop = $text !== '' ? $my + $tH + 20 : $my;
     // Tabellen und Zeitstrahl teilen sich den Bereich unter dem Text; Bilder (falls auch da) bekommen den unteren Teil
     $blocks = count($tabs) + ($tlEvents ? 1 : 0);
-    $areaBottom = $L !== null ? $my + $mh : $H - 40;
+    // Layouts mit niedrigem Inhaltsfeld (das Feld wächst nach unten): Blöcke dürfen bis kurz über den unteren Rand reichen (4.39.7)
+    $areaBottom = $L !== null ? max($my + $mh, $H - 80) : $H - 40;
     if ($blocks && $imgs) {
         $imgTop = $imgTop + intdiv($areaBottom - $imgTop, 2);
         $areaBottom = $imgTop - 20;
@@ -1250,7 +1262,7 @@ foreach ($in['slides'] as $si => $s) {
             ];
         }
     }
-    $imgObjs = $imgs ? $layoutImages($imgs, $imgTop, $mx, $mw, $L !== null ? $my + $mh : null) : [];
+    $imgObjs = $imgs ? $layoutImages($imgs, $imgTop, $mx, $mw, $L !== null ? max($my + $mh, $H - 80) : null) : [];
     if ($verseMode === 'inline' && $vs) {
         $y = $text !== '' ? ($L !== null ? $my + (int)($mh * 0.55) : (int)($H * 0.55)) : $my;
         $blocks = array_map(static fn($v) => ($v['ref'] !== '' ? '**' . $v['ref'] . '**' . ($v['bible'] !== '' ? ' (' . $v['bible'] . ')' : '') . "\n" : '') . $v['text'], $vs);
