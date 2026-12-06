@@ -109,6 +109,9 @@ if (!defined('CHURCHFORGE_SHARED_PATH')) {
 }
 require_once $sharedPath . '/bootstrap.php';
 
+// PHP-Zeitzone aus dem Hub (Rückfall Europe/Zurich), vor jeder Datums-/Zeitverwendung.
+SfZeitzone::anwenden();
+
 // Anmeldung nur ueber den Hub: Sitzung aus Hub-Cookie bzw. hub_session uebernehmen.
 Auth::bootstrapHub();
 

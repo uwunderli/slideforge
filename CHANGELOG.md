@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.40.2] - 2026-12-06
+
+### Fixed
+- PHP-Zeitzone kommt aus dem Hub (`api/zeitzone.php`, 10 Min Zwischenspeicher, Rückfall Europe/Zurich) statt aus dem Container (UTC); gilt für Datenfeld/DynText, Kalender und Haken.
+
 ## [4.40.1] - 2026-12-06
 
 ### Fixed
