@@ -17,6 +17,8 @@ function present_ribbon_command_catalog(): array
         ['id' => 'device_pick', 'kind' => 'command', 'category' => 'present', 'labelKey' => 'present.device_pick', 'icon' => 'device', 'domId' => 'presentDevicePickBtn', 'visibleWhen' => ['canBroadcast'], 'gridSpan' => ['cols' => 2, 'rows' => 2]],
         /* 4.27.0: «Bildschirme» — Präsentation auf die SignForge-Bildschirme mit dem Baustein «SlideForge live» (an/aus) */
         ['id' => 'bildschirme', 'kind' => 'command', 'category' => 'present', 'labelKey' => 'present.bildschirme', 'titleKey' => 'present.bildschirme_hint', 'icon' => 'device', 'domId' => 'presentBildschirmeBtn', 'visibleWhen' => ['canBroadcast'], 'gridSpan' => ['cols' => 2, 'rows' => 2]],
+        /* 4.40.0: «Bildschirme trennen» — alle Bildschirme dieser Präsentation trennen (Hub-Geräte und SignForge «SlideForge live») */
+        ['id' => 'bildschirme_trennen', 'kind' => 'command', 'category' => 'present', 'labelKey' => 'present.bildschirme_trennen', 'titleKey' => 'present.bildschirme_trennen_hint', 'icon' => 'device_off', 'domId' => 'presentBildschirmeTrennenBtn', 'visibleWhen' => ['canBroadcast'], 'gridSpan' => ['cols' => 2, 'rows' => 2]],
         ['id' => 'widget:local_present', 'kind' => 'widget', 'category' => 'present', 'labelKey' => 'present.local_present', 'templateId' => 'widget-present-local', 'visibleWhen' => ['canBroadcast'], 'gridSpan' => ['cols' => 5, 'rows' => 2]],
 
         ['id' => 'panel_next', 'kind' => 'command', 'category' => 'settings', 'labelKey' => 'ribbon.panel_next_short', 'icon' => 'present_local', 'gridSpan' => ['cols' => 2, 'rows' => 2]],

@@ -550,6 +550,8 @@ return [
     'present.device_pick' => 'Apparats',
     'present.bildschirme' => 'Visurs',
     'present.bildschirme_hint' => 'Mussar la preschentaziun sin ils visurs SignForge cun il bloc «SlideForge live». Deactivà = mo exercitar qua.',
+    'present.bildschirme_trennen' => 'Deconnectar ils visurs',
+    'present.bildschirme_trennen_hint' => 'Deconnectar tut ils visurs che mussan questa preschentaziun (apparats e visurs SignForge). L\'editur resta avert.',
     'present.local_present' => 'Preschuitar localmain',
     'present.screen_label' => 'Scherm',
     'present.screen_primary' => 'Scherm principal',

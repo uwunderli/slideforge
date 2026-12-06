@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **6.12. 4.40.0 (`entwickler/sf-bildschirme-trennen` auf v4.39.10):** Knopf «Bildschirme trennen» (Editor-Reiter Präsentation + Präsentationsmodus-Gruppe Geräte). Trennt gemerkte Hub-Geräte (`geraete.json` je Präsentation, Abgleich über Titel mit `zeigt`) und schaltet «Bildschirme» (SignForge live) aus. Nicht ausgeliefert, UI nicht im Browser geprüft. Bericht `_berichte/entwickler/slideforge-bildschirme-trennen-2026-12-06.md`. Achtung: lokales `main` ist alt (4.37.0), Basis war Tag v4.39.10.
 - **5.12. 4.39.10 (`entwickler/sf-bibelvers-leer` auf 2982fe0):** Bibelvers-Block ohne leere Folie. Nicht ausgeliefert.
 - **5.12. 4.39.9 (`entwickler/sf-tabellenschrift` auf b9f4df7):** eine Tabellenschrift je Präsentation, Listen nie auf Abschnitt/Titel. Nicht ausgeliefert.
 - **5.12. 4.39.8 (`entwickler/sf-layoutname` auf cba9bdf):** Layoutnamen robust zuordnen, Listen nie «Abschnitt». Nicht ausgeliefert.

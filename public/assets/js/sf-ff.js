@@ -428,9 +428,65 @@
       });
     } });
   }
+  // ------------------------------------------------- Bildschirme trennen (4.40.0)
+  // Trennt alle Bildschirme dieser Präsentation (Hub-Geräte, die wir bespielt haben, und die SignForge-Bildschirme «SlideForge live»).
+  // Recht (Bearbeiten) prüft der Server; hier nur Zahl, Rückfrage und Meldung. Knopf inaktiv, solange nichts verbunden ist.
+  function bildschirmeTrennen(id) {
+    var zahl = { geraete: 0, live: false };
+    function knoepfe() { return document.querySelectorAll('[data-ribbon-command="bildschirme_trennen"]'); }
+    function zeige() {
+      var aktiv = zahl.geraete > 0 || zahl.live;
+      var info = zahl.geraete > 0 ? zahl.geraete + (zahl.geraete === 1 ? ' Bildschirm verbunden' : ' Bildschirme verbunden') + (zahl.live ? ' + SignForge-Bildschirme' : '')
+        : (zahl.live ? 'SignForge-Bildschirme verbunden' : 'Keine Bildschirme verbunden');
+      knoepfe().forEach(function (b) {
+        if (b.dataset.sfTitel === undefined) b.dataset.sfTitel = b.getAttribute('title') || '';
+        var basis = b.dataset.sfTitel;
+        b.disabled = !aktiv;
+        b.setAttribute('aria-disabled', aktiv ? 'false' : 'true');
+        b.setAttribute('title', (basis ? basis + '\n' : '') + info);
+      });
+    }
+    function holen() {
+      return fetch(DEV + '?action=trennen_zahl&id=' + encodeURIComponent(id), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+        .catch(function () { return { ok: false }; })
+        .then(function (j) {
+          zahl = j && j.ok ? { geraete: Number(j.geraete) || 0, live: !!j.live } : { geraete: 0, live: false };
+          zeige();
+          return zahl;
+        });
+    }
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ribbon-command="bildschirme_trennen"]');
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      holen().then(function (z) {
+        if (z.geraete === 0 && !z.live) { toast('success', 'Keine Bildschirme verbunden.'); return; }
+        var was = z.geraete > 0 ? z.geraete + (z.geraete === 1 ? ' Bildschirm' : ' Bildschirme') + (z.live ? ' und die SignForge-Bildschirme' : '') : 'Die SignForge-Bildschirme';
+        return confirmAsk('Bildschirme trennen', was + ' von dieser Präsentation trennen? Der Editor bleibt offen.', 'Trennen').then(function (ja) {
+          if (!ja) return;
+          return devSend({ action: 'trennen', id: id }).then(function (r) {
+            if (!r || !r.ok) { toast('error', (r && r.message) || 'Das Trennen ging nicht.'); return; }
+            var n = Number(r.getrennt) || 0;
+            var text = n + (n === 1 ? ' Bildschirm getrennt' : ' Bildschirme getrennt') + (r.live ? ', SignForge-Bildschirme abgeschaltet' : '') + '.';
+            if (r.abgelehnt) text += ' ' + r.abgelehnt + ' ohne Recht nicht getrennt.';
+            toast(r.abgelehnt ? 'error' : 'success', text);
+            return holen();
+          });
+        });
+      });
+    }, true);
+    document.addEventListener('sf:ribbon-rendered', zeige);
+    setInterval(function () { if (!document.hidden) holen(); }, 15000);
+    holen();
+    // Ribbon wird erst nach dem Laden gezeichnet: kurz danach noch einmal anwenden.
+    setTimeout(zeige, 1500);
+  }
   /** Presenter (present.php): Gruppe «Geräte» im Menüband – Registrieren und Geräte. */
   function present(cfg) {
     csrf = cfg.csrf;
+    bildschirmeTrennen(cfg.id);
     var openDevices = function () { devices(cfg.id, { onRegister: openRegister }); };
     var openRegister = function () { register({ after: openDevices }); };
     document.addEventListener('click', function (e) {
@@ -500,6 +556,7 @@
   // ---------------------------------------------------------------- Editor
   function editor(cfg) {
     csrf = cfg.csrf;
+    bildschirmeTrennen(cfg.id);
     var st = cfg.status || {};
     var busy = false, again = false, blocked = '';
     function show(text, kind) {

@@ -44,6 +44,84 @@ final class Geraete
         return ['ok' => $r['ok'], 'error' => $r['ok'] ? '' : (string)($r['json']['error'] ?? $r['error'])];
     }
 
+    /* ---------- Bildschirme trennen (4.40.0) ---------- */
+
+    /** Merkt, welches Gerät wir mit dieser Präsentation bespielt haben (`<Präsentation>/geraete.json`: Gerät → gesendeter Titel). */
+    public static function merken(string $id, string $geraet, string $titel): void
+    {
+        Storage::update(Presentation::dir($id) . '/geraete.json', static function ($d) use ($geraet, $titel) {
+            $d = is_array($d) ? $d : [];
+            $d[$geraet] = ['titel' => $titel, 'seit' => time()];
+            return $d;
+        }, []);
+    }
+
+    /** Vergisst ein Gerät (geleert oder getrennt). */
+    public static function vergessen(string $id, string $geraet): void
+    {
+        Storage::update(Presentation::dir($id) . '/geraete.json', static function ($d) use ($geraet) {
+            $d = is_array($d) ? $d : [];
+            unset($d[$geraet]);
+            return $d;
+        }, []);
+    }
+
+    /**
+     * Geräte, die diese Präsentation jetzt noch zeigen: von uns gemerkt UND laut Hub aktuell mit dem damals gesendeten Titel belegt.
+     * Ein Gerät, das inzwischen etwas anderes zeigt, zählt nicht (und wird vergessen).
+     * @return array{ok:bool,geraete:list<array{id:string,name:string}>,error:string}
+     */
+    public static function verbundene(string $person, string $id): array
+    {
+        $gemerkt = Storage::read(Presentation::dir($id) . '/geraete.json', []);
+        if (!is_array($gemerkt) || $gemerkt === []) {
+            return ['ok' => true, 'geraete' => [], 'error' => ''];
+        }
+        $l = self::liste($person);
+        if (!$l['ok']) {
+            return ['ok' => false, 'geraete' => [], 'error' => $l['error'] !== '' ? $l['error'] : 'unreachable'];
+        }
+        $aus = [];
+        foreach ($l['geraete'] as $g) {
+            $gid = (string)($g['id'] ?? '');
+            $m = $gemerkt[$gid] ?? null;
+            if (is_array($m) && is_array($g['zeigt'] ?? null) && (string)($g['zeigt']['titel'] ?? '') === (string)($m['titel'] ?? '')) {
+                $aus[] = ['id' => $gid, 'name' => (string)($g['name'] ?? '')];
+            }
+        }
+        $ids = array_column($aus, 'id');
+        foreach (array_keys($gemerkt) as $gid) {
+            if (!in_array((string)$gid, $ids, true)) {
+                self::vergessen($id, (string)$gid);
+            }
+        }
+        return ['ok' => true, 'geraete' => $aus, 'error' => ''];
+    }
+
+    /**
+     * Alle Geräte dieser Präsentation leeren; das Recht je Gerät prüft der Hub.
+     * @return array{ok:bool,getrennt:int,abgelehnt:int,error:string}
+     */
+    public static function trennen(string $person, string $id): array
+    {
+        $v = self::verbundene($person, $id);
+        if (!$v['ok']) {
+            return ['ok' => false, 'getrennt' => 0, 'abgelehnt' => 0, 'error' => $v['error']];
+        }
+        $ok = 0;
+        $nein = 0;
+        foreach ($v['geraete'] as $g) {
+            $r = self::zeigen($person, $g['id'], '', '');
+            if ($r['ok']) {
+                self::vergessen($id, $g['id']);
+                $ok++;
+            } else {
+                $nein++;
+            }
+        }
+        return ['ok' => true, 'getrennt' => $ok, 'abgelehnt' => $nein, 'error' => ''];
+    }
+
     /** Gerät die Seite neu laden lassen (3.6.6, Hub ≥ 2.33.11 `op=neuladen`); Recht prüft der Hub. @return array{ok:bool,error:string} */
     public static function neuladen(string $person, string $geraet): array
     {

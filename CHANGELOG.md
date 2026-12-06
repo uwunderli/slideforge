@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.40.0] - 2026-12-06
+
+### Added
+- Knopf «Bildschirme trennen» (Menüband-Reiter «Präsentation» im Editor, Gruppe «Geräte» im Präsentationsmodus; Icon, Mouseover mit Kürzel und Anzahl, Kürzel im Dialog «Ribbon anpassen» einstellbar): trennt alle Bildschirme, die diese Präsentation zeigen. Hub-Anzeigegeräte, die von SlideForge mit dieser Präsentation bespielt wurden (`<Präsentation>/geraete.json`), werden geleert; «Bildschirme» (SignForge «SlideForge live») wird ausgeschaltet. Nur mit Bearbeiten-Recht, Rückfrage nur bei verbundenen Bildschirmen, Knopf inaktiv ohne; Meldung «N Bildschirme getrennt». `geraet_api.php`: `trennen_zahl`, `trennen`.
+
 ## [4.39.10] - 2026-12-05
 
 ### Fixed

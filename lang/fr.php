@@ -557,6 +557,8 @@ return [
     'present.device_pick' => 'Appareils',
     'present.bildschirme' => 'Écrans',
     'present.bildschirme_hint' => 'Diffuser la présentation sur les écrans SignForge avec le bloc «SlideForge live». Désactivé = répéter ici seulement.',
+    'present.bildschirme_trennen' => 'Déconnecter les écrans',
+    'present.bildschirme_trennen_hint' => 'Déconnecter tous les écrans qui affichent cette présentation (appareils et écrans SignForge). L\'éditeur reste ouvert.',
     'present.local_present' => 'Présenter localement',
     'present.screen_label' => 'Écran',
     'present.screen_primary' => 'Écran principal',

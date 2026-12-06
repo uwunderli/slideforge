@@ -671,6 +671,8 @@ return [
     'present.device_pick' => 'Geräte',
     'present.bildschirme' => 'Bildschirme',
     'present.bildschirme_hint' => 'Präsentation auf die SignForge-Bildschirme mit dem Baustein «SlideForge live» geben. Aus = nur hier üben.',
+    'present.bildschirme_trennen' => 'Bildschirme trennen',
+    'present.bildschirme_trennen_hint' => 'Alle Bildschirme trennen, die diese Präsentation zeigen (Geräte und SignForge-Bildschirme). Der Editor bleibt offen.',
     'present.local_present' => 'Lokal präsentieren',
     'present.screen_label' => 'Bildschirm',
     'present.screen_primary' => 'Hauptbildschirm',

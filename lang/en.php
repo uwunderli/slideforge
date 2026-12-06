@@ -592,6 +592,8 @@ return [
     'present.device_pick' => 'Devices',
     'present.bildschirme' => 'Screens',
     'present.bildschirme_hint' => 'Show the presentation on the SignForge screens with the «SlideForge live» block. Off = rehearse here only.',
+    'present.bildschirme_trennen' => 'Disconnect screens',
+    'present.bildschirme_trennen_hint' => 'Disconnect all screens showing this presentation (devices and SignForge screens). The editor stays open.',
     'present.local_present' => 'Present locally',
     'present.screen_label' => 'Screen',
     'present.screen_primary' => 'Primary screen',
