@@ -1554,7 +1554,7 @@ window.SF_BOOTSTRAP = <?= json_encode($bootstrap, JSON_UNESCAPED_UNICODE) ?>;
 <script src="assets/js/sf-keytips-side.js?v=<?= ASSET_VERSION ?>"></script>
 <?php $ffStatus = Workspace::status($id, (string)$me['id']); if ($ffStatus !== null): ?>
 <script src="assets/js/sf-ff.js?v=<?= ASSET_VERSION ?>"></script>
-<script>SfFf.editor(<?= json_encode(['id' => $id, 'csrf' => csrf_token(), 'status' => $ffStatus], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>);</script>
+<script>SfFf.editor(<?= json_encode(['id' => $id, 'csrf' => csrf_token(), 'status' => $ffStatus, 'canEdit' => $canEdit], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>);</script>
 <?php endif; ?>
 <?php endif; // canEdit-Verzweigung Modals/Skripte ?>
 <?php $sfStatusFile = is_array($ffStatus ?? null) ? (string)($ffStatus['name'] ?? '') : ''; require __DIR__ . '/includes/statusbar.php'; ?>

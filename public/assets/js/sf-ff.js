@@ -431,7 +431,7 @@
   // ------------------------------------------------- Bildschirme trennen (4.40.0)
   // Trennt alle Bildschirme dieser Präsentation (Hub-Geräte, die wir bespielt haben, und die SignForge-Bildschirme «SlideForge live»).
   // Recht (Bearbeiten) prüft der Server; hier nur Zahl, Rückfrage und Meldung. Knopf inaktiv, solange nichts verbunden ist.
-  function bildschirmeTrennen(id) {
+  function bildschirmeTrennen(id, canEdit) {
     var zahl = { geraete: 0, live: false };
     function knoepfe() { return document.querySelectorAll('[data-ribbon-command="bildschirme_trennen"]'); }
     function zeige() {
@@ -478,6 +478,8 @@
       });
     }, true);
     document.addEventListener('sf:ribbon-rendered', zeige);
+    // ohne Bearbeiten-Recht antwortet der Server mit 403: dann weder abfragen noch im Takt wiederholen (4.40.1)
+    if (!canEdit) { zeige(); return; }
     setInterval(function () { if (!document.hidden) holen(); }, 15000);
     holen();
     // Ribbon wird erst nach dem Laden gezeichnet: kurz danach noch einmal anwenden.
@@ -486,7 +488,7 @@
   /** Presenter (present.php): Gruppe «Geräte» im Menüband – Registrieren und Geräte. */
   function present(cfg) {
     csrf = cfg.csrf;
-    bildschirmeTrennen(cfg.id);
+    bildschirmeTrennen(cfg.id, !!cfg.canEdit);
     var openDevices = function () { devices(cfg.id, { onRegister: openRegister }); };
     var openRegister = function () { register({ after: openDevices }); };
     document.addEventListener('click', function (e) {
@@ -556,7 +558,7 @@
   // ---------------------------------------------------------------- Editor
   function editor(cfg) {
     csrf = cfg.csrf;
-    bildschirmeTrennen(cfg.id);
+    bildschirmeTrennen(cfg.id, !!cfg.canEdit);
     var st = cfg.status || {};
     var busy = false, again = false, blocked = '';
     function show(text, kind) {

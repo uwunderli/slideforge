@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.40.1] - 2026-12-06
+
+### Fixed
+- «Bildschirme trennen»: Personen ohne Bearbeiten-Recht fragen die Anzahl nicht mehr ab (vorher 403 im 15-s-Takt).
+
 ## [4.40.0] - 2026-12-06
 
 ### Added
