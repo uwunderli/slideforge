@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **6.12. 4.41.0 (`entwickler/sf-kalender-signforge` auf 4.40.2, `wt-sf-kalender-sg`):** Kalender-Objekt lädt im SignForge-Player im Takt neu: Haken `public/hooks/kalender.php` (POST {kalender} → {ok,svg}), Laufzeit über `SF_DATENFELD_URL` (`&art=kalender`). Nicht ausgeliefert; zuerst SF, dann SignForge 0.9.2 (Zweig `entwickler/sg-kalender`).
 - **6.12. 4.40.2 (`entwickler/sf-zeitzone` auf v4.40.1):** PHP-Zeitzone aus Hub `api/zeitzone.php` (SfZeitzone, Aufruf in config.php), Rückfall Europe/Zurich. Nicht ausgeliefert; braucht Hub-Zweig `entwickler/hub-zeitzone` live.
 
 - **6.12. 4.40.0 (`entwickler/sf-bildschirme-trennen` auf v4.39.10):** Knopf «Bildschirme trennen» (Editor-Reiter Präsentation + Präsentationsmodus-Gruppe Geräte). Trennt gemerkte Hub-Geräte (`geraete.json` je Präsentation, Abgleich über Titel mit `zeigt`) und schaltet «Bildschirme» (SignForge live) aus. Nicht ausgeliefert, UI nicht im Browser geprüft. Bericht `_berichte/entwickler/slideforge-bildschirme-trennen-2026-12-06.md`. Achtung: lokales `main` ist alt (4.37.0), Basis war Tag v4.39.10.

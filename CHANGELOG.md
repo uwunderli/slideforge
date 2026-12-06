@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.41.0] - 2026-12-06
+
+### Fixed
+- Kalender-Objekt lädt im SignForge-Player im Takt wirklich neu: Laufzeit nimmt bei gesetztem `window.SF_DATENFELD_URL` den Gastgeber-Vertrag (`?objekt=<id>&art=kalender` → `{ok, svg}`), neuer Haken `hooks/kalender.php` (signierter AppCall); Render-Haken liefert das Kalender-Skript mit. In SlideForge selbst bleibt es bei `kalender.php`.
+
 ## [4.40.2] - 2026-12-06
 
 ### Fixed

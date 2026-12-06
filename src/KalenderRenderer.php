@@ -653,9 +653,12 @@ class KalenderRenderer
         }
         $attr = '';
         $oid = (string)($obj['id'] ?? '');
-        if ($praesentation !== null && $praesentation !== '' && preg_match('/^[A-Za-z0-9_-]{1,64}$/', $oid) === 1) {
-            $src = 'kalender.php?id=' . rawurlencode($praesentation) . '&obj=' . rawurlencode($oid);
-            $attr = ' data-sf-kal-src="' . h($src) . '" data-sf-kal-takt="' . (int)$d['k']['takt'] . '"';
+        if (preg_match('/^[A-Za-z0-9_-]{1,64}$/', $oid) === 1) {
+            /* 4.41.0: Objekt-ID + Takt immer (Gastgeber-Vertrag SF_DATENFELD_URL, SignForge); `src` nur in SlideForge selbst. */
+            $attr = ' data-sf-kal-id="' . h($oid) . '" data-sf-kal-takt="' . (int)$d['k']['takt'] . '"';
+            if ($praesentation !== null && $praesentation !== '') {
+                $attr .= ' data-sf-kal-src="' . h('kalender.php?id=' . rawurlencode($praesentation) . '&obj=' . rawurlencode($oid)) . '"';
+            }
         }
         return '<div class="sf-kal"' . $attr . ' style="width:100%;height:100%;">' . $svg . '</div>';
     }
@@ -667,11 +670,16 @@ class KalenderRenderer
     {
         return <<<'JS'
 (function(){if(window.__sfKal)return;window.__sfKal=1;
-function lade(el){var u=el.getAttribute("data-sf-kal-src");if(!u)return;
+function neu(el,t){if(typeof t==="string"&&t.slice(0,4)==="<svg")el.innerHTML=t;}
+function lade(el){var b=window.SF_DATENFELD_URL,id=el.getAttribute("data-sf-kal-id"),u=el.getAttribute("data-sf-kal-src");
+if(typeof b==="string"&&b&&id){fetch(b+(b.indexOf("?")===-1?"?":"&")+"objekt="+encodeURIComponent(id)+"&art=kalender",{credentials:"same-origin",cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json();})
+.then(function(j){if(j&&j.ok)neu(el,j.svg);}).catch(function(){});return;}
+if(!u)return;
 fetch(u+"&_="+Date.now(),{credentials:"same-origin",cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text();})
-.then(function(t){if(t.slice(0,4)==="<svg")el.innerHTML=t;}).catch(function(){});}
-function los(){Array.prototype.forEach.call(document.querySelectorAll("[data-sf-kal-src]"),function(el){if(el.__sfKal)return;el.__sfKal=1;
-var m=Math.max(1,parseInt(el.getAttribute("data-sf-kal-takt"),10)||5);setInterval(function(){lade(el);},m*60000);});}
+.then(function(t){neu(el,t);}).catch(function(){});}
+function los(){Array.prototype.forEach.call(document.querySelectorAll("[data-sf-kal-id],[data-sf-kal-src]"),function(el){if(el.__sfKal)return;el.__sfKal=1;
+var m=Math.max(1,parseInt(el.getAttribute("data-sf-kal-takt"),10)||5);
+var iv=setInterval(function(){if(!document.documentElement.contains(el)){clearInterval(iv);return;}lade(el);},m*60000);});}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",los);else los();})();
 JS;
     }
