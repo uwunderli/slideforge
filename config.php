@@ -178,6 +178,10 @@ set_exception_handler(function (Throwable $e) {
     // diese Zeile bliebe eine nicht gefangene Ausnahme voellig spurlos — gemessen
     // im Review vom 18.10. (Auflage A). Der Text geht nur ins Protokoll.
     error_log('SlideForge: nicht gefangene Ausnahme: ' . $e);
+    try {
+        HubApp::log('slideforge.ausnahme', ['art' => get_class($e), 'datei' => basename($e->getFile()), 'zeile' => $e->getLine()], 'error');
+    } catch (Throwable) {
+    }
     http_response_code(500);
     if ($e instanceof RuntimeException) {
         echo '<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><title>Fehler</title></head><body style="font-family:sans-serif; max-width:600px; margin:60px auto;">';

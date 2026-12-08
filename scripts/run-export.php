@@ -20,6 +20,7 @@ try {
     ExportJob::run($jobId);
     exit(0);
 } catch (Throwable $e) {
+    HubApp::log('slideforge.export_fehlgeschlagen', ['auftrag' => $jobId, 'art' => get_class($e)], 'error');
     fwrite(STDERR, 'Export failed: ' . $e->getMessage() . "\n");
     exit(1);
 }

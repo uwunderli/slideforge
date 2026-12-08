@@ -20,6 +20,7 @@ try {
     ImportJob::run($jobId);
     exit(0);
 } catch (Throwable $e) {
+    HubApp::log('slideforge.import_fehlgeschlagen', ['auftrag' => $jobId, 'art' => get_class($e)], 'error');
     fwrite(STDERR, 'Import failed: ' . $e->getMessage() . "\n");
     exit(1);
 }

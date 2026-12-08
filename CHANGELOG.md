@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.41.2] - 2026-12-08
+
+### Changed
+- App-Vertrag (Installieren/Entfernen): gescheiterte Exporte/Importe und nicht gefangene Fehler stehen im Hub-Protokoll.
+
 ## [4.41.1] - 2026-12-08
 
 ### Changed
