@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.41.1] - 2026-12-08
+
+### Changed
+- ffmpeg/ffprobe kommen zuerst vom Hub-Dienst `ffmpeg` (Hub ≥ 2.86.0); die bisherigen Ordner sind nur noch Rückfall.
+
 ## [4.41.0] - 2026-12-06
 
 ### Fixed

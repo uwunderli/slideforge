@@ -443,6 +443,10 @@ final class Vorbereiten
         if (isset($mem[$name])) {
             return $mem[$name];
         }
+        // ffmpeg/ffprobe zuerst vom Hub-Dienst; die Ordner darunter sind nur noch Rückfall (alter Hub).
+        if (($name === 'ffmpeg' || $name === 'ffprobe') && ($hub = self::vomHub($name)) !== '') {
+            return $mem[$name] = $hub;
+        }
         $apps = dirname(BASE_PATH);
         foreach ([$apps . '/clipforge/runtime/bin', $apps . '/archiveforge/runtime/bin', '/var/www/html/clipforge/runtime/bin',
             '/data/www/clipforge/runtime/bin', '/usr/bin', '/usr/local/bin', '/bin'] as $d) {
@@ -451,6 +455,33 @@ final class Vorbereiten
             }
         }
         return $mem[$name] = '';
+    }
+
+    /**
+     * Pfad aus dem Hub-Dienst `ffmpeg` (Hub ≥ 2.86.0, `api/dienste.php`, signiert), sonst ''. Gemerkt in `data/cache/hub-ffmpeg.json`:
+     * mit Programm 1 h, ohne 5 min. Antwortet der Hub nicht, gilt der gemerkte Pfad weiter. Der Arbeiter (CLI) bekommt die Pfade
+     * mit seinem Auftrag (`starten()`).
+     */
+    private static function vomHub(string $name): string
+    {
+        $f = EXPORT_CACHE_PATH . '/hub-ffmpeg.json';
+        $c = is_file($f) ? json_decode((string)@file_get_contents($f), true) : null;
+        $c = is_array($c) ? $c : [];
+        $pfad = (string)($c[$name] ?? '');
+        $da = $pfad !== '' && @is_executable($pfad);
+        if (time() - (int)($c['zeit'] ?? 0) >= ($da ? 3600 : 300)) {
+            $r = HubApp::hubGet('/api/dienste.php?dienst=ffmpeg', 4);
+            if ($r['ok'] && is_array($r['json'])) {
+                $c = ['ffmpeg' => (string)($r['json']['ffmpeg'] ?? ''), 'ffprobe' => (string)($r['json']['ffprobe'] ?? '')];
+            }
+            if ($r['error'] !== 'no_app_key') {
+                $c['zeit'] = time();
+                @file_put_contents($f, (string)json_encode($c, JSON_UNESCAPED_SLASHES), LOCK_EX);
+            }
+            $pfad = (string)($c[$name] ?? '');
+            $da = $pfad !== '' && @is_executable($pfad);
+        }
+        return $da ? $pfad : '';
     }
 
     public static function bereit(): bool
@@ -500,7 +531,7 @@ final class Vorbereiten
                 continue;
             }
             if (!self::bereit()) {
-                self::fehlschlag($a, 'ffmpeg/ffprobe nicht gefunden (ClipForge runtime/bin oder System)', true);
+                self::fehlschlag($a, 'ffmpeg/ffprobe nicht gefunden (Hub-Dienst ffmpeg oder System)', true);
                 continue;
             }
             if (self::starten($a)) {

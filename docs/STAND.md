@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **8.12. 4.41.1 (`entwickler/sf-ffmpeg-dienst` auf 4.41.0, `wt-slideforge-ffmpegnutzer`):** ffmpeg/ffprobe zuerst vom Hub-Dienst (Hub 2.86.0), sonst wie bisher. Nicht ausgeliefert, nicht ausgeführt.
 - **6.12. 4.41.0 (`entwickler/sf-kalender-signforge` auf 4.40.2, `wt-sf-kalender-sg`):** Kalender-Objekt lädt im SignForge-Player im Takt neu: Haken `public/hooks/kalender.php` (POST {kalender} → {ok,svg}), Laufzeit über `SF_DATENFELD_URL` (`&art=kalender`). Nicht ausgeliefert; zuerst SF, dann SignForge 0.9.2 (Zweig `entwickler/sg-kalender`).
 - **6.12. 4.40.2 (`entwickler/sf-zeitzone` auf v4.40.1):** PHP-Zeitzone aus Hub `api/zeitzone.php` (SfZeitzone, Aufruf in config.php), Rückfall Europe/Zurich. Nicht ausgeliefert; braucht Hub-Zweig `entwickler/hub-zeitzone` live.
 
