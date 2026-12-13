@@ -1,3 +1,4 @@
+- (entwickler/php-fehlerlog, 2026-12-13, auf origin/main) · VERSION 4.41.4: `HubFehlerLog::registrieren` (config.php) + `melden` im API-Catch · `php -l` der geänderten Dateien ok, nichts ausgeführt · Liste Architektur: ok (kein Takt, `class_exists`-Wächter, Fehler im Fänger geschluckt) · Liste ACL/Kommunikation: ok (kein neuer Weg, nur der vorhandene signierte Log-Aufruf mit 2 s Frist; Pfad ohne Query, keine Token/Cookies/Body)
 - (entwickler/sf-medien-loeschen-500, 2026-12-13, auf v4.41.2) · VERSION 4.41.3: Speicherprüfung vor imagecreatefrom* (CfsThumb, ImageHelper) · php -l ok, nichts ausgeführt · Liste Architektur: ok · Liste ACL/Kommunikation: ok · offen: nichts ausgeführt
 - (entwickler/slideforge-vertrag, 2026-12-08, auf c60d398) · VERSION 4.41.2: Prüfliste App-Installation · php -l ok, nichts ausgeführt · Liste Architektur: ok · Liste ACL/Kommunikation: ok (nur Kennungen ins Log) · offen: nichts ausgeführt
 

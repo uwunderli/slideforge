@@ -5,6 +5,9 @@ ini_set('display_errors', '0');
 header('Content-Type: application/json; charset=utf-8');
 set_exception_handler(function (Throwable $e) {
     error_log('SlideForge api.php: ' . $e->getMessage());
+    if (class_exists('HubFehlerLog')) {
+        HubFehlerLog::melden($e);
+    }
     http_response_code(500);
     echo json_encode(['ok' => false, 'error' => 'Unerwarteter Serverfehler.']);
 });

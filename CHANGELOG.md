@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.41.4] - 2026-12-13
+### Added
+- PHP-Fehler (Fatal, nicht abgefangene Ausnahmen, gedrosselte Warnungen) landen im Hub-Protokoll (Ereignis `php.fehler`/`php.warnung`, Modul slideforge) über `HubFehlerLog` aus shared; eingebunden in config.php (nach dem Laden von shared), public/api.php und public/upload.php (eigene Exception-Handler melden zusätzlich). Setzt das neue shared und Hub 2.120.0 voraus; ohne die Klasse tut die App wie bisher.
+
 
 
 

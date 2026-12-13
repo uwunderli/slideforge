@@ -109,6 +109,16 @@ if (!defined('CHURCHFORGE_SHARED_PATH')) {
 }
 require_once $sharedPath . '/bootstrap.php';
 
+// PHP-Fehler (Fatal, nicht abgefangene Ausnahmen, gedrosselte Warnungen) ins Hub-Protokoll (`php.fehler`); ältere shared ohne Klasse: nichts.
+try {
+    if (class_exists('HubFehlerLog')) {
+        HubFehlerLog::registrieren('slideforge', static function (string $stufe, string $ereignis, array $ctx): void {
+            HubApp::log($ereignis, $ctx, $stufe);
+        });
+    }
+} catch (\Throwable $e) {
+}
+
 // PHP-Zeitzone aus dem Hub (Rückfall Europe/Zurich), vor jeder Datums-/Zeitverwendung.
 SfZeitzone::anwenden();
 
