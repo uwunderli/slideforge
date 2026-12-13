@@ -1,3 +1,4 @@
+- (entwickler/sf-medien-loeschen-500, 2026-12-13, auf v4.41.2) · VERSION 4.41.3: Speicherprüfung vor imagecreatefrom* (CfsThumb, ImageHelper) · php -l ok, nichts ausgeführt · Liste Architektur: ok · Liste ACL/Kommunikation: ok · offen: nichts ausgeführt
 - (entwickler/slideforge-vertrag, 2026-12-08, auf c60d398) · VERSION 4.41.2: Prüfliste App-Installation · php -l ok, nichts ausgeführt · Liste Architektur: ok · Liste ACL/Kommunikation: ok (nur Kennungen ins Log) · offen: nichts ausgeführt
 
 | App | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |

@@ -106,6 +106,9 @@ final class CfsThumb
         if (!is_file($path) || is_link($path) || (int)@filesize($path) > 30 * 1024 * 1024) {
             return false;
         }
+        if (!self::speicherReicht($path)) {
+            return false;   // 4.41.3: zu grosses Bild nicht dekodieren (sonst Fatal «Allowed memory size», HTTP 500 beim Speichern)
+        }
         $s = match (strtolower(pathinfo($name, PATHINFO_EXTENSION))) {
             'png' => @imagecreatefrompng($path),
             'jpg', 'jpeg' => @imagecreatefromjpeg($path),
@@ -126,5 +129,25 @@ final class CfsThumb
         imagecopyresampled($img, $s, $x, $y, (int)round(max(0, $sw - $cw) * $fx), (int)round(max(0, $sh - $ch) * $fy), $w, $h, min($cw, $sw), min($ch, $sh));
         imagedestroy($s);
         return true;
+    }
+
+    /**
+     * 4.41.3: Passt das dekodierte Bild (Breite × Höhe × 4 Byte, mit Reserve ×2 für Zwischenpuffer) in den freien memory_limit?
+     * Nur der Dateikopf wird gelesen. Nein oder nicht lesbar: false, das Bild wird nicht dekodiert (nie Fatal).
+     */
+    public static function speicherReicht(string $path): bool
+    {
+        $i = @getimagesize($path);
+        if (!is_array($i) || ($i[0] ?? 0) < 1 || ($i[1] ?? 0) < 1) {
+            return false;
+        }
+        $bytes = (float)$i[0] * (float)$i[1] * 4 * 2;
+        $lim = trim((string)ini_get('memory_limit'));
+        if ($lim === '-1') {
+            return true;
+        }
+        $n = (float)$lim;
+        $n *= match (strtolower(substr($lim, -1))) { 'g' => 1073741824, 'm' => 1048576, 'k' => 1024, default => 1 };
+        return $n <= 0 || $bytes <= $n - memory_get_usage(true) - 8 * 1048576;
     }
 }

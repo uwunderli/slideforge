@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [4.41.3] - 2026-12-13
+
+### Fixed
+- Speichern (HTTP 500 «Allowed memory size exhausted» in CfsThumb): grosse Bilder werden für das Vorschaubild und beim Hintergrund-Entfernen nur noch dekodiert, wenn sie in den freien Arbeitsspeicher passen; sonst ohne Vorschau, kein Fatal.
+
 ## [4.41.2] - 2026-12-08
 
 ### Changed

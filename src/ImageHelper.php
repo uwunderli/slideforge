@@ -110,6 +110,9 @@ class ImageHelper
             return null;
         }
 
+        if (!CfsThumb::speicherReicht($path)) {
+            return null;   // 4.41.3: zu gross für den Arbeitsspeicher, nicht dekodieren
+        }
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
         $img = match ($ext) {
             'png' => @imagecreatefrompng($path),
