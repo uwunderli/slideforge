@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **15.12. 4.44.3 (`entwickler/sf-dialog-dblclick`):** Hub-Dialogkomponente 2.127.0 nachgezogen: Doppelklick auf die Kopfzeile maximiert/stellt wieder her; hub-float-dialog.js byte-gleich Hub f4ddf48 (sha256 b147acbf…1827), hub-kit.css bewusst nicht ersetzt (Kopie ist älterer Hub-Stand, nicht byte-gleich mit 2.126.2). node --check ok, nichts ausgeführt, kein Build.
 - **15.12. 4.44.2 (`entwickler/sf-vorlagen-aufraeumen` auf bcd6826):** Hub-Paletten mit Set-Auswahl: `SfPalette` reicht `sets`/`defaultSetId` durch. Nichts ausgeliefert, UI nicht im Browser gesehen.
 - **15.12. 4.44.1 (`entwickler/sf-vorlagen-aufraeumen` auf b1ea0af):** Design-Seite: Reiter als Links + Tastatur, Tabellenansicht, Farbrollen-Ableitung aus den Folien des Sets. Nichts ausgeliefert, UI nicht im Browser gesehen.
 - **15.12. 4.44.0 (`entwickler/sf-vorlagen-aufraeumen` auf 7f2a52d):** Löschen von Ordner-Vorlagen (FF-Papierkorb), `scripts/migrate-vorlagen.php` (Handlauf: erst ohne, dann mit `--run`). Nichts ausgeliefert/ausgeführt.

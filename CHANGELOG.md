@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.44.3] - 2026-12-15
+### Changed
+- Hub-Dialogkomponente 2.127.0 nachgezogen: Doppelklick auf die Kopfzeile maximiert/stellt wieder her.
+
 ## [4.44.2] - 2026-12-15
 ### Fixed
 - Farbwähler: `SfPalette` reicht `sets` und `defaultSetId` des Hubs (Hub 2.124+) durch und schreibt sie in `#hub-palette`; `HubColorPicker` zeigt damit überall (Editor, Design-Seite, Einstellungen) die Hub-Paletten mit Set-Auswahl und Trennlinien. Ein Cache ohne `sets` wird neu geholt; `brandColors` bleibt das Standard-Set. Eigene Iteration überspringt die Marker `sep`/`break`.

@@ -541,6 +541,8 @@
     handle?.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
       if (e.target.closest('button')) return;
+      // Zweiter Klick eines Doppelklicks: keine Textmarkierung (nur in der Kopfzeile).
+      if (e.detail > 1 && canToggleFromHeader(e.target)) e.preventDefault();
       if (dlg.classList.contains('is-maximized')) return;
       focusDlg(dlg);
       dragState = {
@@ -587,8 +589,8 @@
       }
       saveAll();
     });
-    maxBtn?.addEventListener('click', (e) => {
-      e.stopPropagation();
+    // Ein Weg für Knopf, Doppelklick und Doppeltipp auf die Kopfzeile (Urs 15.12.2026).
+    function toggleMaximize() {
       if (dlg.classList.contains('is-maximized')) restoreStandardGeom(dlg);
       else {
         if (!dlg.classList.contains('is-minimized')) saveGeom(dlg);
@@ -597,6 +599,37 @@
         syncWinButtons(dlg);
       }
       saveAll();
+    }
+    maxBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleMaximize();
+    });
+    // Nur dort, wo der Maximieren-Knopf da und bedienbar ist; nie auf Knöpfen, Feldern, Links, Menüs.
+    const headerIgnore = 'button, a, input, select, textarea, label, [contenteditable], [role="menu"], [role="menuitem"], [role="button"], [role="combobox"], [role="listbox"], [data-hub-no-dblclick]';
+    const canToggleFromHeader = (target) =>
+      !!maxBtn && !maxBtn.hidden && !maxBtn.disabled && !(target.closest && target.closest(headerIgnore));
+    let lastTap = null;
+    let tapToggledAt = 0;
+    handle?.addEventListener('dblclick', (e) => {
+      if (Date.now() - tapToggledAt < 700) return; // vom Doppeltipp schon erledigt
+      if (!canToggleFromHeader(e.target)) return;
+      e.preventDefault();
+      window.getSelection?.()?.removeAllRanges();
+      toggleMaximize();
+    });
+    handle?.addEventListener('touchend', (e) => {
+      if (e.changedTouches.length !== 1 || e.touches.length) { lastTap = null; return; }
+      if (!canToggleFromHeader(e.target)) { lastTap = null; return; }
+      const t = e.changedTouches[0];
+      const now = Date.now();
+      if (lastTap && now - lastTap.t < 350 && Math.abs(t.clientX - lastTap.x) < 30 && Math.abs(t.clientY - lastTap.y) < 30) {
+        lastTap = null;
+        tapToggledAt = now;
+        e.preventDefault(); // kein Zoom, kein nachgereichter dblclick
+        toggleMaximize();
+      } else {
+        lastTap = { t: now, x: t.clientX, y: t.clientY };
+      }
     });
     body?.addEventListener('input', saveAll);
     body?.addEventListener('change', saveAll);
