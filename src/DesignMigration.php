@@ -56,8 +56,13 @@ final class DesignMigration
             try {
                 $meta = Presentation::getMeta($id) ?? [];
                 $person = (string)($meta['owner_id'] ?? '');
-                self::sichern($id);
-                $r = Design::migrate($id, $person);
+                $sicherung = self::sichern($id);
+                try {
+                    $r = Design::migrate($id, $person);
+                } catch (Throwable $e) {
+                    self::sicherungVerwerfen($sicherung); // nichts geschrieben: keine Sicherung anhäufen
+                    throw $e;
+                }
                 $counts['built'] += $r['built'] ? 1 : 0;
                 $counts['local']++;
             } catch (Throwable $e) {
@@ -98,15 +103,23 @@ final class DesignMigration
     }
 
     /** Sicherung der meta.json unter `data/backups/design/<set-id>/` (Verzeichnis wie data/ angelegt). */
-    private static function sichern(string $id): void
+    private static function sichern(string $id): string
     {
         $dir = DATA_PATH . '/backups/design/' . $id;
         if (!is_dir($dir) && !@mkdir($dir, 0770, true) && !is_dir($dir)) {
             throw new RuntimeException('Sicherungsordner nicht anlegbar');
         }
-        if (!@copy(Presentation::dir($id) . '/meta.json', $dir . '/meta.json.vor-design-' . date('Ymd-His'))) {
+        $ziel = $dir . '/meta.json.vor-design-' . date('Ymd-His');
+        if (!@copy(Presentation::dir($id) . '/meta.json', $ziel)) {
             throw new RuntimeException('Sicherung der meta.json nicht möglich');
         }
+        return $ziel;
+    }
+
+    private static function sicherungVerwerfen(string $datei): void
+    {
+        @unlink($datei);
+        @rmdir(dirname($datei));
     }
 
     /** «Erledigt» festhalten (nur nach einem Lauf ohne Fehler). */

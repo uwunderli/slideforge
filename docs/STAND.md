@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **15.12. 4.42.6:** Haken lädt `constants.php` + I18n statt config.php (Auflage Controller zu 4.42.5); Probe auf Kopie ok (failed=0). Noch auszuliefern.
 - **15.12. 4.42.5:** Haken-Fix nach Exit 255 auf Biel (4.42.4 zurückgebaut): Haken lädt config.php nicht mehr, Fatal → Exit 0. Nichts ausgeführt; 4.42.5 noch auszuliefern.
 - **15.12. 4.42.4:** Update-Haken migriert nur lokale Sets; FF-Sets bekommen das Design beim ersten Speichern auf der Design-Seite (im Speicher bis dahin abgeleitet). Nichts ausgeführt.
 - **15.12. 4.42.2 (`entwickler/sf-design-vorlagen`, auf 4.42.1):** Update-Haken `scripts/update-haken.php` (Hub-Installer-Konvention) ruft `DesignMigration`; Hub-Katalog liefert `scripts/` schon. Nichts ausgeführt; vor Auslieferung Probelauf `migrate-design.php` auf Biel.

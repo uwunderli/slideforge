@@ -17,7 +17,7 @@ if (PHP_SAPI !== 'cli') {
     exit(1);
 }
 define('SF_HAKEN', true);
-// Schlanker Start: nur Konstanten und Autoloader, kein config.php (Sitzung, Hub-Anmeldung, App-Schlüssel, Zeitzone, Schreiben in data/).
+// Schlanker Start: nur constants.php und Autoloader, kein config.php (Sitzung, Hub-Anmeldung, App-Schlüssel, Zeitzone, Schreiben in data/).
 // Ein Fatal wird zu Exit 0 mit Hinweis (Rückbau nur bei echtem Fehler des Hubs, nie wegen der Migration).
 $__sfHakenFertig = false;
 register_shutdown_function(static function () use (&$__sfHakenFertig): void {
@@ -33,15 +33,7 @@ set_exception_handler(static function (Throwable $e) use (&$__sfHakenFertig): vo
     echo 'SF-Haken: Fehler, Migration später (' . basename($e->getFile()) . ':' . $e->getLine() . ")\n";
     exit(0);
 });
-define('BASE_PATH', dirname(__DIR__));
-define('SLIDEFORGE_ROOT', BASE_PATH);
-define('DATA_PATH', BASE_PATH . '/data');
-define('PRESENTATIONS_PATH', DATA_PATH . '/presentations');
-define('USERS_FILE', DATA_PATH . '/users.json');
-define('EXPORT_CACHE_PATH', DATA_PATH . '/cache');
-define('DEFAULT_LAYOUT_SET_SEED', 'schlicht');
-define('DEFAULT_SLIDE_WIDTH', 1920);
-define('DEFAULT_SLIDE_HEIGHT', 1080);
+require_once dirname(__DIR__) . '/constants.php';
 spl_autoload_register(static function ($class) {
     $file = BASE_PATH . '/src/' . $class . '.php';
     if (is_file($file)) {
@@ -51,6 +43,8 @@ spl_autoload_register(static function ($class) {
 
 $von = (string)($argv[1] ?? '');
 $nach = (string)($argv[2] ?? '');
+class_exists('I18n'); // lädt src/I18n.php und damit die freie Funktion t() (Design::buildFromLegacy)
+I18n::init('de');
 echo "SF-Haken {$von} → {$nach}\n";
 if (!is_dir(PRESENTATIONS_PATH)) {
     echo "keine Daten, nichts zu tun\n";
