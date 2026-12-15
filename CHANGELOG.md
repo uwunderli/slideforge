@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.44.2] - 2026-12-15
+### Fixed
+- Farbwähler: `SfPalette` reicht `sets` und `defaultSetId` des Hubs (Hub 2.124+) durch und schreibt sie in `#hub-palette`; `HubColorPicker` zeigt damit überall (Editor, Design-Seite, Einstellungen) die Hub-Paletten mit Set-Auswahl und Trennlinien. Ein Cache ohne `sets` wird neu geholt; `brandColors` bleibt das Standard-Set. Eigene Iteration überspringt die Marker `sep`/`break`.
+
 ## [4.44.1] - 2026-12-15
 ### Fixed
 - Design-Seite: Reiter sind Links (`a.hub-list-tab`, wie settings_nav.php) statt Browser-Knöpfe, mit Pfeil-, Pos1- und Ende-Tasten (role=tablist/tab, aria-selected); Farben und Folienelemente als Tabelle mit einer Kopfzeile und ausgerichteten Spalten.

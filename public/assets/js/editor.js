@@ -55,7 +55,7 @@
     gridThumbMin: boot.editorGridThumbMin || 168,
     // Markenfarben des Hubs (Palette, 3.9.2); ohne Antwort des Hubs die Liste des Bausteins HubColorPicker
     brandColors: (boot.brandColors && boot.brandColors.length) ? boot.brandColors
-      : (window.HubColorPicker ? HubColorPicker.brandColors().filter((c) => c && !c.break) : []),
+      : (window.HubColorPicker ? HubColorPicker.brandColors().filter((c) => c && !c.break && !c.sep) : []),
     textTemplates: boot.textTemplates || [],
     designPalette: boot.designPalette || [],
     designSetId: boot.designSetId || '',
