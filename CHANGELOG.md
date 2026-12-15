@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.46.1] - 2026-12-15
+### Fixed
+- Import-Dialog (`#importDialog`) liegt ausserhalb von `.container.sf-set`: bekommt `sf-set`, damit die `.hub-admin-field`-Regeln aus `sf-ff.css` (24–34, 84) greifen. Andere Seiten/Dialoge mit `.hub-admin-field` (agenda, profile, templates, admin_settings, present_ribbon) liegen alle in `.sf-set`.
+
 ## [4.46.0] - 2026-12-15
 ### Changed
 - Hub-Standards (Controller-Gegenprüfung Gruppe B): Startseite mit «Ribbon anpassen» (`customizeButton`) und Vorgabekürzeln (Ctrl+Alt+N/O/I); Agenda-, Profil- und Import-Seite mit `.hub-admin-field`/`.hub-toggle`/`.hub-list-tab` (Container `.sf-set`) statt nackter Label/Select; «Fusszeile» statt «Fußzeile».

@@ -188,7 +188,7 @@ require __DIR__ . '/includes/header.php';
     <div class="props-video-note" style="margin-top:14px;"><a href="agenda.php"><?= h(t("agenda.heading")) ?></a></div>
   </form>
 </div>
-<div id="importDialog" class="modal-backdrop import-dialog-backdrop">
+<div id="importDialog" class="modal-backdrop import-dialog-backdrop sf-set">
   <div class="modal modal-import-dialog" id="importDialogPanel">
     <div class="sf-dialog-header import-dialog-header">
       <h2 class="sf-dialog-title"><?= h(t('import.dialog_heading')) ?></h2>

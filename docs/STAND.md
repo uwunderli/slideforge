@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **15.12. 4.46.1 (`entwickler/sf-hub-standards`):** Auflage Controller: `#importDialog` mit Klasse `sf-set`, damit die Feldregeln greifen; übrige `.hub-admin-field` alle innerhalb `.sf-set`. Nichts ausgeliefert, UI nicht im Browser gesehen.
 - **15.12. 4.46.0 (`entwickler/sf-hub-standards` auf a028037):** Hub-Standards Gruppe B (S1–S3, S5, S6) + alle Hub-Kopien entfernt (nur `hub_asset`). Zurückgestellt: S4 (hub-forms.css/hub-split.css statt Nachbauten in sf-ff.css/style.css), S7 (alte Modal-Markups ohne Brücke). Nichts ausgeliefert, UI nicht im Browser gesehen.
 - **15.12. 4.45.2 (`entwickler/sf-standard-schlicht` auf 731116f):** Zuordnung ins Leere (Datei umbenannt/verschoben) wird gemeldet; Admin kann neu zuordnen oder (nur ohne «Schlicht» in der Liste) aus dem Seed anlegen. Nichts ausgeliefert, UI nie im Browser gesehen.
 - **15.12. 4.45.1 (`entwickler/sf-standard-schlicht` auf 5d1387a):** Auflage Controller: übernommene lokale «Schlicht»-Kopien nie Standard, stattdessen Ordner-Ref (auch ohne Arbeitskopie); «keine» je Anfrage gemerkt. Nichts ausgeliefert.
