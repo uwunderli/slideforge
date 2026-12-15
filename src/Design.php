@@ -75,7 +75,7 @@ class Design
         }
         self::$building[$setId] = true;
         try {
-            $design = self::buildFromLegacy($meta);
+            $design = self::buildFromLegacy($meta, $setId);
         } finally {
             unset(self::$building[$setId]);
         }
@@ -101,7 +101,7 @@ class Design
             return ['built' => false, 'ff' => $none];
         }
         $meta = Presentation::getMeta($setId) ?? [];
-        $design = self::buildFromLegacy($meta);
+        $design = self::buildFromLegacy($meta, $setId);
         Storage::update(Presentation::dir($setId) . '/meta.json', function ($m) use ($design) {
             if (!isset($m['design']) || !is_array($m['design'])) {
                 $m['design'] = $design;
@@ -396,33 +396,60 @@ class Design
     }
 
     /** Einmaliger Aufbau aus globalen Textvorlagen, Element-Verknüpfungen und festen Rollen. */
-    private static function buildFromLegacy(array $setMeta): array
+    private static function buildFromLegacy(array $setMeta, string $setId = ''): array
     {
         $tpls = TextTemplate::listAll();
         if (!$tpls) {
             $tpls = TextTemplate::seedDefaults();
         }
 
-        // Palette: häufigste Textfarbe = Text, weitere Farben der Reihe nach = Akzente.
+        // Palette: Quelle sind die echten Farben des Sets (Text-Objekte und Hintergründe der Layout-Folien), erst danach die
+        // globalen Textvorlagen. Häufigste Textfarbe = Text, weitere der Reihe nach = Akzente, häufigster Hintergrund = Hintergrund.
         $count = [];
-        foreach ($tpls as $t) {
-            $c = self::cleanColor($t['color'] ?? '');
-            if ($c !== null) {
-                $count[$c] = ($count[$c] ?? 0) + 1;
+        $bgCount = [];
+        if ($setId !== '') {
+            $raw = Storage::read(Presentation::dir($setId) . '/slides.json', ['slides' => []]);
+            foreach ((array)($raw['slides'] ?? []) as $sl) {
+                $bg = is_array($sl) && is_array($sl['background'] ?? null) && ($sl['background']['type'] ?? '') === 'color'
+                    ? self::cleanColor($sl['background']['value'] ?? '') : null;
+                if ($bg !== null) {
+                    $bgCount[$bg] = ($bgCount[$bg] ?? 0) + 1;
+                }
+                foreach ((array)($sl['objects'] ?? []) as $o) {
+                    $c = is_array($o) && ($o['type'] ?? '') === 'text' ? self::cleanColor($o['color'] ?? '') : null;
+                    if ($c !== null) {
+                        $count[$c] = ($count[$c] ?? 0) + 1;
+                    }
+                }
+            }
+        }
+        if (!$count) {
+            foreach ($tpls as $t) {
+                $c = self::cleanColor($t['color'] ?? '');
+                if ($c !== null) {
+                    $count[$c] = ($count[$c] ?? 0) + 1;
+                }
             }
         }
         arsort($count);
+        arsort($bgCount);
         $text = array_key_first($count) ?? '#ffffff';
+        $background = array_key_first($bgCount) ?? '#111111';
         $others = [];
+        foreach (array_keys($count) as $c) {
+            if ($c !== $text && $c !== $background) {
+                $others[] = $c;
+            }
+        }
         foreach ($tpls as $t) {
             $c = self::cleanColor($t['color'] ?? '');
-            if ($c !== null && $c !== $text && !in_array($c, $others, true)) {
+            if ($c !== null && $c !== $text && $c !== $background && !in_array($c, $others, true)) {
                 $others[] = $c;
             }
         }
         $quote = '#aaaaaa';
         $palette = [
-            ['id' => 'background', 'name' => t('design.color_background'), 'color' => '#111111'],
+            ['id' => 'background', 'name' => t('design.color_background'), 'color' => $background],
             ['id' => 'text', 'name' => t('design.color_text'), 'color' => $text],
             ['id' => 'accent1', 'name' => t('design.color_accent1'), 'color' => $others[0] ?? '#94c2dc'],
             ['id' => 'accent2', 'name' => t('design.color_accent2'), 'color' => $others[1] ?? '#f2c14e'],

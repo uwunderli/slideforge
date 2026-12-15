@@ -5,6 +5,11 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.44.1] - 2026-12-15
+### Fixed
+- Design-Seite: Reiter sind Links (`a.hub-list-tab`, wie settings_nav.php) statt Browser-Knöpfe, mit Pfeil-, Pos1- und Ende-Tasten (role=tablist/tab, aria-selected); Farben und Folienelemente als Tabelle mit einer Kopfzeile und ausgerichteten Spalten.
+- Farbrollen eines Sets ohne gespeichertes Design: Text, Akzente und Hintergrund kommen aus den echten Farben der Layout-Folien (häufigste Textfarbe = Text, häufigster Hintergrund = Hintergrund), erst danach aus den globalen Textvorlagen.
+
 ## [4.44.0] - 2026-12-15
 ### Added
 - Vorlagenliste: «Löschen» auch für Vorlagen im Vorlagen-Ordner. Die Datei kommt in den FileForge-Papierkorb (`app-file.php?action=delete`, wiederherstellbar), das Schreibrecht prüft FileForge als die Person; Arbeitskopie und Anzeigename werden aufgeräumt. Standardvorlage bleibt nicht löschbar.

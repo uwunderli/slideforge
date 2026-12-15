@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **15.12. 4.44.1 (`entwickler/sf-vorlagen-aufraeumen` auf b1ea0af):** Design-Seite: Reiter als Links + Tastatur, Tabellenansicht, Farbrollen-Ableitung aus den Folien des Sets. Nichts ausgeliefert, UI nicht im Browser gesehen.
 - **15.12. 4.44.0 (`entwickler/sf-vorlagen-aufraeumen` auf 7f2a52d):** Löschen von Ordner-Vorlagen (FF-Papierkorb), `scripts/migrate-vorlagen.php` (Handlauf: erst ohne, dann mit `--run`). Nichts ausgeliefert/ausgeführt.
 - **15.12. 4.43.1 (`entwickler/sf-vorlagen-aufraeumen` auf 3ca0ff9):** Rechte der Vorlagenliste je Vorlage (canEdit/Besitz), kein Admin-Sonderweg. Nichts ausgeliefert.
 - **15.12. 4.43.0 (`entwickler/sf-vorlagen-aufraeumen` auf v4.42.7):** E6 Aufräumen: Folienvorlagen = eine Liste, Reiter Textvorlagen/Vorlageelemente/Farben/Schriftarten weg, Vorlagen-Ordner unter «Allgemein». Offen: Übernahme lokaler Vorlagen in den Ordner (TemplateStore::plan/migrate ohne Aufrufer), Löschen von Ordner-Vorlagen (FileForge), Editor-Dialog «Elementverknüpfungen» (Set-Meta). Nichts ausgeliefert, UI nie im Browser gesehen.

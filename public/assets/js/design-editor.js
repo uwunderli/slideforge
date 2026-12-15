@@ -143,19 +143,25 @@
   }
 
   /* ---------- Reiter Farben ---------- */
+  function table(heads, rows) {
+    var tr = el('tr', {}, heads.map(function (h) { return el('th', { scope: 'col', class: h[1] || '', text: h[0] }); }));
+    return el('div', { class: 'sf-design__tblwrap' }, [el('table', { class: 'sf-design__tbl' }, [
+      el('thead', {}, [tr]), el('tbody', {}, rows)])]);
+  }
+  function cell(node, cls) { return el('td', { class: cls || '' }, [node]); }
+
   function viewColors() {
     var wrap = el('div', {}, [hint(T.colors_hint)]);
-    if (!design.palette.length) wrap.appendChild(empty(T.palette_empty));
-    var list = el('div', { class: 'sf-design__list' });
-    design.palette.forEach(function (p, i) {
-      var row = el('div', { class: 'sf-design__row' }, [
-        field(T.name, text(p.name, function (v) { p.name = v; changed(); }, T.name)),
-        field(T.color, colorInput(p.color, function (v) { p.color = v; changed(); }, T.color)),
-        rowTools(design.palette, i, [btn(T.remove, function () { removeColor(i); })])
-      ]);
-      list.appendChild(row);
-    });
-    wrap.appendChild(list);
+    if (!design.palette.length) { wrap.appendChild(empty(T.palette_empty)); }
+    else {
+      wrap.appendChild(table([[T.name], [T.color, 'sf-design__col-color'], ['', 'sf-design__col-act']], design.palette.map(function (p, i) {
+        return el('tr', {}, [
+          cell(text(p.name, function (v) { p.name = v; changed(); }, T.name)),
+          cell(colorInput(p.color, function (v) { p.color = v; changed(); }, T.color), 'sf-design__col-color'),
+          cell(rowTools(design.palette, i, [btn(T.remove, function () { removeColor(i); })]), 'sf-design__col-act')
+        ]);
+      })));
+    }
     wrap.appendChild(addBar(T.add_color, function () {
       design.palette.push({ id: newId(), name: T.new_color, color: '#2563eb' });
       changed(); render();
@@ -296,25 +302,24 @@
   /* ---------- Reiter Folienelemente ---------- */
   function viewElements() {
     var wrap = el('div', {}, [hint(T.elements_hint)]);
-    if (!design.elements.length) wrap.appendChild(empty(T.elements_empty));
-    var list = el('div', { class: 'sf-design__list' });
-    design.elements.forEach(function (e, i) {
-      var sel = el('select', { 'aria-label': T.style, disabled: RO });
-      sel.appendChild(el('option', { value: '', selected: !e.styleId, text: T.style_none }));
-      design.styles.forEach(function (s) { sel.appendChild(el('option', { value: s.id, selected: e.styleId === s.id, text: s.name })); });
-      sel.addEventListener('change', function () { e.styleId = sel.value; changed(); });
-      list.appendChild(el('div', { class: 'sf-design__row' }, [
-        field(T.name, text(e.name, function (v) { e.name = v; changed(); }, T.name)),
-        field(T.role, text(e.role, function (v) { e.role = v; changed(); }, T.role)),
-        field(T.style, sel),
-        rowTools(design.elements, i, [btn(T.remove, function () {
-          ask(T.confirm_remove.replace('{name}', e.name)).then(function (ok) {
-            if (ok) { design.elements.splice(i, 1); changed(); render(); }
-          });
-        })])
-      ]));
-    });
-    wrap.appendChild(list);
+    if (!design.elements.length) { wrap.appendChild(empty(T.elements_empty)); }
+    else {
+      wrap.appendChild(table([[T.name], [T.role], [T.style], ['', 'sf-design__col-act']], design.elements.map(function (e, i) {
+        var sel = el('select', { 'aria-label': T.style, disabled: RO });
+        sel.appendChild(el('option', { value: '', selected: !e.styleId, text: T.style_none }));
+        design.styles.forEach(function (s) { sel.appendChild(el('option', { value: s.id, selected: e.styleId === s.id, text: s.name })); });
+        sel.addEventListener('change', function () { e.styleId = sel.value; changed(); });
+        return el('tr', {}, [
+          cell(text(e.name, function (v) { e.name = v; changed(); }, T.name)),
+          cell(text(e.role, function (v) { e.role = v; changed(); }, T.role)),
+          cell(sel),
+          cell(rowTools(design.elements, i, [btn(T.remove, function () {
+            if (!window.confirm(T.confirm_remove.replace('{name}', e.name))) return;
+            design.elements.splice(i, 1); changed(); render();
+          })]), 'sf-design__col-act')
+        ]);
+      })));
+    }
     wrap.appendChild(addBar(T.add_element, function () {
       design.elements.push({ id: newId(), name: T.new_element, role: 'element_' + newId().slice(0, 6), styleId: '' });
       changed(); render();
@@ -325,18 +330,32 @@
   /* ---------- Rahmen ---------- */
   var TABS = [['colors', 'tab_colors', viewColors], ['styles', 'tab_styles', viewStyles], ['elements', 'tab_elements', viewElements]];
 
+  function selectTab(key, focus) {
+    tab = key;
+    render();
+    if (focus) { var cur = tabsEl.querySelector('[aria-selected="true"]'); if (cur) cur.focus(); }
+  }
+
   function render() {
     tabsEl.textContent = '';
     TABS.forEach(function (t) {
-      var a = el('button', { type: 'button', role: 'tab', class: 'hub-list-tab' + (t[0] === tab ? ' is-active' : ''), 'aria-selected': t[0] === tab ? 'true' : 'false', text: T[t[1]] });
-      a.addEventListener('click', function () { tab = t[0]; render(); });
+      var on = t[0] === tab;
+      var a = el('a', { href: '#' + t[0], role: 'tab', id: 'sfDesignTab-' + t[0], class: 'hub-list-tab' + (on ? ' is-active' : ''), 'aria-selected': on ? 'true' : 'false', 'aria-controls': 'sfDesignBody', tabindex: on ? '0' : '-1', text: T[t[1]] });
+      a.addEventListener('click', function (ev) { ev.preventDefault(); selectTab(t[0], true); });
+      a.addEventListener('keydown', function (ev) {
+        var idx = TABS.findIndex(function (x) { return x[0] === tab; });
+        var n = ev.key === 'ArrowRight' ? idx + 1 : ev.key === 'ArrowLeft' ? idx - 1 : ev.key === 'Home' ? 0 : ev.key === 'End' ? TABS.length - 1 : -1;
+        if (n < 0) return;
+        ev.preventDefault();
+        selectTab(TABS[(n + TABS.length) % TABS.length][0], true);
+      });
       tabsEl.appendChild(a);
     });
     body.textContent = '';
     body.setAttribute('role', 'tabpanel');
+    body.setAttribute('aria-labelledby', 'sfDesignTab-' + tab);
     TABS.forEach(function (t) { if (t[0] === tab) body.appendChild(t[2]()); });
     body.setAttribute('aria-busy', 'false');
-    if (window.SfColor) window.SfColor.scan(body);   // Farbfelder in HubColorPicker (Farbfeld + ▾) hüllen
   }
 
   function load() {

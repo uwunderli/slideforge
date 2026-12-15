@@ -164,3 +164,13 @@ label.hub-toggle.sf-toggle .hub-toggle-label { flex: 1 1 auto; min-width: 0; fon
 .sf-design__fmt[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); color: var(--text); }
 .sf-design__preview { border: 1px dashed var(--border); border-radius: 6px; padding: 10px 12px; background: var(--surface); overflow: hidden; word-break: break-word; }
 @media (max-width: 600px) { .sf-design__row > .hub-admin-field { flex-basis: 100%; } }
+/* Tabellenansicht (Farben, Folienelemente): Kopfzeile einmal, Spalten in einer Linie */
+.sf-design__tblwrap { overflow-x: auto; margin-top: 12px; }
+.sf-design__tbl { width: 100%; border-collapse: collapse; }
+.sf-design__tbl th { text-align: left; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); font-weight: 600; padding: 0 8px 6px 0; border-bottom: 1px solid var(--border); }
+.sf-design__tbl td { padding: 6px 8px 6px 0; vertical-align: middle; border-bottom: 1px solid var(--border); }
+.sf-design__tbl td input[type="text"], .sf-design__tbl td select { width: 100%; min-width: 8rem; }
+.sf-design__col-color { width: 1%; white-space: nowrap; }
+.sf-design__col-act { width: 1%; white-space: nowrap; }
+.sf-design__col-act .sf-design__tools { justify-content: flex-end; flex-wrap: nowrap; }
+.sf-design__tabs .hub-list-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
