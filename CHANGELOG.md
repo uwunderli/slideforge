@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.42.2] - 2026-12-15
+### Added
+- Update-Haken `scripts/update-haken.php <von> <nach>` (Konvention des Hub-Installers, `AppInstaller::HAKEN`): führt nach dem Ersetzen der Dateien die fehlende Design-Migration aus, ohne Takt. Idempotent, Sicherung `meta.json.vor-design-<zeit>` vor dem Schreiben, Erledigt-Marke `data/migration/design-4.42.1.json` nur nach Lauf ohne Fehler; Fehler einzelner Sets oder nicht schreibbare `data/` kippen das Update nicht (Exit 0, Meldung, Hub-Protokoll).
+### Changed
+- Design-Migration als Klasse `DesignMigration` (`run`, `erledigt`, `markieren`); `scripts/migrate-design.php` (Probelauf/`--run`) und der Update-Haken rufen dieselbe Funktion. Die Standardvorlage wird vor dem Markieren ebenfalls gesichert.
+
 ## [4.42.1] - 2026-12-15
 ### Fixed
 - Design speichern schreibt auch in die FileForge-Datei zurück (`Design::save` → `Workspace::save`, Antwort `ff`); die Seite meldet, wenn nur die Arbeitskopie gespeichert ist.
