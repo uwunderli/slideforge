@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **15.12. 4.42.4:** Update-Haken migriert nur lokale Sets; FF-Sets bekommen das Design beim ersten Speichern auf der Design-Seite (im Speicher bis dahin abgeleitet). Nichts ausgeführt.
 - **15.12. 4.42.2 (`entwickler/sf-design-vorlagen`, auf 4.42.1):** Update-Haken `scripts/update-haken.php` (Hub-Installer-Konvention) ruft `DesignMigration`; Hub-Katalog liefert `scripts/` schon. Nichts ausgeführt; vor Auslieferung Probelauf `migrate-design.php` auf Biel.
 - **15.12. 4.42.1 (`entwickler/sf-design-vorlagen`, auf 4.42.0):** Controller-Mängel 1–10 behoben (FF-Rückschreiben, Migration `scripts/migrate-design.php` statt Schreiben beim Lesen, eine Stilfeldliste, Hub-Bausteine, canEdit aus API). Offen: Migration an den Update-Haken hängen, vor Auslieferung `--run`; nichts ausgeführt, UI nicht im Browser geprüft.
 - **13.12. 4.41.4 (`entwickler/php-fehlerlog` auf origin/main dbdff7f = 4.41.3, `gemeinde/wt-slideforge-fehlerlog`, nicht ausgeliefert): PHP-Fehlerfänger `HubFehlerLog` (shared) eingebunden; Reihenfolge shared → Hub 2.120.0 → App. Nie auf einem echten Hub gelaufen.

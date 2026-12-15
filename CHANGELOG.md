@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.42.4] - 2026-12-15
+### Fixed
+- Design-Migration (Update-Haken und `migrate-design.php`) schreibt nichts mehr, was FileForge verfehlen kann: Sets mit FileForge-Bindung und die Marke `default_layout_set` bei ihnen bleiben unberührt; ihr Design wird im Speicher aus dem Altbestand abgeleitet und beim ersten Speichern auf der Design-Seite geschrieben (Arbeitskopie und FF-Datei). Migriert werden nur lokale Sets/Marken. Zählung `ffBound` statt `ffSaved`/`ffFailed`.
+
 ## [4.42.3] - 2026-12-15
 ### Changed
 - Design-Migration: Sicherungen der meta.json liegen unter `data/backups/design/<set-id>/` statt neben dem Original. Fehlt die Standardvorlage (keine Marke, kein freigegebenes Set «schlicht»), meldet der Lauf das ins Hub-Protokoll (`design.migration.keine_standardvorlage`, Warnung); Exit bleibt 0.
