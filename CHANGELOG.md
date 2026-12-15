@@ -5,6 +5,14 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.42.0] - 2026-12-15
+### Added
+- Design je Folien-Set (Backend E1/E2): Farbpalette, Schriftstile und Folienelemente liegen im Set (`meta.json` → `design`, reist in der .cfs mit). Neue Klasse `Design` (`forSet`, `save`, `resolvedStyles`, `applyToSlides`); fehlt der Block, wird er einmalig aus den globalen Textvorlagen, Element-Verknüpfungen und Rollen (inkl. Zitat und Bibelvers) aufgebaut.
+- Text-Objekte tragen `styleId`; `Presentation::getSlides` überschreibt ihre Stilfelder aus dem Design des Sets (eigenes Set, zugewiesenes Set, sonst Standardvorlage), Änderungen der Vorlage ziehen in den Folien mit. Von Hand geänderte Schrift, Grösse, Farbe, Schnitt oder Ausrichtung löst die Verknüpfung.
+- `public/design_api.php` (get/save, CSRF, Lesen/Bearbeiten nach Präsentationsrecht); Editor bezieht Stile und Palette aus dem Design.
+### Changed
+- Standardvorlage ist nicht löschbar und behält ihren Namen (Backend lehnt ab, Knopf fehlt); «Neue Vorlage» ist eine Kopie der Standardvorlage; `design` wird mit kopiert, exportiert und importiert.
+
 ## [4.41.4] - 2026-12-13
 ### Added
 - PHP-Fehler (Fatal, nicht abgefangene Ausnahmen, gedrosselte Warnungen) landen im Hub-Protokoll (Ereignis `php.fehler`/`php.warnung`, Modul slideforge) über `HubFehlerLog` aus shared; eingebunden in config.php (nach dem Laden von shared), public/api.php und public/upload.php (eigene Exception-Handler melden zusätzlich). Setzt das neue shared und Hub 2.120.0 voraus; ohne die Klasse tut die App wie bisher.

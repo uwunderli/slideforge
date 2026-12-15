@@ -161,6 +161,7 @@ class LayoutSet
         if (!self::isLayoutSet($sourceId)) {
             throw new RuntimeException(t('tpl.layout_set_invalid'));
         }
+        Design::forSet($sourceId);   // 4.42.0: Design vorher aus dem Altbestand aufbauen, damit die Kopie es mitnimmt
         $meta = Presentation::getMeta($sourceId);
         if (!$meta) {
             throw new RuntimeException(t('tpl.layout_set_invalid'));
@@ -183,7 +184,7 @@ class LayoutSet
             'is_layout_set' => true,
             'template_shared' => false,
         ];
-        foreach (['logosLayoutMap', 'logosLayoutSlideIds', 'logosNotesOrder', 'elementZones', 'elementTextLinks', 'logosImportSettings', 'safe_margin'] as $key) {
+        foreach (['logosLayoutMap', 'logosLayoutSlideIds', 'logosNotesOrder', 'elementZones', 'elementTextLinks', 'logosImportSettings', 'safe_margin', 'design'] as $key) {
             if (array_key_exists($key, $meta)) {
                 $copyMeta[$key] = $meta[$key];
             }
@@ -1038,7 +1039,7 @@ class LayoutSet
                 'template_shared' => !empty($meta['template_shared']),
                 'safe_margin' => (int)($meta['safe_margin'] ?? 100),
             ];
-            foreach (['logosLayoutMap', 'logosLayoutSlideIds', 'logosNotesOrder', 'elementZones', 'elementTextLinks', 'logosImportSettings'] as $key) {
+            foreach (['logosLayoutMap', 'logosLayoutSlideIds', 'logosNotesOrder', 'elementZones', 'elementTextLinks', 'logosImportSettings', 'design'] as $key) {
                 if (array_key_exists($key, $meta)) {
                     $exportMeta[$key] = $meta[$key];
                 }
@@ -1145,6 +1146,9 @@ class LayoutSet
                 if (array_key_exists($key, $importMeta)) {
                     $metaUpdates[$key] = $importMeta[$key];
                 }
+            }
+            if (isset($importMeta['design']) && is_array($importMeta['design'])) {
+                $metaUpdates['design'] = Design::normalize($importMeta['design']);
             }
             Presentation::updateMeta($newId, $metaUpdates);
             self::syncLayoutMap($newId);
@@ -1388,6 +1392,15 @@ class LayoutSet
     public static function styleForRole(string $role, array $placement = [], ?array $setMeta = null): array
     {
         $style = $placement;
+        // 4.42.0: Stil des Elements aus dem Design des Sets; Altbestand nur, wenn das Set unbekannt ist.
+        $setId = (string)($setMeta['id'] ?? '');
+        if ($setId !== '' && self::isLayoutSet($setId)) {
+            $dStyle = Design::styleForRole($setId, $role);
+            if ($dStyle !== null) {
+                unset($dStyle['id'], $dStyle['name'], $dStyle['colorRole']);
+                return array_merge($dStyle, $placement);
+            }
+        }
         $tpl = TextTemplate::resolve(self::textTemplateIdForRole($role, $setMeta));
         if ($tpl) {
             $style = array_merge($tpl, $placement);
@@ -2467,7 +2480,18 @@ class LayoutSet
             'smallCaps' => !empty($style['smallCaps']),
             'color' => $style['color'] ?? '#ffffff',
             'align' => in_array($style['align'] ?? '', ['left', 'center', 'right'], true) ? $style['align'] : 'left',
-        ];
+        ] + self::styleIdField($role, $setMeta);
+    }
+
+    /** @return array{styleId?:string} Verknüpfung mit dem Stil des Elements im Design des Sets (4.42.0). */
+    private static function styleIdField(string $role, ?array $setMeta): array
+    {
+        $setId = (string)($setMeta['id'] ?? '');
+        if ($setId === '' || !self::isLayoutSet($setId)) {
+            return [];
+        }
+        $sid = Design::styleIdForRole($setId, $role);
+        return $sid !== '' ? ['styleId' => $sid] : [];
     }
 
     public static function mergePlaceholderObject(array $layoutObj, ?array $contentObj): array

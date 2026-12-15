@@ -1,0 +1,438 @@
+<?php
+/**
+ * Design eines Folien-Sets (4.42.0): Farbpalette, Schriftstile und Folienelemente liegen im Set selbst
+ * (meta.json → «design», reist in der .cfs-Datei mit). Löst die globalen Textvorlagen und die
+ * globale Element-Verknüpfung ab (Alt-Seiten bleiben bis E6).
+ *
+ * design = {
+ *   palette:  [{id, name, color:#hex}],
+ *   styles:   [{id, name, fontFamily, fontSize, fontWeight, italic, underline, strikethrough, uppercase,
+ *               smallCaps, align, lineHeight?, letterSpacing?, w?, h?, colorRole | color}],
+ *   elements: [{id, name, role, styleId}]
+ * }
+ *
+ * Text-Objekte tragen «styleId»; beim Lesen (Presentation::getSlides) werden die konkreten Felder aus
+ * dem Stil des Sets überschrieben, damit eine Änderung der Vorlage in allen Folien mitzieht.
+ */
+class Design
+{
+    private const ALIGNS = ['left', 'center', 'right', 'justify'];
+    private const MAX_PALETTE = 40;
+    private const MAX_STYLES = 80;
+    private const MAX_ELEMENTS = 80;
+
+    /** Felder, die der Stil im Objekt überschreibt. */
+    private const APPLY_BOOL = ['italic', 'underline', 'strikethrough', 'uppercase', 'smallCaps'];
+
+    /** @var array<string, array<string,mixed>> */
+    private static array $cache = [];
+    private static array $building = [];
+
+    /** Folien-Set, dessen Design für diese Präsentation gilt (eigenes Set, zugewiesenes Set, sonst Standardvorlage). */
+    public static function setIdFor(string $presentationId): ?string
+    {
+        $meta = Presentation::getMeta($presentationId);
+        if (!$meta) {
+            return null;
+        }
+        if (!empty($meta['is_layout_set'])) {
+            return $presentationId;
+        }
+        $assigned = trim((string)($meta['layout_set_id'] ?? ''));
+        if ($assigned !== '' && LayoutSet::isLayoutSet($assigned)) {
+            return $assigned;
+        }
+        return Presentation::defaultLayoutSetId();
+    }
+
+    /** Design eines Sets; fehlt es, wird es einmalig aus dem Altbestand aufgebaut und gespeichert. @return array{palette:list,styles:list,elements:list} */
+    public static function forSet(string $setId): array
+    {
+        if (isset(self::$cache[$setId])) {
+            return self::$cache[$setId];
+        }
+        $meta = Presentation::getMeta($setId);
+        if ($meta === null) {
+            return self::emptyDesign();
+        }
+        if (isset($meta['design']) && is_array($meta['design'])) {
+            return self::$cache[$setId] = self::normalize($meta['design']);
+        }
+        if (isset(self::$building[$setId])) {
+            return self::emptyDesign();
+        }
+        self::$building[$setId] = true;
+        try {
+            $design = self::buildFromLegacy($meta);
+            try {
+                Storage::update(Presentation::dir($setId) . '/meta.json', function ($m) use ($design) {
+                    if (!isset($m['design']) || !is_array($m['design'])) {
+                        $m['design'] = $design;
+                    }
+                    return $m;
+                });
+            } catch (Throwable $e) {
+                // nicht speicherbar: Entwurf gilt für diese Anfrage
+            }
+        } finally {
+            unset(self::$building[$setId]);
+        }
+        return self::$cache[$setId] = $design;
+    }
+
+    /** Prüft und speichert. @return array<string,mixed> bereinigtes Design */
+    public static function save(string $setId, array $design): array
+    {
+        if (!LayoutSet::isLayoutSet($setId)) {
+            throw new RuntimeException(t('tpl.layout_set_invalid'));
+        }
+        $clean = self::normalize($design);
+        Storage::update(Presentation::dir($setId) . '/meta.json', function ($m) use ($clean) {
+            $m['design'] = $clean;
+            $m['updated_at'] = date('c');
+            return $m;
+        });
+        self::$cache[$setId] = $clean;
+        return $clean;
+    }
+
+    /** Stile im Format der bisherigen Textvorlagen (Farbe aus der Farbrolle aufgelöst). @return list<array<string,mixed>> */
+    public static function resolvedStyles(string $setId): array
+    {
+        $d = self::forSet($setId);
+        $colors = self::paletteMap($d['palette']);
+        $out = [];
+        foreach ($d['styles'] as $s) {
+            $out[] = self::resolveStyle($s, $colors);
+        }
+        return $out;
+    }
+
+    /** Palette für den Editor. @return list<array{id:string,name:string,color:string}> */
+    public static function palette(string $setId): array
+    {
+        return self::forSet($setId)['palette'];
+    }
+
+    /** Aufgelöster Stil des Elements mit dieser Rolle (oder null). */
+    public static function styleForRole(string $setId, string $role): ?array
+    {
+        $d = self::forSet($setId);
+        $colors = self::paletteMap($d['palette']);
+        foreach ($d['elements'] as $e) {
+            if ($e['role'] !== $role || $e['styleId'] === '') {
+                continue;
+            }
+            foreach ($d['styles'] as $s) {
+                if ($s['id'] === $e['styleId']) {
+                    return self::resolveStyle($s, $colors);
+                }
+            }
+        }
+        return null;
+    }
+
+    /** styleId des Elements mit dieser Rolle ('' wenn keines). */
+    public static function styleIdForRole(string $setId, string $role): string
+    {
+        foreach (self::forSet($setId)['elements'] as $e) {
+            if ($e['role'] === $role && $e['styleId'] !== '') {
+                return $e['styleId'];
+            }
+        }
+        return '';
+    }
+
+    /** Überschreibt in Text-Objekten mit styleId die Stilfelder aus dem Design des Sets. */
+    public static function applyToSlides(array $slidesData, ?string $setId): array
+    {
+        if ($setId === null || $setId === '' || empty($slidesData['slides']) || !is_array($slidesData['slides'])) {
+            return $slidesData;
+        }
+        $styles = null;
+        $walk = function (array &$objects) use (&$walk, &$styles, $setId): void {
+            foreach ($objects as &$o) {
+                if (!is_array($o)) {
+                    continue;
+                }
+                if (($o['type'] ?? '') === 'text' && !empty($o['styleId']) && is_string($o['styleId'])) {
+                    if ($styles === null) {
+                        $styles = [];
+                        foreach (self::resolvedStyles($setId) as $s) {
+                            $styles[$s['id']] = $s;
+                        }
+                    }
+                    if (isset($styles[$o['styleId']])) {
+                        $o = self::applyStyle($o, $styles[$o['styleId']]);
+                    }
+                }
+                foreach (['objects', 'children'] as $k) {
+                    if (isset($o[$k]) && is_array($o[$k])) {
+                        $walk($o[$k]);
+                    }
+                }
+            }
+        };
+        foreach ($slidesData['slides'] as &$slide) {
+            if (is_array($slide) && isset($slide['objects']) && is_array($slide['objects'])) {
+                $walk($slide['objects']);
+            }
+        }
+        unset($slide);
+        return $slidesData;
+    }
+
+    // ---------------------------------------------------------------------------------------------
+
+    private static function applyStyle(array $o, array $s): array
+    {
+        foreach (['fontFamily', 'align'] as $k) {
+            if (!empty($s[$k])) {
+                $o[$k] = $s[$k];
+            }
+        }
+        if (isset($s['fontSize'])) {
+            $o['fontSize'] = (int)$s['fontSize'];
+        }
+        if (!empty($s['color'])) {
+            $o['color'] = $s['color'];
+        }
+        $o['fontWeight'] = ($s['fontWeight'] ?? '') === 'bold' ? 'bold' : 'normal';
+        foreach (self::APPLY_BOOL as $k) {
+            $o[$k] = !empty($s[$k]);
+        }
+        foreach (['lineHeight', 'letterSpacing'] as $k) {
+            if (isset($s[$k])) {
+                $o[$k] = $s[$k];
+            }
+        }
+        return $o;
+    }
+
+    private static function resolveStyle(array $s, array $colors): array
+    {
+        $out = $s;
+        $color = '#ffffff';
+        if (!empty($s['colorRole']) && isset($colors[$s['colorRole']])) {
+            $color = $colors[$s['colorRole']];
+        } elseif (!empty($s['color'])) {
+            $color = $s['color'];
+        }
+        $out['color'] = $color;
+        return $out;
+    }
+
+    /** @return array<string,string> id => #hex */
+    private static function paletteMap(array $palette): array
+    {
+        $m = [];
+        foreach ($palette as $p) {
+            $m[$p['id']] = $p['color'];
+        }
+        return $m;
+    }
+
+    private static function emptyDesign(): array
+    {
+        return ['palette' => [], 'styles' => [], 'elements' => []];
+    }
+
+    private static function cleanId($v): string
+    {
+        $v = (string)$v;
+        return preg_match('/^[A-Za-z0-9_-]{1,40}$/', $v) === 1 ? $v : '';
+    }
+
+    private static function cleanText($v, int $max = 80): string
+    {
+        $v = trim(preg_replace('/[\x00-\x1f\x7f]+/u', ' ', (string)$v) ?? '');
+        return mb_substr($v, 0, $max);
+    }
+
+    private static function cleanColor($v): ?string
+    {
+        $v = strtolower(trim((string)$v));
+        if (preg_match('/^#([0-9a-f]{3})$/', $v, $m)) {
+            return '#' . $m[1][0] . $m[1][0] . $m[1][1] . $m[1][1] . $m[1][2] . $m[1][2];
+        }
+        return preg_match('/^#[0-9a-f]{6}$/', $v) === 1 ? $v : null;
+    }
+
+    private static function uniqueId(string $id, array &$seen): string
+    {
+        if ($id === '' || isset($seen[$id])) {
+            do {
+                $id = Storage::generateId(6);
+            } while (isset($seen[$id]));
+        }
+        $seen[$id] = true;
+        return $id;
+    }
+
+    /** Bereinigt ein beliebiges Eingabe-Design auf die gültige Form. @return array{palette:list,styles:list,elements:list} */
+    public static function normalize(array $in): array
+    {
+        $palette = [];
+        $seen = [];
+        foreach (array_slice(array_values((array)($in['palette'] ?? [])), 0, self::MAX_PALETTE) as $p) {
+            if (!is_array($p)) {
+                continue;
+            }
+            $color = self::cleanColor($p['color'] ?? '');
+            if ($color === null) {
+                continue;
+            }
+            $id = self::uniqueId(self::cleanId($p['id'] ?? ''), $seen);
+            $palette[] = ['id' => $id, 'name' => self::cleanText($p['name'] ?? '') ?: $id, 'color' => $color];
+        }
+        $roleIds = array_column($palette, 'id');
+
+        $styles = [];
+        $seen = [];
+        foreach (array_slice(array_values((array)($in['styles'] ?? [])), 0, self::MAX_STYLES) as $s) {
+            if (!is_array($s)) {
+                continue;
+            }
+            $id = self::uniqueId(self::cleanId($s['id'] ?? ''), $seen);
+            $align = (string)($s['align'] ?? 'left');
+            $row = [
+                'id' => $id,
+                'name' => self::cleanText($s['name'] ?? '') ?: $id,
+                'fontFamily' => self::cleanText($s['fontFamily'] ?? '', 120) ?: 'Open Sans',
+                'fontSize' => max(1, min(1000, (int)($s['fontSize'] ?? 32))),
+                'fontWeight' => ($s['fontWeight'] ?? '') === 'bold' ? 'bold' : 'normal',
+                'italic' => !empty($s['italic']),
+                'underline' => !empty($s['underline']),
+                'strikethrough' => !empty($s['strikethrough']),
+                'uppercase' => !empty($s['uppercase']),
+                'smallCaps' => !empty($s['smallCaps']),
+                'align' => in_array($align, self::ALIGNS, true) ? $align : 'left',
+            ];
+            if (isset($s['lineHeight']) && is_numeric($s['lineHeight'])) {
+                $row['lineHeight'] = max(0.5, min(5.0, (float)$s['lineHeight']));
+            }
+            if (isset($s['letterSpacing']) && is_numeric($s['letterSpacing'])) {
+                $row['letterSpacing'] = max(-1.0, min(5.0, (float)$s['letterSpacing']));
+            }
+            foreach (['w', 'h'] as $k) {
+                if (isset($s[$k]) && is_numeric($s[$k])) {
+                    $row[$k] = max(1, min(20000, (int)$s[$k]));
+                }
+            }
+            $role = (string)($s['colorRole'] ?? '');
+            $color = self::cleanColor($s['color'] ?? '');
+            if ($role !== '' && in_array($role, $roleIds, true)) {
+                $row['colorRole'] = $role;
+            } else {
+                $row['color'] = $color ?? '#ffffff';
+            }
+            $styles[] = $row;
+        }
+        $styleIds = array_column($styles, 'id');
+
+        $elements = [];
+        $seen = [];
+        foreach (array_slice(array_values((array)($in['elements'] ?? [])), 0, self::MAX_ELEMENTS) as $e) {
+            if (!is_array($e)) {
+                continue;
+            }
+            $id = self::uniqueId(self::cleanId($e['id'] ?? ''), $seen);
+            $role = preg_match('/^[A-Za-z0-9_]{1,40}$/', (string)($e['role'] ?? '')) === 1 ? (string)$e['role'] : '';
+            $styleId = (string)($e['styleId'] ?? '');
+            $elements[] = [
+                'id' => $id,
+                'name' => self::cleanText($e['name'] ?? '') ?: $id,
+                'role' => $role,
+                'styleId' => in_array($styleId, $styleIds, true) ? $styleId : '',
+            ];
+        }
+        return ['palette' => $palette, 'styles' => $styles, 'elements' => $elements];
+    }
+
+    /** Einmaliger Aufbau aus globalen Textvorlagen, Element-Verknüpfungen und festen Rollen. */
+    private static function buildFromLegacy(array $setMeta): array
+    {
+        $tpls = TextTemplate::listAll();
+        if (!$tpls) {
+            $tpls = TextTemplate::seedDefaults();
+        }
+
+        // Palette: häufigste Textfarbe = Text, weitere Farben der Reihe nach = Akzente.
+        $count = [];
+        foreach ($tpls as $t) {
+            $c = self::cleanColor($t['color'] ?? '');
+            if ($c !== null) {
+                $count[$c] = ($count[$c] ?? 0) + 1;
+            }
+        }
+        arsort($count);
+        $text = array_key_first($count) ?? '#ffffff';
+        $others = [];
+        foreach ($tpls as $t) {
+            $c = self::cleanColor($t['color'] ?? '');
+            if ($c !== null && $c !== $text && !in_array($c, $others, true)) {
+                $others[] = $c;
+            }
+        }
+        $quote = '#aaaaaa';
+        $palette = [
+            ['id' => 'background', 'name' => t('design.color_background'), 'color' => '#111111'],
+            ['id' => 'text', 'name' => t('design.color_text'), 'color' => $text],
+            ['id' => 'accent1', 'name' => t('design.color_accent1'), 'color' => $others[0] ?? '#94c2dc'],
+            ['id' => 'accent2', 'name' => t('design.color_accent2'), 'color' => $others[1] ?? '#f2c14e'],
+            ['id' => 'quote', 'name' => t('design.color_quote'), 'color' => $quote],
+        ];
+        $byColor = [];
+        foreach ($palette as $p) {
+            $byColor[$p['color']] ??= $p['id'];
+        }
+
+        $styles = [];
+        foreach ($tpls as $t) {
+            if (!is_array($t) || ($t['id'] ?? '') === '') {
+                continue;
+            }
+            $row = $t;
+            $c = self::cleanColor($t['color'] ?? '');
+            unset($row['color'], $row['isFallback']);
+            if ($c !== null && isset($byColor[$c]) && $byColor[$c] !== 'background') {
+                $row['colorRole'] = $byColor[$c];
+            } else {
+                $row['color'] = $c ?? '#ffffff';
+            }
+            $styles[] = $row;
+        }
+        $base = $styles[0] ?? [];
+        foreach ($styles as $s) {
+            if ($s['id'] === TextTemplate::FALLBACK_ID) {
+                $base = $s;
+            }
+        }
+        // Stil für Zitat (Rolle lighttext), bisher nur Farbe/Kursiv im Layout.
+        unset($base['colorRole'], $base['color']);
+        $styles[] = array_merge($base, [
+            'id' => 'quote', 'name' => t('design.style_quote'), 'italic' => true, 'colorRole' => 'quote',
+        ]);
+
+        $links = LayoutSet::elementTextLinks($setMeta);
+        $styleIds = array_column($styles, 'id');
+        $elements = [];
+        $names = [
+            'lighttext' => t('design.element_quote'),
+            'scripture_verse' => t('design.element_verse'),
+            'scripture_ref' => t('design.element_verse_ref'),
+        ];
+        foreach (ElementLink::allRoles() as $role) {
+            $sid = (string)($links[$role] ?? '');
+            if ($role === 'lighttext') {
+                $sid = 'quote';
+            }
+            if ($sid !== '' && !in_array($sid, $styleIds, true)) {
+                $sid = '';
+            }
+            $label = $names[$role] ?? t('logos.role_' . $role);
+            $elements[] = ['id' => $role, 'name' => $label, 'role' => $role, 'styleId' => $sid];
+        }
+        return self::normalize(['palette' => $palette, 'styles' => $styles, 'elements' => $elements]);
+    }
+}

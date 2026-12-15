@@ -220,6 +220,9 @@ class Presentation
         if (!is_dir($dir)) {
             return true;
         }
+        if (self::isDefaultLayoutSet($id)) {
+            return false;   // 4.42.0: die Standardvorlage ist nicht löschbar
+        }
         $files = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($dir, RecursiveDirectoryIterator::SKIP_DOTS),
             RecursiveIteratorIterator::CHILD_FIRST
@@ -325,7 +328,13 @@ class Presentation
     /** Findet eine Präsentations-ID anhand des öffentlichen Tokens. */
     public static function getSlides(string $id): array
     {
-        return Storage::read(self::dir($id) . '/slides.json', ['slides' => []]);
+        $data = Storage::read(self::dir($id) . '/slides.json', ['slides' => []]);
+        // 4.42.0: Text-Objekte mit styleId folgen dem Design des Sets (eigenes Set, zugewiesenes Set oder Standardvorlage).
+        try {
+            return Design::applyToSlides($data, Design::setIdFor($id));
+        } catch (Throwable $e) {
+            return $data;
+        }
     }
 
     public static function defaultSlide(): array
@@ -1012,8 +1021,24 @@ class Presentation
         LayoutSet::syncLayoutMap($newId);
     }
 
-    /** ID des Standard-Folien-Sets (freigegeben), falls vorhanden. */
+    /** Ist dies die Standardvorlage? Nicht löschbar (4.42.0). */
+    public static function isDefaultLayoutSet(string $id): bool
+    {
+        $meta = self::getMeta($id);
+        return $meta !== null && !empty($meta['is_layout_set']) && !empty($meta['default_layout_set']);
+    }
+
+    /** ID des Standard-Folien-Sets (freigegeben), falls vorhanden. Gefunden über den Titel wird sie einmal markiert (default_layout_set). */
     public static function defaultLayoutSetId(): ?string
+    {
+        static $cache = false;
+        if ($cache !== false) {
+            return $cache;
+        }
+        return $cache = self::findDefaultLayoutSetId();
+    }
+
+    private static function findDefaultLayoutSetId(): ?string
     {
         if (!is_dir(PRESENTATIONS_PATH)) {
             return null;
@@ -1032,14 +1057,25 @@ class Presentation
             }
             $candidates[] = $meta;
         }
+        $found = null;
         $seedTitle = defined('DEFAULT_LAYOUT_SET_SEED') ? DEFAULT_LAYOUT_SET_SEED : 'schlicht';
         foreach ($candidates as $meta) {
             $titleKey = strtolower(trim((string)($meta['title'] ?? '')));
             if ($titleKey === $seedTitle || $titleKey === 'schlicht') {
-                return (string)$meta['id'];
+                $found = (string)$meta['id'];
+                break;
             }
         }
-        return isset($candidates[0]['id']) ? (string)$candidates[0]['id'] : null;
+        if ($found === null && isset($candidates[0]['id'])) {
+            $found = (string)$candidates[0]['id'];
+        }
+        if ($found !== null) {
+            try {
+                self::updateMeta($found, ['default_layout_set' => true]);   // Marke, damit Umbenennen sie nicht verliert
+            } catch (Throwable $e) {
+            }
+        }
+        return $found;
     }
 
     /** Entfernt Folienvorlagen ohne gültigen Besitzer (z. B. nach Neuinstallation mit alten data/). */

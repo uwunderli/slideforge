@@ -804,7 +804,8 @@ switch ($action) {
         $fields = [];
         if (array_key_exists('title', $body)) {
             $title = trim((string)$body['title']);
-            if ($title !== '') {
+            // 4.42.0: die Standardvorlage behält ihren Namen (sonst liesse sie sich über den Titel verlieren)
+            if ($title !== '' && !Presentation::isDefaultLayoutSet($id)) {
                 $fields['title'] = $title;
             }
         }

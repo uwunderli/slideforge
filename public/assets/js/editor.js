@@ -57,6 +57,8 @@
     brandColors: (boot.brandColors && boot.brandColors.length) ? boot.brandColors
       : (window.HubColorPicker ? HubColorPicker.brandColors().filter((c) => c && !c.break) : []),
     textTemplates: boot.textTemplates || [],
+    designPalette: boot.designPalette || [],
+    designSetId: boot.designSetId || '',
     templateMode: !!boot.templateMode,
     layoutSetMode: !!boot.layoutSetMode,
     masterSlideEditing: !!boot.masterSlideEditing,
@@ -6050,6 +6052,7 @@
       node.setAttr('objType', 'text');
       const setRole = obj.setRole || obj.logosRole;
       if (setRole) node.setAttr('setRole', setRole);
+      if (obj.styleId) node.setAttr('styleId', obj.styleId);   // 4.42.0: Verknüpfung mit dem Stil des Set-Designs
       node.setAttr('lineHeight', obj.lineHeight || 1.2);
       node.setAttr('letterSpacing', obj.letterSpacing || 0);
       node.letterSpacing((obj.letterSpacing || 0) * (obj.fontSize || 32));
@@ -6291,6 +6294,31 @@
   /* 4.11.5 (Urs 29.11.: «Das Logo wird plötzlich nicht mehr recht angezeigt»): Läuft gerade die Effekt-Vorschau auf der Bühne
      (playEffectOnStage, z. B. «Beim Wählen abspielen»), stehen x/y/Deckkraft/Massstab nur vorübergehend auf Tween-Werten.
      Gespeichert wird immer der Bearbeitungsstand vor der Vorschau — sonst landete z. B. Deckkraft 0 in der Datei. */
+  /**
+   * 4.42.0: styleId bleibt nur, solange das Objekt noch dem Stil entspricht. Ändert jemand von Hand
+   * Schrift, Grösse, Farbe, Schnitt oder Ausrichtung, ist die Verknüpfung gelöst (zentral beim Serialisieren,
+   * der Stil-Anwendungspfad bleibt unberührt). Ohne bekannten Stil bleibt die Verknüpfung stehen.
+   */
+  function linkedStyleId(node, obj) {
+    const sid = node.getAttr('styleId');
+    if (!sid) return '';
+    const t = (SF.textTemplates || []).find((tt) => tt.id === sid);
+    if (!t) return sid;
+    const same = (t.fontFamily || 'Open Sans') === obj.fontFamily
+      && Math.round(t.fontSize || 32) === obj.fontSize
+      && String(t.color || '#ffffff').toLowerCase() === String(obj.color || '').toLowerCase()
+      && (t.fontWeight === 'bold' ? 'bold' : 'normal') === obj.fontWeight
+      && !!t.italic === !!obj.italic
+      && !!t.underline === !!obj.underline
+      && !!t.strikethrough === !!obj.strikethrough
+      && (t.align || 'left') === obj.align;
+    if (!same) {
+      node.setAttr('styleId', null);
+      return '';
+    }
+    return sid;
+  }
+
   function nodeToObject(node) {
     const b = node && node._sfPlayBase;
     if (!b) return nodeToObjectRoh(node);
@@ -6339,6 +6367,8 @@
       });
       const setRole = node.getAttr('setRole') || node.getAttr('logosRole');
       if (setRole) textObj.setRole = setRole;
+      const styleId = linkedStyleId(node, textObj);
+      if (styleId) textObj.styleId = styleId;
       if (node.getAttr('dyn')) {
         textObj.dyn = true;
         textObj.dynTakt = node.getAttr('dynTakt') || 5;
@@ -11442,6 +11472,7 @@
   function applyTextTemplateToNode(node, t) {
     if (!node || !t) return;
     node.fontFamily(t.fontFamily || 'Open Sans');
+    if ((SF.textTemplates || []).indexOf(t) !== -1) node.setAttr('styleId', t.id);   // 4.42.0: Verknüpfung mit dem Stil des Set-Designs (nur echte Stile, nicht eingefügte Werte)
     node.fontSize(t.fontSize || 32);
     node.fill(t.color || '#ffffff');
     node.align(t.align || 'left');
@@ -14032,6 +14063,7 @@
       smallCaps: !!t.smallCaps,
       color: t.color || '#ffffff',
       align: t.align || 'left',
+      styleId: t.id,   // 4.42.0: verknüpft mit dem Stil des Set-Designs
     };
     insertNode(createNode(obj));
   }
@@ -14058,6 +14090,7 @@
       color: placement?.color ?? tpl?.color ?? '#ffffff',
       align: placement?.align ?? tpl?.align ?? 'left',
     };
+    if (!placement && tpl) obj.styleId = tpl.id;   // 4.42.0
     insertNode(createNode(obj));
   }
 

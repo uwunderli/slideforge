@@ -86,9 +86,18 @@ $linkedLayoutSetMeta = $isLayoutSetMode
     : (($assignedLayoutSetId !== '' && LayoutSet::isLayoutSet($assignedLayoutSetId))
         ? (Presentation::getMeta($assignedLayoutSetId) ?? [])
         : null);
+$designSetId = Design::setIdFor($id);
 $elementTextLinks = $linkedLayoutSetMeta !== null
     ? LayoutSet::elementTextLinks($linkedLayoutSetMeta)
     : ElementLink::map();
+if ($designSetId !== null) {   // 4.42.0: Rolle → Stil aus den Elementen des Set-Designs
+    foreach (Design::forSet($designSetId)['elements'] as $designElement) {
+        if ($designElement['role'] !== '' && !isset($elementTextLinksSeen[$designElement['role']])) {
+            $elementTextLinksSeen[$designElement['role']] = true;
+            $elementTextLinks[$designElement['role']] = $designElement['styleId'] !== '' ? $designElement['styleId'] : null;
+        }
+    }
+}
 
 $elementLinkRoles = array_values(array_unique(array_merge(
     LayoutSet::STANDARD_ELEMENT_ROLES,
@@ -145,7 +154,9 @@ $bootstrap = [
     'fontHubFamilies' => FontLibrary::hubFamilyNames(),   // 3.9.10: Markierung «Hub» in der Schriftwahl (SfFontSelect)
     'fontRecentUser' => (string)($me['id'] ?? ''),
     'dfWoerter' => Datenfeld::woerter(),   // 4.16.0: Wörter für {wann}/{datum} der Datenfeld-Quelle «termin» (Einstellungen › Allgemein)
-    'textTemplates' => TextTemplate::listAll(),
+    'textTemplates' => $designSetId !== null ? Design::resolvedStyles($designSetId) : TextTemplate::listAll(),   // 4.42.0: Stile aus dem Design des Sets
+    'designPalette' => $designSetId !== null ? Design::palette($designSetId) : [],
+    'designSetId' => (string)$designSetId,
     'templateMode' => $isTemplateMode,
     'layoutSetMode' => $isLayoutSetMode,
     'masterSlideEditing' => $masterSlideNavActive,

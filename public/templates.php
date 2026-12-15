@@ -128,7 +128,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($action === 'create_layout_set') {
         $title = trim($_POST['title'] ?? '') !== '' ? trim($_POST['title']) : t('tpl.default_layout_set_title');
-        $tid = LayoutSet::create($me['id'], $title);
+        // 4.42.0: «Neue Vorlage» = Kopie der Standardvorlage (Palette, Stile, Elemente); ohne Standardvorlage leer.
+        $defaultSetId = Presentation::defaultLayoutSetId();
+        if ($defaultSetId !== null && LayoutSet::isLayoutSet($defaultSetId)) {
+            $tid = LayoutSet::duplicate($defaultSetId, $me['id']);
+            Presentation::updateMeta($tid, ['title' => $title]);
+        } else {
+            $tid = LayoutSet::create($me['id'], $title);
+        }
         redirect('editor.php?id=' . urlencode($tid));
         exit;
     }
@@ -232,7 +239,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'delete_layout_set') {
         $setId = $_POST['id'] ?? '';
         $meta = Presentation::getMeta($setId);
-        if ($meta && LayoutSet::isLayoutSet($setId) && ($meta['owner_id'] === $me['id'] || $isAdmin)) {
+        if ($meta && Presentation::isDefaultLayoutSet($setId)) {
+            $error = t('design.default_cannot_delete');
+        } elseif ($meta && LayoutSet::isLayoutSet($setId) && ($meta['owner_id'] === $me['id'] || $isAdmin)) {
             if (Presentation::delete($setId)) {
                 $msg = t('tpl.layout_set_deleted');
             } else {
@@ -266,6 +275,7 @@ $elementTextLinks = ElementLink::map();
 $mySlideTemplates = array_values(array_filter($myTemplates, fn($t) => empty($t['is_layout_set'])));
 $sharedSlideTemplates = array_values(array_filter($sharedTemplates, fn($t) => empty($t['is_layout_set'])));
 [$myLayoutSets, $sharedLayoutSets] = LayoutSet::listForUser($me['id']);
+$defaultLayoutSetId = (string)Presentation::defaultLayoutSetId();   // 4.42.0: Standardvorlage, nicht löschbar
 /* Vorlagen-Ordner gewählt (4.36.2): Gruppen «Im Vorlagen-Ordner» / «Noch nicht im Ordner»; sonst eine Gruppe ohne Überschrift */
 $folderMode = TemplateStore::dir((string)$me['id']) !== null;
 $groupList = static function (array $list) use ($folderMode): array {
@@ -579,7 +589,7 @@ require __DIR__ . '/includes/header.php';
                 <input type="hidden" name="id" value="<?= h($t['id']) ?>">
                 <button type="submit" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm"><?= h(t('tpl.duplicate')) ?></button>
               </form>
-<?php if (empty($t['ff_ref'])): ?>
+<?php if (empty($t['ff_ref']) && (string)$t['id'] !== $defaultLayoutSetId): ?>
               <form method="post" class="inline-form" data-sf-confirm="<?= h(t('tpl.delete_layout_set_confirm', ['name' => $t['title']])) ?>" data-sf-confirm-danger>
                 <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
                 <input type="hidden" name="action" value="delete_layout_set">
