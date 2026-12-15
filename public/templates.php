@@ -39,7 +39,7 @@ $toFolder = static function (string $id) use ($me): void {
             }
         }
     } catch (Throwable $e) {
-        error_log('SlideForge: neue Vorlage nicht in den Vorlagen-Ordner gelegt (' . $e->getMessage() . ')');
+        HubApp::log('vorlage.ordner.fehler', ['praesentation' => $id, 'fehler' => mb_substr($e->getMessage(), 0, 120)], 'warning');
     }
 };
 
@@ -62,9 +62,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
     if ($action === 'rename_template') {   // Anzeigename (Autospeichern)
-        [$meta, $own] = $findTemplate((string)($_POST['id'] ?? ''));
+        [$meta] = $findTemplate((string)($_POST['id'] ?? ''));
         $name = trim((string)preg_replace('/[\x00-\x1f\x7f]/', '', (string)($_POST['title'] ?? '')));
-        if ($meta === null || !($own || $isAdmin)) {
+        // Rechte je Vorlage (kein Admin-Sonderweg): Datei im Vorlagen-Ordner = Anzeigename der Person, lokal = Bearbeitungsrecht
+        if ($meta === null || (empty($meta['ff_ref']) && !Presentation::canEdit((string)$meta['id'], (string)$me['id']))) {
             $error = t('tpl.no_permission');
         } elseif (!empty($meta['ff_ref'])) {
             if (!TemplateStore::rename((string)$me['id'], (string)$meta['ff_ref'], $name)) {
@@ -95,7 +96,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($action === 'delete_template') {
         [$meta, $own] = $findTemplate((string)($_POST['id'] ?? ''));
-        if ($meta === null || !($own || $isAdmin)) {
+        // Löschen wie Presentation::delete gedacht: nur die Besitzerin/der Besitzer
+        if ($meta === null || !$own || Presentation::checkPermission((string)$meta['id'], (string)$me['id']) !== 'owner') {
             $error = t('tpl.no_permission');
         } elseif (Presentation::isDefaultLayoutSet((string)$meta['id'])) {
             $error = t('design.default_cannot_delete');
@@ -109,7 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($action === 'toggle_template_shared') {
         [$meta, $own] = $findTemplate((string)($_POST['id'] ?? ''));
-        if ($meta !== null && ($own || $isAdmin) && empty($meta['ff_ref'])) {
+        if ($meta !== null && $own && empty($meta['ff_ref']) && Presentation::checkPermission((string)$meta['id'], (string)$me['id']) === 'owner') {
             Presentation::setTemplateShared((string)$meta['id'], ($_POST['shared'] ?? '') === '1');
             $msg = t('tpl.share_updated');
         } else {
@@ -180,7 +182,8 @@ require __DIR__ . '/includes/header.php';
             $n > 0 ? t($n === 1 ? 'tpl.n_slide' : 'tpl.n_slides', ['n' => $n]) : '',
             $inFolder ? $sizeText((int)($t['ff_size'] ?? 0)) : '',
         ]);
-        $canEditRow = $own || $isAdmin;
+        $canEditRow = $inFolder || Presentation::canEdit($tid, (string)$me['id']);   // Ordner-Datei: FileForge prüft beim Öffnen
+        $isOwnerRow = $own && !$inFolder && Presentation::checkPermission($tid, (string)$me['id']) === 'owner';
     ?>
       <tr>
         <td class="hub-list__zelle">
@@ -214,7 +217,7 @@ require __DIR__ . '/includes/header.php';
             <input type="hidden" name="id" value="<?= h($tid) ?>">
             <button type="submit" class="hub-btn hub-btn--ghost hub-btn--sm"><?= h(t('tpl.duplicate')) ?></button>
           </form>
-          <?php if ($canEditRow && !$inFolder): ?>
+          <?php if ($isOwnerRow): ?>
           <form method="post" class="inline-form">
             <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
             <input type="hidden" name="action" value="toggle_template_shared">
@@ -223,7 +226,7 @@ require __DIR__ . '/includes/header.php';
             <button type="submit" class="hub-btn hub-btn--ghost hub-btn--sm"><?= !empty($t['template_shared']) ? h(t('tpl.make_private')) : h(t('tpl.share_all')) ?></button>
           </form>
           <?php endif; ?>
-          <?php if ($canEditRow && !$isDefault && !$inFolder): ?>
+          <?php if ($isOwnerRow && !$isDefault): ?>
           <form method="post" class="inline-form">
             <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
             <input type="hidden" name="action" value="delete_template">

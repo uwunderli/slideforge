@@ -5,6 +5,11 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.43.1] - 2026-12-15
+### Fixed
+- Vorlagenliste: Rechte je Vorlage statt Admin-Sonderweg. Umbenennen mit Bearbeitungsrecht (`Presentation::canEdit`), Freigabe und Löschen nur für die Besitzerin/den Besitzer; ein Admin ohne Freigabe kann fremde lokale Vorlagen nicht mehr löschen. Standardvorlage bleibt nicht löschbar.
+- Fehler beim Ablegen neuer Vorlagen im Vorlagen-Ordner gehen ins Hub-Protokoll (`HubApp::log`).
+
 ## [4.43.0] - 2026-12-15
 ### Changed
 - Einstellungen › Folienvorlagen: nur noch eine Liste der Vorlagen (Name mit Autospeichern, Art/Folienzahl/Grösse, Bearbeiten, Design, Duplizieren, Freigabe, Löschen; Standardvorlage markiert, nicht löschbar) und «Neue Vorlage» (Kopie der Standardvorlage). Art Folien-Set/Einzelvorlage folgt dem Inhalt.

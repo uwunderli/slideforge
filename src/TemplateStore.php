@@ -12,7 +12,7 @@ declare(strict_types=1);
  *    (oid), gespeichert wird über den üblichen Weg zurück nach FileForge (Rechte der Person prüft FileForge).
  *  - Die Art (Folien-Set/Einzelvorlage) folgt dem Inhalt (mehr als eine Folie oder Unterordner `Folien-Sets` = Set); eine Datei im Ordner ist immer eine
  *    Vorlage (4.43.0: kein «aus», keine Zuordnung der Art). Nur der Anzeigename je Datei steht in `data/tplstore/<person>.json`.
- *  - Übernahme SlideForge → FileForge (`plan`/`migrate`, seit 4.43.0 ohne Oberfläche und ohne Aufrufer: offen, ob ein Update-Haken sie ausführt); der SlideForge-Stand gewinnt, überschriebene Dateien
+ *  - Übernahme SlideForge → FileForge (`plan`/`migrate`): seit 4.43.0 ohne eigene Oberfläche; aufgerufen nur von `$toFolder` in `public/templates.php` für neue und duplizierte Vorlagen (nur Effekt «neu», nie überschreibend). Bestehende lokale Vorlagen werden nicht mehr übernommen (offen). Der SlideForge-Stand gewinnt, überschriebene Dateien
  *    werden vorher in `_vorher/` gesichert. Es wird nichts gelöscht.
  * Ohne gewählten Ordner bleibt alles wie bisher.
  */
