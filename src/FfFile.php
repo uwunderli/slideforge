@@ -232,6 +232,20 @@ final class FfFile
         return ['ok' => true, 'error' => '', 'ref' => (string)($j['ref'] ?? ''), 'name' => (string)($j['name'] ?? $name), 'oid' => (string)($j['oid'] ?? '')];
     }
 
+    /**
+     * Datei in den Papierkorb von FileForge legen (nie endgültig; Wiederherstellen dort). Das Schreibrecht prüft FileForge als die Person.
+     * @return array{ok:bool,error:string}
+     */
+    public static function delete(string $person, string $ref): array
+    {
+        if (self::parseRef($ref) === null) {
+            return ['ok' => false, 'error' => 'bad_ref'];
+        }
+        $r = HubApp::call('fileforge', 'POST', '/hooks/app-file.php?action=delete&ref=' . rawurlencode($ref), null, $person, 20);
+        $j = is_array($r['json']) ? $r['json'] : [];
+        return !empty($r['ok']) && !empty($j['ok']) ? ['ok' => true, 'error' => ''] : ['ok' => false, 'error' => (string)(($j['error'] ?? '') !== '' ? $j['error'] : $r['error'])];
+    }
+
     /** Datei-Freigaben an die Person. @return list<array{share:string,name:string,from:string,perm:string,changed:string}> */
     public static function forMe(string $person, array $exts): array
     {

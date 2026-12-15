@@ -96,13 +96,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($action === 'delete_template') {
         [$meta, $own] = $findTemplate((string)($_POST['id'] ?? ''));
-        // Löschen wie Presentation::delete gedacht: nur die Besitzerin/der Besitzer
-        if ($meta === null || !$own || Presentation::checkPermission((string)$meta['id'], (string)$me['id']) !== 'owner') {
+        // Lokal: nur die Besitzerin/der Besitzer; Ordner-Datei: Recht entscheidet FileForge
+        if ($meta === null || (empty($meta['ff_ref']) && (!$own || Presentation::checkPermission((string)$meta['id'], (string)$me['id']) !== 'owner'))) {
             $error = t('tpl.no_permission');
         } elseif (Presentation::isDefaultLayoutSet((string)$meta['id'])) {
             $error = t('design.default_cannot_delete');
         } elseif (!empty($meta['ff_ref'])) {
-            $error = t('tpl.delete_in_folder');   // Datei im Vorlagen-Ordner: löschen geht dort (FileForge)
+            // Datei im Vorlagen-Ordner: in den FileForge-Papierkorb (wiederherstellbar); das Schreibrecht prüft FileForge als die Person
+            $r = !empty($meta['ff_readonly']) ? ['ok' => false, 'error' => 'read_only'] : FfFile::delete((string)$me['id'], (string)$meta['ff_ref']);
+            if (!empty($r['ok'])) {
+                TemplateStore::forget((string)$me['id'], (string)$meta['ff_ref']);
+                Workspace::entfernen((string)$meta['id']);
+                $msg = t('tpl.deleted_to_trash');
+            } else {
+                HubApp::log('vorlage.loeschen.fehler', ['praesentation' => (string)$meta['id'], 'fehler' => mb_substr((string)$r['error'], 0, 60)], 'warning');
+                $error = in_array($r['error'], ['read_only', 'no_access', 'forbidden'], true) ? t('tpl.delete_no_right') : t('tpl.delete_failed');
+            }
         } elseif (Presentation::delete((string)$meta['id'])) {
             $msg = t('tpl.deleted');
         } else {
@@ -226,7 +235,7 @@ require __DIR__ . '/includes/header.php';
             <button type="submit" class="hub-btn hub-btn--ghost hub-btn--sm"><?= !empty($t['template_shared']) ? h(t('tpl.make_private')) : h(t('tpl.share_all')) ?></button>
           </form>
           <?php endif; ?>
-          <?php if ($isOwnerRow && !$isDefault): ?>
+          <?php if (!$isDefault && ($inFolder ? empty($t['ff_readonly']) : $isOwnerRow)): ?>
           <form method="post" class="inline-form">
             <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
             <input type="hidden" name="action" value="delete_template">

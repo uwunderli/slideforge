@@ -5,6 +5,11 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.44.0] - 2026-12-15
+### Added
+- Vorlagenliste: «Löschen» auch für Vorlagen im Vorlagen-Ordner. Die Datei kommt in den FileForge-Papierkorb (`app-file.php?action=delete`, wiederherstellbar), das Schreibrecht prüft FileForge als die Person; Arbeitskopie und Anzeigename werden aufgeräumt. Standardvorlage bleibt nicht löschbar.
+- `scripts/migrate-vorlagen.php`: einmalige Übernahme bestehender lokaler Vorlagen je Person in den Vorlagen-Ordner (Probelauf, `--run`, Sicherung, Erledigt-Marke, überschreibt nie, Hub-Protokoll).
+
 ## [4.43.1] - 2026-12-15
 ### Fixed
 - Vorlagenliste: Rechte je Vorlage statt Admin-Sonderweg. Umbenennen mit Bearbeitungsrecht (`Presentation::canEdit`), Freigabe und Löschen nur für die Besitzerin/den Besitzer; ein Admin ohne Freigabe kann fremde lokale Vorlagen nicht mehr löschen. Standardvorlage bleibt nicht löschbar.

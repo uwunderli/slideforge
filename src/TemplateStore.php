@@ -93,6 +93,17 @@ final class TemplateStore
         return true;
     }
 
+    /** Nach dem Löschen der Datei in FileForge: Anzeigename vergessen, Liste neu aufbauen. */
+    public static function forget(string $person, string $ref): void
+    {
+        self::update($person, static function (array $s) use ($ref): array {
+            unset($s['assign'][$ref]);
+            $s['cache']['at'] = 0;
+            $s['cache']['items'] = array_values(array_filter((array)($s['cache']['items'] ?? []), static fn($i) => (string)($i['ref'] ?? '') !== $ref));
+            return $s;
+        });
+    }
+
     private static function stem(string $name): string
     {
         return (string)preg_replace('/\.cfs\z/i', '', $name);

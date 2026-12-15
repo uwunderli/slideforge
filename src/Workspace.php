@@ -745,6 +745,19 @@ final class Workspace
             static fn($it) => is_array($it) && ((string)($it['ref'] ?? '') !== $ref || (string)($it['share'] ?? '') !== $share))), []);
     }
 
+    /** Arbeitskopie samt lokaler Präsentation entfernen, nachdem die Datei in FileForge gelöscht wurde (die Datei selbst bleibt unberührt). */
+    public static function entfernen(string $id): void
+    {
+        $meta = Presentation::getMeta($id);
+        $key = is_array($meta) && is_array($meta['ff'] ?? null) ? (string)($meta['ff']['key'] ?? '') : '';
+        if (Presentation::exists($id)) {
+            Presentation::delete($id);
+        }
+        if (preg_match('/^[ris][a-f0-9]{40}\z/', $key) === 1) {
+            @unlink(self::path($key));
+        }
+    }
+
     // --- Aufräumen (Hub-Takt) ---
 
     /** Arbeitskopien, die seit `$days` Tagen niemand geöffnet hat, entfernen (Ungespeichertes erst nach der doppelten Zeit). */
