@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Standardvorlage markieren (default_layout_set). Eine Funktion für beide Aufrufer: `scripts/migrate-design.php` (von Hand, mit
  * Probelauf) und `scripts/update-haken.php` (Update-Haken des Hub-Installers, nach dem Ersetzen der Dateien, vor der Rauchprobe).
  *
- * Je Set: Sicherung `meta.json.vor-design-<zeit>` neben der Datei, dann Design in die Arbeitskopie, dann Rückschreiben in die
+ * Je Set: Sicherung `data/backups/design/<set-id>/meta.json.vor-design-<zeit>`, dann Design in die Arbeitskopie, dann Rückschreiben in die
  * FileForge-Datei (Workspace::save als Besitzer des Sets; lokale Sets ohne FileForge-Datei bleiben lokal). Idempotent: Sets mit
  * Design und eine schon gesetzte Marke bleiben unberührt; ein Fehler bei einem Set bricht die anderen nicht ab (Hub-Protokoll).
  * Erledigt-Marke `data/migration/design-4.42.1.json` nur nach einem Lauf ohne Fehler; der Update-Haken überspringt dann alles.
@@ -48,10 +48,7 @@ final class DesignMigration
             try {
                 $meta = Presentation::getMeta($id) ?? [];
                 $person = (string)($meta['owner_id'] ?? '');
-                $metaFile = Presentation::dir($id) . '/meta.json';
-                if (!@copy($metaFile, $metaFile . '.vor-design-' . date('Ymd-His'))) {
-                    throw new RuntimeException('Sicherung der meta.json nicht möglich');
-                }
+                self::sichern($id);
                 $r = Design::migrate($id, $person);
                 $counts['built'] += $r['built'] ? 1 : 0;
                 if ($r['ff']['local']) {
@@ -74,16 +71,16 @@ final class DesignMigration
         $default = Presentation::defaultLayoutSetId();
         if ($default === null) {
             $echo('Standardvorlage: keine gefunden');
+            if ($run && class_exists('HubApp')) {
+                HubApp::log('design.migration.keine_standardvorlage', ['hinweis' => 'weder Marke default_layout_set noch freigegebenes Set «schlicht»'], 'warning');
+            }
         } elseif (!empty((Presentation::getMeta($default) ?? [])['default_layout_set'])) {
             $echo('Standardvorlage ' . $default . ': Marke gesetzt');
         } elseif (!$run) {
             $echo('Standardvorlage ' . $default . ': würde markiert');
         } else {
             try {
-                $metaFile = Presentation::dir($default) . '/meta.json';
-                if (!@copy($metaFile, $metaFile . '.vor-design-' . date('Ymd-His'))) {
-                    throw new RuntimeException('Sicherung der meta.json nicht möglich');
-                }
+                self::sichern($default);
                 Presentation::markDefaultLayoutSet();
                 $ff = Design::syncToFileForge($default, (string)((Presentation::getMeta($default) ?? [])['owner_id'] ?? ''));
                 $echo('Standardvorlage ' . $default . ': markiert' . ($ff['local'] || $ff['saved'] ? '' : ' (FileForge-Datei nicht aktualisiert: ' . $ff['error'] . ')'));
@@ -96,6 +93,18 @@ final class DesignMigration
             }
         }
         return $counts;
+    }
+
+    /** Sicherung der meta.json unter `data/backups/design/<set-id>/` (Verzeichnis wie data/ angelegt). */
+    private static function sichern(string $id): void
+    {
+        $dir = DATA_PATH . '/backups/design/' . $id;
+        if (!is_dir($dir) && !@mkdir($dir, 0770, true) && !is_dir($dir)) {
+            throw new RuntimeException('Sicherungsordner nicht anlegbar');
+        }
+        if (!@copy(Presentation::dir($id) . '/meta.json', $dir . '/meta.json.vor-design-' . date('Ymd-His'))) {
+            throw new RuntimeException('Sicherung der meta.json nicht möglich');
+        }
     }
 
     /** «Erledigt» festhalten (nur nach einem Lauf ohne Fehler). */

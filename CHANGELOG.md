@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.42.3] - 2026-12-15
+### Changed
+- Design-Migration: Sicherungen der meta.json liegen unter `data/backups/design/<set-id>/` statt neben dem Original. Fehlt die Standardvorlage (keine Marke, kein freigegebenes Set «schlicht»), meldet der Lauf das ins Hub-Protokoll (`design.migration.keine_standardvorlage`, Warnung); Exit bleibt 0.
+
 ## [4.42.2] - 2026-12-15
 ### Added
 - Update-Haken `scripts/update-haken.php <von> <nach>` (Konvention des Hub-Installers, `AppInstaller::HAKEN`): führt nach dem Ersetzen der Dateien die fehlende Design-Migration aus, ohne Takt. Idempotent, Sicherung `meta.json.vor-design-<zeit>` vor dem Schreiben, Erledigt-Marke `data/migration/design-4.42.1.json` nur nach Lauf ohne Fehler; Fehler einzelner Sets oder nicht schreibbare `data/` kippen das Update nicht (Exit 0, Meldung, Hub-Protokoll).
