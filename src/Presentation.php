@@ -1143,8 +1143,8 @@ class Presentation
      */
     public static function restoreDefaultTemplate(string $ownerId): ?string
     {
-        if (self::defaultLayoutSetId() !== null || self::defaultTemplateKnown()) {
-            return null;   // da (oder als Ordner-Datei zugeordnet, nur noch nicht geöffnet): nichts neu anlegen
+        if (self::defaultLayoutSetId() !== null) {
+            return null;   // da: nichts neu anlegen (ob die Zuordnung ins Leere zeigt, prüft die Vorlagen-Seite vor dem Aufruf)
         }
         $dir = BASE_PATH . '/seed/layout-sets/schlicht';
         $meta = json_decode((string)@file_get_contents($dir . '/meta.json'), true);

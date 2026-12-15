@@ -43,6 +43,34 @@ $toFolder = static function (string $id) use ($me): void {
     }
 };
 
+/**
+ * Zustand der Standardvorlage nach frischer Liste: 'ok', 'unknown' (Datei zugeordnet, aber Arbeitskopie noch nicht geöffnet und hier
+ * nicht prüfbar), 'missing' (nichts zugeordnet/ableitbar, oder die Zuordnung zeigt ins Leere: lokale Vorlage weg bzw. Datei aus dem
+ * eigenen Vorlagen-Ordner verschwunden, z. B. in FileForge umbenannt oder verschoben).
+ */
+$defaultState = static function () use ($me): string {
+    Presentation::listTemplatesForUser((string)$me['id']);   // frischt Ordner und Arbeitskopien auf
+    Presentation::resetDefaultCache();
+    if (Presentation::defaultLayoutSetId() !== null) {
+        return 'ok';
+    }
+    $v = Presentation::defaultTemplateValue();
+    if ($v === '') {
+        return Presentation::defaultTemplateKnown() ? 'unknown' : 'missing';
+    }
+    return FfFile::parseRef($v) !== null && TemplateStore::dir((string)$me['id']) === null ? 'unknown' : 'missing';
+};
+/** Gibt es in der Liste schon eine Vorlage, die exakt «Schlicht» heisst? */
+$hasSchlicht = static function () use ($me): bool {
+    [$a, $b] = Presentation::listTemplatesForUser((string)$me['id']);
+    foreach (array_merge($a, $b) as $m) {
+        if (mb_strtolower(trim((string)($m['title'] ?? ''))) === 'schlicht') {
+            return true;
+        }
+    }
+    return false;
+};
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $action = $_POST['action'] ?? '';
@@ -65,12 +93,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'restore_default_template') {
         if (!$isAdmin) {
             $error = t('tpl.no_permission');
-        } elseif (Presentation::defaultLayoutSetId() !== null || Presentation::defaultTemplateKnown()) {
+        } elseif ($defaultState() !== 'missing') {
             $error = t('tpl.default_restore_exists');
+        } elseif ($hasSchlicht()) {
+            $error = t('tpl.default_restore_named');
         } elseif (Presentation::restoreDefaultTemplate((string)$me['id']) === null) {
             $error = t('tpl.default_restore_failed');
         } else {
             $msg = t('tpl.default_restored');
+        }
+    }
+    // Standardvorlage neu zuordnen (4.45.2): Ausweg, wenn die Zuordnung ins Leere zeigt (Datei umbenannt/verschoben). Nur Admin, nur im
+    // Zustand «fehlt», nur auf ein Folien-Set aus der eigenen Liste; ändert keine Datei.
+    if ($action === 'assign_default_template') {
+        [$meta] = $findTemplate((string)($_POST['id'] ?? ''));
+        if (!$isAdmin) {
+            $error = t('tpl.no_permission');
+        } elseif ($defaultState() !== 'missing') {
+            $error = t('tpl.default_restore_exists');
+        } elseif ($meta === null || empty($meta['is_layout_set'])) {
+            $error = t('tpl.default_assign_invalid');
+        } else {
+            Presentation::setDefaultTemplate(!empty($meta['ff_ref']) ? (string)$meta['ff_ref'] : (string)$meta['id']);
+            $msg = t('tpl.default_assigned');
         }
     }
     if ($action === 'rename_template') {   // Anzeigename (Autospeichern)
@@ -154,7 +199,7 @@ $activeTab = 'slides';
 [$myTemplates, $sharedTemplates] = Presentation::listTemplatesForUser((string)$me['id']);
 Presentation::resetDefaultCache();   // die Liste oben kann Arbeitskopien angelegt haben
 $defaultId = (string)Presentation::defaultLayoutSetId();   // Standardvorlage: nicht löschbar, nicht umbenennbar
-$defaultMissing = $defaultId === '' && !Presentation::defaultTemplateKnown();   // Ordner-Datei zugeordnet, aber noch nicht geöffnet: nicht «fehlt»
+$defaultMissing = $defaultId === '' && $defaultState() === 'missing';   // Ordner-Datei zugeordnet, aber noch nicht geöffnet: nicht «fehlt»
 // eine Liste: Standardvorlage zuerst, dann nach Name; freigegebene fremde zuletzt
 $byName = static fn(array $a, array $b): int => strcasecmp((string)$a['title'], (string)$b['title']);
 usort($myTemplates, $byName);
@@ -185,13 +230,27 @@ require __DIR__ . '/includes/header.php';
 
   <?php if ($defaultMissing): ?>
   <div class="alert alert-error" role="alert">
-    <?= h(t('tpl.default_missing')) ?>
+    <?= h(t('tpl.default_missing')) ?> <?= h(t($isAdmin ? 'tpl.default_missing_hint_admin' : 'tpl.default_missing_hint')) ?>
     <?php if ($isAdmin): ?>
+    <?php $sets = array_values(array_filter($rows, static fn($r) => !empty($r['m']['is_layout_set']))); ?>
+    <?php if ($sets): ?>
+    <form method="post" class="sf-tplbar">
+      <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
+      <input type="hidden" name="action" value="assign_default_template">
+      <label class="hub-admin-field"><span class="sr-only"><?= h(t('tpl.default_assign_label')) ?></span>
+        <select name="id">
+          <?php foreach ($sets as $r): ?><option value="<?= h((string)$r['m']['id']) ?>"><?= h((string)$r['m']['title']) ?></option><?php endforeach; ?>
+        </select></label>
+      <button type="submit" class="hub-btn hub-btn--primary hub-btn--sm"><?= h(t('tpl.default_assign')) ?></button>
+    </form>
+    <?php endif; ?>
+    <?php if (!$hasSchlicht()): ?>
     <form method="post" class="inline-form">
       <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
       <input type="hidden" name="action" value="restore_default_template">
-      <button type="submit" class="hub-btn hub-btn--primary hub-btn--sm"><?= h(t('tpl.default_restore')) ?></button>
+      <button type="submit" class="hub-btn hub-btn--ghost hub-btn--sm"><?= h(t('tpl.default_restore')) ?></button>
     </form>
+    <?php endif; ?>
     <?php endif; ?>
   </div>
   <?php endif; ?>

@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.45.2] - 2026-12-15
+### Added
+- Vorlagen-Seite: zeigt die Zuordnung der Standardvorlage ins Leere (Datei in FileForge umbenannt/verschoben, lokale Vorlage weg), meldet «fehlt» mit Hinweis und bietet Admins «Als Standardvorlage zuordnen» (Auswahl aus den Folien-Sets der Liste; Backend: nur Admin, nur im Zustand «fehlt», ändert keine Datei). «Standardvorlage neu anlegen» gibt es nur, wenn keine Vorlage «Schlicht» in der Liste steht. Voreinstellung bleibt «Schlicht».
+
 ## [4.45.1] - 2026-12-15
 ### Fixed
 - Standardvorlage ableiten: lokale Kopien, die schon in den Vorlagen-Ordner übernommen wurden (`data/tplstore/*.json` › `migrated`, `TemplateStore::migratedAll`), werden nie Standard; stattdessen gilt deren Ordner-Datei (Ref), auch wenn ihre Arbeitskopie noch fehlt (Id dann leer, Auflösung beim Lesen). Die Vorlagen-Seite meldet das dann nicht als «fehlt» und legt nichts neu an.
