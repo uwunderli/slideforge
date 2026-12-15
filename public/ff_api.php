@@ -18,9 +18,6 @@ declare(strict_types=1);
  *   POST {action:status, id}                           → {ok, status}
  *   POST {action:template_dir, ref, label}             → {ok}               Vorlagen-Ordner der Person ('' = keiner)
  *   GET  ?action=template_items[&force=1]              → {items:[{id,ref,name,title,kind,readOnly}]}  Dateien des Vorlagen-Ordners (Arbeitskopien), kind set|template
- *   POST {action:template_assign, ref, kind, name}     → {ok}               Zuordnung je Datei: kind set|template|off, Anzeigename (4.36.0)
- *   POST {action:template_plan}                        → {ok, items:[{id,title,kind,target,effect}]}   Vorschau «In Vorlagen-Ordner übernehmen»; effect neu|ueberschreibt|schon
- *   POST {action:template_migrate, ids:[…]}            → {ok, results:[{id,title,target,effect,status,error}]}   SlideForge-Stand gewinnt; Überschriebenes vorher nach _vorher/; nichts wird gelöscht
  *   POST {action:forget, ref|share}                    → {ok}               aus «Zuletzt geöffnet» nehmen
  * Das Recht an jeder Datei prüft FileForge als die angemeldete Person.
  */
@@ -137,7 +134,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
         }
         $out(['ok' => true, 'items' => array_map(static fn($m) => ['id' => (string)$m['id'], 'ref' => (string)$m['ff_ref'], 'name' => (string)$m['ff_name'],
             'title' => (string)($m['title'] ?? ''), 'kind' => (string)$m['ff_kind'], 'readOnly' => !empty($m['ff_readonly']),
-            'slides' => (int)$m['ff_slides'], 'size' => (int)$m['ff_size'], 'explicit' => !empty($m['ff_explicit']), 'where' => (string)$m['ff_where']], TemplateStore::items($person, !empty($_GET['force'])))]);
+            'slides' => (int)$m['ff_slides'], 'size' => (int)$m['ff_size'], 'where' => (string)$m['ff_where']], TemplateStore::items($person, !empty($_GET['force'])))]);
     }
     if (($_GET['action'] ?? '') === 'templates') {
         $t = $templateDir();
@@ -295,30 +292,6 @@ switch ($action) {
         }, []);
         TemplateStore::invalidate($person);
         $out(['ok' => true]);
-
-    case 'template_assign':
-        TemplateStore::assign($person, $s('ref'), $s('kind'), $s('name')) ? $out(['ok' => true]) : $fail('bad_request', 400);
-
-    case 'template_plan':
-        $r = TemplateStore::plan($person);
-        !empty($r['ok']) ? $out(['ok' => true, 'items' => $r['items']]) : $fail((string)$r['error']);
-
-    case 'template_migrate':
-        $ids = array_values(array_filter(array_map('strval', is_array($body['ids'] ?? null) ? $body['ids'] : []), static fn($i) => preg_match('/^[a-f0-9]{1,64}\z/', $i) === 1));
-        $r = TemplateStore::migrate($person, $ids);
-        if (!empty($r['ok'])) {
-            $errText = static function (string $code): string {
-                $k = 'ff.tpl_err.' . $code;
-                $t = t($k);
-                return $t !== $k ? $t : t('ff.tpl_err.unknown', ['code' => $code]);
-            };
-            $out(['ok' => true, 'results' => array_map(static function (array $row) use ($errText): array {
-                $e = (string)$row['error'];
-                $row['message'] = $e === '' ? '' : (str_starts_with($e, 'backup_') ? t('ff.tpl_err.backup', ['grund' => $errText(substr($e, 7))]) : $errText($e));
-                return $row;
-            }, $r['results'])]);
-        }
-        $fail((string)($r['error'] ?? 'unreachable'));
 
     case 'forget':
         Workspace::forgetRecent($person, $s('ref'), $s('share'));

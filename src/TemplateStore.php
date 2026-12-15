@@ -10,8 +10,9 @@ declare(strict_types=1);
  *  - Jede Datei hat im SlideForge-Speicher eine Arbeitskopie (Workspace, wie jede in FileForge geöffnete .cfs): dieselbe Präsentation, die der
  *    Editor und alle Listen (`Presentation::listTemplatesForUser`, `LayoutSet::listForUser`) benutzen. Geladen wird nur bei geänderter Datei
  *    (oid), gespeichert wird über den üblichen Weg zurück nach FileForge (Rechte der Person prüft FileForge).
- *  - Die Zuordnung «was ist was» je Datei (Art Set/Einzelvorlage/aus, Anzeigename) steht in `data/tplstore/<person>.json`.
- *  - Übernahme SlideForge → FileForge einmalig und ausdrücklich (`plan`/`migrate`); der SlideForge-Stand gewinnt, überschriebene Dateien
+ *  - Die Art (Folien-Set/Einzelvorlage) folgt dem Inhalt (mehr als eine Folie oder Unterordner `Folien-Sets` = Set); eine Datei im Ordner ist immer eine
+ *    Vorlage (4.43.0: kein «aus», keine Zuordnung der Art). Nur der Anzeigename je Datei steht in `data/tplstore/<person>.json`.
+ *  - Übernahme SlideForge → FileForge (`plan`/`migrate`, seit 4.43.0 ohne Oberfläche und ohne Aufrufer: offen, ob ein Update-Haken sie ausführt); der SlideForge-Stand gewinnt, überschriebene Dateien
  *    werden vorher in `_vorher/` gesichert. Es wird nichts gelöscht.
  * Ohne gewählten Ordner bleibt alles wie bisher.
  */
@@ -72,20 +73,20 @@ final class TemplateStore
         return self::state($person)['migrated'];
     }
 
-    /** Zuordnung je Datei setzen: kind 'set'|'template'|'off', Anzeigename (leer = Dateiname). */
-    public static function assign(string $person, string $ref, string $kind, string $name): bool
+    /** Anzeigename je Datei setzen (leer = Dateiname). */
+    public static function rename(string $person, string $ref, string $name): bool
     {
         $loc = FfFile::parseRef($ref);
         $d = self::dir($person);
         $root = $d !== null ? FfFile::parseRef($d['ref']) : null;
-        // nur Dateien im gewählten Vorlagen-Ordner (auch Unterordner), höchstens 500 Zuordnungen
+        // nur Dateien im gewählten Vorlagen-Ordner (auch Unterordner), höchstens 500 Namen
         if ($loc === null || $loc['dir'] || $root === null || $loc['repo'] !== $root['repo'] || !str_starts_with($loc['path'], $root['path'])
-            || !in_array($kind, ['set', 'template', 'off'], true) || count(self::state($person)['assign']) >= 500 && !isset(self::state($person)['assign'][$ref])) {
+            || count(self::state($person)['assign']) >= 500 && !isset(self::state($person)['assign'][$ref])) {
             return false;
         }
         $name = mb_substr(trim((string)preg_replace('/[\x00-\x1f\x7f]/', '', $name)), 0, 200);
-        self::update($person, static function (array $s) use ($ref, $kind, $name): array {
-            $s['assign'][$ref] = ['kind' => $kind, 'name' => $name];
+        self::update($person, static function (array $s) use ($ref, $name): array {
+            $s['assign'][$ref] = ['name' => $name];
             $s['cache']['at'] = 0;
             return $s;
         });
@@ -145,6 +146,15 @@ final class TemplateStore
                 }
             }
             if (!$failed) {
+                // Dieselbe Datei in Wurzel und in `Folien-Sets/` (Übernahme schreibt Sets dorthin, ältere Stände blieben in der Wurzel): nur die im
+                // Unterordner zählt, jeder Name erscheint einmal (nichts wird gelöscht).
+                $inSets = [];
+                foreach ($files as $f) {
+                    if ($f['kind'] === 'set') {
+                        $inSets[mb_strtolower($f['name'])] = true;
+                    }
+                }
+                $files = array_values(array_filter($files, static fn($f) => $f['kind'] === 'set' || !isset($inSets[mb_strtolower($f['name'])])));
                 $items = [];
                 $partial = false;   // etwas ging schief oder blieb liegen: der alte Stand dieser Dateien bleibt, bald erneut versuchen
                 $oldBy = [];
@@ -154,11 +164,7 @@ final class TemplateStore
                     }
                 }
                 foreach (array_slice($files, 0, self::MAX_FILES) as $f) {
-                    $explicit = (string)($st['assign'][$f['ref']]['kind'] ?? '');   // ausdrückliche Zuordnung der Person gewinnt
-                    if ($explicit === 'off') {
-                        continue;
-                    }
-                    $kind = $explicit !== '' ? $explicit : $f['kind'];
+                    $kind = $f['kind'];
                     $title = (string)(($st['assign'][$f['ref']]['name'] ?? '') ?: self::stem($f['name']));
                     if (microtime(true) - $t0 > 25) {
                         $partial = true;
@@ -194,8 +200,8 @@ final class TemplateStore
                         } catch (Throwable $e) {
                             error_log('SlideForge: Vorlage ' . $f['name'] . ': Folienzahl/Grösse nicht ermittelt (' . $e->getMessage() . ')');
                         }
-                        if ($explicit === '' && $f['kind'] === 'template') {
-                            $kind = $nSlides > 1 ? 'set' : 'template';   // Vorbelegung: mehr als eine Folie = Folien-Set, sonst Einzelvorlage (Unterordner «Folien-Sets» bleibt Set)
+                        if ($f['kind'] === 'template') {
+                            $kind = $nSlides > 1 ? 'set' : 'template';   // aus dem Inhalt: mehr als eine Folie = Folien-Set, sonst Einzelvorlage (Unterordner «Folien-Sets» bleibt Set)
                         }
                         // Die Arbeitskopie gehört allen Personen mit Zugriff auf die Datei: nur die nötigen Kennzeichen, nur bei Abweichung, nie den Titel
                         // (Anzeigename ist je Person und wird nur in der Liste eingesetzt).
@@ -207,7 +213,7 @@ final class TemplateStore
                             }
                         }
                         $items[] = ['id' => $id, 'ref' => $f['ref'], 'name' => $f['name'], 'title' => $title, 'kind' => $kind, 'readOnly' => !empty($r['readOnly']),
-                            'slides' => $nSlides, 'size' => $size, 'oid' => $oid, 'explicit' => $explicit !== '', 'where' => $f['kind']];
+                            'slides' => $nSlides, 'size' => $size, 'oid' => $oid, 'where' => $f['kind']];
                     } catch (Throwable $e) {   // eine Datei darf die Liste nicht leeren
                         $partial = true;
                         error_log('SlideForge: Vorlage ' . $f['name'] . ' nicht gelesen (' . $e->getMessage() . ')');
@@ -240,7 +246,6 @@ final class TemplateStore
             $meta['ff_name'] = (string)($it['name'] ?? '');
             $meta['ff_slides'] = (int)($it['slides'] ?? -1);
             $meta['ff_size'] = (int)($it['size'] ?? 0);
-            $meta['ff_explicit'] = !empty($it['explicit']);
             $meta['ff_where'] = (string)($it['where'] ?? '');
             $out[] = $meta;
         }
@@ -332,7 +337,7 @@ final class TemplateStore
                 $ref = (string)$r['ref'];
                 self::update($person, static function (array $s) use ($it, $ref): array {
                     $s['migrated'][$it['id']] = $ref;
-                    $s['assign'][$ref] = ['kind' => $it['kind'], 'name' => $it['title']];
+                    $s['assign'][$ref] = ['name' => $it['title']];
                     return $s;
                 });
             } catch (Throwable $e) {

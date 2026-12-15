@@ -1,6 +1,7 @@
 <?php
 /**
- * Globale Verknüpfung Vorlageelement → Textvorlage (unter Vorlagen → Vorlageelemente).
+ * Globale Verknüpfung Vorlageelement → Textvorlage: nur noch lesende Altquelle (Rückfall für Sets ohne Design, Aufbau des Designs
+ * in DesignMigration). Seit 4.43.0 gibt es keine Seite und keinen Schreibweg mehr; `element_text_links.json` bleibt liegen.
  */
 class ElementLink
 {
@@ -26,20 +27,6 @@ class ElementLink
     {
         $id = self::map()[$role] ?? null;
         return ($id !== null && $id !== '') ? $id : null;
-    }
-
-    /** @param array<string, string|null> $links */
-    public static function save(array $links): void
-    {
-        $clean = [];
-        foreach (self::allRoles() as $role) {
-            if (!array_key_exists($role, $links)) {
-                continue;
-            }
-            $val = $links[$role];
-            $clean[$role] = ($val !== null && $val !== '') ? (string)$val : null;
-        }
-        Storage::write(self::filePath(), $clean);
     }
 
     /** @return list<string> */
@@ -73,12 +60,5 @@ class ElementLink
             'scripture_inline' => null,
             'meta' => null,
         ];
-    }
-
-    public static function ensureDefaults(): void
-    {
-        if (!is_file(self::filePath())) {
-            Storage::write(self::filePath(), []);
-        }
     }
 }

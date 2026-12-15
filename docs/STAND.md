@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **15.12. 4.43.0 (`entwickler/sf-vorlagen-aufraeumen` auf v4.42.7):** E6 Aufräumen: Folienvorlagen = eine Liste, Reiter Textvorlagen/Vorlageelemente/Farben/Schriftarten weg, Vorlagen-Ordner unter «Allgemein». Offen: Übernahme lokaler Vorlagen in den Ordner (TemplateStore::plan/migrate ohne Aufrufer), Löschen von Ordner-Vorlagen (FileForge), Editor-Dialog «Elementverknüpfungen» (Set-Meta). Nichts ausgeliefert, UI nie im Browser gesehen.
 - **15.12. 4.42.7:** Rauchprobe-500 auf Biel: constants.php im Root fehlte im Installer-Paket; jetzt `src/constants.php`. Noch auszuliefern.
 - **15.12. 4.42.6:** Haken lädt `constants.php` + I18n statt config.php (Auflage Controller zu 4.42.5); Probe auf Kopie ok (failed=0). Noch auszuliefern.
 - **15.12. 4.42.5:** Haken-Fix nach Exit 255 auf Biel (4.42.4 zurückgebaut): Haken lädt config.php nicht mehr, Fatal → Exit 0. Nichts ausgeführt; 4.42.5 noch auszuliefern.

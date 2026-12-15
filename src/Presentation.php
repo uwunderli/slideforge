@@ -173,20 +173,6 @@ class Presentation
         return [$mine, $shared];
     }
 
-    /** Ordnet die eigenen Folienvorlagen gemäss der übergebenen ID-Reihenfolge neu an (Drag & Drop). */
-    public static function reorderTemplates(string $userId, array $orderedIds): void
-    {
-        foreach ($orderedIds as $index => $id) {
-            $meta = self::getMeta($id);
-            if ($meta && !empty($meta['is_template']) && $meta['owner_id'] === $userId) {
-                Storage::update(self::dir($id) . '/meta.json', function ($m) use ($index) {
-                    $m['template_order'] = $index;
-                    return $m;
-                });
-            }
-        }
-    }
-
     public static function getMeta(string $id): ?array
     {
         if (!self::exists($id)) {

@@ -13,8 +13,13 @@ $isAdmin = Auth::isAdmin();
 
 $allowedTabs = ['general', 'spellcheck', 'bibles'];
 $activeTab = (string)($_GET['tab'] ?? '');
-if (!$isAdmin || !in_array($activeTab, $allowedTabs, true)) {
+// 4.43.0: «Allgemein» zeigt allen den eigenen Vorlagen-Ordner; Spalten und Felder darunter sowie die übrigen Reiter nur der Verwaltung.
+if (!in_array($activeTab, $allowedTabs, true) || (!$isAdmin && $activeTab !== 'general')) {
     redirect('templates.php?tab=slides');
+    exit;
+}
+if (!$isAdmin && $_SERVER['REQUEST_METHOD'] !== 'GET') {
+    http_response_code(403);
     exit;
 }
 
@@ -179,7 +184,13 @@ require __DIR__ . '/includes/header.php';
   <?php if ($msg): ?><div class="alert alert-success" role="status"><?= h($msg) ?></div><?php endif; ?>
 
   <?php if ($activeTab === 'general'): ?>
-    <div class="section-header" style="margin-top:8px;"><h2><?= h(t('admin.general_heading')) ?></h2></div>
+    <?php /* Vorlagen-Ordner je Person (bisher auf «Folienvorlagen»): eine Zeile */ ?>
+    <div class="section-header" style="margin-top:8px;"><h2><?= h(t('admin.tpl_dir_heading')) ?></h2></div>
+    <p class="sf-set__row"><span class="muted small"><?= h(t('admin.tpl_dir_chosen')) ?></span> <strong id="sfTplDirLabel" aria-live="polite">…</strong>
+      <button type="button" id="sfTplDirPick" class="hub-btn hub-btn--sm"><?= h(t('admin.tpl_dir_pick')) ?></button>
+      <button type="button" id="sfTplDirClear" class="hub-btn hub-btn--ghost hub-btn--sm" hidden><?= h(t('admin.tpl_dir_clear')) ?></button></p>
+    <?php if ($isAdmin): ?>
+    <div class="section-header" style="margin-top:20px;"><h2><?= h(t('admin.general_heading')) ?></h2></div>
     <form method="post" class="sf-set__form" data-sf-autosave>
       <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
       <input type="hidden" name="action" value="save_general">
@@ -231,6 +242,7 @@ require __DIR__ . '/includes/header.php';
       </div>
       <span class="sf-set__state" data-sf-save-state aria-live="polite"></span>
     </form>
+    <?php endif; ?>
 
   <?php elseif ($activeTab === 'spellcheck'): ?>
     <div class="section-header" style="margin-top:8px;"><h2><?= h(t('admin.languagetool_heading')) ?></h2></div>
@@ -302,4 +314,7 @@ require __DIR__ . '/includes/header.php';
 <script src="<?= h(sf_hub_asset('js/hub-url.js')) ?>"></script>
 <script src="assets/js/sf-ff.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/sf-settings.js?v=<?= ASSET_VERSION ?>"></script>
+<?php if ($activeTab === 'general'): ?>
+<script>SfFf.templateSetting(<?= json_encode(['csrf' => csrf_token(), 'labelId' => 'sfTplDirLabel', 'pickId' => 'sfTplDirPick', 'clearId' => 'sfTplDirClear'], JSON_HEX_TAG) ?>);</script>
+<?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

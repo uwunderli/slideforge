@@ -138,22 +138,15 @@ label.hub-toggle.sf-toggle .hub-toggle-label { flex: 1 1 auto; min-width: 0; fon
 .sf-bible__vorschau sup { font-size: .7em; color: var(--text-muted); margin-right: .15em; }
 .sf-bible__ref { margin-top: .5rem; color: var(--text-muted); font-size: .8rem; }
 
-/* 4.36.0 Vorlagen-Ordner: Dateiliste und Übernahme (Lab-Felder über .hub-admin-field, hier nur Anordnung) */
-.sf-tplfolder { margin-top: .75rem; }
-.sf-tplf { width: 100%; }
-.sf-tplf__feld { margin: 0; min-width: 9rem; }
-.sf-tplf__akt { white-space: nowrap; text-align: right; }
-.sf-tplf__st { margin-right: .5rem; }
-#sfTplFolderList.is-busy { opacity: .55; transition: opacity .15s; }
-.sf-tplmig__liste { width: 100%; margin: .5rem 0; }
-.sf-tplmig__ueber td { background: color-mix(in srgb, var(--accent, #f2c14e) 12%, transparent); }
-.sf-tplmig__fehler { margin: .25rem 0 0; padding-left: 1.1rem; color: var(--danger, #c0392b); font-size: .85rem; }
-
-/* 4.36.2 Gruppen in den Listen und in der Dateiliste */
-.sf-tplgrp { margin: 1rem 0 .15rem; font-size: 1rem; }
-.sf-tplgrp__hint { margin: 0 0 .4rem; }
-.sf-tplf__gruppe th { text-align: left; font-size: .85rem; color: var(--text-muted); padding-top: .75rem; }
-.sf-tplf__info { color: var(--text-muted); font-size: .8rem; white-space: nowrap; }
+/* 4.43.0 Vorlagenliste (templates.php): eine Liste, Zeile = Name + Angaben, rechts die Aktionen */
+.sf-tplbar { margin: 0 0 .75rem; }
+.sf-tpllist { width: 100%; }
+.sf-tpllist__rename { display: inline-flex; align-items: center; gap: .5rem; margin: 0; }
+.sf-tpllist__feld { margin: 0; min-width: 14rem; }
+.sf-tpllist__info { color: var(--text-muted); font-size: .8rem; margin: 0 .4rem; }
+.sf-tpllist__akt { white-space: nowrap; text-align: right; }
+.sf-tpllist__akt > * { vertical-align: middle; }
+@media (max-width: 640px) { .sf-tpllist__akt { white-space: normal; } .sf-tpllist__feld { min-width: 0; } }
 
 /* Design eines Folien-Sets (design.php, design-editor.js) */
 .sf-design__tabs { margin-top: 12px; }

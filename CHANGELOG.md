@@ -5,6 +5,15 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.43.0] - 2026-12-15
+### Changed
+- Einstellungen › Folienvorlagen: nur noch eine Liste der Vorlagen (Name mit Autospeichern, Art/Folienzahl/Grösse, Bearbeiten, Design, Duplizieren, Freigabe, Löschen; Standardvorlage markiert, nicht löschbar) und «Neue Vorlage» (Kopie der Standardvorlage). Art Folien-Set/Einzelvorlage folgt dem Inhalt.
+- Der Vorlagen-Ordner wird unter «Allgemein» gewählt (eine Zeile, für alle Personen).
+### Removed
+- Reiter Textvorlagen, Vorlageelemente, Farben, Schriftarten (Design je Vorlage unter «Design»), Schreibwege von `TextTemplate`/`ElementLink` (Altdaten `text_templates.json`, `element_text_links.json` bleiben als lesende Quelle liegen), Zuordnung «Art/aus» und die Oberfläche «In Vorlagen-Ordner übernehmen», Import/Export (.chs) und «→ Set» auf der Seite, Ziehen zum Sortieren.
+### Fixed
+- Dubletten in der Vorlagenliste: dieselbe Datei in der Wurzel und in `Folien-Sets/` erschien zweimal; es zählt die im Unterordner.
+
 ## [4.42.7] - 2026-12-15
 ### Fixed
 - `constants.php` nach `src/constants.php` verschoben: die neue Root-Datei fehlte im Paket des Hub-Installers (nur gelistete Pfade wie `src/`, `config.php`), `config.php` brach mit Fatal ab, die Rauchprobe gab HTTP 500 (4.42.6 auf Biel zurückgebaut).
