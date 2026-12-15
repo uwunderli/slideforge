@@ -6,7 +6,7 @@
  * liefert dort nur /slideforge/public/ aus (Hub-Pfad, 27.11.2026).
  */
 
-require_once __DIR__ . '/constants.php';
+require_once __DIR__ . '/src/constants.php';
 
 // Fehleranzeige: Meldungstexte gehoeren ins Protokoll, nicht auf die Seite — sie
 // nennen Dateipfade und Innereien. Deprecated-Hinweise bleiben ganz aussen vor.

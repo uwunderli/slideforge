@@ -17,7 +17,7 @@ if (PHP_SAPI !== 'cli') {
     exit(1);
 }
 define('SF_HAKEN', true);
-// Schlanker Start: nur constants.php und Autoloader, kein config.php (Sitzung, Hub-Anmeldung, App-Schlüssel, Zeitzone, Schreiben in data/).
+// Schlanker Start: nur src/constants.php und Autoloader, kein config.php (Sitzung, Hub-Anmeldung, App-Schlüssel, Zeitzone, Schreiben in data/).
 // Ein Fatal wird zu Exit 0 mit Hinweis (Rückbau nur bei echtem Fehler des Hubs, nie wegen der Migration).
 $__sfHakenFertig = false;
 register_shutdown_function(static function () use (&$__sfHakenFertig): void {
@@ -33,7 +33,7 @@ set_exception_handler(static function (Throwable $e) use (&$__sfHakenFertig): vo
     echo 'SF-Haken: Fehler, Migration später (' . basename($e->getFile()) . ':' . $e->getLine() . ")\n";
     exit(0);
 });
-require_once dirname(__DIR__) . '/constants.php';
+require_once dirname(__DIR__) . '/src/constants.php';
 spl_autoload_register(static function ($class) {
     $file = BASE_PATH . '/src/' . $class . '.php';
     if (is_file($file)) {

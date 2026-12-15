@@ -1,25 +1,25 @@
 <?php
 /**
- * Pfade und Konstanten von SlideForge. Eine Quelle für config.php und den Update-Haken (scripts/update-haken.php),
+ * Pfade und Konstanten von SlideForge. Liegt unter src/, weil der Installer des Hubs nur die gelisteten Pfade (src/, config.php …) ausliefert; eine Datei im Root fehlte im Paket (4.42.6, Rauchprobe 500). Eine Quelle für config.php und den Update-Haken (scripts/update-haken.php),
  * der config.php (Sitzung, Hub-Anmeldung) nicht laden darf. Nur define(), keine Wirkung.
  */
 
 // Basisverzeichnisse
-define('BASE_PATH', __DIR__);
+define('BASE_PATH', dirname(__DIR__));
 /* Modulwurzel fuer die Hub-Bibliothek: hub_asset() sucht im Alleinbetrieb die
    mitgefuehrte Kopie unter der Modulwurzel (shared/bootstrap.php).
    Ohne die Konstante faellt es auf DOCUMENT_ROOT zurueck - das stimmt hier, haengt
    aber am Webserver; mit der Konstante ist der Pfad eindeutig. */
-define('SLIDEFORGE_ROOT', __DIR__);
+define('SLIDEFORGE_ROOT', BASE_PATH);
 define('DATA_PATH', BASE_PATH . '/data');
 define('PRESENTATIONS_PATH', DATA_PATH . '/presentations');
 define('USERS_FILE', DATA_PATH . '/users.json');
-define('LANG_PATH', __DIR__ . '/lang');
+define('LANG_PATH', BASE_PATH . '/lang');
 define('SITE_CONFIG_FILE', DATA_PATH . '/config.json');
 define('TEXT_TEMPLATES_FILE', DATA_PATH . '/text_templates.json');
 define('EXPORT_CACHE_PATH', DATA_PATH . '/cache');
 // Logo liegt bewusst im Web-Root (öffentlich sichtbar, auch auf der Login-Seite)
-define('PUBLIC_UPLOADS_PATH', __DIR__ . '/public/uploads');
+define('PUBLIC_UPLOADS_PATH', BASE_PATH . '/public/uploads');
 define('FONTS_UPLOAD_PATH', PUBLIC_UPLOADS_PATH . '/fonts');
 define('MAX_LOGO_SIZE', 3 * 1024 * 1024); // 3 MB
 define('MAX_FONT_SIZE', 10 * 1024 * 1024); // 10 MB

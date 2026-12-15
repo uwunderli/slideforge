@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.42.7] - 2026-12-15
+### Fixed
+- `constants.php` nach `src/constants.php` verschoben: die neue Root-Datei fehlte im Paket des Hub-Installers (nur gelistete Pfade wie `src/`, `config.php`), `config.php` brach mit Fatal ab, die Rauchprobe gab HTTP 500 (4.42.6 auf Biel zurückgebaut).
+
 ## [4.42.6] - 2026-12-15
 ### Fixed
 - Update-Haken: Konstanten in `constants.php` ausgelagert (von `config.php` und Haken gemeinsam geladen), `t()`/`I18n` im Haken geladen; die Design-Migration lokaler Sets bricht ohne `config.php` nicht mehr ab. Die Sicherung je Set wird verworfen, wenn die Migration vor dem Schreiben scheitert (keine Anhäufung bei jedem Update).
