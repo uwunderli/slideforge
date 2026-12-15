@@ -16,21 +16,55 @@ if (PHP_SAPI !== 'cli') {
     http_response_code(404);
     exit(1);
 }
-require dirname(__DIR__) . '/config.php';
+define('SF_HAKEN', true);
+// Schlanker Start: nur Konstanten und Autoloader, kein config.php (Sitzung, Hub-Anmeldung, App-Schlüssel, Zeitzone, Schreiben in data/).
+// Ein Fatal wird zu Exit 0 mit Hinweis (Rückbau nur bei echtem Fehler des Hubs, nie wegen der Migration).
+$__sfHakenFertig = false;
+register_shutdown_function(static function () use (&$__sfHakenFertig): void {
+    if ($__sfHakenFertig) {
+        return;
+    }
+    $e = error_get_last();
+    echo 'SF-Haken: Fehler, Migration später (' . basename((string)($e['file'] ?? '?')) . ':' . (int)($e['line'] ?? 0) . ")\n";
+    exit(0);
+});
+set_exception_handler(static function (Throwable $e) use (&$__sfHakenFertig): void {
+    $__sfHakenFertig = true;
+    echo 'SF-Haken: Fehler, Migration später (' . basename($e->getFile()) . ':' . $e->getLine() . ")\n";
+    exit(0);
+});
+define('BASE_PATH', dirname(__DIR__));
+define('SLIDEFORGE_ROOT', BASE_PATH);
+define('DATA_PATH', BASE_PATH . '/data');
+define('PRESENTATIONS_PATH', DATA_PATH . '/presentations');
+define('USERS_FILE', DATA_PATH . '/users.json');
+define('EXPORT_CACHE_PATH', DATA_PATH . '/cache');
+define('DEFAULT_LAYOUT_SET_SEED', 'schlicht');
+define('DEFAULT_SLIDE_WIDTH', 1920);
+define('DEFAULT_SLIDE_HEIGHT', 1080);
+spl_autoload_register(static function ($class) {
+    $file = BASE_PATH . '/src/' . $class . '.php';
+    if (is_file($file)) {
+        require $file;
+    }
+});
 
 $von = (string)($argv[1] ?? '');
 $nach = (string)($argv[2] ?? '');
-echo "SlideForge {$von} → {$nach}\n";
+echo "SF-Haken {$von} → {$nach}\n";
 if (!is_dir(PRESENTATIONS_PATH)) {
     echo "keine Daten, nichts zu tun\n";
+    $__sfHakenFertig = true;
     exit(0);
 }
 if (DesignMigration::erledigt()) {
     echo "Design: schon erledigt\n";
+    $__sfHakenFertig = true;
     exit(0);
 }
 if (!is_writable(PRESENTATIONS_PATH) || !is_writable(DATA_PATH)) {
     echo "Design: data/ nicht schreibbar, Migration folgt beim nächsten Lauf (scripts/migrate-design.php --run)\n";
+    $__sfHakenFertig = true;
     exit(0);
 }
 try {
@@ -42,9 +76,7 @@ try {
     }
     echo 'Design: ' . json_encode($counts) . "\n";
 } catch (Throwable $e) {
-    echo "Design: Fehler, Migration folgt beim nächsten Lauf\n";
-    if (class_exists('HubFehlerLog')) {
-        HubFehlerLog::melden($e);
-    }
+    echo 'Design: Fehler (' . basename($e->getFile()) . ':' . $e->getLine() . "), Migration folgt später\n";
 }
+$__sfHakenFertig = true;
 exit(0);

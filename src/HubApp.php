@@ -78,6 +78,9 @@ final class HubApp
     {
         static $ready = null;
         if ($ready === null) {
+            if (defined('SF_HAKEN')) {
+                return $ready = false; // Update-Haken: nie ein Hub-Aufruf, kein App-Schlüssel nötig
+            }
             self::ensureKey();
             $ready = self::context() !== [] && is_file(DATA_PATH . '/.app-key') && self::load('AppKeyClient') && self::load('AppCall');
         }

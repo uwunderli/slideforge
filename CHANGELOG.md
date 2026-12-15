@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.42.5] - 2026-12-15
+### Fixed
+- Update-Haken kippt das Update nicht mehr (4.42.4 endete auf Biel mit Exit 255): Start ohne `config.php` (keine Sitzung, keine Hub-Anmeldung, kein App-Schlüssel, keine Zeitzonen-Abfrage beim Hub, kein Schreiben in `data/` ausser der Migration), nur Konstanten und Autoloader; Fatal und Ausnahme werden zu Exit 0 mit kurzer Meldung vorne. Im Haken nie ein Hub-Aufruf (`SF_HAKEN`).
+
 ## [4.42.4] - 2026-12-15
 ### Fixed
 - Design-Migration (Update-Haken und `migrate-design.php`) schreibt nichts mehr, was FileForge verfehlen kann: Sets mit FileForge-Bindung und die Marke `default_layout_set` bei ihnen bleiben unberührt; ihr Design wird im Speicher aus dem Altbestand abgeleitet und beim ersten Speichern auf der Design-Seite geschrieben (Arbeitskopie und FF-Datei). Migriert werden nur lokale Sets/Marken. Zählung `ffBound` statt `ffSaved`/`ffFailed`.
