@@ -150,8 +150,46 @@
   }
   function cell(node, cls) { return el('td', { class: cls || '' }, [node]); }
 
+  /* Palette aus einem Hub-Set übernehmen (4.45.0): Rollen mit gleichem Namen (ohne Gross-/Kleinschreibung) bekommen die Farbe, neue werden
+     angelegt, andere bleiben und werden nur gemeldet. Id bleibt, die Stile folgen. Keine dauernde Verbindung zum Hub-Set. */
+  function fill(tpl, vars) {
+    return String(tpl).replace(/\{(\w+)\}/g, function (m, k) { return vars[k] === undefined ? m : String(vars[k]); });
+  }
+  function applyHubSet(hs) {
+    var byName = {};
+    design.palette.forEach(function (p) { byName[String(p.name).trim().toLowerCase()] = p; });
+    var updated = 0, added = 0, hit = {};
+    hs.colors.forEach(function (c) {
+      var key = c.name.trim().toLowerCase();
+      var p = byName[key];
+      if (p) { p.color = c.hex; updated++; }
+      else { p = { id: newId(), name: c.name, color: c.hex }; design.palette.push(p); byName[key] = p; added++; }
+      hit[key] = true;
+    });
+    var notIn = design.palette.filter(function (p) { return !hit[String(p.name).trim().toLowerCase()]; }).map(function (p) { return p.name; });
+    changed(); render();
+    setState(fill(T.hubset_done, { set: hs.name, updated: updated, added: added }) + (notIn.length ? ' ' + fill(T.hubset_notin, { names: notIn.join(', ') }) : ''));
+  }
+  function hubSetPicker() {
+    var sets = (cfg.hubSets || []).filter(function (h) { return h && h.name && h.colors && h.colors.length; });
+    if (RO || !sets.length) return null;
+    var sel = el('select', { 'aria-label': T.hubset_label });
+    sel.appendChild(el('option', { value: '', selected: true, text: T.hubset_choose }));
+    sets.forEach(function (h, i) { sel.appendChild(el('option', { value: String(i), text: h.name })); });
+    sel.addEventListener('change', function () {
+      var hs = sets[parseInt(sel.value, 10)];
+      sel.value = '';
+      if (!hs) return;
+      var go = function () { applyHubSet(hs); };
+      if (!design.palette.length) { go(); return; }   // nichts zu überschreiben
+      if (!window.HubConfirm) return;                  // ohne Baustein nichts Unbestätigtes überschreiben
+      window.HubConfirm.ask({ message: fill(T.hubset_confirm, { set: hs.name }), okLabel: T.hubset_ok }).then(function (ok) { if (ok) go(); });
+    });
+    return el('div', { class: 'sf-design__hubset' }, [field(T.hubset_label, sel)]);
+  }
+
   function viewColors() {
-    var wrap = el('div', {}, [hint(T.colors_hint)]);
+    var wrap = el('div', {}, [hint(T.colors_hint), hubSetPicker()]);
     if (!design.palette.length) { wrap.appendChild(empty(T.palette_empty)); }
     else {
       wrap.appendChild(table([[T.name], [T.color, 'sf-design__col-color'], ['', 'sf-design__col-act']], design.palette.map(function (p, i) {

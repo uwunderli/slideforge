@@ -51,7 +51,6 @@ $seedMeta = [
     'template_order' => (int)($meta['template_order'] ?? 0),
     'is_layout_set' => true,
     'template_shared' => !empty($meta['template_shared']),
-    'default_layout_set' => !empty($meta['default_layout_set']),
     'safe_margin' => (int)($meta['safe_margin'] ?? 100),
 ];
 foreach (['logosLayoutMap', 'logosLayoutSlideIds', 'logosNotesOrder', 'elementZones', 'elementTextLinks'] as $key) {

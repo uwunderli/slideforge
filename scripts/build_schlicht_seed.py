@@ -109,7 +109,6 @@ def main():
         "template_order": 0,
         "is_layout_set": True,
         "template_shared": True,
-        "default_layout_set": True,
         "logosNotesOrder": [
             "document_title",
             "heading1",

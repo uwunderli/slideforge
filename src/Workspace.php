@@ -56,6 +56,16 @@ final class Workspace
         return $key !== '' ? self::get($key) : null;
     }
 
+    /** Präsentation-Id der Arbeitskopie zu einer FileForge-Datei (ohne Person; null = noch nicht geöffnet oder entfernt). */
+    public static function idForRef(string $ref): ?string
+    {
+        if ($ref === '' || FfFile::parseRef($ref) === null) {
+            return null;
+        }
+        $w = self::get(self::key($ref, '', false));
+        return $w !== null ? (string)$w['id'] : null;
+    }
+
     /** @param array<string,mixed> $w */
     private static function put(array $w): void
     {
@@ -772,6 +782,10 @@ final class Workspace
             }
             $id = (string)($w['id'] ?? '');
             $age = time() - (int)($w['openedAt'] ?? 0);
+            if ((string)($w['ref'] ?? '') !== '' && (string)$w['ref'] === Presentation::defaultTemplateRef()) {
+                $kept++;   // 4.45.0: die Arbeitskopie der Standardvorlage bleibt (sonst fände die Seite sie nicht mehr)
+                continue;
+            }
             $dirty = Presentation::exists($id) && ($w['source'] ?? '') === 'cfs' && self::signature($id) !== (string)($w['sig'] ?? '');
             if ($age < $days * 86400 || ($dirty && $age < 2 * $days * 86400)) {
                 $kept++;

@@ -22,10 +22,37 @@ $keys = ['loading', 'load_failed', 'saving', 'saved', 'save_failed', 'read_only'
     'color_free', 'add_color', 'add_style', 'add_element', 'remove', 'duplicate', 'move_up', 'move_down', 'font', 'size', 'line_height',
     'letter_spacing', 'align', 'align_left', 'align_center', 'align_right', 'align_justify', 'bold', 'italic', 'underline', 'strikethrough',
     'uppercase', 'smallcaps', 'format', 'preview', 'preview_text', 'role', 'style', 'style_none', 'new_color', 'new_style', 'new_element',
-    'copy_suffix', 'confirm_remove', 'confirm_remove_style_used', 'palette_in_use', 'ff_not_saved'];
+    'copy_suffix', 'confirm_remove', 'confirm_remove_style_used', 'palette_in_use', 'ff_not_saved',
+    'hubset_label', 'hubset_choose', 'hubset_confirm', 'hubset_ok', 'hubset_done', 'hubset_notin'];
 $tx = [];
 foreach ($keys as $k) {
     $tx[$k] = t('design.ui_' . $k);
+}
+// Hub-Sets für «Palette übernehmen» (4.45.0): nur echte Farben, ohne Trennlinien/Umbrüche; Namen je Set eindeutig
+$hubSets = [];
+foreach ((array)(SfPalette::get()['sets'] ?? []) as $hs) {
+    if (!is_array($hs)) {
+        continue;
+    }
+    $cols = [];
+    $seen = [];
+    foreach ((array)($hs['colors'] ?? []) as $c) {
+        $hex = is_array($c) && empty($c['sep']) && empty($c['break']) ? strtolower(trim((string)($c['hex'] ?? ''))) : '';
+        if (preg_match('/^#[0-9a-f]{6}$/', $hex) !== 1) {
+            continue;
+        }
+        $name = mb_substr(trim((string)($c['name'] ?? '')) !== '' ? trim((string)$c['name']) : $hex, 0, 60);
+        $base = $name;
+        for ($n = 2; isset($seen[mb_strtolower($name)]); $n++) {
+            $name = $base . ' ' . $n;
+        }
+        $seen[mb_strtolower($name)] = true;
+        $cols[] = ['name' => $name, 'hex' => $hex];
+    }
+    $setName = trim((string)($hs['name'] ?? $hs['title'] ?? $hs['id'] ?? ''));
+    if ($cols && $setName !== '') {
+        $hubSets[] = ['id' => (string)($hs['id'] ?? $setName), 'name' => $setName, 'colors' => $cols];
+    }
 }
 ?>
 <div class="container sf-set sf-design" style="max-width: 860px;">
@@ -43,7 +70,7 @@ foreach ($keys as $k) {
 <?php if ($isSet): ?>
 <script type="application/json" id="sf-font-data"><?= json_encode(['families' => FontLibrary::allFamilies(), 'hub' => FontLibrary::hubFamilyNames(), 'user' => (string)($me['id'] ?? '')], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
 <script src="assets/js/sf-font-select.js?v=<?= ASSET_VERSION ?>"></script>
-<script type="application/json" id="sf-design-cfg"><?= json_encode(['setId' => $setId, 'csrf' => csrf_token(), 'tx' => $tx], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
+<script type="application/json" id="sf-design-cfg"><?= json_encode(['setId' => $setId, 'csrf' => csrf_token(), 'tx' => $tx, 'hubSets' => $hubSets], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
 <script src="assets/js/design-editor.js?v=<?= ASSET_VERSION ?>"></script>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

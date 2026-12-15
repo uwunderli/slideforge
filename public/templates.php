@@ -61,11 +61,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('editor.php?id=' . urlencode($tid));
         exit;
     }
+    // Standardvorlage neu anlegen (4.45.0): nur auf diese Handlung, nur Admin (gilt für die ganze Instanz), nur wenn keine da ist
+    if ($action === 'restore_default_template') {
+        if (!$isAdmin) {
+            $error = t('tpl.no_permission');
+        } elseif (Presentation::defaultLayoutSetId() !== null) {
+            $error = t('tpl.default_restore_exists');
+        } elseif (Presentation::restoreDefaultTemplate((string)$me['id']) === null) {
+            $error = t('tpl.default_restore_failed');
+        } else {
+            $msg = t('tpl.default_restored');
+        }
+    }
     if ($action === 'rename_template') {   // Anzeigename (Autospeichern)
         [$meta] = $findTemplate((string)($_POST['id'] ?? ''));
         $name = trim((string)preg_replace('/[\x00-\x1f\x7f]/', '', (string)($_POST['title'] ?? '')));
         // Rechte je Vorlage (kein Admin-Sonderweg): Datei im Vorlagen-Ordner = Anzeigename der Person, lokal = Bearbeitungsrecht
-        if ($meta === null || (empty($meta['ff_ref']) && !Presentation::canEdit((string)$meta['id'], (string)$me['id']))) {
+        if ($meta !== null && Presentation::isDefaultLayoutSet((string)$meta['id'])) {
+            $error = t('design.default_cannot_rename');   // 4.45.0: die Standardvorlage behält ihren Namen (Backend, nicht nur das Feld)
+        } elseif ($meta === null || (empty($meta['ff_ref']) && !Presentation::canEdit((string)$meta['id'], (string)$me['id']))) {
             $error = t('tpl.no_permission');
         } elseif (!empty($meta['ff_ref'])) {
             if (!TemplateStore::rename((string)$me['id'], (string)$meta['ff_ref'], $name)) {
@@ -138,7 +152,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $activeTab = 'slides';
 [$myTemplates, $sharedTemplates] = Presentation::listTemplatesForUser((string)$me['id']);
-$defaultId = (string)Presentation::defaultLayoutSetId();   // Standardvorlage: nicht löschbar
+$defaultId = (string)Presentation::defaultLayoutSetId();   // Standardvorlage: nicht löschbar, nicht umbenennbar
+$defaultMissing = $defaultId === '';
 // eine Liste: Standardvorlage zuerst, dann nach Name; freigegebene fremde zuletzt
 $byName = static fn(array $a, array $b): int => strcasecmp((string)$a['title'], (string)$b['title']);
 usort($myTemplates, $byName);
@@ -166,6 +181,19 @@ require __DIR__ . '/includes/header.php';
 
   <?php if ($error): ?><div class="alert alert-error" role="alert"><?= nl2br(h($error)) ?></div><?php endif; ?>
   <?php if ($msg): ?><div class="alert alert-success" role="status"><?= h($msg) ?></div><?php endif; ?>
+
+  <?php if ($defaultMissing): ?>
+  <div class="alert alert-error" role="alert">
+    <?= h(t('tpl.default_missing')) ?>
+    <?php if ($isAdmin): ?>
+    <form method="post" class="inline-form">
+      <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
+      <input type="hidden" name="action" value="restore_default_template">
+      <button type="submit" class="hub-btn hub-btn--primary hub-btn--sm"><?= h(t('tpl.default_restore')) ?></button>
+    </form>
+    <?php endif; ?>
+  </div>
+  <?php endif; ?>
 
   <form method="post" class="sf-tplbar">
     <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
@@ -196,7 +224,7 @@ require __DIR__ . '/includes/header.php';
     ?>
       <tr>
         <td class="hub-list__zelle">
-          <?php if ($canEditRow): ?>
+          <?php if ($canEditRow && !$isDefault): ?>
           <form method="post" class="sf-tpllist__rename" data-sf-autosave>
             <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
             <input type="hidden" name="action" value="rename_template">
@@ -209,7 +237,7 @@ require __DIR__ . '/includes/header.php';
           <strong><?= h((string)$t['title']) ?></strong>
           <?php endif; ?>
           <span class="sf-tpllist__info"><?= h(implode(' · ', $info)) ?></span>
-          <?php if ($isDefault): ?><span class="perm-tag edit"><?= h(t('tpl.default_badge')) ?></span><?php endif; ?>
+          <?php if ($isDefault): ?><span class="perm-tag edit" title="<?= h(t('tpl.default_hint')) ?>">★ <?= h(t('tpl.default_badge')) ?></span><?php endif; ?>
           <?php if (!$own): ?><span class="perm-tag view"><?= h(t('tpl.foreign_badge')) ?></span>
           <?php elseif (!$inFolder && !empty($t['template_shared'])): ?><span class="perm-tag edit"><?= h(t('tpl.shared_badge')) ?></span><?php endif; ?>
         </td>

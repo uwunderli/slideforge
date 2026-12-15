@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * Migration 4.42.1: Design der Folien-Sets aus dem Altbestand aufbauen (Palette, Stile, Elemente → meta.json «design») und die
- * Standardvorlage markieren (default_layout_set). Eine Funktion für beide Aufrufer: `scripts/migrate-design.php` (von Hand, mit
+ * (4.45.0: die Standardvorlage steht nicht mehr als Marke in der meta.json, sondern als Zuordnung `default_template`, siehe `standardvorlage()`). Eine Funktion für beide Aufrufer: `scripts/migrate-design.php` (von Hand, mit
  * Probelauf) und `scripts/update-haken.php` (Update-Haken des Hub-Installers, nach dem Ersetzen der Dateien, vor der Rauchprobe).
  *
  * Je Set: Sicherung `data/backups/design/<set-id>/meta.json.vor-design-<zeit>`, dann Design in die Arbeitskopie, kein Rückschreiben:
@@ -16,6 +16,50 @@ declare(strict_types=1);
 final class DesignMigration
 {
     private const MARKE = 'design-4.42.1.json';
+    private const MARKE_STANDARD = 'standardvorlage-4.45.0.json';
+
+    /**
+     * 4.45.0: Zuordnung «Standardvorlage» (`default_template` in data/config.json) einmal schreiben, aus dem, was die Seite bisher las
+     * (Presentation::deriveDefaultTemplate: FileForge-Datei oder lokales Set «Schlicht»). Schreibt nie in eine Vorlage. Mit `$explizit`
+     * (Ref oder Id) wird genau diese Vorlage zugeordnet (scripts/migrate-design.php --standard=…). Eine schon gesetzte Zuordnung bleibt.
+     * @return string 'gesetzt' | 'schon' | 'fehlt' | 'ungueltig'
+     */
+    public static function standardvorlage(bool $run, callable $echo, string $explizit = ''): string
+    {
+        if ($explizit === '' && Presentation::defaultTemplateValue() !== '') {
+            $echo('Standardvorlage: Zuordnung steht schon (' . Presentation::defaultTemplateValue() . ')');
+            return 'schon';
+        }
+        if ($explizit !== '') {
+            $id = FfFile::parseRef($explizit) !== null ? Workspace::idForRef($explizit) : $explizit;
+            if ($id === null || !LayoutSet::isLayoutSet($id)) {
+                $echo('Standardvorlage: ' . $explizit . ' ist kein bekanntes Folien-Set (Datei zuerst in Vorlagen öffnen)');
+                return 'ungueltig';
+            }
+            $wert = $explizit;
+        } else {
+            $d = Presentation::deriveDefaultTemplate();
+            $wert = (string)$d['value'];
+        }
+        if ($wert === '') {
+            $echo('Standardvorlage: «Schlicht» nicht gefunden; Knopf «Standardvorlage neu anlegen» auf der Vorlagen-Seite');
+            if ($run && class_exists('HubApp')) {
+                HubApp::log('design.migration.keine_standardvorlage', ['hinweis' => 'kein Folien-Set «Schlicht»'], 'warning');
+            }
+            return 'fehlt';
+        }
+        $echo('Standardvorlage: ' . $wert . ($run ? ' zugeordnet' : ' (würde zugeordnet)'));
+        if ($run) {
+            Presentation::setDefaultTemplate($wert);
+            Storage::write(DATA_PATH . '/migration/' . self::MARKE_STANDARD, ['at' => gmdate('c'), 'wert' => $wert]);
+        }
+        return 'gesetzt';
+    }
+
+    public static function standardErledigt(): bool
+    {
+        return is_file(DATA_PATH . '/migration/' . self::MARKE_STANDARD);
+    }
 
     public static function markeDatei(): string
     {
@@ -74,31 +118,6 @@ final class DesignMigration
             }
         }
 
-        $default = Presentation::defaultLayoutSetId();
-        if ($default === null) {
-            $echo('Standardvorlage: keine gefunden');
-            if ($run && class_exists('HubApp')) {
-                HubApp::log('design.migration.keine_standardvorlage', ['hinweis' => 'weder Marke default_layout_set noch freigegebenes Set «schlicht»'], 'warning');
-            }
-        } elseif (!empty((Presentation::getMeta($default) ?? [])['default_layout_set'])) {
-            $echo('Standardvorlage ' . $default . ': Marke gesetzt');
-        } elseif (Workspace::forPresentation($default) !== null) {
-            $echo('Standardvorlage ' . $default . ': in FileForge, Titelsuche genügt, keine Marke geschrieben');
-        } elseif (!$run) {
-            $echo('Standardvorlage ' . $default . ': würde markiert');
-        } else {
-            try {
-                self::sichern($default);
-                Presentation::markDefaultLayoutSet();
-                $echo('Standardvorlage ' . $default . ': markiert');
-            } catch (Throwable $e) {
-                $counts['failed']++;
-                $echo('Standardvorlage ' . $default . ': Fehler');
-                if (class_exists('HubFehlerLog')) {
-                    HubFehlerLog::melden($e);
-                }
-            }
-        }
         return $counts;
     }
 

@@ -7,7 +7,8 @@ declare(strict_types=1);
  * aus. Jede ist idempotent, sichert vor dem Schreiben und trägt eine Erledigt-Marke unter `data/migration/`; ein zweiter Lauf tut nichts.
  * Kein eigener Takt, kein Cron: der Haken läuft nur im Update.
  *
- * → 4.42.1: Design der Folien-Sets aufbauen und Standardvorlage markieren (`DesignMigration`, wie `scripts/migrate-design.php --run`).
+ * → 4.42.1: Design der Folien-Sets aufbauen (`DesignMigration`, wie `scripts/migrate-design.php --run`).
+ * → 4.45.0: Zuordnung «Standardvorlage» (`default_template`) aus «Schlicht» ableiten und schreiben (`DesignMigration::standardvorlage`).
  *
  * Fehler bei einzelnen Sets oder eine nicht schreibbare `data/` kippen das Update nicht (Exit 0, Meldung): der Code leitet das Design
  * bis dahin im Speicher aus dem Altbestand ab (4.42.1), die Marke fehlt, der nächste Lauf holt es nach (Hub-Protokoll nennt den Fehler).
@@ -50,6 +51,19 @@ if (!is_dir(PRESENTATIONS_PATH)) {
     echo "keine Daten, nichts zu tun\n";
     $__sfHakenFertig = true;
     exit(0);
+}
+// 4.45.0: Zuordnung «Standardvorlage» (eigene Erledigt-Marke; nur wenn «Schlicht» gefunden wurde, sonst beim nächsten Lauf wieder)
+if (!DesignMigration::standardErledigt() && is_writable(DATA_PATH)) {
+    try {
+        if (!is_dir(DATA_PATH . '/migration')) {
+            @mkdir(DATA_PATH . '/migration', 0770, true);
+        }
+        DesignMigration::standardvorlage(true, static function (string $line): void {
+            echo $line . "\n";
+        });
+    } catch (Throwable $e) {
+        echo 'Standardvorlage: Fehler (' . basename($e->getFile()) . ':' . $e->getLine() . "), folgt später\n";
+    }
 }
 if (DesignMigration::erledigt()) {
     echo "Design: schon erledigt\n";

@@ -157,6 +157,7 @@ label.hub-toggle.sf-toggle .hub-toggle-label { flex: 1 1 auto; min-width: 0; fon
 .sf-design__row > .hub-admin-field { flex: 1 1 160px; }
 .sf-design__tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .sf-design__add { margin-top: 14px; }
+.sf-design__hubset { margin-top: 10px; max-width: 360px; }
 .sf-design__card { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 12px; margin-top: 12px; display: grid; gap: 10px; }
 .sf-design__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; align-items: end; }
 .sf-design__fmts { display: flex; gap: 4px; flex-wrap: wrap; }

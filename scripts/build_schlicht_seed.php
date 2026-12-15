@@ -82,7 +82,6 @@ $seedMeta = [
     'template_order' => 0,
     'is_layout_set' => true,
     'template_shared' => true,
-    'default_layout_set' => true,
     'logosNotesOrder' => LayoutSet::DEFAULT_NOTES_ORDER,
     'elementZones' => LayoutSet::DEFAULT_ELEMENT_ZONES,
     'safe_margin' => 100,

@@ -200,13 +200,13 @@ class Presentation
         ]);
     }
 
-    public static function delete(string $id): bool
+    public static function delete(string $id, bool $force = false): bool
     {
         $dir = self::dir($id);
         if (!is_dir($dir)) {
             return true;
         }
-        if (self::isDefaultLayoutSet($id)) {
+        if (!$force && self::isDefaultLayoutSet($id)) {
             return false;   // 4.42.0: die Standardvorlage ist nicht löschbar
         }
         $files = new RecursiveIteratorIterator(
@@ -738,6 +738,7 @@ class Presentation
      */
     public static function seedDefaultLayoutSets(string $ownerId): void
     {
+        self::setDefaultTemplate('');
         self::removeAllLayoutSets();
 
         $seedDir = BASE_PATH . '/seed/layout-sets';
@@ -765,7 +766,10 @@ class Presentation
         usort($entries, fn($a, $b) => ($a['meta']['template_order'] ?? 0) <=> ($b['meta']['template_order'] ?? 0));
 
         foreach ($entries as $entry) {
-            self::importSeedLayoutSet($ownerId, $entry['id'], $entry['meta'], $entry['slidesPath']);
+            $newId = self::importSeedLayoutSet($ownerId, $entry['id'], $entry['meta'], $entry['slidesPath']);
+            if ($newId !== null && $entry['id'] === 'schlicht') {
+                self::setDefaultTemplate($newId);   // 4.45.0: Zuordnung statt Marke in der meta.json
+            }
         }
     }
 
@@ -957,11 +961,11 @@ class Presentation
         ]);
     }
 
-    private static function importSeedLayoutSet(string $ownerId, string $seedId, array $seedMeta, string $slidesPath): void
+    private static function importSeedLayoutSet(string $ownerId, string $seedId, array $seedMeta, string $slidesPath): ?string
     {
         $slidesData = json_decode((string)file_get_contents($slidesPath), true);
         if (!is_array($slidesData)) {
-            return;
+            return null;
         }
 
         $newId = self::create(
@@ -1000,7 +1004,7 @@ class Presentation
         ];
         foreach ([
             'logosLayoutMap', 'logosLayoutSlideIds', 'logosNotesOrder', 'elementZones',
-            'elementTextLinks', 'safe_margin', 'default_layout_set',
+            'elementTextLinks', 'safe_margin',
         ] as $key) {
             if (array_key_exists($key, $seedMeta)) {
                 $metaUpdates[$key] = $seedMeta[$key];
@@ -1008,9 +1012,10 @@ class Presentation
         }
         self::updateMeta($newId, $metaUpdates);
         LayoutSet::syncLayoutMap($newId);
+        return $newId;
     }
 
-    /** Ist dies die Standardvorlage? Nicht löschbar (4.42.0). */
+    /** Ist dies die Standardvorlage? Nicht löschbar, nicht umbenennbar (4.42.0, 4.45.0). */
     public static function isDefaultLayoutSet(string $id): bool
     {
         $meta = self::getMeta($id);
@@ -1018,27 +1023,63 @@ class Presentation
     }
 
     /**
-     * ID des Standard-Folien-Sets, falls vorhanden: die mit der Marke default_layout_set (auch wenn sie inzwischen privat ist),
-     * sonst die freigegebene Vorlage «schlicht» (Seed). Kein anderer Ersatz. Liest nur; die Marke setzt markDefaultLayoutSet()
-     * in der Migration.
+     * Die Standardvorlage («Schlicht», Entscheid 6 Urs 15.12.2026) steht als Zuordnung in der Instanz-Konfiguration (`default_template` in
+     * data/config.json): eine FileForge-Ref (Datei im Vorlagen-Ordner) oder die Id einer lokalen Vorlage. In der .cfs steht dazu nichts.
+     * Fehlt die Zuordnung (Altbestand), wird sie beim Lesen nur abgeleitet (deriveDefaultTemplate), nicht geschrieben; geschrieben wird
+     * sie von der Update-Routine (DesignMigration) oder beim Anlegen aus dem Seed (restoreDefaultTemplate).
      */
-    public static function defaultLayoutSetId(): ?string
+    public static function defaultTemplateValue(): string
     {
-        static $cache = false;
-        if ($cache !== false) {
-            return $cache;
-        }
-        return $cache = self::findDefaultLayoutSetId();
+        return trim((string)Config::get('default_template', ''));
     }
 
-    private static function findDefaultLayoutSetId(): ?string
+    /** FileForge-Ref der Standardvorlage ('' = lokal oder keine). */
+    public static function defaultTemplateRef(): string
     {
-        if (!is_dir(PRESENTATIONS_PATH)) {
-            return null;
+        $v = self::defaultTemplateValue();
+        if ($v === '') {
+            $v = (string)(self::deriveDefaultTemplate()['value'] ?? '');
         }
-        $seedTitle = defined('DEFAULT_LAYOUT_SET_SEED') ? DEFAULT_LAYOUT_SET_SEED : 'schlicht';
-        $byTitle = null;
-        foreach (scandir(PRESENTATIONS_PATH) as $id) {
+        return FfFile::parseRef($v) !== null ? $v : '';
+    }
+
+    /**
+     * Id der Standardvorlage oder null (fehlt: die Vorlagen-Seite meldet das und bietet das Neuanlegen an). Ohne gespeicherte
+     * Zuordnung gilt die abgeleitete.
+     */
+    private static ?string $defaultIdCache = null;
+
+    public static function defaultLayoutSetId(): ?string
+    {
+        if (self::$defaultIdCache !== null) {
+            return self::$defaultIdCache;
+        }
+        $v = self::defaultTemplateValue();
+        if ($v === '') {
+            return self::$defaultIdCache = (self::deriveDefaultTemplate()['id'] ?? null);   // gefunden wird gemerkt, «fehlt» nicht
+        }
+        $id = FfFile::parseRef($v) !== null ? Workspace::idForRef($v) : $v;
+        $meta = $id !== null && $id !== '' && self::exists($id) ? self::getMeta($id) : null;
+        return self::$defaultIdCache = ($meta !== null && !empty($meta['is_layout_set']) ? $id : null);
+    }
+
+    /**
+     * Anfangswert für Altbestand, nur lesend: ein Folien-Set, das genau «Schlicht» heisst (Dateiname ohne .cfs bei FileForge-Dateien,
+     * sonst Titel; Gross-/Kleinschreibung egal, «Schlicht - Logos» zählt nicht). Eine Datei im Vorlagen-Ordner geht vor einer lokalen Kopie.
+     * Übergang: eine frühere Marke `default_layout_set` in der meta.json einer lokalen Vorlage gilt einmalig mit (wird nirgends mehr geschrieben).
+     * @return array{id:?string,value:string}  value = Ref oder Id für die Zuordnung
+     */
+    public static function deriveDefaultTemplate(): array
+    {
+        $none = ['id' => null, 'value' => ''];
+        if (!is_dir(PRESENTATIONS_PATH)) {
+            return $none;
+        }
+        $local = null;
+        $legacy = null;
+        $ids = scandir(PRESENTATIONS_PATH) ?: [];
+        sort($ids);
+        foreach ($ids as $id) {
             if ($id === '.' || $id === '..') {
                 continue;
             }
@@ -1046,29 +1087,51 @@ class Presentation
             if (!$meta || empty($meta['is_template']) || empty($meta['is_layout_set'])) {
                 continue;
             }
-            if (!empty($meta['default_layout_set'])) {
-                return (string)$id;
+            $ws = Workspace::forPresentation((string)$id);
+            if ($ws !== null && (string)($ws['ref'] ?? '') !== '') {
+                $name = (string)preg_replace('/\.cfs\z/i', '', (string)($ws['name'] ?? ''));
+                if (mb_strtolower(trim($name)) === 'schlicht') {
+                    return ['id' => (string)$id, 'value' => (string)$ws['ref']];
+                }
+                continue;
             }
-            $titleKey = strtolower(trim((string)($meta['title'] ?? '')));
-            if ($byTitle === null && !empty($meta['template_shared']) && ($titleKey === $seedTitle || $titleKey === 'schlicht')) {
-                $byTitle = (string)$id;
+            if ($legacy === null && !empty($meta['default_layout_set'])) {
+                $legacy = (string)$id;
+            }
+            if ($local === null && mb_strtolower(trim((string)($meta['title'] ?? ''))) === 'schlicht') {
+                $local = (string)$id;
             }
         }
-        return $byTitle;
+        $pick = $legacy ?? $local;
+        return $pick !== null ? ['id' => $pick, 'value' => $pick] : $none;
+    }
+
+    /** Zuordnung schreiben (Update-Routine, Neuanlegen). Ref einer Ordner-Datei oder Id einer lokalen Vorlage. */
+    public static function setDefaultTemplate(string $value): void
+    {
+        Config::update(['default_template' => trim($value)]);
+        self::$defaultIdCache = null;
     }
 
     /**
-     * Migration (scripts/migrate-design.php): setzt die Marke default_layout_set auf die gefundene Standardvorlage, damit
-     * Umbenennen sie nicht verliert. @return string|null ID der neu markierten Vorlage (null = nichts zu tun)
+     * Standardvorlage aus dem Seed (seed/layout-sets/schlicht) neu anlegen, freigegeben für alle, und zuordnen. Nur auf ausdrückliche
+     * Handlung (Knopf in der Vorlagen-Liste, nur Admin) und nur wenn keine da ist. Berührt keine anderen Vorlagen.
+     * @return string|null Id der neuen Vorlage
      */
-    public static function markDefaultLayoutSet(): ?string
+    public static function restoreDefaultTemplate(string $ownerId): ?string
     {
-        $id = self::defaultLayoutSetId();
-        $meta = $id !== null ? self::getMeta($id) : null;
-        if ($meta === null || !empty($meta['default_layout_set'])) {
+        if (self::defaultLayoutSetId() !== null) {
             return null;
         }
-        self::updateMeta($id, ['default_layout_set' => true]);
+        $dir = BASE_PATH . '/seed/layout-sets/schlicht';
+        $meta = json_decode((string)@file_get_contents($dir . '/meta.json'), true);
+        if (!is_array($meta) || !is_file($dir . '/slides.json')) {
+            return null;
+        }
+        $id = self::importSeedLayoutSet($ownerId, 'schlicht', $meta, $dir . '/slides.json');
+        if ($id !== null) {
+            self::setDefaultTemplate($id);
+        }
         return $id;
     }
 
@@ -1122,7 +1185,7 @@ class Presentation
             }
             $meta = self::getMeta($id);
             if ($meta && !empty($meta['is_template']) && !empty($meta['is_layout_set'])) {
-                self::delete($id);
+                self::delete($id, true);
             }
         }
     }
