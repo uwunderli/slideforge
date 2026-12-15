@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [4.44.2] - 2026-12-15
 ### Fixed
 - Farbwähler: `SfPalette` reicht `sets` und `defaultSetId` des Hubs (Hub 2.124+) durch und schreibt sie in `#hub-palette`; `HubColorPicker` zeigt damit überall (Editor, Design-Seite, Einstellungen) die Hub-Paletten mit Set-Auswahl und Trennlinien. Ein Cache ohne `sets` wird neu geholt; `brandColors` bleibt das Standard-Set. Eigene Iteration überspringt die Marker `sep`/`break`.
+- Design-Seite: «Entfernen» bei Folienelementen fragt wieder über `HubConfirm.ask` (kein `window.confirm`).
 
 ## [4.44.1] - 2026-12-15
 ### Fixed

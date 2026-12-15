@@ -314,8 +314,10 @@
           cell(text(e.role, function (v) { e.role = v; changed(); }, T.role)),
           cell(sel),
           cell(rowTools(design.elements, i, [btn(T.remove, function () {
-            if (!window.confirm(T.confirm_remove.replace('{name}', e.name))) return;
-            design.elements.splice(i, 1); changed(); render();
+            ask(T.confirm_remove.replace('{name}', e.name)).then(function (ok) {
+              if (!ok) return;
+              design.elements.splice(i, 1); changed(); render();
+            });
           })]), 'sf-design__col-act')
         ]);
       })));
