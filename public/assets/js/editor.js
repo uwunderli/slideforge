@@ -14223,7 +14223,7 @@
   function zoneLabelsMap() {
     return {
       slides: I.zoneSlides || 'Folien',
-      footer: I.zoneFooter || 'Fußzeile',
+      footer: I.zoneFooter || 'Fusszeile',
       custom: I.zoneCustom || 'Eigener Bereich',
       unused: I.zoneUnused || 'Nicht verwendet',
     };

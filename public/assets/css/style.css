@@ -10346,15 +10346,6 @@ body:has(.editor-layout) > .editor-layout {
   align-items: center;
   flex-wrap: wrap;
 }
-.profile-check-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-}
-.profile-check-row input[type=checkbox] {
-  width: auto;
-}
 .profile-form-actions {
   display: flex;
   gap: 8px;

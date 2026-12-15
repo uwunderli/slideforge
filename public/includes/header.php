@@ -30,20 +30,14 @@ $faviconSvg = $webPrefix . '/assets/icons/slides.svg';
 <link rel="stylesheet" href="assets/css/style.css?v=<?= ASSET_VERSION ?>">
 <link rel="stylesheet" href="assets/css/mobile.css?v=<?= ASSET_VERSION ?>">
 <link rel="stylesheet" href="assets/css/sf-tokens.css?v=<?= ASSET_VERSION ?>"><?php /* Farbton aus dem Hub-Design der Person (cf-theme.js → data-dialog-accent) */ ?>
-<?php /* Hub-Bausteine: EINE Datei statt sieben mitgefuehrter Kopien (hub/docs/DESIGN.md).
-         Mit Hub-Anbindung kommt sie vom Hub, ohne Anbindung aus der byte-gleichen Kopie
-         unter assets/vendor/hub/css/ - beides loest hub_asset() selbst auf (Hub-Fix
-         880725a9: Rueckfall ueber SLIDEFORGE_ROOT bzw. DOCUMENT_ROOT). Reihenfolge wie
-         bisher: NACH style.css, damit die Hub-Regeln gewinnen. */ ?>
-<?php /* function_exists nur als Schutz gegen eine fehlende Bibliothek: ohne
-         shared/bootstrap.php gaebe ein nackter Aufruf einen Fatal Error auf JEDER
-         Seite statt nur fehlendem Stil. Keine Standort-Logik - die macht hub_asset(). */ ?>
-<link rel="stylesheet" href="<?= h(function_exists('hub_asset') ? hub_asset('css/hub-kit.css') : 'assets/vendor/hub/css/hub-kit.css?v=' . rawurlencode((string)ASSET_VERSION)) ?>">
+<?php /* Hub-Bausteine: nur vom Hub (hub_asset), keine mitgefuehrten Kopien (hub/docs/DESIGN.md).
+         Reihenfolge: NACH style.css, damit die Hub-Regeln gewinnen. */ ?>
+<link rel="stylesheet" href="<?= h(hub_asset('css/hub-kit.css')) ?>">
 <?php /* Eigene Abweichungen, bewusst NACH dem Kit und bewusst keine Hub-Kopien:
          slideforge-float-dialog.css     Vorgabegroesse der Schwebedialoge */ ?>
 <link rel="stylesheet" href="assets/css/slideforge-float-dialog.css?v=<?= ASSET_VERSION ?>">
 <link rel="stylesheet" href="assets/css/sf-ff.css?v=<?= ASSET_VERSION ?>">
-<link rel="stylesheet" href="assets/css/hub-ribbon.css?v=<?= ASSET_VERSION ?>"><?php /* Menüband-Stil, Kopie aus FileForge (Hub style.css), wie Dossier/FileForge */ ?>
+<link rel="stylesheet" href="<?= h(hub_asset('css/hub-ribbon.css')) ?>">
 <?php /* Schlichter Hub-Stil (Vorgabe 17.10., _berichte/hub/vorgabe-schlichtes-design-apps):
          ZULETZT geladen - nach den eigenen Stilen UND nach dem Kit. Sie setzt nur Groesse,
          Gewicht, Rundung, Rahmen und Luft neu, keine Farben und kein Verhalten. Wer sie

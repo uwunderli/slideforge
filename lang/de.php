@@ -1209,7 +1209,7 @@ return [
 </ol>
 <p>Im Folien-Set-Editor kannst du unter dem Logos-Abschnitt die <strong>Reihenfolge der Sprechernotizen</strong> festlegen (welche Logos-Elemente in welcher Reihenfolge in die Notizen kommen).</p>
 <h3>Legacy Import-Vorlagen</h3>
-<p>Textvorlagen für die Elemente legst du unter <strong>Vorlagen → Vorlageelemente</strong> als Standard fest. Pro Folien-Set kannst du im Tab <strong>Elemente → Element Einstellungen</strong> eigene Zuordnungen setzen. Die Import-Zuordnung (Folien, Fußzeile, Notizen …) konfigurierst du im Logos-Abschnitt desselben Dialogs.</p>
+<p>Textvorlagen für die Elemente legst du unter <strong>Vorlagen → Vorlageelemente</strong> als Standard fest. Pro Folien-Set kannst du im Tab <strong>Elemente → Element Einstellungen</strong> eigene Zuordnungen setzen. Die Import-Zuordnung (Folien, Fusszeile, Notizen …) konfigurierst du im Logos-Abschnitt desselben Dialogs.</p>
 <p><em>Wenn du kein Logos verwendest, lasse den Import deaktiviert — dann werden alle Logos-Bezüge in der Oberfläche ausgeblendet.</em></p>',
     'profile.username' => 'Benutzername',
     'profile.email' => 'E-Mail',
@@ -1864,7 +1864,7 @@ return [
     'elements.logos_zones_desc' => 'Lege fest, wohin Logos-Elemente beim Import landen: Unter „Folien“ entsteht pro Element eine eigene Folie mit dem passenden Layout aus diesem Set. Unter „Notitzen“ werden Texte den Sprechernotizen der aktuellen Folie hinzugefügt. „Nicht verwendet“ bedeutet: Element wird beim Import übersprungen.',
     'elements.logos_zones_help_btn' => 'Hilfe: Logos-Zuordnung',
     'elements.zone_slides' => 'Folien',
-    'elements.zone_footer' => 'Fußzeile',
+    'elements.zone_footer' => 'Fusszeile',
     'elements.zone_custom' => 'Notitzen',
     'elements.zone_unused' => 'Nicht verwendet',
     'elements.save_zones' => 'Zuordnung speichern',

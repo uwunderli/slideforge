@@ -160,7 +160,7 @@ $pageTitle = t('import.heading');
 require __DIR__ . '/includes/header.php';
 ?>
 <link rel="stylesheet" href="assets/css/import-dialog.css?v=<?= ASSET_VERSION ?>">
-<div class="container" style="max-width: 560px;">
+<div class="container sf-set" style="max-width: 560px;">
   <a href="index.php" class="back-link">&larr; <?= h(t('profile.back_to_dashboard')) ?></a>
   <h1 style="margin-top:14px;"><?= h(t('import.page_heading')) ?></h1>
   <p style="color:var(--text-muted); font-size:0.9rem;">
@@ -175,8 +175,8 @@ require __DIR__ . '/includes/header.php';
     <input type="hidden" name="layout_set_id" id="layout_set_id_hidden" value="">
     <input type="hidden" name="logos_confirmed" id="logos_confirmed" value="">
     <input type="hidden" name="import_dialog_confirmed" id="import_dialog_confirmed" value="">
-    <label for="import_file"><?= h(t('import.file_label')) ?></label>
-    <?= FfFile::fieldHtml('import_ref', 'import_file', ['html', 'htm', 'zip', 'chs', 'pptx', 'odp', 'pdf', 'xlsx'], t('import.file_label'), (string)($_GET['ref'] ?? '')) ?>
+    <div class="hub-admin-field"><span><?= h(t('import.file_label')) ?></span>
+    <?= FfFile::fieldHtml('import_ref', 'import_file', ['html', 'htm', 'zip', 'chs', 'pptx', 'odp', 'pdf', 'xlsx'], t('import.file_label'), (string)($_GET['ref'] ?? '')) ?></div>
     <?php if ($logosImporterEnabled): ?>
     <div class="props-video-note" style="margin-top:8px;"><?= t('import.logos_hint') ?></div>
     <?php endif; ?>
@@ -197,87 +197,76 @@ require __DIR__ . '/includes/header.php';
 
     <div class="import-dialog-body import-dialog-cols">
       <div class="import-dialog-col-settings">
-      <label for="import_section_id"><?= h(t('import.section_label')) ?></label>
+      <label class="hub-admin-field"><span><?= h(t('import.section_label')) ?></span>
       <select id="import_section_id">
         <?php foreach ($importSections as $importSection): ?>
           <option value="<?= h($importSection['id']) ?>"<?= $importSection['id'] === $defaultImportSectionId ? ' selected' : '' ?>><?= h(Dashboard::sectionTitle($importSection)) ?></option>
         <?php endforeach; ?>
-      </select>
+      </select></label>
       <div class="props-video-note" style="margin-top:6px; margin-bottom:16px;"><?= h(t('import.section_hint')) ?></div>
 
       <div id="importLogosOptions" hidden>
         <?php if ($logosImporterEnabled && $layoutSets): ?>
-        <label for="import_layout_set_id"><?= h(t('import.layout_set_label')) ?></label>
+        <label class="hub-admin-field"><span><?= h(t('import.layout_set_label')) ?></span>
         <select id="import_layout_set_id">
           <?php foreach ($layoutSets as $set): ?>
             <option value="<?= h($set['id']) ?>"<?= ($defaultLayoutSetId !== null && $set['id'] === $defaultLayoutSetId) ? ' selected' : '' ?>><?= h($set['title'] ?? $set['id']) ?></option>
           <?php endforeach; ?>
-        </select>
+        </select></label>
         <div class="props-video-note" style="margin-top:6px;"><?= t('import.layout_set_hint') ?></div>
 
         <h3 class="import-opt-heading"><?= h(t('import.opt_heading')) ?></h3>
         <div class="props-video-note" style="margin-bottom:10px;"><?= h(t('import.opt_hint')) ?></div>
         <?php foreach (['outline' => 'import.opt_outline', 'scripture' => 'import.opt_scripture', 'bullets' => 'import.opt_bullets'] as $optKey => $optLabel): ?>
         <div class="import-opt-row">
-          <label for="import_opt_<?= h($optKey) ?>"><?= h(t($optLabel)) ?></label>
+          <label class="hub-admin-field"><span><?= h(t($optLabel)) ?></span>
           <?php $optVal = (string)($importUi[$optKey] ?? 'set'); ?>
           <select id="import_opt_<?= h($optKey) ?>" data-import-opt="<?= h($optKey) ?>">
             <?php foreach (['set' => 'import.opt_zone_set', 'slides' => 'import.opt_zone_slides', 'notes' => 'import.opt_zone_notes', 'off' => 'import.opt_zone_off'] as $zoneVal => $zoneKey): ?>
             <option value="<?= h($zoneVal) ?>"<?= $optVal === $zoneVal ? ' selected' : '' ?>><?= h(t($zoneKey)) ?></option>
             <?php endforeach; ?>
-          </select>
+          </select></label>
         </div>
         <?php endforeach; ?>
         <div class="import-opt-row">
-          <label for="import_opt_outlineDepth"><?= h(t('import.opt_depth')) ?></label>
+          <label class="hub-admin-field"><span><?= h(t('import.opt_depth')) ?></span>
           <select id="import_opt_outlineDepth" data-import-opt="outlineDepth">
             <option value="0"<?= (int)($importUi['outlineDepth'] ?? 0) === 0 ? ' selected' : '' ?>><?= h(t('import.opt_depth_all')) ?></option>
             <?php for ($lvl = 1; $lvl <= 5; $lvl++): ?>
             <option value="<?= $lvl ?>"<?= (int)($importUi['outlineDepth'] ?? 0) === $lvl ? ' selected' : '' ?>><?= h(str_replace('{n}', (string)$lvl, t('import.opt_depth_level'))) ?></option>
             <?php endfor; ?>
-          </select>
+          </select></label>
         </div>
-        <label class="import-opt-check">
-          <input type="checkbox" id="import_opt_scriptureTranslation" data-import-opt="scriptureTranslation"<?= !empty($importUi['scriptureTranslation']) ? ' checked' : '' ?>>
-          <span><?= h(t('import.opt_translation')) ?></span>
-        </label>
-        <label class="import-opt-check">
-          <input type="checkbox" id="import_opt_agendaMain" data-import-opt="agendaMain"<?= !empty($importUi['agendaMain']) ? ' checked' : '' ?>>
-          <span><?= h(t('import.agenda_main')) ?></span>
-        </label>
+        <label class="hub-toggle">
+          <input type="checkbox" id="import_opt_scriptureTranslation" data-import-opt="scriptureTranslation"<?= !empty($importUi['scriptureTranslation']) ? ' checked' : '' ?> role="switch"><span class="hub-toggle-track" aria-hidden="true"></span><span class="hub-toggle-label"><?= h(t('import.opt_translation')) ?></span></label>
+        <label class="hub-toggle">
+          <input type="checkbox" id="import_opt_agendaMain" data-import-opt="agendaMain"<?= !empty($importUi['agendaMain']) ? ' checked' : '' ?> role="switch"><span class="hub-toggle-track" aria-hidden="true"></span><span class="hub-toggle-label"><?= h(t('import.agenda_main')) ?></span></label>
         <div class="import-opt-row">
-          <label for="import_opt_outlineSummary"><?= h(t('import.outline_summary')) ?></label>
+          <label class="hub-admin-field"><span><?= h(t('import.outline_summary')) ?></span>
           <?php $abEbene = (int)($importUi['outlineSummary'] ?? 0); ?>
           <select id="import_opt_outlineSummary" data-import-opt="outlineSummary">
             <option value="0"<?= $abEbene === 0 ? ' selected' : '' ?>><?= h(t('import.outline_summary_off')) ?></option>
             <?php for ($lvl = 2; $lvl <= 5; $lvl++): ?>
             <option value="<?= $lvl ?>"<?= $abEbene === $lvl ? ' selected' : '' ?>><?= h(str_replace('{n}', (string)$lvl, t('import.outline_summary_level'))) ?></option>
             <?php endfor; ?>
-          </select>
+          </select></label>
         </div>
-        <label class="import-opt-check">
-          <input type="checkbox" id="import_opt_scriptureMerge" data-import-opt="scriptureMerge"<?= !empty($importUi['scriptureMerge']) ? ' checked' : '' ?>>
-          <span><?= h(t('import.scripture_merge')) ?></span>
-        </label>
-        <label class="import-opt-check">
-          <input type="checkbox" id="import_opt_hierarchyNotes" data-import-opt="hierarchyNotes"<?= !empty($importUi['hierarchyNotes']) ? ' checked' : '' ?>>
-          <span><?= h(t('import.hierarchy_notes')) ?></span>
-        </label>
+        <label class="hub-toggle">
+          <input type="checkbox" id="import_opt_scriptureMerge" data-import-opt="scriptureMerge"<?= !empty($importUi['scriptureMerge']) ? ' checked' : '' ?> role="switch"><span class="hub-toggle-track" aria-hidden="true"></span><span class="hub-toggle-label"><?= h(t('import.scripture_merge')) ?></span></label>
+        <label class="hub-toggle">
+          <input type="checkbox" id="import_opt_hierarchyNotes" data-import-opt="hierarchyNotes"<?= !empty($importUi['hierarchyNotes']) ? ' checked' : '' ?> role="switch"><span class="hub-toggle-track" aria-hidden="true"></span><span class="hub-toggle-label"><?= h(t('import.hierarchy_notes')) ?></span></label>
         <div class="import-opt-row">
-          <label for="import_opt_hierarchyStyle"><?= h(t('import.hierarchy_style')) ?></label>
+          <label class="hub-admin-field"><span><?= h(t('import.hierarchy_style')) ?></span>
           <?php $hStil = (string)($importUi['hierarchyStyle'] ?? 'headings'); ?>
           <select id="import_opt_hierarchyStyle" data-import-opt="hierarchyStyle">
             <?php foreach (['headings' => 'import.hierarchy_style_headings', 'path' => 'import.hierarchy_style_path'] as $hVal => $hKey): ?>
             <option value="<?= h($hVal) ?>"<?= $hStil === $hVal ? ' selected' : '' ?>><?= h(t($hKey)) ?></option>
             <?php endforeach; ?>
-          </select>
+          </select></label>
         </div>
-        <label class="import-opt-check">
-          <input type="checkbox" id="import_opt_swissSs" data-import-opt="swissSs"<?= !empty($importUi['swissSs']) ? ' checked' : '' ?>>
-          <span><?= h(t('import.swiss_ss')) ?></span>
-        </label>
-        <div class="import-opt-row import-opt-color">
-          <label for="import_opt_agendaColor"><?= h(t('import.agenda_color')) ?></label>
+        <label class="hub-toggle">
+          <input type="checkbox" id="import_opt_swissSs" data-import-opt="swissSs"<?= !empty($importUi['swissSs']) ? ' checked' : '' ?> role="switch"><span class="hub-toggle-track" aria-hidden="true"></span><span class="hub-toggle-label"><?= h(t('import.swiss_ss')) ?></span></label>
+        <div class="import-opt-row import-opt-color hub-admin-field"><span><?= h(t('import.agenda_color')) ?></span>
           <?php /* Farbfeld + «▾» mit den Markenfarben des Hubs (HubColorPicker über sf-color.js, 3.9.2) */ ?>
           <input type="color" id="import_opt_agendaColor" data-import-opt="agendaColor" value="<?= h((string)($importUi['agendaColor'] ?? '#b7de45')) ?>">
         </div>

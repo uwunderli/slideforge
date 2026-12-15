@@ -80,7 +80,7 @@ $colorPicker = function (string $id, string $name, string $value, string $swatch
 };
 ?>
 <link rel="stylesheet" href="assets/css/import-dialog.css?v=<?= ASSET_VERSION ?>">
-<div class="container" style="max-width: <?= $outline === '' ? '680px' : '1500px' ?>;">
+<div class="container sf-set" style="max-width: <?= $outline === '' ? '680px' : '1500px' ?>;">
   <a href="import.php" class="back-link">&larr; <?= h(t('import.heading')) ?></a>
   <h1 style="margin-top:14px;"><?= h(t('agenda.heading')) ?></h1>
   <p style="color:var(--text-muted); font-size:0.9rem;"><?= h(t('agenda.intro')) ?></p>
@@ -90,20 +90,19 @@ $colorPicker = function (string $id, string $name, string $value, string $swatch
   <form method="post" style="margin-top:20px;">
     <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
     <input type="hidden" name="step" value="outline">
-    <label for="agenda_file"><?= h(t('agenda.file_label')) ?></label>
-    <?= FfFile::fieldHtml('agenda_ref', 'agenda_file', ['docx', 'md', 'markdown', 'pdf'], t('agenda.file_label')) ?>
-    <label for="layout_set_id" style="margin-top:14px;"><?= h(t('import.layout_set_label')) ?></label>
+    <div class="hub-admin-field"><span><?= h(t('agenda.file_label')) ?></span>
+    <?= FfFile::fieldHtml('agenda_ref', 'agenda_file', ['docx', 'md', 'markdown', 'pdf'], t('agenda.file_label')) ?></div>
+    <label class="hub-admin-field"><span><?= h(t('import.layout_set_label')) ?></span>
     <select id="layout_set_id" name="layout_set_id">
       <?php foreach ($layoutSets as $set): ?>
         <option value="<?= h($set['id']) ?>"<?= $set['id'] === $layoutSetId ? ' selected' : '' ?>><?= h($set['title'] ?? $set['id']) ?></option>
       <?php endforeach; ?>
-    </select>
+    </select></label>
     <button type="submit" class="button hub-btn hub-btn--primary" style="margin-top:16px;"><?= h(t('agenda.read')) ?></button>
   </form>
 <?php else: ?>
   <style>
     .agenda-cols { display:grid; grid-template-columns: 360px 1fr; gap:28px; align-items:start; margin-top:20px; }
-    .agenda-cols label { display:block; margin-top:14px; }
     .agenda-cols textarea, .agenda-cols select, .agenda-cols input[type=text] { width:100%; }
     .agenda-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap:14px; margin-top:10px; }
     .agenda-tile .import-preview-grid-thumb { aspect-ratio: <?= (int)($plan['width'] ?? 1920) ?> / <?= (int)($plan['height'] ?? 1080) ?>; background:#000; border-radius:6px; overflow:hidden; }
@@ -121,70 +120,66 @@ $colorPicker = function (string $id, string $name, string $value, string $swatch
     <input type="hidden" name="step" id="agendaStep" value="preview">
     <div class="agenda-cols">
       <div>
-        <label for="outline" style="margin-top:0;"><?= h(t('agenda.outline_label')) ?></label>
-        <textarea id="outline" name="outline" rows="12" style="font-family:monospace;"><?= h($outline) ?></textarea>
+        <label class="hub-admin-field"><span><?= h(t('agenda.outline_label')) ?></span>
+        <textarea id="outline" name="outline" rows="12" style="font-family:monospace;"><?= h($outline) ?></textarea></label>
         <div class="props-video-note" style="margin-top:6px;"><?= h(t('agenda.outline_hint')) ?></div>
 
-        <label for="layout_set_id"><?= h(t('import.layout_set_label')) ?></label>
+        <label class="hub-admin-field"><span><?= h(t('import.layout_set_label')) ?></span>
         <select id="layout_set_id" name="layout_set_id" data-auto>
           <?php foreach ($layoutSets as $set): ?>
             <option value="<?= h($set['id']) ?>"<?= $set['id'] === $layoutSetId ? ' selected' : '' ?>><?= h($set['title'] ?? $set['id']) ?></option>
           <?php endforeach; ?>
-        </select>
+        </select></label>
 
-        <label for="opt_agenda_layout"><?= h(t('agenda.agenda_layout_label')) ?></label>
+        <label class="hub-admin-field"><span><?= h(t('agenda.agenda_layout_label')) ?></span>
         <select id="opt_agenda_layout" name="opt[agendaLayout]" data-auto>
           <option value=""><?= h(t('agenda.layout_auto')) ?></option>
           <?php foreach ($layoutChoices as $c): ?>
             <option value="<?= h($c['id']) ?>"<?= $opt['agendaLayout'] === $c['id'] ? ' selected' : '' ?>><?= h($c['label']) ?> (<?= (int)$c['bodies'] ?>)</option>
           <?php endforeach; ?>
-        </select>
+        </select></label>
         <div class="props-video-note" style="margin-top:6px;"><?= h(t('agenda.agenda_layout_hint')) ?></div>
 
-        <label for="opt_highlight"><?= h(t('agenda.highlight_label')) ?></label>
+        <label class="hub-admin-field"><span><?= h(t('agenda.highlight_label')) ?></span>
         <select id="opt_highlight" name="opt[highlight]" data-auto>
           <?php foreach (['both' => 'agenda.hl_both', 'color' => 'agenda.hl_color', 'bold' => 'agenda.hl_bold'] as $v => $k): ?>
             <option value="<?= h($v) ?>"<?= $opt['highlight'] === $v ? ' selected' : '' ?>><?= h(t($k)) ?></option>
           <?php endforeach; ?>
-        </select>
-        <label for="opt_color"><?= h(t('agenda.color_label')) ?></label>
-        <?= $colorPicker('opt_color', 'opt[color]', $opt['color'], 'agendaSwatches') ?>
+        </select></label>
+        <div class="hub-admin-field"><span><?= h(t('agenda.color_label')) ?></span>
+        <?= $colorPicker('opt_color', 'opt[color]', $opt['color'], 'agendaSwatches') ?></div>
 
-        <label>
+        <label class="hub-toggle">
           <input type="hidden" name="opt[doneOn]" value="0">
-          <input type="checkbox" name="opt[doneOn]" value="1"<?= $opt['doneOn'] ? ' checked' : '' ?> data-auto>
-          <?= h(t('agenda.done_on')) ?>
-        </label>
+          <input type="checkbox" name="opt[doneOn]" value="1"<?= $opt['doneOn'] ? ' checked' : '' ?> data-auto role="switch"><span class="hub-toggle-track" aria-hidden="true"></span><span class="hub-toggle-label"><?= h(t('agenda.done_on')) ?></span></label>
         <?php if ($opt['doneOn']): ?>
-        <label for="opt_done_color"><?= h(t('agenda.done_color_label')) ?></label>
-        <?= $colorPicker('opt_done_color', 'opt[doneColor]', $opt['doneColor'], 'doneSwatches') ?>
+        <div class="hub-admin-field"><span><?= h(t('agenda.done_color_label')) ?></span>
+        <?= $colorPicker('opt_done_color', 'opt[doneColor]', $opt['doneColor'], 'doneSwatches') ?></div>
         <?php endif; ?>
 
-        <label for="opt_heading"><?= h(t('agenda.heading_label')) ?></label>
-        <input type="text" id="opt_heading" name="opt[heading]" value="<?= h($opt['heading']) ?>">
+        <label class="hub-admin-field"><span><?= h(t('agenda.heading_label')) ?></span>
+        <input type="text" id="opt_heading" name="opt[heading]" value="<?= h($opt['heading']) ?>"></label>
 
-        <label>
+        <label class="hub-toggle">
           <input type="hidden" name="opt[subSlides]" value="0">
-          <input type="checkbox" name="opt[subSlides]" value="1"<?= $opt['subSlides'] ? ' checked' : '' ?> data-auto>
-          <?= h(t('agenda.sub_slides')) ?>
-        </label>
-        <label for="opt_detail_layout"><?= h(t('agenda.detail_layout_label')) ?></label>
+          <input type="checkbox" name="opt[subSlides]" value="1"<?= $opt['subSlides'] ? ' checked' : '' ?> data-auto role="switch"><span class="hub-toggle-track" aria-hidden="true"></span><span class="hub-toggle-label"><?= h(t('agenda.sub_slides')) ?></span></label>
+        <label class="hub-admin-field"><span><?= h(t('agenda.detail_layout_label')) ?></span>
         <select id="opt_detail_layout" name="opt[detailLayout]" data-auto>
           <option value=""><?= h(t('agenda.layout_auto')) ?></option>
           <?php foreach ($layoutChoices as $c): ?>
             <option value="<?= h($c['id']) ?>"<?= $opt['detailLayout'] === $c['id'] ? ' selected' : '' ?>><?= h($c['label']) ?> (<?= (int)$c['bodies'] ?>)</option>
           <?php endforeach; ?>
-        </select>
+        </select></label>
 
-        <label for="extra_pptx"><?= h(t('agenda.extra_label')) ?></label>
-        <?= FfFile::fieldHtml('extra_ref', 'extra_pptx', ['pptx'], t('agenda.extra_label'), (string)($_POST['extra_ref'] ?? '')) ?>
-        <label for="opt_insert"><?= h(t('agenda.insert_label')) ?></label>
+        <div class="hub-admin-field"><span><?= h(t('agenda.extra_label')) ?></span>
+        <?= FfFile::fieldHtml('extra_ref', 'extra_pptx', ['pptx'], t('agenda.extra_label'), (string)($_POST['extra_ref'] ?? '')) ?></div>
+        <label class="hub-admin-field"><span><?= h(t('agenda.insert_label')) ?></span>
         <select id="opt_insert" name="opt[insertAfter]">
           <option value="0"><?= h(t('agenda.insert_end')) ?></option>
           <?php foreach ($parsed['items'] as $i => $item): ?>
             <option value="<?= $i + 1 ?>"<?= $opt['insertAfter'] === $i + 1 ? ' selected' : '' ?>><?= ($i + 1) . '. ' . h($item['title']) ?></option>
           <?php endforeach; ?>
-        </select>
+        </select></label>
       </div>
 
       <div>

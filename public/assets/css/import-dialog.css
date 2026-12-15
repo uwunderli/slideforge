@@ -95,18 +95,6 @@
   box-sizing: border-box;
 }
 
-.import-opt-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.import-opt-check input {
-  flex: 0 0 auto;
-  width: auto;
-}
-
 /* Dritte Spalte, sobald eine Folie gewählt ist. */
 .import-dialog-cols--detail {
   grid-template-columns: minmax(240px, 300px) minmax(0, 1fr) minmax(300px, 420px);

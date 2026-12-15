@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.46.0] - 2026-12-15
+### Changed
+- Hub-Standards (Controller-Gegenprüfung Gruppe B): Startseite mit «Ribbon anpassen» (`customizeButton`) und Vorgabekürzeln (Ctrl+Alt+N/O/I); Agenda-, Profil- und Import-Seite mit `.hub-admin-field`/`.hub-toggle`/`.hub-list-tab` (Container `.sf-set`) statt nackter Label/Select; «Fusszeile» statt «Fußzeile».
+- `hub-ribbon.css` und alle Hub-Bausteine kommen nur noch vom Hub (`hub_asset`); `sf_hub_asset()` ohne Rückfallpfad.
+### Removed
+- Mitgeführte Hub-Kopien: `assets/css/hub-ribbon.css`, `assets/js/hub-confirm.js`, `hub-float-dialog.js`, `hub-page-busy.js`, `hub-secure-delete.js`, `hub-split.js`, die tote `hub-user-menu.js` und `assets/vendor/hub/css/hub-kit.css`; tote Regeln `.import-opt-check`, `.profile-check-row`.
+
 ## [4.45.2] - 2026-12-15
 ### Added
 - Vorlagen-Seite: zeigt die Zuordnung der Standardvorlage ins Leere (Datei in FileForge umbenannt/verschoben, lokale Vorlage weg), meldet «fehlt» mit Hinweis und bietet Admins «Als Standardvorlage zuordnen» (Auswahl aus den Folien-Sets der Liste; Backend: nur Admin, nur im Zustand «fehlt», ändert keine Datei). «Standardvorlage neu anlegen» gibt es nur, wenn keine Vorlage «Schlicht» in der Liste steht. Voreinstellung bleibt «Schlicht».

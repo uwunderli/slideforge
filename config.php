@@ -185,25 +185,12 @@ function h(string $s): string {
 }
 
 /**
- * Hub-Datei (V2.0a). Paths: css/hub-confirm.css or shared/cf-status.js (no leading slash).
- * Grundsätzlich die Datei des Hubs (hub_asset), wie FileForge; die Kopie unter public/assets/ nur als Rückfall ohne
- * Hub-Bibliothek (3.5.1). Vorher kam die Kopie zuerst — eine veraltete cf-theme.js hielt so die Hub-Farben fern.
+ * Hub-Datei (V2.0a). Pfad wie bei hub_asset(): css/hub-confirm.css oder shared/cf-status.js (ohne fuehrenden Schrägstrich).
+ * Kommt immer vom Hub, es gibt keine mitgefuehrten Kopien.
  */
 function sf_hub_asset(string $hubPath, ?string $localPath = null): string
 {
-    $hubPath = ltrim(str_replace('\\', '/', $hubPath), '/');
-    if ($localPath === null || $localPath === '') {
-        if (str_starts_with($hubPath, 'shared/')) {
-            $localPath = 'assets/js/' . substr($hubPath, 7);
-        } else {
-            $localPath = 'assets/' . $hubPath;
-        }
-    }
-    $localPath = ltrim(str_replace('\\', '/', $localPath), '/');
-    if (function_exists('hub_asset')) {
-        return hub_asset($hubPath);
-    }
-    return $localPath . '?v=' . rawurlencode((string)ASSET_VERSION);
+    return hub_asset(ltrim(str_replace('\\', '/', $hubPath), '/'));
 }
 
 /**
