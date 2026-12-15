@@ -560,6 +560,7 @@ require __DIR__ . '/includes/header.php';
             <span><?= h($t['title']) ?> <span class="perm-tag <?= !empty($t['template_shared']) ? 'edit' : 'view' ?>"><?= !empty($t['template_shared']) ? h(t('tpl.shared_badge')) : h(t('tpl.private_badge')) ?></span></span>
             <div style="display:flex; gap:8px; align-items:center;">
               <a href="editor.php?id=<?= urlencode($t['id']) ?>" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm"><?= h(t('tpl.edit')) ?></a>
+              <a href="design.php?set=<?= urlencode($t['id']) ?>" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm"><?= h(t('design.ui_button')) ?></a>
               <a href="templates.php?tab=slides&action=export_layout_set&id=<?= urlencode($t['id']) ?>" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm"><?= h(t('tpl.layout_set_export')) ?></a>
 <?php if (empty($t['ff_ref'])): ?>
               <form method="post" class="inline-form">
@@ -600,6 +601,7 @@ require __DIR__ . '/includes/header.php';
             <span><?= h($t['title']) ?></span>
             <div style="display:flex; gap:8px; align-items:center;">
               <a href="editor.php?id=<?= urlencode($t['id']) ?>" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm"><?= h(t('tpl.edit')) ?></a>
+              <a href="design.php?set=<?= urlencode($t['id']) ?>" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm"><?= h(t('design.ui_button')) ?></a>
               <a href="templates.php?tab=slides&action=export_layout_set&id=<?= urlencode($t['id']) ?>" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm"><?= h(t('tpl.layout_set_export')) ?></a>
               <form method="post" class="inline-form">
                 <input type="hidden" name="csrf_token" value="<?= csrf_token() ?>">
