@@ -775,6 +775,7 @@ final class Workspace
     {
         $removed = 0;
         $kept = 0;
+        $defaultRef = Presentation::defaultTemplateRef();
         foreach (glob(self::dir() . '/*.json') ?: [] as $f) {
             $w = Storage::read($f, null);
             if (!is_array($w)) {
@@ -782,7 +783,7 @@ final class Workspace
             }
             $id = (string)($w['id'] ?? '');
             $age = time() - (int)($w['openedAt'] ?? 0);
-            if ((string)($w['ref'] ?? '') !== '' && (string)$w['ref'] === Presentation::defaultTemplateRef()) {
+            if ($defaultRef !== '' && (string)($w['ref'] ?? '') === $defaultRef) {
                 $kept++;   // 4.45.0: die Arbeitskopie der Standardvorlage bleibt (sonst fände die Seite sie nicht mehr)
                 continue;
             }

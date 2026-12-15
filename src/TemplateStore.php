@@ -73,6 +73,21 @@ final class TemplateStore
         return self::state($person)['migrated'];
     }
 
+    /** Alle übernommenen lokalen Vorlagen über alle Personen (data/tplstore/*.json), nur lesend. @return array<string,string> id => ref */
+    public static function migratedAll(): array
+    {
+        $out = [];
+        foreach (glob(DATA_PATH . '/tplstore/*.json') ?: [] as $f) {
+            $s = Storage::read($f, []);
+            foreach (is_array($s['migrated'] ?? null) ? $s['migrated'] : [] as $id => $ref) {
+                if (is_string($ref) && $ref !== '') {
+                    $out[(string)$id] = $ref;
+                }
+            }
+        }
+        return $out;
+    }
+
     /** Anzeigename je Datei setzen (leer = Dateiname). */
     public static function rename(string $person, string $ref, string $name): bool
     {

@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.45.1] - 2026-12-15
+### Fixed
+- Standardvorlage ableiten: lokale Kopien, die schon in den Vorlagen-Ordner übernommen wurden (`data/tplstore/*.json` › `migrated`, `TemplateStore::migratedAll`), werden nie Standard; stattdessen gilt deren Ordner-Datei (Ref), auch wenn ihre Arbeitskopie noch fehlt (Id dann leer, Auflösung beim Lesen). Die Vorlagen-Seite meldet das dann nicht als «fehlt» und legt nichts neu an.
+### Changed
+- `defaultLayoutSetId` merkt sich auch «keine» je Anfrage; `Workspace::cleanup` holt die Ref der Standardvorlage einmal vor der Schleife.
+
 ## [4.45.0] - 2026-12-15
 ### Added
 - Standardvorlage «Schlicht» als ausdrückliche Zuordnung `default_template` in data/config.json (FileForge-Ref oder lokale Id), gleich für lokale und Vorlagen-Ordner-Dateien, ohne in die .cfs zu schreiben. Anfangswert (nur abgeleitet): Folien-Set, das genau «Schlicht» heisst, Ordner-Datei vor lokaler Kopie. Geschrieben vom Update-Haken (`DesignMigration::standardvorlage`, eigene Erledigt-Marke) oder `scripts/migrate-design.php --standard=<Ref|Id> --run`.

@@ -1047,16 +1047,28 @@ class Presentation
      * Id der Standardvorlage oder null (fehlt: die Vorlagen-Seite meldet das und bietet das Neuanlegen an). Ohne gespeicherte
      * Zuordnung gilt die abgeleitete.
      */
-    private static ?string $defaultIdCache = null;
+    /** false = noch nicht ermittelt, null = ermittelt: keine (pro Anfrage gemerkt) */
+    private static string|false|null $defaultIdCache = false;
+
+    public static function resetDefaultCache(): void
+    {
+        self::$defaultIdCache = false;
+    }
+
+    /** Ist eine Standardvorlage zugeordnet oder ableitbar (auch wenn ihre Arbeitskopie noch nicht geöffnet ist)? */
+    public static function defaultTemplateKnown(): bool
+    {
+        return self::defaultTemplateValue() !== '' || (string)(self::deriveDefaultTemplate()['value'] ?? '') !== '';
+    }
 
     public static function defaultLayoutSetId(): ?string
     {
-        if (self::$defaultIdCache !== null) {
+        if (self::$defaultIdCache !== false) {
             return self::$defaultIdCache;
         }
         $v = self::defaultTemplateValue();
         if ($v === '') {
-            return self::$defaultIdCache = (self::deriveDefaultTemplate()['id'] ?? null);   // gefunden wird gemerkt, «fehlt» nicht
+            return self::$defaultIdCache = (self::deriveDefaultTemplate()['id'] ?? null);
         }
         $id = FfFile::parseRef($v) !== null ? Workspace::idForRef($v) : $v;
         $meta = $id !== null && $id !== '' && self::exists($id) ? self::getMeta($id) : null;
@@ -1077,6 +1089,8 @@ class Presentation
         }
         $local = null;
         $legacy = null;
+        $migrated = TemplateStore::migratedAll();   // schon in den Vorlagen-Ordner übernommene lokale Kopien: unsichtbar, nie Standard
+        $migratedRef = null;
         $ids = scandir(PRESENTATIONS_PATH) ?: [];
         sort($ids);
         foreach ($ids as $id) {
@@ -1095,12 +1109,21 @@ class Presentation
                 }
                 continue;
             }
+            if (isset($migrated[(string)$id])) {
+                if ($migratedRef === null && mb_strtolower(trim((string)($meta['title'] ?? ''))) === 'schlicht') {
+                    $migratedRef = $migrated[(string)$id];
+                }
+                continue;
+            }
             if ($legacy === null && !empty($meta['default_layout_set'])) {
                 $legacy = (string)$id;
             }
             if ($local === null && mb_strtolower(trim((string)($meta['title'] ?? ''))) === 'schlicht') {
                 $local = (string)$id;
             }
+        }
+        if ($migratedRef !== null) {   // die Datei im Ordner gilt, auch wenn ihre Arbeitskopie (noch) fehlt: id dann null
+            return ['id' => Workspace::idForRef($migratedRef), 'value' => $migratedRef];
         }
         $pick = $legacy ?? $local;
         return $pick !== null ? ['id' => $pick, 'value' => $pick] : $none;
@@ -1110,7 +1133,7 @@ class Presentation
     public static function setDefaultTemplate(string $value): void
     {
         Config::update(['default_template' => trim($value)]);
-        self::$defaultIdCache = null;
+        self::$defaultIdCache = false;
     }
 
     /**
@@ -1120,8 +1143,8 @@ class Presentation
      */
     public static function restoreDefaultTemplate(string $ownerId): ?string
     {
-        if (self::defaultLayoutSetId() !== null) {
-            return null;
+        if (self::defaultLayoutSetId() !== null || self::defaultTemplateKnown()) {
+            return null;   // da (oder als Ordner-Datei zugeordnet, nur noch nicht geöffnet): nichts neu anlegen
         }
         $dir = BASE_PATH . '/seed/layout-sets/schlicht';
         $meta = json_decode((string)@file_get_contents($dir . '/meta.json'), true);

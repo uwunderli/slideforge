@@ -65,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'restore_default_template') {
         if (!$isAdmin) {
             $error = t('tpl.no_permission');
-        } elseif (Presentation::defaultLayoutSetId() !== null) {
+        } elseif (Presentation::defaultLayoutSetId() !== null || Presentation::defaultTemplateKnown()) {
             $error = t('tpl.default_restore_exists');
         } elseif (Presentation::restoreDefaultTemplate((string)$me['id']) === null) {
             $error = t('tpl.default_restore_failed');
@@ -152,8 +152,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $activeTab = 'slides';
 [$myTemplates, $sharedTemplates] = Presentation::listTemplatesForUser((string)$me['id']);
+Presentation::resetDefaultCache();   // die Liste oben kann Arbeitskopien angelegt haben
 $defaultId = (string)Presentation::defaultLayoutSetId();   // Standardvorlage: nicht löschbar, nicht umbenennbar
-$defaultMissing = $defaultId === '';
+$defaultMissing = $defaultId === '' && !Presentation::defaultTemplateKnown();   // Ordner-Datei zugeordnet, aber noch nicht geöffnet: nicht «fehlt»
 // eine Liste: Standardvorlage zuerst, dann nach Name; freigegebene fremde zuletzt
 $byName = static fn(array $a, array $b): int => strcasecmp((string)$a['title'], (string)$b['title']);
 usort($myTemplates, $byName);
