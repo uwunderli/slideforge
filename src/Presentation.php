@@ -333,6 +333,9 @@ class Presentation
         try {
             return Design::applyToSlides($data, Design::setIdFor($id));
         } catch (Throwable $e) {
+            if (class_exists('HubFehlerLog')) {
+                HubFehlerLog::melden($e);   // Folien erscheinen dann ohne Design-Angleich, nicht still
+            }
             return $data;
         }
     }
@@ -1025,10 +1028,14 @@ class Presentation
     public static function isDefaultLayoutSet(string $id): bool
     {
         $meta = self::getMeta($id);
-        return $meta !== null && !empty($meta['is_layout_set']) && !empty($meta['default_layout_set']);
+        return $meta !== null && !empty($meta['is_layout_set']) && self::defaultLayoutSetId() === $id;
     }
 
-    /** ID des Standard-Folien-Sets (freigegeben), falls vorhanden. Gefunden über den Titel wird sie einmal markiert (default_layout_set). */
+    /**
+     * ID des Standard-Folien-Sets, falls vorhanden: die mit der Marke default_layout_set (auch wenn sie inzwischen privat ist),
+     * sonst die freigegebene Vorlage «schlicht» (Seed). Kein anderer Ersatz. Liest nur; die Marke setzt markDefaultLayoutSet()
+     * in der Migration.
+     */
     public static function defaultLayoutSetId(): ?string
     {
         static $cache = false;
@@ -1043,39 +1050,40 @@ class Presentation
         if (!is_dir(PRESENTATIONS_PATH)) {
             return null;
         }
-        $candidates = [];
+        $seedTitle = defined('DEFAULT_LAYOUT_SET_SEED') ? DEFAULT_LAYOUT_SET_SEED : 'schlicht';
+        $byTitle = null;
         foreach (scandir(PRESENTATIONS_PATH) as $id) {
             if ($id === '.' || $id === '..') {
                 continue;
             }
             $meta = self::getMeta($id);
-            if (!$meta || empty($meta['is_template']) || empty($meta['is_layout_set']) || empty($meta['template_shared'])) {
+            if (!$meta || empty($meta['is_template']) || empty($meta['is_layout_set'])) {
                 continue;
             }
             if (!empty($meta['default_layout_set'])) {
-                return $id;
+                return (string)$id;
             }
-            $candidates[] = $meta;
-        }
-        $found = null;
-        $seedTitle = defined('DEFAULT_LAYOUT_SET_SEED') ? DEFAULT_LAYOUT_SET_SEED : 'schlicht';
-        foreach ($candidates as $meta) {
             $titleKey = strtolower(trim((string)($meta['title'] ?? '')));
-            if ($titleKey === $seedTitle || $titleKey === 'schlicht') {
-                $found = (string)$meta['id'];
-                break;
+            if ($byTitle === null && !empty($meta['template_shared']) && ($titleKey === $seedTitle || $titleKey === 'schlicht')) {
+                $byTitle = (string)$id;
             }
         }
-        if ($found === null && isset($candidates[0]['id'])) {
-            $found = (string)$candidates[0]['id'];
+        return $byTitle;
+    }
+
+    /**
+     * Migration (scripts/migrate-design.php): setzt die Marke default_layout_set auf die gefundene Standardvorlage, damit
+     * Umbenennen sie nicht verliert. @return string|null ID der neu markierten Vorlage (null = nichts zu tun)
+     */
+    public static function markDefaultLayoutSet(): ?string
+    {
+        $id = self::defaultLayoutSetId();
+        $meta = $id !== null ? self::getMeta($id) : null;
+        if ($meta === null || !empty($meta['default_layout_set'])) {
+            return null;
         }
-        if ($found !== null) {
-            try {
-                self::updateMeta($found, ['default_layout_set' => true]);   // Marke, damit Umbenennen sie nicht verliert
-            } catch (Throwable $e) {
-            }
-        }
-        return $found;
+        self::updateMeta($id, ['default_layout_set' => true]);
+        return $id;
     }
 
     /** Entfernt Folienvorlagen ohne gültigen Besitzer (z. B. nach Neuinstallation mit alten data/). */

@@ -5,6 +5,16 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.42.1] - 2026-12-15
+### Fixed
+- Design speichern schreibt auch in die FileForge-Datei zurück (`Design::save` → `Workspace::save`, Antwort `ff`); die Seite meldet, wenn nur die Arbeitskopie gespeichert ist.
+- Lesen schreibt nicht mehr: `Design::forSet` leitet das Design aus dem Altbestand nur im Speicher ab, `findDefaultLayoutSetId` setzt keine Marke. Aufbau und Marke sind die Migration `scripts/migrate-design.php` (Update-Schritt, Probelauf ohne `--run`, Sicherung der meta.json).
+- Standardvorlage: Marke zählt auch nach Privatstellen, sonst nur die freigegebene Vorlage «schlicht»; kein beliebiger Ersatz mehr.
+- Handformatierung: eine Feldliste (`Design::STYLE_FIELDS`) für Anwenden (PHP) und Vergleich (`linkedStyleId`, Bootstrap `designStyleFields`) inkl. Grossbuchstaben, Kapitälchen, Zeilenabstand, Zeichenabstand.
+- Design-Seite: Farbwahl über HubColorPicker, Rückfragen über HubConfirm, Vorschau auf Palettenrolle «background», Formatknöpfe als Hub-Knöpfe, Bearbeitbarkeit nur aus der API-Antwort (`canEdit`), Fehlertext statt Fehlercode, `set` wie in der API geprüft.
+- Publikumsansicht und Vorschaubild lesen Folien über `Presentation::getSlides` (mit Design).
+- Stille Fänger melden an `HubFehlerLog`; Altbestand-Aufbau: Hintergrund verdrängt Rolle «Text» nicht mehr, Zitat-Stil mit freier id, bestehende Verknüpfung «Zitat» bleibt.
+
 ## [4.42.0] - 2026-12-15
 ### Added
 - Design je Folien-Set (Backend E1/E2): Farbpalette, Schriftstile und Folienelemente liegen im Set (`meta.json` → `design`, reist in der .cfs mit). Neue Klasse `Design` (`forSet`, `save`, `resolvedStyles`, `applyToSlides`); fehlt der Block, wird er einmalig aus den globalen Textvorlagen, Element-Verknüpfungen und Rollen (inkl. Zitat und Bibelvers) aufgebaut.

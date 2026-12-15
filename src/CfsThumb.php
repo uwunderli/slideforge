@@ -15,7 +15,7 @@ final class CfsThumb
     {
         $dir = Presentation::dir($id);
         $out = $dir . '/thumb.png';
-        $data = Storage::read($dir . '/slides.json', []);
+        $data = Presentation::getSlides($id);   // 4.42.1: mit Design des Sets
         $meta = Storage::read($dir . '/meta.json', []);
         $slide = is_array($data['slides'][0] ?? null) ? $data['slides'][0] : null;
         if (!extension_loaded('gd') || $slide === null) {

@@ -2189,6 +2189,7 @@ return [
     'design.ui_confirm_remove' => 'Folienelement «{name}» entfernen?',
     'design.ui_confirm_remove_style_used' => 'Dieser Schriftstil wird von Folienelementen verwendet. Trotzdem entfernen?',
     'design.ui_palette_in_use' => 'Diese Farbrolle wird von Schriftstilen verwendet. Die Stile behalten die Farbe als feste Farbe. Trotzdem entfernen?',
+    'design.ui_ff_not_saved' => 'Gespeichert, aber die Datei in FileForge konnte nicht aktualisiert werden. Es wird beim nächsten Speichern erneut versucht.',
     'design.color_background' => 'Hintergrund',
     'design.color_text' => 'Text',
     'design.color_accent1' => 'Akzent 1',

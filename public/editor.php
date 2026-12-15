@@ -157,6 +157,7 @@ $bootstrap = [
     'textTemplates' => $designSetId !== null ? Design::resolvedStyles($designSetId) : TextTemplate::listAll(),   // 4.42.0: Stile aus dem Design des Sets
     'designPalette' => $designSetId !== null ? Design::palette($designSetId) : [],
     'designSetId' => (string)$designSetId,
+    'designStyleFields' => Design::STYLE_FIELDS,   // 4.42.1: dieselbe Feldliste wie applyStyle (PHP) für den Vergleich in linkedStyleId
     'templateMode' => $isTemplateMode,
     'layoutSetMode' => $isLayoutSetMode,
     'masterSlideEditing' => $masterSlideNavActive,

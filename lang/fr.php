@@ -2083,6 +2083,7 @@ return [
     'design.ui_confirm_remove' => 'Supprimer l\'élément « {name} » ?',
     'design.ui_confirm_remove_style_used' => 'Ce style est utilisé par des éléments. Supprimer quand même ?',
     'design.ui_palette_in_use' => 'Ce rôle est utilisé par des styles. Les styles gardent la couleur fixe. Supprimer quand même ?',
+    'design.ui_ff_not_saved' => 'Enregistré, mais le fichier dans FileForge n’a pas pu être mis à jour. Nouvelle tentative au prochain enregistrement.',
     'design.color_background' => 'Arrière-plan',
     'design.color_text' => 'Texte',
     'design.color_accent1' => 'Accent 1',

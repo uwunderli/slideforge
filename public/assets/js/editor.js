@@ -6304,14 +6304,25 @@
     if (!sid) return '';
     const t = (SF.textTemplates || []).find((tt) => tt.id === sid);
     if (!t) return sid;
-    const same = (t.fontFamily || 'Open Sans') === obj.fontFamily
-      && Math.round(t.fontSize || 32) === obj.fontSize
-      && String(t.color || '#ffffff').toLowerCase() === String(obj.color || '').toLowerCase()
-      && (t.fontWeight === 'bold' ? 'bold' : 'normal') === obj.fontWeight
-      && !!t.italic === !!obj.italic
-      && !!t.underline === !!obj.underline
-      && !!t.strikethrough === !!obj.strikethrough
-      && (t.align || 'left') === obj.align;
+    // Feldliste vom Server (Design::STYLE_FIELDS, wie PHP applyStyle): jedes dort angewendete Feld zählt für «Handformatierung».
+    // lineHeight/letterSpacing nur, wenn der Stil sie setzt.
+    const fields = Array.isArray(SF.designStyleFields) && SF.designStyleFields.length
+      ? SF.designStyleFields
+      : ['fontFamily', 'fontSize', 'color', 'fontWeight', 'italic', 'underline', 'strikethrough', 'uppercase', 'smallCaps', 'align'];
+    const nah = (a, b) => Math.abs(Number(a) - Number(b)) < 0.02;
+    const same = fields.every((k) => {
+      switch (k) {
+        case 'fontFamily': return (t.fontFamily || 'Open Sans') === obj.fontFamily;
+        case 'fontSize': return Math.round(t.fontSize || 32) === obj.fontSize;
+        case 'color': return String(t.color || '#ffffff').toLowerCase() === String(obj.color || '').toLowerCase();
+        case 'fontWeight': return (t.fontWeight === 'bold' ? 'bold' : 'normal') === obj.fontWeight;
+        case 'align': return (t.align || 'left') === obj.align;
+        case 'lineHeight':
+        case 'letterSpacing':
+          return t[k] === undefined || t[k] === null || nah(t[k], obj[k]);
+        default: return !!t[k] === !!obj[k];
+      }
+    });
     if (!same) {
       node.setAttr('styleId', null);
       return '';

@@ -2118,6 +2118,7 @@ return [
     'design.ui_confirm_remove' => 'Remove slide element "{name}"?',
     'design.ui_confirm_remove_style_used' => 'This font style is used by slide elements. Remove anyway?',
     'design.ui_palette_in_use' => 'This color role is used by font styles. The styles keep the color as a fixed color. Remove anyway?',
+    'design.ui_ff_not_saved' => 'Saved, but the file in FileForge could not be updated. It will be tried again on the next save.',
     'design.color_background' => 'Background',
     'design.color_text' => 'Text',
     'design.color_accent1' => 'Accent 1',

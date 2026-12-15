@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 /**
  * Design eines Folien-Sets (4.42.0): Farbpalette, Schriftstile, Folienelemente. Vertrag für die Seite design.php.
- *   GET  ?action=get&set_id=<Set>                      → {ok:true, design:{palette,styles,elements}}   Lesen: wer das Set sehen darf
+ *   GET  ?action=get&set_id=<Set>                      → {ok:true, design:{palette,styles,elements}, canEdit}   Lesen: wer das Set sehen darf
  *   POST {action:get, set_id, csrf_token}              → wie GET
- *   POST {action:save, set_id, design, csrf_token}     → {ok:true, design}   bereinigt gespeichert; nur wer das Set bearbeiten darf
+ *   POST {action:save, set_id, design, csrf_token}     → {ok:true, design, ff:{saved,local,error}}   bereinigt gespeichert und in die
+ *        FileForge-Datei zurückgeschrieben (ff.saved=false, local=false: Arbeitskopie gespeichert, FileForge-Datei nicht); nur wer das Set bearbeiten darf
+ *   canEdit ist die einzige Quelle für die Seite design.php (Presentation::canEdit, wie beim Speichern; kein Sonderweg für Admins)
  *   Fehler: {ok:false, error:login|csrf|no_access|bad_set|bad_request, message}
  * Das Design liegt in der Datei des Sets (meta.json → design); Texte mit styleId folgen ihm beim Lesen.
  */
@@ -48,7 +50,7 @@ if ($action === 'get') {
     if (!Presentation::canView($setId, $person) && !Presentation::canUseTemplate($setId, $person)) {
         $out(['ok' => false, 'error' => 'no_access', 'message' => t('design.err_no_access')], 403);
     }
-    $out(['ok' => true, 'design' => Design::forSet($setId)]);
+    $out(['ok' => true, 'design' => Design::forSet($setId), 'canEdit' => Presentation::canEdit($setId, $person)]);
 }
 
 if ($action === 'save') {
@@ -66,11 +68,14 @@ if ($action === 'save') {
         $out(['ok' => false, 'error' => 'bad_request', 'message' => t('design.err_request')], 400);
     }
     try {
-        $saved = Design::save($setId, $design);
+        $saved = Design::save($setId, $design, $person);
     } catch (Throwable $e) {
+        if (class_exists('HubFehlerLog')) {
+            HubFehlerLog::melden($e);
+        }
         $out(['ok' => false, 'error' => 'bad_request', 'message' => t('design.err_save')], 500);
     }
-    $out(['ok' => true, 'design' => $saved]);
+    $out(['ok' => true, 'design' => $saved['design'], 'ff' => $saved['ff']]);
 }
 
 $out(['ok' => false, 'error' => 'bad_request', 'message' => t('design.err_request')], 400);

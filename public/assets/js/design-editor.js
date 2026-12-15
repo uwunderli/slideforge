@@ -1,7 +1,8 @@
 /**
  * Design eines Folien-Sets (E3): drei Reiter Farben / Schriftstile / Folienelemente.
  * Daten über design_api.php (POST action=get | save, CSRF im Körper). Alles wird mit DOM-Aufrufen gebaut (kein innerHTML mit Werten).
- * Änderungen werden nach kurzer Pause selbst gespeichert (Autosave, Anzeige oben); Farbfelder hüllt sf-color.js in den Hub-Baustein.
+ * Änderungen werden nach kurzer Pause selbst gespeichert (Autosave, Anzeige oben); Farbfelder hüllt sf-color.js in den Hub-Baustein
+ * (HubColorPicker, nach jedem Zeichnen ausdrücklich); Rückfragen über HubConfirm. Bearbeitbar ist, was die API als canEdit meldet.
  */
 (function () {
   'use strict';
@@ -12,7 +13,8 @@
   if (!cfgEl || !body || !tabsEl) return;
   var cfg = JSON.parse(cfgEl.textContent);
   var T = cfg.tx;
-  var RO = !cfg.canEdit;
+  var RO = true;   // bis die API-Antwort «canEdit» liefert (einzige Quelle der Rechte)
+  var roEl = document.getElementById('sfDesignReadOnly');
   var design = { palette: [], styles: [], elements: [] };
   var tab = 'colors';
   var fontData = null;
@@ -69,8 +71,9 @@
     dirty = false;
     post('save', { design: JSON.stringify(design) }).then(function (res) {
       saving = false;
-      if (!res || !res.ok) { dirty = true; setState((res && res.error) || T.save_failed, true); return; }
-      setState(dirty ? T.saving : T.saved);
+      if (!res || !res.ok) { dirty = true; setState((res && res.message) || T.save_failed, true); return; }
+      if (res.ff && !res.ff.local && !res.ff.saved) setState(T.ff_not_saved, true);   // Arbeitskopie ok, FileForge-Datei nicht
+      else setState(dirty ? T.saving : T.saved);
       if (dirty) flush();
     }).catch(function () {
       saving = false; dirty = true; setState(T.save_failed, true);
@@ -98,6 +101,11 @@
     i.addEventListener('input', fn);
     i.addEventListener('change', fn);
     return i;
+  }
+  function ask(message, okLabel) {
+    return window.HubConfirm
+      ? window.HubConfirm.ask({ message: message, okLabel: okLabel || T.remove, danger: true })
+      : Promise.resolve(false);   // ohne Baustein nichts Unbestätigtes löschen
   }
   function btn(label, onClick, extra) {
     var b = el('button', { type: 'button', class: 'hub-btn hub-btn--ghost hub-btn--sm', disabled: RO || (extra && extra.disabled), 'aria-label': (extra && extra.aria) || label, text: label });
@@ -157,23 +165,25 @@
   function removeColor(i) {
     var p = design.palette[i];
     var used = design.styles.some(function (s) { return s.colorRole === p.id; });
-    if (used && !window.confirm(T.palette_in_use)) return;
-    if (used) {
-      design.styles.forEach(function (s) {
-        if (s.colorRole === p.id) { s.color = p.color; delete s.colorRole; }
-      });
-    }
-    design.palette.splice(i, 1);
-    changed(); render();
+    var go = function () {
+      if (used) {
+        design.styles.forEach(function (s) {
+          if (s.colorRole === p.id) { s.color = p.color; delete s.colorRole; }
+        });
+      }
+      design.palette.splice(i, 1);
+      changed(); render();
+    };
+    if (used) ask(T.palette_in_use).then(function (ok) { if (ok) go(); }); else go();
   }
 
   /* ---------- Reiter Schriftstile ---------- */
   function toggle(s, key, label, glyph, css, preview) {
     var on = !!s[key];
-    var b = el('button', { type: 'button', class: 'sf-design__fmt' + (on ? ' is-on' : ''), 'aria-pressed': on ? 'true' : 'false', title: label, 'aria-label': label, disabled: RO, text: glyph, style: css });
+    var b = el('button', { type: 'button', class: 'hub-btn hub-btn--ghost hub-btn--sm sf-design__fmt' + (on ? ' is-active' : ''), 'aria-pressed': on ? 'true' : 'false', title: label, 'aria-label': label, disabled: RO, text: glyph, style: css });
     b.addEventListener('click', function () {
       s[key] = !s[key];
-      b.classList.toggle('is-on', !!s[key]);
+      b.classList.toggle('is-active', !!s[key]);
       b.setAttribute('aria-pressed', s[key] ? 'true' : 'false');
       preview(); changed();
     });
@@ -193,6 +203,7 @@
     st.lineHeight = String(s.lineHeight || 1.2);
     st.letterSpacing = (s.letterSpacing || 0) + 'px';
     st.color = styleColor(s);
+    st.background = colorOfRole('background') || '#111111';   // Folienhintergrund aus der Palette (Rolle «background»), sonst dunkel wie die Folien
   }
 
   function styleCard(s, i) {
@@ -264,10 +275,12 @@
   function removeStyle(i) {
     var s = design.styles[i];
     var used = design.elements.some(function (e) { return e.styleId === s.id; });
-    if (used && !window.confirm(T.confirm_remove_style_used)) return;
-    design.elements.forEach(function (e) { if (e.styleId === s.id) e.styleId = ''; });
-    design.styles.splice(i, 1);
-    changed(); render();
+    var go = function () {
+      design.elements.forEach(function (e) { if (e.styleId === s.id) e.styleId = ''; });
+      design.styles.splice(i, 1);
+      changed(); render();
+    };
+    if (used) ask(T.confirm_remove_style_used).then(function (ok) { if (ok) go(); }); else go();
   }
   function viewStyles() {
     var wrap = el('div', {}, [hint(T.styles_hint)]);
@@ -295,8 +308,9 @@
         field(T.role, text(e.role, function (v) { e.role = v; changed(); }, T.role)),
         field(T.style, sel),
         rowTools(design.elements, i, [btn(T.remove, function () {
-          if (!window.confirm(T.confirm_remove.replace('{name}', e.name))) return;
-          design.elements.splice(i, 1); changed(); render();
+          ask(T.confirm_remove.replace('{name}', e.name)).then(function (ok) {
+            if (ok) { design.elements.splice(i, 1); changed(); render(); }
+          });
         })])
       ]));
     });
@@ -322,11 +336,14 @@
     body.setAttribute('role', 'tabpanel');
     TABS.forEach(function (t) { if (t[0] === tab) body.appendChild(t[2]()); });
     body.setAttribute('aria-busy', 'false');
+    if (window.SfColor) window.SfColor.scan(body);   // Farbfelder in HubColorPicker (Farbfeld + ▾) hüllen
   }
 
   function load() {
     post('get').then(function (res) {
-      if (!res || !res.ok || !res.design) throw new Error((res && res.error) || T.load_failed);
+      if (!res || !res.ok || !res.design) throw new Error((res && res.message) || T.load_failed);
+      RO = !res.canEdit;
+      if (roEl) roEl.hidden = !RO;
       var d = res.design;
       design = { palette: d.palette || [], styles: d.styles || [], elements: d.elements || [] };
       render();

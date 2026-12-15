@@ -6,13 +6,13 @@
 require __DIR__ . '/../config.php';
 Auth::requireLogin();
 $me = Auth::currentUser();
-$isAdmin = Auth::isAdmin();
 
+/* Rechte entscheidet nur die API (design_api.php: get = canView/canUseTemplate, canEdit in der Antwort); hier nur Form des Schlüssels
+   und «ist ein Folien-Set» wie in der API, damit der Titel nicht ohne Recht ausgegeben wird. */
 $setId = (string)($_GET['set'] ?? '');
-$meta = $setId !== '' ? Presentation::getMeta($setId) : null;
+$meta = preg_match('/^[A-Za-z0-9_-]{1,64}$/', $setId) === 1 && Presentation::exists($setId) ? Presentation::getMeta($setId) : null;
 $isSet = $meta && LayoutSet::isLayoutSet($setId)
-    && ($meta['owner_id'] === $me['id'] || !empty($meta['template_shared']) || $isAdmin || Presentation::canEdit($setId, $me['id']));
-$canEdit = $isSet && (Presentation::canEdit($setId, $me['id']) || $isAdmin);
+    && (Presentation::canView($setId, (string)$me['id']) || Presentation::canUseTemplate($setId, (string)$me['id']));
 
 $pageTitle = t('design.ui_title');
 require __DIR__ . '/includes/header.php';
@@ -22,7 +22,7 @@ $keys = ['loading', 'load_failed', 'saving', 'saved', 'save_failed', 'read_only'
     'color_free', 'add_color', 'add_style', 'add_element', 'remove', 'duplicate', 'move_up', 'move_down', 'font', 'size', 'line_height',
     'letter_spacing', 'align', 'align_left', 'align_center', 'align_right', 'align_justify', 'bold', 'italic', 'underline', 'strikethrough',
     'uppercase', 'smallcaps', 'format', 'preview', 'preview_text', 'role', 'style', 'style_none', 'new_color', 'new_style', 'new_element',
-    'copy_suffix', 'confirm_remove', 'confirm_remove_style_used', 'palette_in_use'];
+    'copy_suffix', 'confirm_remove', 'confirm_remove_style_used', 'palette_in_use', 'ff_not_saved'];
 $tx = [];
 foreach ($keys as $k) {
     $tx[$k] = t('design.ui_' . $k);
@@ -34,7 +34,7 @@ foreach ($keys as $k) {
   <?php if (!$isSet): ?>
     <div class="alert alert-error"><?= h(t('design.ui_no_set')) ?></div>
   <?php else: ?>
-    <?php if (!$canEdit): ?><div class="alert"><?= h(t('design.ui_read_only')) ?></div><?php endif; ?>
+    <div class="alert" id="sfDesignReadOnly" hidden><?= h(t('design.ui_read_only')) ?></div>
     <nav class="hub-list-tabs sf-design__tabs" role="tablist" aria-label="<?= h(t('design.ui_title')) ?>" id="sfDesignTabs"></nav>
     <p class="sf-set__state sf-design__state" id="sfDesignState" role="status" aria-live="polite"></p>
     <div id="sfDesignBody" class="sf-design__body" aria-busy="true"><p class="muted"><?= h(t('design.ui_loading')) ?></p></div>
@@ -43,7 +43,7 @@ foreach ($keys as $k) {
 <?php if ($isSet): ?>
 <script type="application/json" id="sf-font-data"><?= json_encode(['families' => FontLibrary::allFamilies(), 'hub' => FontLibrary::hubFamilyNames(), 'user' => (string)($me['id'] ?? '')], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
 <script src="assets/js/sf-font-select.js?v=<?= ASSET_VERSION ?>"></script>
-<script type="application/json" id="sf-design-cfg"><?= json_encode(['setId' => $setId, 'csrf' => csrf_token(), 'canEdit' => $canEdit, 'tx' => $tx], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
+<script type="application/json" id="sf-design-cfg"><?= json_encode(['setId' => $setId, 'csrf' => csrf_token(), 'tx' => $tx], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
 <script src="assets/js/design-editor.js?v=<?= ASSET_VERSION ?>"></script>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

@@ -161,7 +161,6 @@ class LayoutSet
         if (!self::isLayoutSet($sourceId)) {
             throw new RuntimeException(t('tpl.layout_set_invalid'));
         }
-        Design::forSet($sourceId);   // 4.42.0: Design vorher aus dem Altbestand aufbauen, damit die Kopie es mitnimmt
         $meta = Presentation::getMeta($sourceId);
         if (!$meta) {
             throw new RuntimeException(t('tpl.layout_set_invalid'));
@@ -189,6 +188,7 @@ class LayoutSet
                 $copyMeta[$key] = $meta[$key];
             }
         }
+        $copyMeta['design'] = Design::forSet($sourceId);   // 4.42.0: Kopie bekommt das Design (bei Altbestand im Speicher abgeleitet)
         Presentation::updateMeta($newId, $copyMeta);
 
         $srcAssets = Presentation::dir($sourceId) . '/assets';
@@ -1044,6 +1044,7 @@ class LayoutSet
                     $exportMeta[$key] = $meta[$key];
                 }
             }
+            $exportMeta['design'] = Design::forSet($setId);   // auch bei Altbestand (im Speicher abgeleitet)
             file_put_contents(
                 $tmpDir . '/meta.json',
                 json_encode($exportMeta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n"

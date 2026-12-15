@@ -19,7 +19,7 @@ if (!$alsGeraet && !Presentation::canView($id, $me['id'])) {
 }
 
 $meta = Presentation::getMeta($id);
-$slidesData = Storage::read(Presentation::dir($id) . '/slides.json', ['slides' => []]);
+$slidesData = Presentation::getSlides($id);   // 4.42.1: mit Design des Sets (wie Presenter), nicht roh
 SlideRenderer::setKalenderPraesentation((string)$id);   // Kalender laden im Takt nach (kalender.php, Rechte wie asset.php)
 $sections = SlideRenderer::renderSections($slidesData, null);
 $screenIndex = isset($_GET['screen']) ? max(0, (int)$_GET['screen']) : 0;

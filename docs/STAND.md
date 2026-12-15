@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **15.12. 4.42.1 (`entwickler/sf-design-vorlagen`, auf 4.42.0):** Controller-Mängel 1–10 behoben (FF-Rückschreiben, Migration `scripts/migrate-design.php` statt Schreiben beim Lesen, eine Stilfeldliste, Hub-Bausteine, canEdit aus API). Offen: Migration an den Update-Haken hängen, vor Auslieferung `--run`; nichts ausgeführt, UI nicht im Browser geprüft.
 - **13.12. 4.41.4 (`entwickler/php-fehlerlog` auf origin/main dbdff7f = 4.41.3, `gemeinde/wt-slideforge-fehlerlog`, nicht ausgeliefert): PHP-Fehlerfänger `HubFehlerLog` (shared) eingebunden; Reihenfolge shared → Hub 2.120.0 → App. Nie auf einem echten Hub gelaufen.
 - **8.12. 4.41.2 (`entwickler/slideforge-vertrag`, `gemeinde/wt-slideforge-vertrag`, auf c60d398):** App-Vertrag Installieren/Entfernen geprüft (Tabelle in `PRUEFUNGEN.md`), Hub-Wunsch `_berichte/app-install/hub-wunsch-slideforge.md`. Nicht ausgeliefert, nicht ausgeführt.
 - **8.12. 4.41.1 (`entwickler/sf-ffmpeg-dienst` auf 4.41.0, `wt-slideforge-ffmpegnutzer`):** ffmpeg/ffprobe zuerst vom Hub-Dienst (Hub 2.86.0), sonst wie bisher. Nicht ausgeliefert, nicht ausgeführt.

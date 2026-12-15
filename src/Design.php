@@ -24,6 +24,14 @@ class Design
     /** Felder, die der Stil im Objekt überschreibt. */
     private const APPLY_BOOL = ['italic', 'underline', 'strikethrough', 'uppercase', 'smallCaps'];
 
+    /**
+     * Eine Feldliste für Anwendung (PHP, applyStyle) und Vergleich (editor.js, linkedStyleId): alle Stilfelder, die ein
+     * verknüpftes Text-Objekt vom Stil übernimmt. Der Server liefert sie im Bootstrap (editor.php → designStyleFields).
+     * Optionale Felder (lineHeight, letterSpacing) zählen nur, wenn der Stil sie setzt.
+     */
+    public const STYLE_FIELDS = ['fontFamily', 'fontSize', 'color', 'fontWeight', 'italic', 'underline', 'strikethrough',
+        'uppercase', 'smallCaps', 'align', 'lineHeight', 'letterSpacing'];
+
     /** @var array<string, array<string,mixed>> */
     private static array $cache = [];
     private static array $building = [];
@@ -45,7 +53,11 @@ class Design
         return Presentation::defaultLayoutSetId();
     }
 
-    /** Design eines Sets; fehlt es, wird es einmalig aus dem Altbestand aufgebaut und gespeichert. @return array{palette:list,styles:list,elements:list} */
+    /**
+     * Design eines Sets. Fehlt es noch (Altbestand), wird es nur im Speicher aus dem Altbestand abgeleitet, nicht gespeichert
+     * (Lesen schreibt nicht); gespeichert wird es einmalig von migrate() in der Update-Routine.
+     * @return array{palette:list,styles:list,elements:list}
+     */
     public static function forSet(string $setId): array
     {
         if (isset(self::$cache[$setId])) {
@@ -64,24 +76,58 @@ class Design
         self::$building[$setId] = true;
         try {
             $design = self::buildFromLegacy($meta);
-            try {
-                Storage::update(Presentation::dir($setId) . '/meta.json', function ($m) use ($design) {
-                    if (!isset($m['design']) || !is_array($m['design'])) {
-                        $m['design'] = $design;
-                    }
-                    return $m;
-                });
-            } catch (Throwable $e) {
-                // nicht speicherbar: Entwurf gilt für diese Anfrage
-            }
         } finally {
             unset(self::$building[$setId]);
         }
         return self::$cache[$setId] = $design;
     }
 
-    /** Prüft und speichert. @return array<string,mixed> bereinigtes Design */
-    public static function save(string $setId, array $design): array
+    /** Hat das Set sein Design schon gespeichert (meta.json → design)? */
+    public static function isBuilt(string $setId): bool
+    {
+        $meta = Presentation::getMeta($setId);
+        return $meta !== null && isset($meta['design']) && is_array($meta['design']);
+    }
+
+    /**
+     * Migration (Update-Routine, scripts/migrate-design.php): baut das Design aus dem Altbestand und schreibt es in die Arbeitskopie,
+     * dann in die FileForge-Datei zurück. Idempotent: ein Set mit Design bleibt unberührt.
+     * @return array{built:bool,ff:array{saved:bool,local:bool,error:string}}
+     */
+    public static function migrate(string $setId, string $person): array
+    {
+        $none = ['saved' => false, 'local' => true, 'error' => ''];
+        if (!LayoutSet::isLayoutSet($setId) || self::isBuilt($setId)) {
+            return ['built' => false, 'ff' => $none];
+        }
+        $meta = Presentation::getMeta($setId) ?? [];
+        $design = self::buildFromLegacy($meta);
+        Storage::update(Presentation::dir($setId) . '/meta.json', function ($m) use ($design) {
+            if (!isset($m['design']) || !is_array($m['design'])) {
+                $m['design'] = $design;
+            }
+            return $m;
+        });
+        unset(self::$cache[$setId]);
+        return ['built' => true, 'ff' => self::syncToFileForge($setId, $person)];
+    }
+
+    /**
+     * Schreibt die geänderte Arbeitskopie in die FileForge-Datei (Master) zurück, wie der Editor (Workspace::save). Sets ohne
+     * FileForge-Datei (nur lokal) haben nichts zurückzuschreiben.
+     * @return array{saved:bool,local:bool,error:string}
+     */
+    public static function syncToFileForge(string $setId, string $person): array
+    {
+        if (Workspace::forPresentation($setId) === null) {
+            return ['saved' => false, 'local' => true, 'error' => ''];
+        }
+        $r = Workspace::save($setId, $person);
+        return ['saved' => !empty($r['ok']), 'local' => false, 'error' => !empty($r['ok']) ? '' : (string)($r['error'] ?? 'save')];
+    }
+
+    /** Prüft und speichert (Arbeitskopie und FileForge-Datei). @return array{design:array<string,mixed>,ff:array{saved:bool,local:bool,error:string}} */
+    public static function save(string $setId, array $design, string $person): array
     {
         if (!LayoutSet::isLayoutSet($setId)) {
             throw new RuntimeException(t('tpl.layout_set_invalid'));
@@ -93,7 +139,7 @@ class Design
             return $m;
         });
         self::$cache[$setId] = $clean;
-        return $clean;
+        return ['design' => $clean, 'ff' => self::syncToFileForge($setId, $person)];
     }
 
     /** Stile im Format der bisherigen Textvorlagen (Farbe aus der Farbrolle aufgelöst). @return list<array<string,mixed>> */
@@ -201,7 +247,7 @@ class Design
         foreach (self::APPLY_BOOL as $k) {
             $o[$k] = !empty($s[$k]);
         }
-        foreach (['lineHeight', 'letterSpacing'] as $k) {
+        foreach (['lineHeight', 'letterSpacing'] as $k) {   // optionale Felder der Liste STYLE_FIELDS
             if (isset($s[$k])) {
                 $o[$k] = $s[$k];
             }
@@ -384,7 +430,9 @@ class Design
         ];
         $byColor = [];
         foreach ($palette as $p) {
-            $byColor[$p['color']] ??= $p['id'];
+            if ($p['id'] !== 'background') {   // Hintergrund ist nie Farbrolle eines Stils (sonst verdrängt #111111 die Rolle «Text»)
+                $byColor[$p['color']] ??= $p['id'];
+            }
         }
 
         $styles = [];
@@ -395,7 +443,7 @@ class Design
             $row = $t;
             $c = self::cleanColor($t['color'] ?? '');
             unset($row['color'], $row['isFallback']);
-            if ($c !== null && isset($byColor[$c]) && $byColor[$c] !== 'background') {
+            if ($c !== null && isset($byColor[$c])) {
                 $row['colorRole'] = $byColor[$c];
             } else {
                 $row['color'] = $c ?? '#ffffff';
@@ -410,8 +458,13 @@ class Design
         }
         // Stil für Zitat (Rolle lighttext), bisher nur Farbe/Kursiv im Layout.
         unset($base['colorRole'], $base['color']);
+        $quoteId = 'quote';
+        $taken = array_column($styles, 'id');
+        for ($n = 2; in_array($quoteId, $taken, true); $n++) {   // Alt-Vorlage mit gleicher id nicht überschreiben lassen
+            $quoteId = 'quote' . $n;
+        }
         $styles[] = array_merge($base, [
-            'id' => 'quote', 'name' => t('design.style_quote'), 'italic' => true, 'colorRole' => 'quote',
+            'id' => $quoteId, 'name' => t('design.style_quote'), 'italic' => true, 'colorRole' => 'quote',
         ]);
 
         $links = LayoutSet::elementTextLinks($setMeta);
@@ -424,8 +477,8 @@ class Design
         ];
         foreach (ElementLink::allRoles() as $role) {
             $sid = (string)($links[$role] ?? '');
-            if ($role === 'lighttext') {
-                $sid = 'quote';
+            if ($role === 'lighttext' && $sid === '') {   // bestehende Verknüpfung des Sets bleibt
+                $sid = $quoteId;
             }
             if ($sid !== '' && !in_array($sid, $styleIds, true)) {
                 $sid = '';
