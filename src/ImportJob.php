@@ -1,6 +1,6 @@
 <?php
 /**
- * Datei-Import als CLI-Job (Upload unter data/jobs/{id}/upload).
+ * Datei-Import als PM-Lauf (Upload unter data/auftraege/{id}/upload.bin; bestellt beim Task Manager, siehe BackgroundJob).
  */
 class ImportJob
 {
@@ -51,7 +51,7 @@ class ImportJob
     }
 
     /**
-     * Speichert Upload und startet Worker.
+     * Speichert den Upload und bestellt den Import beim Task Manager.
      *
      * @param array{name:string,tmp_name:string,error:int} $file
      * @return array<string,mixed>
@@ -84,15 +84,13 @@ class ImportJob
         }
         @chmod($dest, 0660);
 
-        $script = BASE_PATH . '/scripts/run-import.php';
-        $log = BackgroundJob::jobDir($job['id']) . '/worker.log';
-        if (!BackgroundJob::spawn($script, [$job['id']], $log)) {
-            BackgroundJob::patch($job['id'], [
-                'status' => 'failed',
-                'finished_at' => gmdate('c'),
-                'error' => 'CLI-Worker konnte nicht gestartet werden.',
-            ]);
-            throw new RuntimeException('Import-Worker konnte nicht gestartet werden.');
+        // Kein eigener Prozessstart: der Task Manager reiht ein, der Prozess Manager führt scripts/run-import.php aus (pm-laeufer.json).
+        $titel = 'FolienSchmiede: Import – ' . mb_substr(basename($origName), 0, 80);
+        $b = BackgroundJob::bestellen('import', [(string)$job['id']], $titel, $userId);
+        if (!$b['ok']) {
+            BackgroundJob::patch($job['id'], ['status' => 'failed', 'finished_at' => gmdate('c'), 'error' => $b['error']]);
+            @unlink($dest);
+            throw new RuntimeException($b['error']);
         }
         return $job;
     }

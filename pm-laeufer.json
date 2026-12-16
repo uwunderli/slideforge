@@ -1,0 +1,5 @@
+{
+  "export": {"label": "FolienSchmiede: Export", "cmd": ["scripts/run-export.php"], "args": ["[a-f0-9]{32}"], "max_sek": 900},
+  "import": {"label": "FolienSchmiede: Import", "cmd": ["scripts/run-import.php"], "args": ["[a-f0-9]{32}"], "max_sek": 900},
+  "vorbereiten": {"label": "FolienSchmiede: Hintergrund-Video vorbereiten", "cmd": ["scripts/vorbereiten.php"], "args": ["[A-Za-z0-9][A-Za-z0-9_-]{0,100}"], "max_sek": 7200}
+}

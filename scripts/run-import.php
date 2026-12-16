@@ -1,6 +1,7 @@
+#!/usr/bin/env php
 <?php
 /**
- * CLI: Datei-Import (gestartet von import.php nach Enqueue).
+ * CLI: Datei-Import (Prozess-Manager-Lauf `import`, bestellt von ImportJob::enqueueFromUpload über den Task Manager).
  * Usage: php scripts/run-import.php <jobId>
  */
 if (PHP_SAPI !== 'cli') {

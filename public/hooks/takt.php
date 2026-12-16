@@ -40,6 +40,11 @@ try {
 } catch (Throwable) {
 }
 $aufgeraeumt = Workspace::cleanup(14);
+try {
+    BackgroundJob::aufraeumen();            // 4.47.0: fertige Export-/Import-Ablagen nach 2 Tagen
+    BackgroundJob::alteAblageAufraeumen();  // 4.47.0: frühere Ablage data/jobs/ (eigene Warteschlange) wird nicht weitergeführt
+} catch (Throwable) {
+}
 @touch($voll);
 $vb = ['uebernommen' => 0, 'gestartet' => 0, 'offen' => 0];
 try {

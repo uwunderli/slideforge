@@ -1,6 +1,7 @@
+#!/usr/bin/env php
 <?php
 /**
- * CLI: Präsentations-Export (gestartet von export.php nach Enqueue).
+ * CLI: Präsentations-Export (Prozess-Manager-Lauf `export`, bestellt von ExportJob::enqueue über den Task Manager).
  * Usage: php scripts/run-export.php <jobId>
  */
 if (PHP_SAPI !== 'cli') {

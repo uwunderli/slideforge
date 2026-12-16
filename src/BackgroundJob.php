@@ -1,12 +1,16 @@
 <?php
 /**
- * Leichte Job-Queue unter data/jobs/ + CLI-Spawn (kein schweres I/O im FPM).
+ * Arbeitsablage für Export und Import unter data/auftraege/<id>/ (Upload, Ergebnisdatei, job.json mit Zustand).
+ * 4.47.0: keine eigene Warteschlange und kein eigener Prozessstart mehr. Die Arbeit bestellt `bestellen()` beim Task Manager des Hubs
+ * (`api/tasks.php?op=lauf`); der Prozess Manager führt den Läufer aus `pm-laeufer.json` aus (scripts/run-export.php, run-import.php) und
+ * der Task Manager zeigt und stoppt ihn. Die job.json hält nur das Ergebnis für das Fenster (Status-Abfrage, Download).
+ * Die frühere Ablage data/jobs/ wird nicht weitergeführt (`alteAblageAufraeumen`).
  */
 class BackgroundJob
 {
     public static function rootDir(): string
     {
-        $dir = DATA_PATH . '/jobs';
+        $dir = DATA_PATH . '/auftraege';
         if (!is_dir($dir)) {
             @mkdir($dir, 0770, true);
         }
@@ -111,64 +115,85 @@ class BackgroundJob
         return $fh;
     }
 
-    public static function cliPhpBin(): string
+    /** Läufer, die der Hub für diese App kennt (Manifest `pm-laeufer.json`). */
+    public const LAEUFER = ['export', 'import'];
+
+    /**
+     * Arbeit beim Task Manager bestellen (Prozess Manager führt den Läufer aus). Kein Rückfall: kann der Hub nicht, ist es ein Fehler.
+     *
+     * @param list<string> $args
+     * @return array{ok:bool,id:string,error:string}
+     */
+    public static function bestellen(string $laeufer, array $args, string $titel, string $person = ''): array
     {
-        $bin = (string)PHP_BINARY;
-        if ($bin !== '' && is_executable($bin) && !str_contains(strtolower($bin), 'php-fpm')) {
-            return $bin;
+        $body = ['name' => $laeufer, 'args' => array_values($args), 'title' => mb_substr($titel, 0, 160)];
+        if (preg_match('/^(ct|u):[A-Za-z0-9._@:+-]{1,120}\z/', $person) === 1) {
+            $body['person'] = $person;
         }
-        $candidates = [
-            '/data/www/clipforge/runtime/bin/php',
-            dirname(BASE_PATH) . '/clipforge/runtime/bin/php',
-            '/usr/local/bin/php',
-            '/usr/bin/php',
-            'php',
-        ];
-        foreach ($candidates as $cand) {
-            if ($cand === 'php') {
-                return $cand;
-            }
-            if (is_executable($cand)) {
-                return $cand;
-            }
+        $r = HubApp::hub('/api/tasks.php?op=lauf', $body, 8);
+        if (!empty($r['ok']) && !empty($r['json']['ok'])) {
+            return ['ok' => true, 'id' => (string)($r['json']['id'] ?? ''), 'error' => ''];
         }
-        return 'php';
+        $grund = (string)($r['json']['detail'] ?? $r['json']['error'] ?? $r['error'] ?? 'unbekannt');
+        return ['ok' => false, 'id' => '', 'error' => 'Prozess Manager nicht verfügbar: ' . mb_substr($grund, 0, 160)];
     }
 
-    /** @param list<string> $args */
-    public static function spawn(string $scriptAbs, array $args = [], ?string $logFile = null): bool
+    /**
+     * Frühere Ablage data/jobs/ (eigene Warteschlange bis 4.46.x) entfernen. Offene Aufträge darin werden nicht weitergeführt: ihr Arbeiter
+     * lief losgelöst und ist längst beendet; fertige Dateien galten nur für das Fenster, das sie bestellt hat. Aufruf aus dem Takt (Aufräumen).
+     */
+    public static function alteAblageAufraeumen(): int
     {
-        if (!is_file($scriptAbs)) {
-            return false;
+        $alt = DATA_PATH . '/jobs';
+        if (!is_dir($alt) || is_link($alt)) {
+            return 0;
         }
-        if (!function_exists('exec') || in_array('exec', array_map('strtolower', array_map('trim', explode(',', (string)ini_get('disable_functions')))), true)) {
-            return false;
+        $n = 0;
+        foreach (glob($alt . '/*') ?: [] as $d) {
+            if (is_dir($d) && !is_link($d) && time() - (int)@filemtime($d) > 86400) {
+                ImportJob::cleanupDir($d);
+                $n++;
+            } elseif (is_file($d) && time() - (int)@filemtime($d) > 86400) {
+                @unlink($d);
+            }
         }
-        $php = self::cliPhpBin();
-        $cmd = escapeshellarg($php) . ' ' . escapeshellarg($scriptAbs);
-        foreach ($args as $a) {
-            $cmd .= ' ' . escapeshellarg((string)$a);
+        @rmdir($alt);
+        return $n;
+    }
+
+    /** Fertige und gescheiterte Aufträge der Ablage nach 2 Tagen entfernen (Aufruf aus dem Takt). */
+    public static function aufraeumen(): int
+    {
+        $n = 0;
+        foreach (glob(self::rootDir() . '/*') ?: [] as $d) {
+            if (is_dir($d) && !is_link($d) && time() - (int)@filemtime($d . '/job.json') > 2 * 86400) {
+                ImportJob::cleanupDir($d);
+                $n++;
+            }
         }
-        $log = $logFile !== null && $logFile !== ''
-            ? $logFile
-            : (self::rootDir() . '/' . basename($scriptAbs, '.php') . '.log');
-        $logDir = dirname($log);
-        if (!is_dir($logDir)) {
-            @mkdir($logDir, 0775, true);
-        }
-        $cmd .= ' >> ' . escapeshellarg($log) . ' 2>&1 &';
-        @exec($cmd);
-        return true;
+        return $n;
     }
 
     /** Öffentliche Status-Antwort ohne interne Payload-Secrets. */
     public static function publicStatus(array $job): array
     {
+        $status = (string)($job['status'] ?? 'unknown');
+        $error = $job['error'] ?? null;
+        // Der Prozess Manager kann den Läufer stoppen oder verlieren, ohne dass er noch schreibt: ohne Lebenszeichen gilt der Auftrag als gescheitert
+        // (nur Anzeige, nichts wird geschrieben). Zeitgrenzen = Laufzeitdeckel in pm-laeufer.json.
+        $seit = strtotime((string)($job['started_at'] ?? $job['created_at'] ?? '')) ?: 0;
+        if ($status === 'running' && $seit > 0 && time() > $seit + 960) {
+            $status = 'failed';
+            $error = 'Auftrag im Task Manager gestoppt oder abgebrochen.';
+        } elseif ($status === 'queued' && $seit > 0 && time() > $seit + 3600) {
+            $status = 'failed';
+            $error = 'Auftrag wurde vom Prozess Manager nicht gestartet (siehe Task Manager).';
+        }
         return [
             'id' => $job['id'] ?? '',
             'type' => $job['type'] ?? '',
-            'status' => $job['status'] ?? 'unknown',
-            'error' => $job['error'] ?? null,
+            'status' => $status,
+            'error' => $error,
             'result' => $job['result'] ?? null,
             'created_at' => $job['created_at'] ?? null,
             'finished_at' => $job['finished_at'] ?? null,

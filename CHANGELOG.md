@@ -5,6 +5,16 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.47.0] - 2026-12-16
+### Changed
+- Export, Import und «Hintergrund-Video vorbereiten» laufen über Task Manager und Prozess Manager des Hubs (Urs 16.12.: «Jeder Prozess eines Apps wandert in den Task Manager und von da in den Prozess Manager»). Kein eigener Prozessstart mehr (`exec … &`, `setsid`, `proc_open` losgelöst): `BackgroundJob::bestellen` ruft `api/tasks.php?op=lauf`, der Prozess Manager führt `scripts/run-export.php`, `scripts/run-import.php` und `scripts/vorbereiten.php` aus (Manifest `pm-laeufer.json`, Läufer `export`, `import`, `vorbereiten`). Der Lauf steht im Task Manager (App SlideForge) und ist dort stoppbar. Kann der Hub nicht, meldet das Fenster «Prozess Manager nicht verfügbar: …» (kein Rückfall).
+- Ablage von Export/Import: `data/auftraege/<id>/` (Upload, Ergebnis, job.json) statt `data/jobs/`. Die Status-Abfrage zeigt einen Auftrag ohne Lebenszeichen (Lauf gestoppt/verloren) als gescheitert.
+- Vorbereiten: der Läufer liest seinen Auftrag über den Schlüssel (nicht mehr über einen Pfad), meldet nichts mehr als «nur gemeldet» an den Task Manager und bricht bei SIGTERM (Stoppen im Task Manager) ab.
+### Removed
+- Eigene Warteschlange `data/jobs/` samt `BackgroundJob::spawn`/`cliPhpBin`. Offene Aufträge der alten Ablage werden nicht weitergeführt; der Takt (`hooks/takt.php`) löscht `data/jobs/` nach einem Tag, fertige Aufträge in `data/auftraege/` nach zwei Tagen.
+### Hinweis zur Einrichtung
+- `pm-laeufer.json` liegt in der App-Wurzel und muss im Installer-Paket stehen; die Läufer-Dateien in `scripts/` brauchen das Ausführungsrecht.
+
 ## [4.46.1] - 2026-12-15
 ### Fixed
 - Import-Dialog (`#importDialog`) liegt ausserhalb von `.container.sf-set`: bekommt `sf-set`, damit die `.hub-admin-field`-Regeln aus `sf-ff.css` (24–34, 84) greifen. Andere Seiten/Dialoge mit `.hub-admin-field` (agenda, profile, templates, admin_settings, present_ribbon) liegen alle in `.sf-set`.

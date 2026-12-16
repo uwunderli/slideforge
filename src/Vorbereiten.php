@@ -17,18 +17,18 @@ declare(strict_types=1);
  *
  * Ablauf: Workspace::save merkt Aufträge vor (keine Wartezeit), stösst die Haken-Kette über den Hub an (`api/cron-anstoss.php`,
  * Job `slideforge.aufraeumen`); hooks/takt.php macht je Aufruf einen Schritt (Ergebnis übernehmen, nächsten Arbeiter starten).
- * Arbeiter `scripts/vorbereiten.php` (CLI, losgelöst, höchstens einer: Sperre `data/vorbereiten/.lauf`), nice, -threads 2, Zeitlimit,
- * meldet Fortschritt im Task Manager und stösst am Ende die Kette wieder an. Fehler: Hub-Log `vorbereiten.fehler`, Medien › Hintergrund.
+ * Arbeiter `scripts/vorbereiten.php` ist ein PM-Lauf (4.47.0): `starten` bestellt ihn beim Task Manager (`api/tasks.php?op=lauf`, Läufer
+ * `vorbereiten` in pm-laeufer.json), der Prozess Manager führt ihn aus, der Task Manager zeigt und stoppt ihn. Höchstens einer (Sperre
+ * `data/vorbereiten/.lauf`), nice, -threads 2, Zeitlimit; stösst am Ende die Kette wieder an. Fortschritt steht in Medien › Hintergrund. Fehler: Hub-Log `vorbereiten.fehler`, Medien › Hintergrund.
  */
 final class Vorbereiten
 {
     public const MAX_VERSUCHE = 3;
     private const PAUSE = 1800;
-    private const START_GNADE = 90;
+    private const START_GNADE = 1200;   // Bestellung beim Prozess Manager bis der Läufer wirklich läuft (er kann hinter anderen Läufen warten)
     private const VERSION = 'v1';
     private const DATEI_RE = '/^vorb-[0-9a-f]{16}\.(mp4|jpg)$/';
     private const ASSET_RE = '#(?:^|/)asset\.php\?id=([a-f0-9]+)&(?:amp;)?file=([^"&\\\\\s]+)$#';
-    private const TASK = 'slideforge.vorbereiten:';
 
     public static function dir(): string
     {
@@ -486,8 +486,7 @@ final class Vorbereiten
 
     public static function bereit(): bool
     {
-        return self::werkzeug('ffmpeg') !== '' && self::werkzeug('ffprobe') !== '' && function_exists('proc_open')
-            && is_file(BASE_PATH . '/scripts/vorbereiten.php');
+        return self::werkzeug('ffmpeg') !== '' && self::werkzeug('ffprobe') !== '' && is_file(BASE_PATH . '/scripts/vorbereiten.php');
     }
 
     /**
@@ -551,25 +550,13 @@ final class Vorbereiten
             'neu' => $job . '.neu.mp4', 'posterNeu' => $job . '.neu.jpg', 'ergebnis' => $job . '.ergebnis.json',
             'fortschritt' => $job . '.fortschritt', 'info' => $job . '.info.json', 'fehlerlog' => $job . '.err',
             'ffmpeg' => self::werkzeug('ffmpeg'), 'ffprobe' => self::werkzeug('ffprobe'), 'nice' => self::werkzeug('nice'),
-            'einst' => $a['einst'], 'folieB' => (int)$a['breite'], 'folieH' => (int)$a['hoehe'], 'zielB' => $zb, 'zielH' => $zh,
-            'task' => ['id' => self::TASK . $k, 'title' => self::taskTitel($a), 'person' => (string)($a['person'] ?? '')]];
+            'einst' => $a['einst'], 'folieB' => (int)$a['breite'], 'folieH' => (int)$a['hoehe'], 'zielB' => $zb, 'zielH' => $zh];
         foreach (['.ergebnis.json', '.neu.mp4', '.neu.jpg', '.fortschritt', '.info.json', '.err'] as $e) {
             @unlink($job . $e);
         }
         file_put_contents($job . '.job.json', (string)json_encode($daten, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
         @chmod($job . '.job.json', 0640);
-        $args = [BackgroundJob::cliPhpBin(), '-d', 'max_execution_time=0', '-d', 'memory_limit=256M', BASE_PATH . '/scripts/vorbereiten.php', $job . '.job.json'];
-        $setsid = self::werkzeug('setsid');
-        if ($setsid !== '') {
-            array_unshift($args, $setsid);   // eigene Sitzung: überlebt das Ende des FPM-Arbeiters
-        }
-        $p = @proc_open($args, [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
-        if (!is_resource($p)) {
-            @unlink($job . '.job.json');
-            self::fehlschlag($a, 'Arbeiter liess sich nicht starten', false);
-            return false;
-        }
-        // Kein proc_close (würde warten); der Arbeiter läuft weiter.
+        // Zustand vor der Bestellung: der Läufer kann sofort beginnen und enden
         self::aendern(static function (array $l) use ($k): array {
             if (isset($l[$k])) {
                 $l[$k]['status'] = 'laeuft';
@@ -577,7 +564,14 @@ final class Vorbereiten
             }
             return $l;
         });
-        self::melden($a, 'laeuft', 0, '');
+        // Kein eigener Prozessstart (setsid/proc_open): der Task Manager reiht ein, der Prozess Manager führt scripts/vorbereiten.php aus
+        // (Läufer `vorbereiten` in pm-laeufer.json). Kann er nicht, ist das ein Fehler, kein Rückfall.
+        $b = BackgroundJob::bestellen('vorbereiten', [$k], self::taskTitel($a), (string)($a['person'] ?? ''));
+        if (!$b['ok']) {
+            @unlink($job . '.job.json');
+            self::fehlschlag($a, $b['error'], false);
+            return false;
+        }
         HubApp::log('vorbereiten.start', ['praesentation' => (string)$a['praes'], 'auftrag' => $k]);
         return true;
     }
@@ -591,7 +585,6 @@ final class Vorbereiten
         if (!empty($erg['abgebrochen'])) {
             self::aufraeumen($job);
             self::weg($k);
-            self::melden($a, 'abgebrochen', 0, '');
             return;
         }
         if (empty($erg['ok'])) {
@@ -614,7 +607,6 @@ final class Vorbereiten
         }
         self::aufraeumen($job);
         self::weg($k);
-        self::melden($a, 'fertig', 100, '');
         HubApp::log('vorbereiten.fertig', ['praesentation' => (string)$a['praes'], 'auftrag' => $k, 'bytes' => (int)@filesize($dir . $a['datei'])]);
     }
 
@@ -650,7 +642,6 @@ final class Vorbereiten
         });
         HubApp::log('vorbereiten.fehler', ['praesentation' => (string)$a['praes'], 'auftrag' => $k, 'versuch' => $v, 'error' => $text,
             'endgueltig' => $schluss], 'warning');
-        self::melden($a, $schluss ? 'fehler' : 'wartet', 0, $text);
     }
 
     /** @param array<string,mixed> $a */
@@ -658,22 +649,6 @@ final class Vorbereiten
     {
         $t = (string)($a['titel'] ?? '');
         return 'FolienSchmiede: Hintergrund-Video vorbereiten' . ($t !== '' ? ' – ' . $t : '');
-    }
-
-    /** Task Manager des Hubs (still). @param array<string,mixed> $a */
-    private static function melden(array $a, string $state, int $progress, string $detail): void
-    {
-        try {
-            $b = ['id' => self::TASK . (string)$a['key'], 'title' => self::taskTitel($a), 'state' => $state, 'progress' => $progress, 'reportOnly' => true];
-            if ((string)($a['person'] ?? '') !== '') {
-                $b['person'] = (string)$a['person'];
-            }
-            if ($detail !== '') {
-                $b['detail'] = mb_substr($detail, 0, 200);
-            }
-            HubApp::task($b, 4);
-        } catch (Throwable) {
-        }
     }
 
     /** Fortschritt 0–99 aus der `-progress`-Datei von ffmpeg und der Dauer, die der Arbeiter in `.info.json` ablegt. */

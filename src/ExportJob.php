@@ -1,6 +1,6 @@
 <?php
 /**
- * Präsentations-Export als CLI-Job (Ausgabe unter data/jobs/{id}/).
+ * Präsentations-Export als PM-Lauf (Ausgabe unter data/auftraege/{id}/; bestellt beim Task Manager, siehe BackgroundJob).
  */
 class ExportJob
 {
@@ -24,15 +24,13 @@ class ExportJob
             'presentation_id' => $presentationId,
             'format' => $format,
         ]);
-        $script = BASE_PATH . '/scripts/run-export.php';
-        $log = BackgroundJob::jobDir($job['id']) . '/worker.log';
-        if (!BackgroundJob::spawn($script, [$job['id']], $log)) {
-            BackgroundJob::patch($job['id'], [
-                'status' => 'failed',
-                'finished_at' => gmdate('c'),
-                'error' => 'CLI-Worker konnte nicht gestartet werden.',
-            ]);
-            throw new RuntimeException('Export-Worker konnte nicht gestartet werden.');
+        // Kein eigener Prozessstart: der Task Manager reiht ein, der Prozess Manager führt scripts/run-export.php aus (pm-laeufer.json).
+        $meta = Presentation::getMeta($presentationId);
+        $titel = 'FolienSchmiede: Export ' . strtoupper($format) . ' – ' . mb_substr((string)($meta['title'] ?? ''), 0, 80);
+        $b = BackgroundJob::bestellen('export', [(string)$job['id']], $titel, $userId);
+        if (!$b['ok']) {
+            BackgroundJob::patch($job['id'], ['status' => 'failed', 'finished_at' => gmdate('c'), 'error' => $b['error']]);
+            throw new RuntimeException($b['error']);
         }
         return $job;
     }
