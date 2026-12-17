@@ -1484,9 +1484,12 @@
       if (SF.editorViewMode === 'grid' && gridSelectedIndices.size > 0) {
         payload.indices = [...gridSelectedIndices];
       }
-      await api('apply_slide_template', payload);
-      const res = await apiGet('get_slides');
-      SF.slides = res.slides;
+      const ids = slideIdsAt(payload.indices || [SF.currentIndex]);
+      await deckInhalt(ids, async () => {
+        await api('apply_slide_template', payload);
+        const res = await apiGet('get_slides');
+        SF.slides = res.slides;
+      });
       loadSlideIntoStage(SF.currentIndex, true);
       pushHistory();
       await renderSlideFilmstrip();
@@ -2364,16 +2367,21 @@
     const trimmed = String(label || '').trim();
     const prev = String(slide.label || '').trim();
     if (trimmed === prev) return;
-    setSaveStatus('Speichere…');
-    try {
-      const res = await api('save_slide_label', { index, label: trimmed });
-      SF.slides = res.slides;
-      setSaveStatus('Gespeichert');
-      updateEditorContextTitle();
-    } catch (e) {
-      setSaveStatus('Fehler', true);
-      console.error(e);
-    }
+    const ids = slideIdsAt([index]);
+    return deckUi('save_label', () => deckInhalt(ids, async () => {
+      setSaveStatus('Speichere…');
+      try {
+        const i = slideIndicesOf(ids)[0];
+        if (i === undefined) return;
+        const res = await api('save_slide_label', { index: i, label: trimmed });
+        SF.slides = res.slides;
+        setSaveStatus('Gespeichert');
+        updateEditorContextTitle();
+      } catch (e) {
+        setSaveStatus('Fehler', true);
+        console.error(e);
+      }
+    }));
   }
 
   function bindFilmstripLabelInput(input, slideIndex) {
@@ -4156,13 +4164,18 @@
 
   async function toggleSlidePresentDisabled(index) {
     if (index < 0) return;
-    setSaveStatus('Speichere…');
-    const res = await api('toggle_slide_present_disabled', { index });
-    SF.slides = res.slides;
-    await renderSlideFilmstrip();
-    if (SF.editorViewMode === 'grid') renderSlideGrid();
-    setSaveStatus('Gespeichert');
-    mitlaufMelden(true);
+    const ids = slideIdsAt([index]);
+    return deckUi('toggle_present', () => deckInhalt(ids, async () => {
+      setSaveStatus('Speichere…');
+      const i = slideIndicesOf(ids)[0];
+      if (i === undefined) return;
+      const res = await api('toggle_slide_present_disabled', { index: i });
+      SF.slides = res.slides;
+      await renderSlideFilmstrip();
+      if (SF.editorViewMode === 'grid') renderSlideGrid();
+      setSaveStatus('Gespeichert');
+      mitlaufMelden(true);
+    }));
   }
 
   // ---------- Slide grid (Raster-Ansicht) ----------
@@ -4480,18 +4493,21 @@
     if (!indices.length) return;
     const transition = getTransitionValue();
     const autoAdvance = ribbonAutoAdvanceValue();
-    setSaveStatus('Speichere…');
-    try {
-      const res = await api('apply_transition_slides', { indices, transition, autoAdvance });
-      SF.slides = res.slides;
-      setSaveStatus('Gespeichert');
-      if (SF.editorViewMode === 'grid') renderSlideGrid();
-      await renderSlideFilmstrip();
-      syncRibbonTransitionFieldsFromSlide(SF.currentIndex);
-      mitlaufMelden(true);
-    } catch (err) {
-      setSaveStatus('Fehler beim Speichern');
-    }
+    const ids = slideIdsAt(indices);
+    return deckUi('apply_transition', () => deckInhalt(ids, async () => {
+      setSaveStatus('Speichere…');
+      try {
+        const res = await api('apply_transition_slides', { indices: slideIndicesOf(ids), transition, autoAdvance });
+        SF.slides = res.slides;
+        setSaveStatus('Gespeichert');
+        if (SF.editorViewMode === 'grid') renderSlideGrid();
+        await renderSlideFilmstrip();
+        syncRibbonTransitionFieldsFromSlide(SF.currentIndex);
+        mitlaufMelden(true);
+      } catch (err) {
+        setSaveStatus('Fehler beim Speichern');
+      }
+    }));
   }
 
   async function applyTransitionSelectedFromRibbon() {
@@ -16429,6 +16445,20 @@
     resetHistoryForCurrentSlide();
   }
 
+  /** Änderung am Inhalt/den Einstellungen mehrerer Folien (ohne Änderung von Bestand oder Reihenfolge) als einen Schritt in den Verlauf legen.
+      ids = betroffene Folien; fn führt die Änderung aus. */
+  async function deckInhalt(ids, fn) {
+    const vorher = await deckBegin();
+    const r = await fn();
+    if (vorher && ids.length) {
+      SF.deckUndo.push({ before: vorher.slides, beforeCurrent: vorher.current, after: cloneSlides(SF.slides), afterCurrent: currentSlideId(), inhalt: ids });
+      if (SF.deckUndo.length > DECK_HISTORY_MAX) SF.deckUndo.shift();
+      SF.deckRedo = [];
+      resetHistoryForCurrentSlide();
+    }
+    return r;
+  }
+
   /** Folienliste neu zeichnen nach einer Folien-Aktion; Auswahl = aktuelle Folie. */
   async function afterDeckChange(currentId) {
     let idx = currentId ? SF.slides.findIndex((s) => s.id === currentId) : -1;
@@ -16468,6 +16498,8 @@
       const list = target.map((s) => {
         const jetzt = nowById.get(s.id);
         if (entry.nurHg && jetzt && entry.nurHg.indexOf(s.id) !== -1) return Object.assign({}, jetzt, { background: s.background });
+        /* Inhalt (entry.inhalt): Übergang, Überspringen, Name, Vorlage — diese Folien kommen ganz aus dem Verlauf, der Rest behält den heutigen Stand. */
+        if (entry.inhalt && jetzt && entry.inhalt.indexOf(s.id) !== -1) return s;
         return jetzt || s;
       });
       const res = await api('restore_slides', { slides: list });

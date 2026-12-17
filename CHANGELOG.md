@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.48.0] - 2026-12-17
+### Changed
+- Zurück/Wiederholen gilt auch für Übergang und Automatisch-weiter (auf mehrere Folien), «Beim Präsentieren überspringen», Folienname und «Vorlage anwenden» (Urs 17.12.: «Zurück und Wiederholen auf alle Arbeitsstufen»). Jede dieser Änderungen ist ein Schritt im Verlauf der Folien-Aktionen; nur die betroffenen Folien kommen aus dem Verlauf, übrige Folien behalten ihren heutigen Stand.
 ## [4.47.1] - 2026-12-17
 ### Fixed
 - Folie wechseln während des Speicherns: der Editor schrieb den gespeicherten Stand in die danach geöffnete Folie zurück. Die Folie, auf die man klickte, zeigte dann den Inhalt der vorigen («auf die leere Folie geklickt, plötzlich Inhalt drin») und speicherte ihn beim nächsten Mal wirklich. Rückschreiben jetzt in die gespeicherte Folie (nach Id).
