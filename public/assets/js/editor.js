@@ -392,6 +392,15 @@
   function nodeTextForm(node) {
     return node && node.getAttr('objType') === 'text' ? normTextForm(node.getAttr('textForm')) : null;
   }
+  /** Spalten des Textobjekts (4.50.0): 1–4, Abstand in em (Standard 0,8). */
+  function nodeTextCols(node) {
+    const n = node && node.getAttr ? parseInt(node.getAttr('textCols'), 10) : 1;
+    return Number.isFinite(n) ? Math.max(1, Math.min(4, n)) : 1;
+  }
+  function nodeTextColGap(node) {
+    const g = node && node.getAttr ? parseFloat(node.getAttr('textColGap')) : NaN;
+    return Number.isFinite(g) ? Math.max(0, Math.min(3, g)) : 0.8;
+  }
   function tsRund(n) { return Math.round(n * 10000) / 10000; }
   /** #rrggbb + Deckkraft 0–1 → rgba(). */
   function tsRgba(hex, a) {
@@ -1571,7 +1580,11 @@
     const hasLs = 'letterSpacing' in ctx;
     const F = node.fontSize() || 32;
     const LH = node.lineHeight() || 1.2;
-    const W = Math.max(1, node.width() || 1);
+    const Wvoll = Math.max(1, node.width() || 1);
+    /* Spalten (4.50.0): Text fliesst von Spalte zu Spalte, wenn die Spalte voll ist; Abstand in em der Schriftgrösse. */
+    const cols = nodeTextCols(node);
+    const gap = cols > 1 ? nodeTextColGap(node) * F : 0;
+    const W = cols > 1 ? Math.max(1, (Wvoll - gap * (cols - 1)) / cols) : Wvoll;
     const ls = node.letterSpacing() || 0;
     const baseStyle = String(node.fontStyle() || 'normal');
     const baseBold = /bold|[6-9]00/.test(baseStyle);
@@ -1655,13 +1668,29 @@
         while (last >= 0 && ln.items[last].space) { tw -= ln.items[last].w; last--; }
         const x0 = indent + (lineAlign === 'center' ? (avail - tw) / 2 : (lineAlign === 'right' ? (avail - tw) : 0));
         lines.push({
-          y: y, baseline: y + above, x0: x0, items: ln.items, lastContent: last,
+          y: y, h: above + below, baseline: y + above, x0: x0, items: ln.items, lastContent: last,
           color: b.color || null,
           bullet: (isLi && idx === 0) ? { font: strutFont, x: indent - measure(strutFont, '•') - 0.35 * F } : null,
         });
         y += above + below;
       });
     });
+    if (cols > 1 && lines.length) {
+      /* Spaltenhöhe: feste Objekthöhe, sonst gleichmässig verteilt (Gesamthöhe / Spalten + eine Zeile Spielraum). */
+      const ah = node.attrs.height;
+      const fest = ah !== undefined && ah !== 'auto' && Number.isFinite(Number(ah));
+      const maxH = lines.reduce((m, l) => Math.max(m, l.h), 0);
+      const H = fest ? Number(ah) : y / cols + maxH;
+      let col = 0, colTop = lines[0].y, unten = 0;
+      lines.forEach((l, i) => {
+        if (col < cols - 1 && l.y - colTop + l.h > H + 0.01 && l.y > colTop) { col++; colTop = l.y; }
+        l.x0 += col * (W + gap);
+        l.y -= colTop;
+        l.baseline -= colTop;
+        unten = Math.max(unten, l.y + l.h);
+      });
+      return { lines: lines, height: unten };
+    }
     return { lines: lines, height: lines.length ? y : F * LH };
   }
 
@@ -6078,6 +6107,8 @@
       node.setAttr('textAnim', normTextAnim(obj.textAnim, obj.animType) || undefined);
       node.setAttr('textStil', normTextStil(obj.textStil) || undefined);
       node.setAttr('textForm', normTextForm(obj.textForm) || undefined);
+      node.setAttr('textCols', obj.textCols > 1 ? Math.min(4, parseInt(obj.textCols, 10) || 1) : undefined);
+      node.setAttr('textColGap', obj.textCols > 1 && obj.textColGap != null ? obj.textColGap : undefined);
       /* Dynamisches Textfeld (4.17.0): Marken im Text, Takt für Termin-Marken (Minuten). */
       if (obj.dyn) {
         node.setAttr('dyn', true);
@@ -6387,6 +6418,8 @@
         textAnim: nodeTextAnim(node) || undefined,
         textStil: nodeTextStil(node) || undefined,
         textForm: nodeTextForm(node) || undefined,
+        textCols: nodeTextCols(node) > 1 ? nodeTextCols(node) : undefined,
+        textColGap: nodeTextCols(node) > 1 && node.getAttr('textColGap') != null ? nodeTextColGap(node) : undefined,
         lineHeight: node.getAttr('lineHeight') || node.lineHeight() || 1.2,
         letterSpacing: node.getAttr('letterSpacing') ?? (node.letterSpacing() / Math.max(1, node.fontSize())),
         color: node.fill(),
@@ -12696,6 +12729,11 @@
         }
       });
     }
+    const spN = nodeTextCols(node);
+    body += '<div class="props-row"><label for="p_tcCols">' + escapeHtml(tsText('spalten', 'Spalten')) + '</label>'
+      + '<select id="p_tcCols"' + (SF.canEdit ? '' : ' disabled') + '>'
+      + [1, 2, 3, 4].map((n) => '<option value="' + n + '"' + (n === spN ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></div>';
+    if (spN > 1) body += tsRangeHtml('p_tcGap', tsText('spaltenAbstand', 'Spaltenabstand (Zehntel der Schrifthöhe)'), 0, 30, Math.round(nodeTextColGap(node) * 10), '');
     body += toggleRow('id="p_tfKurve"', !!form, tsText('kurve', 'Text im Bogen'));
     if (form) {
       body += tsRangeHtml('p_tfKruemmung', tsText('kruemmung', 'Krümmung'), -100, 100, form.kruemmung, '');
@@ -12768,6 +12806,24 @@
           nach(false);
         });
       }
+    }
+    const spSel = document.getElementById('p_tcCols');
+    if (spSel) {
+      spSel.addEventListener('change', () => {
+        const n = parseInt(spSel.value, 10) || 1;
+        node.setAttr('textCols', n > 1 ? n : undefined);
+        if (n > 1) node.setAttr('animPerLine', undefined);   // Zeilenweise Animation kennt keine Spalten
+        node._sfLayout = null;
+        nach(true);
+      });
+    }
+    const spGap = document.getElementById('p_tcGap');
+    if (spGap) {
+      spGap.addEventListener('input', () => {
+        node.setAttr('textColGap', Math.max(0, Math.min(3, (parseFloat(spGap.value) || 0) / 10)));
+        node._sfLayout = null;
+        nach(false);
+      });
     }
     const kurve = document.getElementById('p_tfKurve');
     if (kurve) {
@@ -13177,7 +13233,7 @@
     anim: ['animType', 'animDuration', 'animAutoAdvance', 'animExit', 'animPerLine', 'textAnim'],
     alle: ['opacity'],
     text: ['fontFamily', 'fontSize', 'fontWeight', 'italic', 'underline', 'strikethrough', 'uppercase', 'smallCaps',
-      'lineHeight', 'letterSpacing', 'color', 'align', 'textStil', 'textForm'],
+      'lineHeight', 'letterSpacing', 'color', 'align', 'textStil', 'textForm', 'textCols', 'textColGap'],
     flaeche: ['fillType', 'fill', 'gradColor1', 'gradColor2', 'gradAngle', 'gradAlpha1', 'gradAlpha2', 'gradStops'],
     kontur: ['stroke', 'strokeWidth'],
     bild: ['bildFilter', 'bildStil'],

@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.50.0] - 2026-12-17
+### Added
+- Textfeld mit Spalten (1–4, Abstand einstellbar; Eigenschaften › Text-Stil): der Text füllt die erste Spalte bis zur Höhe des Felds und läuft dann in die nächste über. Ohne feste Höhe werden die Spalten gleichmässig verteilt. Anzeige im Editor und in der Präsentation (CSS-Spalten); «Jede Zeile» einzeln animiert gibt es mit Spalten nicht. PPTX-/PDF-Export: nicht angepasst.
+
 ## [4.49.0] - 2026-12-17
 ### Added
 - Schriftstile (Design › Schriftstile): Feld «Anführungszeichen» (keine, «…», "…", „…“). Das Zeichen kommt zum Text des verknüpften Textobjekts dazu, **wenn es noch nicht da ist** (vorn und hinten einzeln geprüft); von Hand gesetzte Zeichen bleiben, nichts wird doppelt (Urs 17.12.).

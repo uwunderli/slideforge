@@ -2504,6 +2504,13 @@ JS;
                 'font-family:%s,sans-serif; font-size:%dpx; font-weight:%s; font-style:%s; text-decoration:%s; text-transform:%s; font-variant:%s; color:%s; text-align:%s; white-space:pre-wrap; line-height:%s; letter-spacing:%s;',
                 h($fontFamily), $fontSize, h($fontWeight), $fontStyleCss, $textDecoration, $textTransform, $fontVariant, h($color), h($align), $lineHeight, h($letterSpacing)
             );
+            // Spalten (4.50.0): wie der Editor — Text füllt die Spalte bis zur Objekthöhe, dann die nächste; Abstand in em.
+            $spalten = (int)($obj['textCols'] ?? 1);
+            if ($spalten > 1) {
+                $spalten = min(4, $spalten);
+                $abstand = max(0.0, min(3.0, is_numeric($obj['textColGap'] ?? null) ? (float)$obj['textColGap'] : 0.8));
+                $innerStyle .= sprintf(' column-count:%d; column-gap:%sem; column-fill:auto;', $spalten, rtrim(rtrim(number_format($abstand, 2, '.', ''), '0'), '.') ?: '0');
+            }
             // Schrift-Stil und Text im Bogen (4.8.0): gleiche Ebenen wie die Bühne (textStilEbenen).
             $tsForm = self::textFormOf($obj);
             $tsEbenen = self::textStilEbenen(self::textStilOf($obj), $color);
