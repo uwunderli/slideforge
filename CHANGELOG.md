@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.54.0] - 2026-12-17
+### Changed
+- Set-Platzhalter im Editor: die Auswahl kommt aus den Folienelementen des Designs des Sets (Name und Kennung wie auf der Design-Seite) statt aus einer festen Liste im Code (Urs 17.12.). Eigene Elemente wie «Zitat 3» sind damit als Platzhalter wählbar und liefern ihren Schriftstil. Nur ein Set ohne Folienelemente zeigt die eingebauten Rollen; eine schon gesetzte Rolle bleibt wählbar. Der Import füllt weiter die Kennungen, die er kennt (z. B. `heading1`, `scripture_ref`, `scripture_verse`, `list_item`); andere Elemente setzt man von Hand. `ASSET_VERSION` 893.
+
 ## [4.53.2] - 2026-12-17
 ### Fixed
 - Vorlagenliste schwankte «je nach Laune» (Urs 17.12.): das Öffnen der grossen Sets (16–23 MB) ging über die Zeit, der Lauf brach ab und der Zwischenstand ging verloren, sodass mal nur ein Set, mal alle erschienen. Jetzt wird der Fortschritt nach jeder Datei gespeichert, die Zeitgrenze je Lauf ist 12 s mit Nachholen im nächsten Lauf, und der Lauf wird nicht mehr vorzeitig beendet (`set_time_limit` 120). Nach höchstens ein paar Neuladungen stehen alle Sets in der Liste und bleiben.

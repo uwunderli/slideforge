@@ -99,6 +99,24 @@ if ($designSetId !== null) {   // 4.42.0: Rolle → Stil aus den Elementen des S
     }
 }
 
+/* 4.54.0 (Urs 17.12.2026: «Wieder mal die feste Liste im Code!»): Set-Platzhalter = Folienelemente aus dem Design des Sets (Name und Kennung, wie auf der Design-Seite
+   gepflegt). Nur ein Set ohne Folienelemente fällt auf die eingebauten Rollen zurück. Namen aus dem Design gelten vor den eingebauten. */
+$placeholderRoles = $elementLabelRoles;
+$roleLabels = array_combine($elementLabelRoles, array_map(fn($r) => t('logos.role_' . $r), $elementLabelRoles));
+if ($designSetId !== null) {
+    $designRoles = [];
+    foreach (Design::forSet($designSetId)['elements'] as $designElement) {
+        $dr = (string)($designElement['role'] ?? '');
+        if ($dr !== '' && !isset($designRoles[$dr])) {
+            $designRoles[$dr] = trim((string)($designElement['name'] ?? '')) !== '' ? (string)$designElement['name'] : $dr;
+        }
+    }
+    if ($designRoles !== []) {
+        $placeholderRoles = array_keys($designRoles);
+        $roleLabels = $designRoles + $roleLabels;
+    }
+}
+
 $elementLinkRoles = array_values(array_unique(array_merge(
     LayoutSet::STANDARD_ELEMENT_ROLES,
     $logosImporterEnabled ? LayoutSet::LOGOS_ZONE_ROLES : [],
@@ -185,11 +203,8 @@ $bootstrap = [
     'elementZoneKeys' => LayoutSet::ELEMENT_ZONE_UI_KEYS,
     'elementIconHtml' => $elementIconHtml,
     'logosBadgeHtml' => sf_logos_badge(),
-    'logosRoleLabels' => array_combine(
-        $elementLabelRoles,
-        array_map(fn($r) => t('logos.role_' . $r), $elementLabelRoles)
-    ),
-    'logosPlaceholderRoles' => $elementLabelRoles,
+    'logosRoleLabels' => $roleLabels,
+    'logosPlaceholderRoles' => $placeholderRoles,
     'i18n' => [
         'loading' => t('template_modal.loading'),
         'saved' => t('editor.saved'),

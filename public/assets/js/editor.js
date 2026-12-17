@@ -10634,7 +10634,8 @@
   }
 
   function logosPlaceholderSelectHtml(currentRole) {
-    const roles = SF.logosPlaceholderRoles.length ? SF.logosPlaceholderRoles : Object.keys(SF.logosRoleLabels);
+    const roles = (SF.logosPlaceholderRoles.length ? SF.logosPlaceholderRoles : Object.keys(SF.logosRoleLabels)).slice();
+    if (currentRole && roles.indexOf(currentRole) === -1) roles.push(currentRole);   // 4.54.0: eine schon gesetzte Rolle bleibt wählbar, auch wenn das Design sie nicht (mehr) kennt
     const labels = SF.logosRoleLabels || {};
     const options = [{ value: '', label: I.setPlaceholderNone || '—' }];
     roles.forEach((r) => options.push({ value: r, label: labels[r] || r }));
