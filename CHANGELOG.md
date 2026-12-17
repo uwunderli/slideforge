@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.53.1] - 2026-12-17
+### Fixed
+- `ASSET_VERSION` 891 → 892: seit 4.47.1 wurden editor.js, design-editor.js u. a. geändert, ohne die Versionsnummer der Skriptadressen anzuheben; Browser zeigten die alten Dateien (kein Feld «Anführungszeichen»/«Aufzählungszeichen», Speichern-Korrektur 4.47.1 nicht wirksam). Ab jetzt laden alle die neuen Dateien.
+
 ## [4.53.0] - 2026-12-17
 ### Changed
 - Vorlagen-Ordner (FileForge): Vorlagen sind nur noch Folien-Sets und kommen ausschliesslich aus dem gewählten Ordner. Jede .cfs im Ordner ist ein Set; keine Einzelvorlagen, kein Unterordner `Folien-Sets`. Neue und duplizierte Vorlagen werden direkt in den Ordner gelegt. Lokale Altbestände und freigegebene lokale Vorlagen mischen sich bei gewähltem Ordner nicht mehr unter; damit entfällt das Schwanken der Liste zwischen «viele Dateien» und «nur die Sets» beim Neuladen (Urs 17.12.).
