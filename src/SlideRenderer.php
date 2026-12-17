@@ -2518,6 +2518,12 @@ JS;
             $content = $tsForm !== null
                 ? self::textKurveSvg(DynText::ist($obj) ? DynText::mitStand($obj) : $obj, $tsEbenen, $tsForm, (float)$fontSize, $lineHeight, $color)
                 : Markdown::render($obj['text'] ?? '', false);
+            // Aufzählungszeichen des Stils (4.51.0): Zeichen aus der festen Liste Design::BULLETS (kein freier Text ins CSS)
+            $bch = (string)($obj['bulletChar'] ?? '');
+            if ($bch !== '' && $tsForm === null && in_array($bch, Design::BULLETS, true)) {
+                $lst = $bch === 'none' ? 'none' : '"' . $bch . ' "';
+                $content = str_replace('<ul style="', '<ul style="list-style-type:' . $lst . ';', $content);
+            }
             /* Dynamisches Textfeld (4.17.0): Marken als <span data-sf-dyn> (DynText::runtimeJs rechnet nach); im Bogen und bei
                Text-Animation mit Teilen nur der Stand beim Darstellen (die Teile/das SVG würden sonst zerfallen). */
             if (DynText::ist($obj) && $tsForm === null) {

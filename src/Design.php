@@ -7,7 +7,7 @@
  * design = {
  *   palette:  [{id, name, color:#hex}],
  *   styles:   [{id, name, fontFamily, fontSize, fontWeight, italic, underline, strikethrough, uppercase,
- *               smallCaps, align, lineHeight?, letterSpacing?, quotes? (guillemets|straight|german), w?, h?, colorRole | color}],
+ *               smallCaps, align, lineHeight?, letterSpacing?, quotes? (guillemets|straight|german), bullet? (dash|square|circle|check|arrow|none), w?, h?, colorRole | color}],
  *   elements: [{id, name, role, styleId}]
  * }
  *
@@ -44,6 +44,9 @@ class Design
         $neu = ($hatVorn ? '' : $auf) . $kern . ($hatHinten ? '' : $zu);
         return $neu === $kern ? $text : $neu;
     }
+
+    /** Aufzählungszeichen je Stil (Urs 17.12.2026): Schlüssel => Zeichen; `none` = kein Zeichen. Leer/fehlt = Standard (•). */
+    public const BULLETS = ['disc' => '•', 'dash' => '–', 'square' => '▪', 'circle' => '○', 'check' => '✓', 'arrow' => '➤', 'none' => 'none'];
 
     private const APPLY_BOOL = ['italic', 'underline', 'strikethrough', 'uppercase', 'smallCaps'];
 
@@ -275,6 +278,10 @@ class Design
                 $o[$k] = $s[$k];
             }
         }
+        // Aufzählungszeichen: wie die Anführungszeichen nicht in STYLE_FIELDS; das Objekt trägt `bulletChar` nur zur Anzeige
+        if (!empty($s['bullet']) && isset(self::BULLETS[(string)$s['bullet']]) && (string)$s['bullet'] !== 'disc') {
+            $o['bulletChar'] = self::BULLETS[(string)$s['bullet']];
+        }
         // Anführungszeichen (nicht in STYLE_FIELDS: das Objekt trägt kein Feld dafür, der Stil wirkt auf den Text)
         if (!empty($s['quotes']) && isset($o['text']) && is_string($o['text'])) {
             $o['text'] = self::mitAnfuehrungszeichen($o['text'], (string)$s['quotes']);
@@ -386,6 +393,9 @@ class Design
             }
             if (isset($s['letterSpacing']) && is_numeric($s['letterSpacing'])) {
                 $row['letterSpacing'] = max(-1.0, min(5.0, (float)$s['letterSpacing']));
+            }
+            if (isset($s['bullet']) && isset(self::BULLETS[(string)$s['bullet']]) && (string)$s['bullet'] !== 'disc') {
+                $row['bullet'] = (string)$s['bullet'];
             }
             if (isset($s['quotes']) && isset(self::QUOTES[(string)$s['quotes']])) {
                 $row['quotes'] = (string)$s['quotes'];

@@ -1593,6 +1593,7 @@
     const baseUpper = !!node.getAttr('uppercase');
     const family = sfRichFamily(node.fontFamily());
     const align = node.align() || 'left';
+    const bulletCh = String(node.getAttr('bulletChar') || '•');
     const mCache = {};
     function metrics(font, px) {
       if (mCache[font]) return mCache[font];
@@ -1670,7 +1671,7 @@
         lines.push({
           y: y, h: above + below, baseline: y + above, x0: x0, items: ln.items, lastContent: last,
           color: b.color || null,
-          bullet: (isLi && idx === 0) ? { font: strutFont, x: indent - measure(strutFont, '•') - 0.35 * F } : null,
+          bullet: (isLi && idx === 0 && bulletCh !== 'none') ? { font: strutFont, ch: bulletCh, x: indent - measure(strutFont, bulletCh) - 0.35 * F } : null,
         });
         y += above + below;
       });
@@ -1718,7 +1719,7 @@
       if (line.bullet) {
         ctx.font = line.bullet.font;
         if (hasLs) ctx.letterSpacing = '0px';
-        glyphe('•', line.bullet.x, line.baseline, line.color || fill);
+        glyphe(line.bullet.ch || '•', line.bullet.x, line.baseline, line.color || fill);
       }
       if (hasLs) ctx.letterSpacing = ls + 'px';
       let x = line.x0;
@@ -6107,6 +6108,7 @@
       node.setAttr('textAnim', normTextAnim(obj.textAnim, obj.animType) || undefined);
       node.setAttr('textStil', normTextStil(obj.textStil) || undefined);
       node.setAttr('textForm', normTextForm(obj.textForm) || undefined);
+      node.setAttr('bulletChar', typeof obj.bulletChar === 'string' && obj.bulletChar ? obj.bulletChar : undefined);   // 4.51.0: Zeichen kommt vom Stil
       node.setAttr('textCols', obj.textCols > 1 ? Math.min(4, parseInt(obj.textCols, 10) || 1) : undefined);
       node.setAttr('textColGap', obj.textCols > 1 && obj.textColGap != null ? obj.textColGap : undefined);
       /* Dynamisches Textfeld (4.17.0): Marken im Text, Takt für Termin-Marken (Minuten). */

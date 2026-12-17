@@ -20,7 +20,7 @@ require __DIR__ . '/includes/header.php';
 $keys = ['loading', 'load_failed', 'saving', 'saved', 'save_failed', 'read_only', 'tab_colors', 'tab_styles', 'tab_elements',
     'colors_hint', 'styles_hint', 'elements_hint', 'palette_empty', 'styles_empty', 'elements_empty', 'name', 'color', 'color_role',
     'color_free', 'add_color', 'add_style', 'add_element', 'remove', 'duplicate', 'move_up', 'move_down', 'font', 'size', 'line_height',
-    'letter_spacing', 'align', 'align_left', 'align_center', 'align_right', 'align_justify', 'quotes', 'quotes_none', 'quotes_guillemets', 'quotes_straight', 'quotes_german', 'bold', 'italic', 'underline', 'strikethrough',
+    'letter_spacing', 'align', 'align_left', 'align_center', 'align_right', 'align_justify', 'quotes', 'quotes_none', 'quotes_guillemets', 'quotes_straight', 'quotes_german', 'bullet', 'bullet_disc', 'bullet_dash', 'bullet_square', 'bullet_circle', 'bullet_check', 'bullet_arrow', 'bullet_none', 'bold', 'italic', 'underline', 'strikethrough',
     'uppercase', 'smallcaps', 'format', 'preview', 'preview_text', 'role', 'style', 'style_none', 'new_color', 'new_style', 'new_element',
     'copy_suffix', 'confirm_remove', 'confirm_remove_style_used', 'palette_in_use', 'ff_not_saved',
     'hubset_label', 'hubset_choose', 'hubset_confirm', 'hubset_ok', 'hubset_done', 'hubset_notin'];

@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.51.0] - 2026-12-17
+### Added
+- Schriftstile (Design › Schriftstile): Feld «Aufzählungszeichen» (Punkt, Strich, Quadrat, Kreis, Haken, Pfeil, keines) für die Listenpunkte («- » im Text) von Textobjekten, die mit dem Stil verknüpft sind (Urs 17.12.: «bei Listenpunkt die Listenpunkte dazu»). Wirkt im Editor und in der Präsentation; die zeilenweise Listen-Animation zeigt weiter ihre eigenen Zeichen.
+
 ## [4.50.0] - 2026-12-17
 ### Added
 - Textfeld mit Spalten (1–4, Abstand einstellbar; Eigenschaften › Text-Stil): der Text füllt die erste Spalte bis zur Höhe des Felds und läuft dann in die nächste über. Ohne feste Höhe werden die Spalten gleichmässig verteilt. Anzeige im Editor und in der Präsentation (CSS-Spalten); «Jede Zeile» einzeln animiert gibt es mit Spalten nicht. PPTX-/PDF-Export: nicht angepasst.
