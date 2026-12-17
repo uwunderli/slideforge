@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.49.0] - 2026-12-17
+### Added
+- Schriftstile (Design › Schriftstile): Feld «Anführungszeichen» (keine, «…», "…", „…“). Das Zeichen kommt zum Text des verknüpften Textobjekts dazu, **wenn es noch nicht da ist** (vorn und hinten einzeln geprüft); von Hand gesetzte Zeichen bleiben, nichts wird doppelt (Urs 17.12.).
+
 ## [4.48.0] - 2026-12-17
 ### Changed
 - Zurück/Wiederholen gilt auch für Übergang und Automatisch-weiter (auf mehrere Folien), «Beim Präsentieren überspringen», Folienname und «Vorlage anwenden» (Urs 17.12.: «Zurück und Wiederholen auf alle Arbeitsstufen»). Jede dieser Änderungen ist ein Schritt im Verlauf der Folien-Aktionen; nur die betroffenen Folien kommen aus dem Verlauf, übrige Folien behalten ihren heutigen Stand.

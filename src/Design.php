@@ -7,7 +7,7 @@
  * design = {
  *   palette:  [{id, name, color:#hex}],
  *   styles:   [{id, name, fontFamily, fontSize, fontWeight, italic, underline, strikethrough, uppercase,
- *               smallCaps, align, lineHeight?, letterSpacing?, w?, h?, colorRole | color}],
+ *               smallCaps, align, lineHeight?, letterSpacing?, quotes? (guillemets|straight|german), w?, h?, colorRole | color}],
  *   elements: [{id, name, role, styleId}]
  * }
  *
@@ -22,6 +22,29 @@ class Design
     private const MAX_ELEMENTS = 80;
 
     /** Felder, die der Stil im Objekt überschreibt. */
+    /** Anführungszeichen je Stil (Urs 17.12.2026): Schlüssel => [öffnend, schliessend]. Leer = keine. */
+    public const QUOTES = ['guillemets' => ['«', '»'], 'straight' => ['"', '"'], 'german' => ['„', '“']];
+
+    /**
+     * Setzt die Anführungszeichen des Stils um einen Text, aber nur, wo sie fehlen: beginnt der Text schon mit einem Anführungszeichen,
+     * kommt vorn keines dazu; endet er mit einem, hinten keines. Mehrfach angewendet ergibt dasselbe (Idempotenz).
+     */
+    public static function mitAnfuehrungszeichen(string $text, string $art): string
+    {
+        if (!isset(self::QUOTES[$art]) || trim($text) === '') {
+            return $text;
+        }
+        [$auf, $zu] = self::QUOTES[$art];
+        $zeichen = '«»"„“”‹›‚‘’\'';
+        $kern = trim($text);
+        $vorn = $kern;
+        $hinten = $kern;
+        $hatVorn = preg_match('/^[' . preg_quote($zeichen, '/') . ']/u', $vorn) === 1;
+        $hatHinten = preg_match('/[' . preg_quote($zeichen, '/') . ']$/u', $hinten) === 1;
+        $neu = ($hatVorn ? '' : $auf) . $kern . ($hatHinten ? '' : $zu);
+        return $neu === $kern ? $text : $neu;
+    }
+
     private const APPLY_BOOL = ['italic', 'underline', 'strikethrough', 'uppercase', 'smallCaps'];
 
     /**
@@ -252,6 +275,10 @@ class Design
                 $o[$k] = $s[$k];
             }
         }
+        // Anführungszeichen (nicht in STYLE_FIELDS: das Objekt trägt kein Feld dafür, der Stil wirkt auf den Text)
+        if (!empty($s['quotes']) && isset($o['text']) && is_string($o['text'])) {
+            $o['text'] = self::mitAnfuehrungszeichen($o['text'], (string)$s['quotes']);
+        }
         return $o;
     }
 
@@ -359,6 +386,9 @@ class Design
             }
             if (isset($s['letterSpacing']) && is_numeric($s['letterSpacing'])) {
                 $row['letterSpacing'] = max(-1.0, min(5.0, (float)$s['letterSpacing']));
+            }
+            if (isset($s['quotes']) && isset(self::QUOTES[(string)$s['quotes']])) {
+                $row['quotes'] = (string)$s['quotes'];
             }
             foreach (['w', 'h'] as $k) {
                 if (isset($s[$k]) && is_numeric($s[$k])) {

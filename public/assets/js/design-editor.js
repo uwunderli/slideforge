@@ -267,6 +267,13 @@
     });
     align.addEventListener('change', function () { s.align = align.value; upd(); changed(); });
 
+    // Anführungszeichen (17.12.2026): kommen beim Anzeigen dazu, wenn der Text sie nicht schon hat
+    var quotes = el('select', { 'aria-label': T.quotes, disabled: RO });
+    [['', T.quotes_none], ['guillemets', T.quotes_guillemets], ['straight', T.quotes_straight], ['german', T.quotes_german]].forEach(function (o) {
+      quotes.appendChild(el('option', { value: o[0], selected: (s.quotes || '') === o[0], text: o[1] }));
+    });
+    quotes.addEventListener('change', function () { if (quotes.value) s.quotes = quotes.value; else delete s.quotes; changed(); });
+
     // Farbe: Rolle der Palette oder freie Farbe
     var role = el('select', { 'aria-label': T.color_role, disabled: RO });
     role.appendChild(el('option', { value: '', selected: !s.colorRole, text: T.color_free }));
@@ -307,6 +314,7 @@
         field(T.font, sel),
         field(T.size, num(s.fontSize || 18, 1, 6, function (v) { s.fontSize = v; upd(); changed(); }, T.size)),
         field(T.align, align),
+        field(T.quotes, quotes),
         field(T.line_height, num(s.lineHeight || 1.2, 0.05, 0.5, function (v) { s.lineHeight = v; upd(); changed(); }, T.line_height)),
         field(T.letter_spacing, num(s.letterSpacing || 0, 0.1, -5, function (v) { s.letterSpacing = v; upd(); changed(); }, T.letter_spacing)),
         field(T.color_role, role),
