@@ -6,12 +6,11 @@ declare(strict_types=1);
  * wird eine Änderung immer im FF gespeichert. Hier ist nur die Zuweisung, was was ist.»).
  *
  * Hat die Person einen Vorlagen-Ordner gewählt (Einstellung `sf_template_dir`), gilt:
- *  - Folien-Sets liegen als .cfs im Unterordner `Folien-Sets/` (Datei = Set, jede Folie = Layout), Einzelvorlagen als .cfs im Ordner selbst.
+ *  - 4.53.0 (Urs 17.12.2026): Vorlagen sind nur noch Folien-Sets; jede .cfs im gewählten Ordner ist eins (Datei = Set, jede Folie = Layout). Keine Unterordner, keine Einzelvorlagen.
  *  - Jede Datei hat im SlideForge-Speicher eine Arbeitskopie (Workspace, wie jede in FileForge geöffnete .cfs): dieselbe Präsentation, die der
  *    Editor und alle Listen (`Presentation::listTemplatesForUser`, `LayoutSet::listForUser`) benutzen. Geladen wird nur bei geänderter Datei
  *    (oid), gespeichert wird über den üblichen Weg zurück nach FileForge (Rechte der Person prüft FileForge).
- *  - Die Art (Folien-Set/Einzelvorlage) folgt dem Inhalt (mehr als eine Folie oder Unterordner `Folien-Sets` = Set); eine Datei im Ordner ist immer eine
- *    Vorlage (4.43.0: kein «aus», keine Zuordnung der Art). Nur der Anzeigename je Datei steht in `data/tplstore/<person>.json`.
+ Nur der Anzeigename je Datei steht in `data/tplstore/<person>.json`.
  *  - Übernahme SlideForge → FileForge (`plan`/`migrate`): seit 4.43.0 ohne eigene Oberfläche; aufgerufen nur von `$toFolder` in `public/templates.php` für neue und duplizierte Vorlagen (nur Effekt «neu», nie überschreibend). Bestehende lokale Vorlagen werden nicht mehr übernommen (offen). Der SlideForge-Stand gewinnt, überschriebene Dateien
  *    werden vorher in `_vorher/` gesichert. Es wird nichts gelöscht.
  * Ohne gewählten Ordner bleibt alles wie bisher.
@@ -156,14 +155,12 @@ final class TemplateStore
             $t0 = microtime(true);
             $files = [];
             $failed = false;
-            foreach ([['template', $d['ref']], ['set', self::sub($d['ref'], self::SETS_DIR)]] as [$kindDir, $dirRef]) {
+            // 4.53.0 (Urs 17.12.2026): Vorlagen sind nur Folien-Sets und kommen aus genau einem Ordner (keine Unterordner, keine Einzelvorlagen).
+            foreach ([['set', $d['ref']]] as [$kindDir, $dirRef]) {
                 $l = FfFile::listing($person, $dirRef, ['cfs']);
                 if (!$l['ok']) {
-                    if ($kindDir === 'template') {
-                        $failed = true;   // Ordner nicht lesbar: alten Stand behalten
-                        break;
-                    }
-                    continue;   // Unterordner `Folien-Sets` gibt es (noch) nicht
+                    $failed = true;   // Ordner nicht lesbar: alten Stand behalten
+                    break;
                 }
                 foreach ($l['items'] as $it) {
                     if (!$it['isDir'] && preg_match('/\.cfs\z/i', $it['name']) === 1) {
@@ -172,15 +169,6 @@ final class TemplateStore
                 }
             }
             if (!$failed) {
-                // Dieselbe Datei in Wurzel und in `Folien-Sets/` (Übernahme schreibt Sets dorthin, ältere Stände blieben in der Wurzel): nur die im
-                // Unterordner zählt, jeder Name erscheint einmal (nichts wird gelöscht).
-                $inSets = [];
-                foreach ($files as $f) {
-                    if ($f['kind'] === 'set') {
-                        $inSets[mb_strtolower($f['name'])] = true;
-                    }
-                }
-                $files = array_values(array_filter($files, static fn($f) => $f['kind'] === 'set' || !isset($inSets[mb_strtolower($f['name'])])));
                 $items = [];
                 $partial = false;   // etwas ging schief oder blieb liegen: der alte Stand dieser Dateien bleibt, bald erneut versuchen
                 $oldBy = [];
@@ -225,9 +213,6 @@ final class TemplateStore
                             }
                         } catch (Throwable $e) {
                             error_log('SlideForge: Vorlage ' . $f['name'] . ': Folienzahl/Grösse nicht ermittelt (' . $e->getMessage() . ')');
-                        }
-                        if ($f['kind'] === 'template') {
-                            $kind = $nSlides > 1 ? 'set' : 'template';   // aus dem Inhalt: mehr als eine Folie = Folien-Set, sonst Einzelvorlage (Unterordner «Folien-Sets» bleibt Set)
                         }
                         // Die Arbeitskopie gehört allen Personen mit Zugriff auf die Datei: nur die nötigen Kennzeichen, nur bei Abweichung, nie den Titel
                         // (Anzeigename ist je Person und wird nur in der Liste eingesetzt).
@@ -290,7 +275,7 @@ final class TemplateStore
             return ['ok' => false, 'error' => 'no_template_dir'];
         }
         $have = [];   // 'set|name' bzw. 'template|name' (klein) → vorhanden
-        foreach ([['template', $d['ref']], ['set', self::sub($d['ref'], self::SETS_DIR)]] as [$kindDir, $dirRef]) {
+        foreach ([['set', $d['ref']]] as [$kindDir, $dirRef]) {
             $l = FfFile::listing($person, $dirRef, ['cfs']);
             if ($l['ok']) {
                 foreach ($l['items'] as $it) {
@@ -311,7 +296,7 @@ final class TemplateStore
             $key = ($set ? 'set' : 'template') . '|' . mb_strtolower($name);
             $effect = isset($mig[$m['id']]) && isset($have[($set ? 'set' : 'template') . '|' . mb_strtolower(basename($mig[$m['id']]))]) ? 'schon' : (isset($have[$key]) ? 'ueberschreibt' : 'neu');
             $items[] = ['id' => (string)$m['id'], 'title' => (string)($m['title'] ?? ''), 'kind' => $set ? 'set' : 'template',
-                'target' => ($set ? self::SETS_DIR . '/' : '') . $name, 'effect' => $effect];
+                'target' => $name, 'effect' => $effect];
         }
         return ['ok' => true, 'items' => $items];
     }
@@ -341,7 +326,7 @@ final class TemplateStore
             if (!in_array($it['id'], $ids, true) || $it['effect'] === 'schon') {
                 continue;
             }
-            $dirRef = $it['kind'] === 'set' ? self::sub($d['ref'], self::SETS_DIR) : rtrim($d['ref'], '/') . '/';
+            $dirRef = rtrim($d['ref'], '/') . '/';   // 4.53.0: alles liegt im Vorlagen-Ordner selbst
             $loc = FfFile::parseRef($dirRef);
             $row = ['id' => $it['id'], 'title' => $it['title'], 'target' => $it['target'], 'effect' => $it['effect'], 'status' => 'ok', 'error' => ''];
             try {

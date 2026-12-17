@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **17.12. 4.53.0 (`entwickler/sf-vorlagen-ordner` auf 98974d9, nicht ausgeliefert):** Vorlagen nur aus dem gewählten Ordner, alles Folien-Sets, keine lokale Mischung mehr. Ungeprüft: Anzeige der drei Sets; Standardvorlage «Schlicht»; Einzelvorlagen-Auswahl im Editor (Katalog «Vorlage anwenden») ist damit leer.
 - **17.12. 4.52.0 (`entwickler/sf-zitat-nur-anzeige` auf 60f6505, nicht ausgeliefert):** S-2 erledigt: Anführungszeichen nur Anzeige, nicht mehr im gespeicherten Text. Schon in 4.49–4.51 gespeicherte Zeichen bleiben.
 - **17.12. 4.51.1 (`entwickler/sf-undo-alles-b`):** Controller B-1/S-1/S-1b behoben. Offen S-2: Anführungszeichen werden mit dem Text gespeichert; später geänderter Stil ändert bestehende Folien nicht mehr, Urs prüft im Browser, ob gewollt.
 - **17.12. 4.51.0 (`entwickler/sf-undo-alles-b`, nicht ausgeliefert, im Browser ungeprüft):** Schriftstil-Feld «Aufzählungszeichen» (`bullet` → `bulletChar`). Nicht angepasst: zeilenweise Listen-Animation (`sf-ta-mk`), PPTX-Export.

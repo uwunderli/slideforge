@@ -122,8 +122,7 @@ class Presentation
 
     /**
      * Alle Folienvorlagen, die ein User verwenden darf: eigene + von anderen freigegebene. Hat die Person einen Vorlagen-Ordner in FileForge
-     * gewählt (4.36.0), kommen ihre Vorlagen und Folien-Sets aus diesem Ordner (Arbeitskopien, `ff_ref` gesetzt); schon in den Ordner übernommene
-     * lokale Kopien erscheinen nicht doppelt, noch nicht übernommene lokale bleiben sichtbar.
+     * gewählt (4.36.0), kommen ihre Vorlagen (nur Folien-Sets) ausschliesslich aus diesem Ordner (Arbeitskopien, `ff_ref` gesetzt).
      */
     public static function listTemplatesForUser(string $userId): array
     {
@@ -131,19 +130,9 @@ class Presentation
         if (TemplateStore::dir($userId) === null) {
             return [$mine, $shared];
         }
-        $folder = TemplateStore::items($userId);
-        $inFolder = array_flip(array_map(static fn($m) => (string)$m['id'], $folder));
-        $migrated = TemplateStore::migrated($userId);
-        // lokale Einträge, die schon im Ordner liegen (gleiche Arbeitskopie, übernommen oder gleichnamig), nicht doppelt zeigen; die übrigen
-        // sind «noch nicht im Ordner» (ohne `ff_ref`) und lassen sich mit «In Vorlagen-Ordner übernehmen …» dorthin legen
-        $names = [];
-        foreach ($folder as $f) {
-            $names[mb_strtolower(trim((string)$f['title']))] = true;
-            $names[mb_strtolower(trim(preg_replace('/\.cfs\z/i', '', (string)($f['ff_name'] ?? ''))))] = true;
-        }
-        $mine = array_values(array_filter($mine, static fn($m) => !isset($inFolder[$m['id']]) && !(isset($migrated[$m['id']]) && $folder !== [])
-            && !($folder !== [] && isset($names[mb_strtolower(trim((string)($m['title'] ?? '')))]))));
-        return [array_merge($folder, $mine), $shared];
+        // 4.53.0 (Urs 17.12.2026): mit gewähltem Vorlagen-Ordner kommen die Vorlagen nur noch aus diesem Ordner (alles Folien-Sets);
+        // lokale Altbestände und freigegebene lokale Vorlagen mischen sich nicht mehr unter.
+        return [TemplateStore::items($userId), []];
     }
 
     /** Lokale (SlideForge-Speicher) Vorlagen: eigene + freigegebene, ohne Vorlagen-Ordner. */

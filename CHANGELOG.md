@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.53.0] - 2026-12-17
+### Changed
+- Vorlagen-Ordner (FileForge): Vorlagen sind nur noch Folien-Sets und kommen ausschliesslich aus dem gewählten Ordner. Jede .cfs im Ordner ist ein Set; keine Einzelvorlagen, kein Unterordner `Folien-Sets`. Neue und duplizierte Vorlagen werden direkt in den Ordner gelegt. Lokale Altbestände und freigegebene lokale Vorlagen mischen sich bei gewähltem Ordner nicht mehr unter; damit entfällt das Schwanken der Liste zwischen «viele Dateien» und «nur die Sets» beim Neuladen (Urs 17.12.).
+
 ## [4.52.0] - 2026-12-17
 ### Changed
 - Anführungszeichen des Schriftstils nur zur Anzeige: der Editor schreibt die vom Stil ergänzten Zeichen nicht mehr in den gespeicherten Text (`quotesAuf`/`quotesZu` aus `Design::applyStyle`, `textOhneStilZeichen` beim Speichern). Ein späterer Stilwechsel gilt damit für alle Folien (Urs 17.12., Controller S-2). Schon gespeicherte Zeichen bleiben im Text stehen.
