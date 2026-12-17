@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **17.12. 4.54.4 (`entwickler/sf-arbeitskopien-nicht-loeschen`):** Ursache «launische Vorlagenliste» behoben: Aufräumen löschte die ff-Arbeitskopien bei jedem templates.php-Aufruf.
 - **17.12. 4.54.3 (`entwickler/sf-zeichenabstand-em`):** Design-Vorschau Zeichenabstand in em. Urs' Stile «Text»/«Listenpunkt» haben 0,5 (halbe Schrifthöhe!), wohl px gemeint; muss er auf ca. 0,02 setzen (Folie «Blockzitat / Illustration» zeigt es).
 - **17.12. 4.54.2 (`entwickler/sf-kennung-doppelt`):** Hinweis bei doppelter Kennung im Design. Urs' Design «Schlicht - Logos»: «Bibelvers 1» hat `bibelvers2` (soll `bibelvers1`), «Zitag 4» (Tippfehler im Namen).
 - **17.12. 4.54.1 (`entwickler/sf-platzhalter-aus-design`):** Controller-Auflage X-1/X-2 umgesetzt (Maskieren, Rollen begrenzen/klein).

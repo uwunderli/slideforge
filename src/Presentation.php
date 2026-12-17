@@ -1184,6 +1184,11 @@ class Presentation
             if (!$meta || empty($meta['is_template'])) {
                 continue;
             }
+            // Arbeitskopien aus FileForge (Workspace) gehören dem Dienstbesitzer `ff`, der in users.json nicht steht: nie als verwaist löschen.
+            // Das tat bei jedem Aufruf von templates.php die Kopien der Vorlagen-Sets; die Liste zeigte dann mal drei, mal nur ein Set (4.55.0).
+            if (($meta['owner_id'] ?? '') === Workspace::OWNER) {
+                continue;
+            }
             if (!isset($userIds[$meta['owner_id'] ?? ''])) {
                 self::delete($id);
             }

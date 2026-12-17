@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.54.4] - 2026-12-17
+### Fixed
+- Vorlagenliste «mal alle drei Sets, mal nur eins» (Urs 17.12.): `templates.php` rief bei jedem Aufruf `Presentation::removeOrphanSlideTemplates()` auf, und das löschte die Arbeitskopien der Vorlagen-Sets aus FileForge, weil deren Besitzer `ff` nicht in users.json steht. Der nächste Neuaufbau (alle 60 s) öffnete sie wieder, der nächste Seitenaufruf löschte sie erneut. Arbeitskopien des Besitzers `ff` werden nie mehr als verwaist entfernt. Ursache gefunden durch ha-bkb (Lesebefund Biel).
+
 ## [4.54.3] - 2026-12-17
 ### Fixed
 - Design › Schriftstile: die Vorschau rechnete den Zeichenabstand in Pixeln, Editor und Präsentation rechnen ihn als Teil der Schrifthöhe (em). Ein Wert von 0,5 sah in der Vorschau normal aus und gab auf der Folie einen halben Schrifthöhen-Abstand zwischen den Buchstaben (Urs 17.12., «Blockzitat / Illustration»). Die Vorschau rechnet jetzt in em, die Schrittweite ist 0,01, die Beschriftung nennt die Einheit. `ASSET_VERSION` 895. Bestehende Werte werden nicht verändert.
