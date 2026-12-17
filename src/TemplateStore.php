@@ -152,6 +152,7 @@ final class TemplateStore
             }
         }
         if ($lock !== false && $lock !== null) {
+            @set_time_limit(120);   // 4.53.2: grosse Sets (16–23 MB) brauchen beim ersten Öffnen Zeit; der Lauf soll nicht mitten drin abbrechen
             $t0 = microtime(true);
             $files = [];
             $failed = false;
@@ -180,7 +181,7 @@ final class TemplateStore
                 foreach (array_slice($files, 0, self::MAX_FILES) as $f) {
                     $kind = $f['kind'];
                     $title = (string)(($st['assign'][$f['ref']]['name'] ?? '') ?: self::stem($f['name']));
-                    if (microtime(true) - $t0 > 25) {
+                    if (microtime(true) - $t0 > 12) {
                         $partial = true;
                         if (isset($oldBy[$f['ref']])) {
                             $items[] = ['kind' => $kind, 'title' => $title] + $oldBy[$f['ref']];
@@ -225,6 +226,20 @@ final class TemplateStore
                         }
                         $items[] = ['id' => $id, 'ref' => $f['ref'], 'name' => $f['name'], 'title' => $title, 'kind' => $kind, 'readOnly' => !empty($r['readOnly']),
                             'slides' => $nSlides, 'size' => $size, 'oid' => $oid, 'where' => $f['kind']];
+                        // 4.53.2: Fortschritt sofort ablegen (fertige Dateien + bisheriger Stand der noch nicht geprüften), damit ein abgebrochener
+                        // oder zu langer Lauf nichts verliert und der nächste dort weitermacht, statt dass die Liste von Mal zu Mal anders aussieht.
+                        $rest = [];
+                        foreach (array_slice($files, 0, self::MAX_FILES) as $g) {
+                            if (!in_array($g['ref'], array_column($items, 'ref'), true) && isset($oldBy[$g['ref']])) {
+                                $rest[] = $oldBy[$g['ref']];
+                            }
+                        }
+                        $zwischen = array_merge($items, $rest);
+                        $atZ = time() - self::TTL + 15;
+                        self::update($person, static function (array $s) use ($zwischen, $atZ): array {
+                            $s['cache'] = ['at' => $atZ, 'items' => $zwischen];
+                            return $s;
+                        });
                     } catch (Throwable $e) {   // eine Datei darf die Liste nicht leeren
                         $partial = true;
                         error_log('SlideForge: Vorlage ' . $f['name'] . ' nicht gelesen (' . $e->getMessage() . ')');

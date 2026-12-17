@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.53.2] - 2026-12-17
+### Fixed
+- Vorlagenliste schwankte «je nach Laune» (Urs 17.12.): das Öffnen der grossen Sets (16–23 MB) ging über die Zeit, der Lauf brach ab und der Zwischenstand ging verloren, sodass mal nur ein Set, mal alle erschienen. Jetzt wird der Fortschritt nach jeder Datei gespeichert, die Zeitgrenze je Lauf ist 12 s mit Nachholen im nächsten Lauf, und der Lauf wird nicht mehr vorzeitig beendet (`set_time_limit` 120). Nach höchstens ein paar Neuladungen stehen alle Sets in der Liste und bleiben.
+
 ## [4.53.1] - 2026-12-17
 ### Fixed
 - `ASSET_VERSION` 891 → 892: seit 4.47.1 wurden editor.js, design-editor.js u. a. geändert, ohne die Versionsnummer der Skriptadressen anzuheben; Browser zeigten die alten Dateien (kein Feld «Anführungszeichen»/«Aufzählungszeichen», Speichern-Korrektur 4.47.1 nicht wirksam). Ab jetzt laden alle die neuen Dateien.
