@@ -2103,7 +2103,7 @@ return [
     'design.ui_font' => 'Schriftart',
     'design.ui_size' => 'Grösse',
     'design.ui_line_height' => 'Zeilenhöhe',
-    'design.ui_letter_spacing' => 'Zeichenabstand',
+    'design.ui_letter_spacing' => 'Zeichenabstand (Teil der Schrifthöhe, z. B. 0,02)',
     'design.ui_align' => 'Ausrichtung',
     'design.ui_align_left' => 'Links',
     'design.ui_align_center' => 'Mitte',

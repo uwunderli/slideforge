@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.54.3] - 2026-12-17
+### Fixed
+- Design › Schriftstile: die Vorschau rechnete den Zeichenabstand in Pixeln, Editor und Präsentation rechnen ihn als Teil der Schrifthöhe (em). Ein Wert von 0,5 sah in der Vorschau normal aus und gab auf der Folie einen halben Schrifthöhen-Abstand zwischen den Buchstaben (Urs 17.12., «Blockzitat / Illustration»). Die Vorschau rechnet jetzt in em, die Schrittweite ist 0,01, die Beschriftung nennt die Einheit. `ASSET_VERSION` 895. Bestehende Werte werden nicht verändert.
+
 ## [4.54.2] - 2026-12-17
 ### Added
 - Design › Folienelemente: doppelte Kennungen werden mit einem Hinweis angezeigt («Doppelte Kennung: …»), denn sonst steht im Editor nur das erste Element mit dieser Kennung als Set-Platzhalter zur Verfügung (Urs 17.12.: «Bibelvers 2 ist nicht da»). `ASSET_VERSION` 894.

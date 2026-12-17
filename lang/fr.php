@@ -1973,7 +1973,7 @@ return [
     'design.ui_font' => 'Police',
     'design.ui_size' => 'Taille',
     'design.ui_line_height' => 'Interligne',
-    'design.ui_letter_spacing' => 'Espacement',
+    'design.ui_letter_spacing' => 'Espacement (fraction de la taille, p. ex. 0,02)',
     'design.ui_align' => 'Alignement',
     'design.ui_align_left' => 'Gauche',
     'design.ui_align_center' => 'Centre',

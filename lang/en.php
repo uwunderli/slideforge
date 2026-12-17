@@ -2032,7 +2032,7 @@ return [
     'design.ui_font' => 'Font',
     'design.ui_size' => 'Size',
     'design.ui_line_height' => 'Line height',
-    'design.ui_letter_spacing' => 'Letter spacing',
+    'design.ui_letter_spacing' => 'Letter spacing (fraction of font size, e.g. 0.02)',
     'design.ui_align' => 'Alignment',
     'design.ui_align_left' => 'Left',
     'design.ui_align_center' => 'Center',

@@ -245,7 +245,7 @@
     st.fontVariant = s.smallCaps ? 'small-caps' : 'normal';
     st.textAlign = ['left', 'center', 'right', 'justify'].indexOf(s.align) >= 0 ? s.align : 'left';
     st.lineHeight = String(s.lineHeight || 1.2);
-    st.letterSpacing = (s.letterSpacing || 0) + 'px';
+    st.letterSpacing = (s.letterSpacing || 0) + 'em';   // wie Editor und Präsentation: Bruchteil der Schrifthöhe (4.54.3, vorher px)
     st.color = styleColor(s);
     st.background = colorOfRole('background') || '#111111';   // Folienhintergrund aus der Palette (Rolle «background»), sonst dunkel wie die Folien
   }
@@ -323,7 +323,7 @@
         field(T.quotes, quotes),
         field(T.bullet, bullet),
         field(T.line_height, num(s.lineHeight || 1.2, 0.05, 0.5, function (v) { s.lineHeight = v; upd(); changed(); }, T.line_height)),
-        field(T.letter_spacing, num(s.letterSpacing || 0, 0.1, -5, function (v) { s.letterSpacing = v; upd(); changed(); }, T.letter_spacing)),
+        field(T.letter_spacing, num(s.letterSpacing || 0, 0.01, -0.2, function (v) { s.letterSpacing = v; upd(); changed(); }, T.letter_spacing)),
         field(T.color_role, role),
         el('div', { class: 'hub-admin-field' }, [el('span', { text: T.color }), freeWrap]),
         el('div', { class: 'hub-admin-field' }, [el('span', { text: T.format }), fmt])
