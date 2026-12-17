@@ -435,7 +435,7 @@ class Design
                 continue;
             }
             $id = self::uniqueId(self::cleanId($e['id'] ?? ''), $seen);
-            $role = preg_match('/^[A-Za-z0-9_]{1,40}$/', (string)($e['role'] ?? '')) === 1 ? (string)$e['role'] : '';
+            $role = preg_match('/^[A-Za-z0-9_]{1,40}$/', (string)($e['role'] ?? '')) === 1 ? strtolower((string)$e['role']) : '';   // klein: LayoutSet::canonicalLogosRole schreibt ebenfalls klein
             $styleId = (string)($e['styleId'] ?? '');
             $elements[] = [
                 'id' => $id,

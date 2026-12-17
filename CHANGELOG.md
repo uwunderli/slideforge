@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.54.1] - 2026-12-17
+### Security
+- Set-Platzhalter-Auswahl: Wert und Name werden für HTML maskiert (die Namen stammen aus dem frei eingebbaren Design, Controller X-1); `setRole`/`logosRole` werden beim Speichern einer Folie auf `[A-Za-z0-9_]{1,40}` begrenzt, sonst entfernt. Rollen im Design werden klein gespeichert (X-2).
+
 ## [4.54.0] - 2026-12-17
 ### Changed
 - Set-Platzhalter im Editor: die Auswahl kommt aus den Folienelementen des Designs des Sets (Name und Kennung wie auf der Design-Seite) statt aus einer festen Liste im Code (Urs 17.12.). Eigene Elemente wie «Zitat 3» sind damit als Platzhalter wählbar und liefern ihren Schriftstil. Nur ein Set ohne Folienelemente zeigt die eingebauten Rollen; eine schon gesetzte Rolle bleibt wählbar. Der Import füllt weiter die Kennungen, die er kennt (z. B. `heading1`, `scripture_ref`, `scripture_verse`, `list_item`); andere Elemente setzt man von Hand. `ASSET_VERSION` 893.

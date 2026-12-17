@@ -10635,11 +10635,12 @@
 
   function logosPlaceholderSelectHtml(currentRole) {
     const roles = (SF.logosPlaceholderRoles.length ? SF.logosPlaceholderRoles : Object.keys(SF.logosRoleLabels)).slice();
-    if (currentRole && roles.indexOf(currentRole) === -1) roles.push(currentRole);   // 4.54.0: eine schon gesetzte Rolle bleibt wählbar, auch wenn das Design sie nicht (mehr) kennt
+    if (currentRole && /^[A-Za-z0-9_]{1,40}$/.test(currentRole) && roles.indexOf(currentRole) === -1) roles.push(currentRole);   // 4.54.0: eine schon gesetzte Rolle bleibt wählbar, auch wenn das Design sie nicht (mehr) kennt
     const labels = SF.logosRoleLabels || {};
     const options = [{ value: '', label: I.setPlaceholderNone || '—' }];
-    roles.forEach((r) => options.push({ value: r, label: labels[r] || r }));
-    let html = fieldSelectKV('p_setRole', I.setPlaceholderRole || 'Set-Platzhalter', options, currentRole || '');
+    // Werte und Namen kommen aus dem Design (frei eingebbar): für HTML maskieren (fieldSelectKV setzt sie roh ein)
+    roles.forEach((r) => options.push({ value: escapeHtml(String(r)), label: escapeHtml(String(labels[r] || r)) }));
+    let html = fieldSelectKV('p_setRole', I.setPlaceholderRole || 'Set-Platzhalter', options, escapeHtml(String(currentRole || '')));
     html += '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="refreshSetPlaceholderBtn" style="width:100%; margin-top:8px;"' +
       (currentRole ? '' : ' disabled') + '>' + escapeHtml(I.setPlaceholderRefresh || 'Aktualisieren') + '</button>';
     html += '<div class="props-video-note" style="margin-top:6px;">' + escapeHtml(I.setPlaceholderRefreshHint || '') + '</div>';

@@ -332,6 +332,28 @@ class Presentation
      * Passt die Id zu keiner Folie, wird NICHTS geschrieben: lieber ein
      * verlorener Speichervorgang als ein Schreiben auf die falsche Folie.
      */
+    /** Rollen-Kennungen (`setRole`, `logosRole`) an Objekten auf `[a-z0-9_]{1,40}` begrenzen, sonst entfernen (sie erscheinen als Wert und Name in Listen des Editors). */
+    private static function cleanRoles(array $objects): array
+    {
+        foreach ($objects as $k => $o) {
+            if (!is_array($o)) {
+                continue;
+            }
+            foreach (['setRole', 'logosRole'] as $f) {
+                if (array_key_exists($f, $o) && (!is_string($o[$f]) || preg_match('/^[A-Za-z0-9_]{1,40}\z/', $o[$f]) !== 1)) {
+                    unset($o[$f]);
+                }
+            }
+            foreach (['objects', 'children'] as $c) {
+                if (isset($o[$c]) && is_array($o[$c])) {
+                    $o[$c] = self::cleanRoles($o[$c]);
+                }
+            }
+            $objects[$k] = $o;
+        }
+        return $objects;
+    }
+
     public static function saveSlide(string $id, int $index, array $background, array $objects, ?string $transition = null, $autoAdvance = null, ?string $notes = null, ?string $layoutKey = null, ?string $label = null, ?string $layoutSetSlideId = null, ?string $slideId = null): array
     {
         $result = Storage::update(self::dir($id) . '/slides.json', function ($data) use ($index, $slideId, $background, $objects, $transition, $autoAdvance, $notes, $layoutKey, $label, $layoutSetSlideId) {
@@ -340,7 +362,7 @@ class Presentation
                 return $data;
             }
             $data['slides'][$index]['background'] = $background;
-            $data['slides'][$index]['objects'] = $objects;
+            $data['slides'][$index]['objects'] = self::cleanRoles($objects);
             if ($transition !== null) {
                 $data['slides'][$index]['transition'] = $transition;
             }
