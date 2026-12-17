@@ -283,8 +283,20 @@ class Design
             $o['bulletChar'] = self::BULLETS[(string)$s['bullet']];
         }
         // Anführungszeichen (nicht in STYLE_FIELDS: das Objekt trägt kein Feld dafür, der Stil wirkt auf den Text)
+        // Nur Anzeige (Urs 17.12.: «nicht in den Text speichern»): `quotesAuf`/`quotesZu` nennen die ergänzten Zeichen, der Editor nimmt sie beim Speichern wieder weg.
         if (!empty($s['quotes']) && isset($o['text']) && is_string($o['text'])) {
-            $o['text'] = self::mitAnfuehrungszeichen($o['text'], (string)$s['quotes']);
+            $neu = self::mitAnfuehrungszeichen($o['text'], (string)$s['quotes']);
+            if ($neu !== $o['text'] && isset(self::QUOTES[(string)$s['quotes']])) {
+                [$auf, $zu] = self::QUOTES[(string)$s['quotes']];
+                $kern = trim($o['text']);
+                if (str_starts_with($neu, $auf) && !str_starts_with($kern, $auf) && $neu !== $kern . $zu) {
+                    $o['quotesAuf'] = $auf;
+                }
+                if (str_ends_with($neu, $zu) && !str_ends_with($kern, $zu)) {
+                    $o['quotesZu'] = $zu;
+                }
+            }
+            $o['text'] = $neu;
         }
         return $o;
     }

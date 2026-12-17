@@ -392,6 +392,15 @@
   function nodeTextForm(node) {
     return node && node.getAttr('objType') === 'text' ? normTextForm(node.getAttr('textForm')) : null;
   }
+  /** Text zum Speichern: die vom Schriftstil nur zur Anzeige ergänzten Anführungszeichen (quotesAuf/quotesZu) wieder weglassen. */
+  function textOhneStilZeichen(node) {
+    let t = node.text();
+    const auf = node.getAttr('quotesAuf');
+    const zu = node.getAttr('quotesZu');
+    if (auf && t.startsWith(auf)) t = t.slice(auf.length);
+    if (zu && t.endsWith(zu)) t = t.slice(0, t.length - zu.length);
+    return t;
+  }
   /** Spalten des Textobjekts (4.50.0): 1–4, Abstand in em (Standard 0,8). */
   function nodeTextCols(node) {
     const n = node && node.getAttr ? parseInt(node.getAttr('textCols'), 10) : 1;
@@ -6108,6 +6117,8 @@
       node.setAttr('textAnim', normTextAnim(obj.textAnim, obj.animType) || undefined);
       node.setAttr('textStil', normTextStil(obj.textStil) || undefined);
       node.setAttr('textForm', normTextForm(obj.textForm) || undefined);
+      node.setAttr('quotesAuf', typeof obj.quotesAuf === 'string' && obj.quotesAuf ? obj.quotesAuf : undefined);   // 4.52.0: vom Stil ergänzt, nur Anzeige
+      node.setAttr('quotesZu', typeof obj.quotesZu === 'string' && obj.quotesZu ? obj.quotesZu : undefined);
       node.setAttr('bulletChar', typeof obj.bulletChar === 'string' && obj.bulletChar ? obj.bulletChar : undefined);   // 4.51.0: Zeichen kommt vom Stil
       node.setAttr('textCols', obj.textCols > 1 ? Math.min(4, parseInt(obj.textCols, 10) || 1) : undefined);
       node.setAttr('textColGap', obj.textCols > 1 && obj.textColGap != null ? obj.textColGap : undefined);
@@ -6407,7 +6418,7 @@
       const textObj = Object.assign(base, {
         x: Math.round(node.x()), y: Math.round(node.y()),
         w: Math.round(node.width() * node.scaleX()), h: Math.round(node.height() * node.scaleY()),
-        text: node.text(),
+        text: textOhneStilZeichen(node),
         fontFamily: node.fontFamily(),
         fontSize: Math.round(node.fontSize()),
         fontWeight: styleStr.indexOf('bold') !== -1 ? 'bold' : 'normal',

@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.52.0] - 2026-12-17
+### Changed
+- Anführungszeichen des Schriftstils nur zur Anzeige: der Editor schreibt die vom Stil ergänzten Zeichen nicht mehr in den gespeicherten Text (`quotesAuf`/`quotesZu` aus `Design::applyStyle`, `textOhneStilZeichen` beim Speichern). Ein späterer Stilwechsel gilt damit für alle Folien (Urs 17.12., Controller S-2). Schon gespeicherte Zeichen bleiben im Text stehen.
+
 ## [4.51.1] - 2026-12-17
 ### Fixed
 - Aufzählungszeichen: das Zeichen steht in einfachen Anführungszeichen im CSS (doppelte schlossen das style-Attribut und liessen Rand und Einzug der Liste wegfallen; Controller B-1).
