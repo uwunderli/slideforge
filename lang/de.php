@@ -2122,6 +2122,7 @@ return [
     'design.ui_bullet_check' => 'Haken ✓',
     'design.ui_bullet_arrow' => 'Pfeil ➤',
     'design.ui_bullet_none' => 'Keines',
+    'design.ui_role_dup' => 'Doppelte Kennung: {roles}. Jede Kennung darf nur einmal vorkommen, sonst steht im Editor nur das erste Element als Platzhalter zur Verfügung.',
     'design.ui_bold' => 'Fett',
     'design.ui_italic' => 'Kursiv',
     'design.ui_underline' => 'Unterstrichen',

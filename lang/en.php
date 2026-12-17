@@ -2051,6 +2051,7 @@ return [
     'design.ui_bullet_check' => 'Check ✓',
     'design.ui_bullet_arrow' => 'Arrow ➤',
     'design.ui_bullet_none' => 'None',
+    'design.ui_role_dup' => 'Duplicate identifier: {roles}. Each identifier may appear only once, otherwise only the first element is available as a placeholder in the editor.',
     'design.ui_bold' => 'Bold',
     'design.ui_italic' => 'Italic',
     'design.ui_underline' => 'Underline',

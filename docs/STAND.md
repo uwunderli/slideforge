@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **17.12. 4.54.2 (`entwickler/sf-kennung-doppelt`):** Hinweis bei doppelter Kennung im Design. Urs' Design «Schlicht - Logos»: «Bibelvers 1» hat `bibelvers2` (soll `bibelvers1`), «Zitag 4» (Tippfehler im Namen).
 - **17.12. 4.54.1 (`entwickler/sf-platzhalter-aus-design`):** Controller-Auflage X-1/X-2 umgesetzt (Maskieren, Rollen begrenzen/klein).
 - **17.12. 4.54.0 (`entwickler/sf-platzhalter-aus-design`):** Set-Platzhalter aus den Folienelementen des Designs. Offen: Kennungen in Urs' Design: «Bibelvers 1» hat `bibelvers2` (Tippfehler), `listenpunkt`/`bibelstelle1` ≠ Import-Kennungen `list_item`/`scripture_ref`; Zuordnung Folienelement → Import-Rolle nicht gebaut.
 - **17.12. 4.53.2 (`entwickler/sf-vorlagenliste-stabil`):** Vorlagenliste stabil: Fortschritt je Datei gespeichert. Falls es weiter schwankt: Zeit des ersten Öffnens der 16-MB-Sets (Workspace::open) messen; dann Öffnen als Auftrag im Task Manager.

@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.54.2] - 2026-12-17
+### Added
+- Design › Folienelemente: doppelte Kennungen werden mit einem Hinweis angezeigt («Doppelte Kennung: …»), denn sonst steht im Editor nur das erste Element mit dieser Kennung als Set-Platzhalter zur Verfügung (Urs 17.12.: «Bibelvers 2 ist nicht da»). `ASSET_VERSION` 894.
+
 ## [4.54.1] - 2026-12-17
 ### Security
 - Set-Platzhalter-Auswahl: Wert und Name werden für HTML maskiert (die Namen stammen aus dem frei eingebbaren Design, Controller X-1); `setRole`/`logosRole` werden beim Speichern einer Folie auf `[A-Za-z0-9_]{1,40}` begrenzt, sonst entfernt. Rollen im Design werden klein gespeichert (X-2).

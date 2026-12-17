@@ -1992,6 +1992,7 @@ return [
     'design.ui_bullet_check' => 'Coche ✓',
     'design.ui_bullet_arrow' => 'Flèche ➤',
     'design.ui_bullet_none' => 'Aucune',
+    'design.ui_role_dup' => 'Identifiant en double : {roles}. Chaque identifiant ne doit apparaître qu\'une fois, sinon seul le premier élément est disponible comme emplacement dans l\'éditeur.',
     'design.ui_bold' => 'Gras',
     'design.ui_italic' => 'Italique',
     'design.ui_underline' => 'Souligné',

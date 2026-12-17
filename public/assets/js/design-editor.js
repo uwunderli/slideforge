@@ -357,6 +357,19 @@
     var wrap = el('div', {}, [hint(T.elements_hint)]);
     if (!design.elements.length) { wrap.appendChild(empty(T.elements_empty)); }
     else {
+      // Doppelte Kennungen warnen (Urs 17.12.): sonst steht nur das erste Element als Set-Platzhalter zur Verfügung
+      var dupWarn = el('p', { class: 'sf-design__dup', role: 'status', style: 'color:#d9534f;margin:8px 0;' });
+      var checkDup = function () {
+        var seen = {}, dups = [];
+        design.elements.forEach(function (e) {
+          var r = String(e.role || '').toLowerCase();
+          if (r === '') return;
+          if (seen[r] && dups.indexOf(r) === -1) dups.push(r);
+          seen[r] = true;
+        });
+        dupWarn.textContent = dups.length ? T.role_dup.replace('{roles}', dups.join(', ')) : '';
+      };
+      wrap.appendChild(dupWarn);
       wrap.appendChild(table([[T.name], [T.role], [T.style], ['', 'sf-design__col-act']], design.elements.map(function (e, i) {
         var sel = el('select', { 'aria-label': T.style, disabled: RO });
         sel.appendChild(el('option', { value: '', selected: !e.styleId, text: T.style_none }));
@@ -364,7 +377,7 @@
         sel.addEventListener('change', function () { e.styleId = sel.value; changed(); });
         return el('tr', {}, [
           cell(text(e.name, function (v) { e.name = v; changed(); }, T.name)),
-          cell(text(e.role, function (v) { e.role = v; changed(); }, T.role)),
+          cell(text(e.role, function (v) { e.role = v; checkDup(); changed(); }, T.role)),
           cell(sel),
           cell(rowTools(design.elements, i, [btn(T.remove, function () {
             ask(T.confirm_remove.replace('{name}', e.name)).then(function (ok) {
@@ -374,6 +387,7 @@
           })]), 'sf-design__col-act')
         ]);
       })));
+      checkDup();
     }
     wrap.appendChild(addBar(T.add_element, function () {
       design.elements.push({ id: newId(), name: T.new_element, role: 'element_' + newId().slice(0, 6), styleId: '' });
