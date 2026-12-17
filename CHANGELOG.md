@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.47.1] - 2026-12-17
+### Fixed
+- Folie wechseln während des Speicherns: der Editor schrieb den gespeicherten Stand in die danach geöffnete Folie zurück. Die Folie, auf die man klickte, zeigte dann den Inhalt der vorigen («auf die leere Folie geklickt, plötzlich Inhalt drin») und speicherte ihn beim nächsten Mal wirklich. Rückschreiben jetzt in die gespeicherte Folie (nach Id).
+
 ## [4.47.0] - 2026-12-16
 ### Changed
 - Export, Import und «Hintergrund-Video vorbereiten» laufen über Task Manager und Prozess Manager des Hubs (Urs 16.12.: «Jeder Prozess eines Apps wandert in den Task Manager und von da in den Prozess Manager»). Kein eigener Prozessstart mehr (`exec … &`, `setsid`, `proc_open` losgelöst): `BackgroundJob::bestellen` ruft `api/tasks.php?op=lauf`, der Prozess Manager führt `scripts/run-export.php`, `scripts/run-import.php` und `scripts/vorbereiten.php` aus (Manifest `pm-laeufer.json`, Läufer `export`, `import`, `vorbereiten`). Der Lauf steht im Task Manager (App SlideForge) und ist dort stoppbar. Kann der Hub nicht, meldet das Fenster «Prozess Manager nicht verfügbar: …» (kein Rückfall).

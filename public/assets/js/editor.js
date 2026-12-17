@@ -16520,6 +16520,7 @@
     const objects = getTopLevelNodes().map(nodeToObject);
     const background = SF.currentBackground;
     const slideMeta = SF.slides[SF.currentIndex] || {};
+    const savedIndex = SF.currentIndex;   // 4.47.1: Ziel der Rückschreibung merken; während des Speicherns kann die Folie gewechselt werden
     /* Raster: Ribbon-Werte sind Entwurf für Mehrfach-Anwenden — nicht still auf die aktuelle Folie speichern. */
     const transition = SF.editorViewMode === 'grid'
       ? (slideMeta.transition || 'slide')
@@ -16548,12 +16549,15 @@
       const run = api('save_slide', payload);
       SF.saveRun = run.then(() => {}, () => {});
       await run;
-      if (SF.slides[SF.currentIndex]) {
-        SF.slides[SF.currentIndex].background = background;
-        SF.slides[SF.currentIndex].objects = objects;
-        SF.slides[SF.currentIndex].transition = transition;
-        SF.slides[SF.currentIndex].autoAdvance = autoAdvance;
-        SF.slides[SF.currentIndex].notes = notes;
+      /* 4.47.1: in die Folie zurückschreiben, die gespeichert wurde (nach Id), nicht in die gerade offene. Sonst bekam die Folie, auf die man
+         während des Speicherns wechselte, den Inhalt der vorigen (Urs 17.12.: «auf die leere Folie geklickt, plötzlich Inhalt drin»). */
+      const ziel = slideMeta.id ? SF.slides.find((x) => x && x.id === slideMeta.id) : SF.slides[savedIndex];
+      if (ziel) {
+        ziel.background = background;
+        ziel.objects = objects;
+        ziel.transition = transition;
+        ziel.autoAdvance = autoAdvance;
+        ziel.notes = notes;
       }
       setSaveStatus('Gespeichert');
       updateCurrentTabSwatch();
