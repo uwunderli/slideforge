@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **17.12. 4.51.1 (`entwickler/sf-undo-alles-b`):** Controller B-1/S-1/S-1b behoben. Offen S-2: Anführungszeichen werden mit dem Text gespeichert; später geänderter Stil ändert bestehende Folien nicht mehr, Urs prüft im Browser, ob gewollt.
 - **17.12. 4.51.0 (`entwickler/sf-undo-alles-b`, nicht ausgeliefert, im Browser ungeprüft):** Schriftstil-Feld «Aufzählungszeichen» (`bullet` → `bulletChar`). Nicht angepasst: zeilenweise Listen-Animation (`sf-ta-mk`), PPTX-Export.
 - **17.12. 4.50.0 (`entwickler/sf-undo-alles-b`, nicht ausgeliefert, im Browser ungeprüft):** Textfeld mit Spalten (`textCols`, `textColGap`). Offen: Layout-Folie «Überschrift und zwei Inhalte» der Vorlage umbauen (nach Urs' Test), PPTX/PDF-Export.
 - **17.12. 4.49.0 (`entwickler/sf-undo-alles-b` auf 4.48.0, nicht ausgeliefert, im Browser ungeprüft):** Schriftstil-Feld «Anführungszeichen», ergänzt nur fehlende Zeichen (`Design::applyStyle`, wirkt über `Presentation::getSlides` auf Textobjekte mit `styleId`). Wirkt nicht auf Objekte ohne Stilverknüpfung; Vorschau im Design-Editor zeigt die Zeichen noch nicht.

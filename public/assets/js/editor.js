@@ -2398,7 +2398,7 @@
     const prev = String(slide.label || '').trim();
     if (trimmed === prev) return;
     const ids = slideIdsAt([index]);
-    return deckUi('save_label', () => deckInhalt(ids, async () => {
+    return deckUi('save_label:' + (ids[0] || ''), () => deckInhalt(ids, async () => {
       setSaveStatus('Speichere…');
       try {
         const i = slideIndicesOf(ids)[0];
@@ -4195,7 +4195,7 @@
   async function toggleSlidePresentDisabled(index) {
     if (index < 0) return;
     const ids = slideIdsAt([index]);
-    return deckUi('toggle_present', () => deckInhalt(ids, async () => {
+    return deckUi('toggle_present:' + (ids[0] || ''), () => deckInhalt(ids, async () => {
       setSaveStatus('Speichere…');
       const i = slideIndicesOf(ids)[0];
       if (i === undefined) return;
@@ -4524,7 +4524,7 @@
     const transition = getTransitionValue();
     const autoAdvance = ribbonAutoAdvanceValue();
     const ids = slideIdsAt(indices);
-    return deckUi('apply_transition', () => deckInhalt(ids, async () => {
+    return deckUi('apply_transition:' + ids.join(','), () => deckInhalt(ids, async () => {
       setSaveStatus('Speichere…');
       try {
         const res = await api('apply_transition_slides', { indices: slideIndicesOf(ids), transition, autoAdvance });
@@ -16508,7 +16508,9 @@
   async function deckInhalt(ids, fn) {
     const vorher = await deckBegin();
     const r = await fn();
-    if (vorher && ids.length) {
+    /* Nur wenn sich an den betroffenen Folien etwas geändert hat (Abbruch oder Fehler legen keinen leeren Schritt ab). */
+    const wurzel = (liste) => JSON.stringify((liste || []).filter((x) => x && ids.indexOf(x.id) !== -1));
+    if (vorher && ids.length && wurzel(vorher.slides) !== wurzel(SF.slides)) {
       SF.deckUndo.push({ before: vorher.slides, beforeCurrent: vorher.current, after: cloneSlides(SF.slides), afterCurrent: currentSlideId(), inhalt: ids });
       if (SF.deckUndo.length > DECK_HISTORY_MAX) SF.deckUndo.shift();
       SF.deckRedo = [];

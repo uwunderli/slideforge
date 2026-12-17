@@ -2521,7 +2521,7 @@ JS;
             // Aufzählungszeichen des Stils (4.51.0): Zeichen aus der festen Liste Design::BULLETS (kein freier Text ins CSS)
             $bch = (string)($obj['bulletChar'] ?? '');
             if ($bch !== '' && $tsForm === null && in_array($bch, Design::BULLETS, true)) {
-                $lst = $bch === 'none' ? 'none' : '"' . $bch . ' "';
+                $lst = $bch === 'none' ? 'none' : "'" . $bch . " '";   // einfache Anführungszeichen: ein " würde das style-Attribut schliessen (Controller B-1)
                 $content = str_replace('<ul style="', '<ul style="list-style-type:' . $lst . ';', $content);
             }
             /* Dynamisches Textfeld (4.17.0): Marken als <span data-sf-dyn> (DynText::runtimeJs rechnet nach); im Bogen und bei

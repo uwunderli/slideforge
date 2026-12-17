@@ -5,6 +5,11 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.51.1] - 2026-12-17
+### Fixed
+- Aufzählungszeichen: das Zeichen steht in einfachen Anführungszeichen im CSS (doppelte schlossen das style-Attribut und liessen Rand und Einzug der Liste wegfallen; Controller B-1).
+- Zurück/Wiederholen: gleiche Aktion auf zwei verschiedenen Folien kurz nacheinander verwirft die zweite nicht mehr (Schlüssel mit Folien-Id); ein abgebrochener oder fehlgeschlagener Schritt legt keinen leeren Eintrag im Verlauf ab (Controller S-1, S-1b).
+
 ## [4.51.0] - 2026-12-17
 ### Added
 - Schriftstile (Design › Schriftstile): Feld «Aufzählungszeichen» (Punkt, Strich, Quadrat, Kreis, Haken, Pfeil, keines) für die Listenpunkte («- » im Text) von Textobjekten, die mit dem Stil verknüpft sind (Urs 17.12.: «bei Listenpunkt die Listenpunkte dazu»). Wirkt im Editor und in der Präsentation; die zeilenweise Listen-Animation zeigt weiter ihre eigenen Zeichen.
