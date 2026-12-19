@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.54.5] - 2026-12-19
+### Fixed
+- `.cft` aus einem verbundenen Hub (Wunderli) öffnen: «Die Datei liess sich nicht öffnen» (Urs 19.12.). Wahrscheinliche Ursache (aus dem Code, am Server nicht nachgestellt): der Name der neuen .cfs kommt aus dem Titel der .cft und wurde nur von «/» und «\» befreit; FileForge lehnt Namen mit `<>:"|?*`, Punkt/Leerzeichen am Ende, Gerätenamen und über 255 Byte mit `bad_request` ab, bevor der andere Hub etwas sieht. `Workspace::cfsName` bereinigt jetzt alle diese Fälle.
+- Fehlercodes ohne eigenen Text (`bad_request`, `import_failed`, `bad_type`, `ppt_unsupported` u. a.) erscheinen nicht mehr als pauschales «liess sich nicht öffnen»: neue `ff.err.*`-Texte (de), Rückfall auf die Meldungen in `ff_api.php`, sonst der pauschale Text mit dem Code in Klammern.
+- Fehlerprotokoll der `.cft`-Öffnung nennt zusätzlich den Verweis (ohne Dateiinhalt).
+
 ## [4.54.4] - 2026-12-17
 ### Fixed
 - Vorlagenliste «mal alle drei Sets, mal nur eins» (Urs 17.12.): `templates.php` rief bei jedem Aufruf `Presentation::removeOrphanSlideTemplates()` auf, und das löschte die Arbeitskopien der Vorlagen-Sets aus FileForge, weil deren Besitzer `ff` nicht in users.json steht. Der nächste Neuaufbau (alle 60 s) öffnete sie wieder, der nächste Seitenaufruf löschte sie erneut. Arbeitskopien des Besitzers `ff` werden nie mehr als verwaist entfernt. Ursache gefunden durch ha-bkb (Lesebefund Biel).

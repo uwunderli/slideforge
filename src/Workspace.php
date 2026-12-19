@@ -492,9 +492,20 @@ final class Workspace
 
     private static function cfsName(string $name): string
     {
-        $name = trim(str_replace(['/', '\\', "\0"], '-', $name));
+        // 4.54.5: FileForge legt neue Dateien nur mit Windows-tauglichen Namen an (FfPath::newName: keine <>:"|?*, kein Gerätename);
+        // ein Titel wie «Predigt: Neubeginn?» scheiterte sonst mit bad_request (.cft aus verbundenem Hub, 19.12.)
+        $name = trim((string)preg_replace('/[\/\\\\<>:"|?*\x00-\x1f\x7f]/u', '-', $name));
         $name = (string)preg_replace('/\.(cfs|pptx?|odp)\z/i', '', $name);
-        return ($name !== '' ? mb_substr($name, 0, 200) : 'Präsentation') . '.cfs';
+        $name = rtrim($name, '. ');
+        if (preg_match('/^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)(\..*)?$/iu', $name) === 1) {
+            $name = '_' . $name;
+        }
+        $name = mb_substr($name, 0, 200);
+        while (strlen($name) > 240) {   // FileForge: höchstens 255 Byte je Name
+            $name = mb_substr($name, 0, -1);
+        }
+        $name = rtrim($name, '. ');
+        return ($name !== '' ? $name : 'Präsentation') . '.cfs';
     }
 
     /** 4.20.5: Angaben zur zu grossen .cfs für die Meldung (ff_api.php): bytes, grenze, top [{name, bytes, folien}]. @var array<string,mixed> */

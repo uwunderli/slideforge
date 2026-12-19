@@ -66,7 +66,15 @@ $messages = [
 $meldung = static function (string $error) use ($messages): string {
     if (str_starts_with($error, 'ff.err.')) {   // 4.38.2: FileForge-Codes beim Öffnen/Anlegen in (auch verbundenen) Ordnern, nie roh anzeigen
         $t = t($error);
-        return $t !== $error ? $t : t('ff.err.generic');
+        if ($t !== $error) {
+            return $t;
+        }
+        $code = substr($error, 7);
+        if (isset($messages[$code])) {   // 4.54.5: Code mit Text im Meldungsfeld, aber ohne ff.err.*-Eintrag
+            return $messages[$code];
+        }
+        // unbekannter Code: pauschaler Text mit dem Code, damit die Ursache auch ohne Protokoll sichtbar ist
+        return t('ff.err.generic') . (preg_match('/^[a-z0-9_]{1,40}\z/i', $code) === 1 ? ' (' . $code . ')' : '');
     }
     if (isset($messages[$error])) {
         return $messages[$error];
@@ -197,7 +205,8 @@ switch ($action) {
             // .cft (StudyForge): in eine Präsentation (.cfs) im selben Ordner umwandeln (derselbe Importcode wie der Haken) und diese öffnen
             $c = CftFile::convert($person, $s('ref'));
             if (empty($c['ok'])) {
-                error_log('SlideForge: .cft nicht geöffnet (' . $c['error'] . (($c['hint'] ?? '') !== '' ? ': ' . $c['hint'] : '') . ')');
+                // 4.54.5: Code, Hinweis und Verweis (ohne Dateiinhalt) ins Protokoll, damit der Ort des Fehlers sichtbar ist
+                error_log('SlideForge: .cft nicht geöffnet (' . $c['error'] . (($c['hint'] ?? '') !== '' ? ': ' . $c['hint'] : '') . ') ref=' . substr((string)preg_replace('/[\x00-\x1f\x7f]/', '', $s('ref')), 0, 300));
                 $fail(in_array($c['error'], ['cft_invalid', 'cft_version', 'cft_no_slides', 'peer_not_supported'], true) ? $c['error'] : 'ff.err.' . $c['error']);
             }
             $r = Workspace::open($person, (string)$c['ref'], '');   // auch ein Verweis in einem verbundenen Hub; scheitert stat/read, lesbare Meldung
