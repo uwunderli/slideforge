@@ -5,6 +5,11 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.54.7] - 2026-12-19
+
+### Fixed
+- Import (.cft/Haken): eine Bibelstelle-Folie mit mehreren Versen ergab bei Layouts mit nur einem Vers-Platzhalter eine Folie je Vers (`array_chunk($vs, $cap)`). Jetzt bleiben alle Verse auf einer Folie: überzählige Verse stehen zusammen im letzten Platzhalter (Verszahl vor jedem Vers, Referenz als Bereich, z. B. «Psalm 50,9-13»); Folgefolien nur noch über die Vorauswahl des Layouts 4.39.10.
+
 ## [4.54.6] - 2026-12-19
 
 ### Geändert
