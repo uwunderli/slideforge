@@ -5,6 +5,11 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.54.9] - 2026-12-19
+
+### Fixed
+- Import: 4.54.7/4.54.8 griffen nicht bei Layouts, deren Platzhalter-Rollen nicht als Bibelstelle erkannt werden (Urs' Set: `bibelstelle1`/`bibelvers2`, Platzhalterzahl 0): dort lief der Zweig «je Vers eine Folie». Das Zusammenfassen der Verse einer Bibelstelle-Folie gilt jetzt auch dort (Kapazität 1); die Rollenzuordnung selbst bleibt offen (siehe 4.54.0).
+
 ## [4.54.8] - 2026-12-19
 
 ### Changed

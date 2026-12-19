@@ -1362,30 +1362,30 @@ foreach ($in['slides'] as $si => $s) {
     $rSlots = $L['slotObjs']['ref'] ?? [];
     $vSlots = $L['slotObjs']['verse'] ?? [];
     $cap = $L !== null ? max(count($rSlots), count($vSlots)) : 0;
+    // 4.54.7/4.54.9: mehr Verse als Platzhalter → die überzähligen Verse stehen zusammen im letzten Platzhalter derselben Folie (eine Bibelstelle = eine Folie,
+    // nicht ein Vers je Folie); ohne Verszahlen, mit Leerzeichen zu einem Text verbunden, Referenz als Bereich («Psalm 50,9-13»).
+    if ($verseMode === 'slides' && count($vs) > max($cap, 1)) {   // ohne erkannte Vers-Platzhalter (cap 0, z. B. Rollen «bibelstelle1»/«bibelvers2») gilt Kapazität 1
+        $rest = array_slice($vs, max($cap, 1) - 1);
+        $nums = [];
+        $lines = [];
+        foreach ($rest as $rv) {
+            $nm = preg_match('/[,:]\s*(\d+[a-z]?)\s*$/u', $rv['ref'], $mm) === 1 ? $mm[1] : '';
+            $nums[] = $nm;
+            $lines[] = trim($rv['text']);
+        }
+        $r0 = $rest[0]['ref'];
+        $rl = $rest[count($rest) - 1]['ref'];
+        $pre0 = $nums[0] !== '' ? preg_replace('/[,:]\s*\d+[a-z]?\s*$/u', '', $r0) : null;
+        $preL = end($nums) !== '' ? preg_replace('/[,:]\s*\d+[a-z]?\s*$/u', '', $rl) : null;
+        $refAll = $pre0 !== null && $pre0 === $preL
+            ? $r0 . '-' . end($nums)
+            : implode('; ', array_values(array_filter(array_column($rest, 'ref'), static fn($x) => $x !== '')));
+        $merged = ['ref' => $clean($refAll, 200), 'bible' => $rest[0]['bible'], 'text' => implode(' ', array_filter($lines, static fn($x) => $x !== '')), 'style' => $rest[0]['style']];
+        $vs = array_merge(array_slice($vs, 0, max($cap, 1) - 1), [$merged]);
+    }
     if ($verseMode === 'slides' && $cap > 0) {
         // Bibelverse in die Platzhalter des Layouts (4.35.0): Vers k → k-ter Referenz- und k-ter Verstext-Platzhalter; mehr Verse als Platzhalter → weitere
         // Folien mit demselben Layout (je Folie so viele Verse wie Platzhalter); unbenutzte Platzhalter werden weggelassen (nicht mit Platzhaltertext stehen gelassen).
-        // 4.54.7: mehr Verse als Platzhalter → die überzähligen Verse stehen zusammen im letzten Platzhalter derselben Folie (eine Bibelstelle = eine Folie,
-        // nicht ein Vers je Folie); ohne Verszahlen, mit Leerzeichen zu einem Text verbunden, Referenz als Bereich («Psalm 50,9-13»).
-        if (count($vs) > $cap) {
-            $rest = array_slice($vs, $cap - 1);
-            $nums = [];
-            $lines = [];
-            foreach ($rest as $rv) {
-                $nm = preg_match('/[,:]\s*(\d+[a-z]?)\s*$/u', $rv['ref'], $mm) === 1 ? $mm[1] : '';
-                $nums[] = $nm;
-                $lines[] = trim($rv['text']);
-            }
-            $r0 = $rest[0]['ref'];
-            $rl = $rest[count($rest) - 1]['ref'];
-            $pre0 = $nums[0] !== '' ? preg_replace('/[,:]\s*\d+[a-z]?\s*$/u', '', $r0) : null;
-            $preL = end($nums) !== '' ? preg_replace('/[,:]\s*\d+[a-z]?\s*$/u', '', $rl) : null;
-            $refAll = $pre0 !== null && $pre0 === $preL
-                ? $r0 . '-' . end($nums)
-                : implode('; ', array_values(array_filter(array_column($rest, 'ref'), static fn($x) => $x !== '')));
-            $merged = ['ref' => $clean($refAll, 200), 'bible' => $rest[0]['bible'], 'text' => implode(' ', array_filter($lines, static fn($x) => $x !== '')), 'style' => $rest[0]['style']];
-            $vs = array_merge(array_slice($vs, 0, $cap - 1), [$merged]);
-        }
         foreach (array_chunk($vs, $cap) as $grp) {
             if (count($slides) >= SF_IMPORT_MAX_SLIDES) {
                 $fail(422, 'limit', 'zu viele erzeugte Folien (höchstens ' . SF_IMPORT_MAX_SLIDES . ')');

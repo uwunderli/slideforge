@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **19.12. 4.54.9 (`entwickler/sf-verse-zusammen`):** Zusammenfassen der Verse gilt auch ohne erkannte Vers-Platzhalter (Rollen `bibelstelle1`/`bibelvers2` im Set «Schlicht - Logos»). Offen: Rollen-Aliase nicht gebaut.
 - **19.12. 4.54.8 (`entwickler/sf-verse-zusammen`):** zusammengefasste Verse als Fliesstext ohne Verszahlen/Zeilenumbrüche (Urs, Screenshot StudyForge).
 - **19.12. 4.54.7 (`entwickler/sf-verse-zusammen`):** Bibelstelle-Folie mit mehreren Versen bleibt eine Folie (Import, `StudyForgeImport` Vers-Platzhalter). Ungeprüft: Schriftgrösse/Überlauf bei langen Stellen im Browser.
 - **19.12. 4.54.6 (`entwickler/sf-cft-peer`, Urs):** unzulässige Zeichen im Dateinamen der neuen .cfs werden weggelassen statt durch «-» ersetzt (`Workspace::cfsName`).
