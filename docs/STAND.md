@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **19.12. 4.54.8 (`entwickler/sf-verse-zusammen`):** zusammengefasste Verse als Fliesstext ohne Verszahlen/Zeilenumbrüche (Urs, Screenshot StudyForge).
 - **19.12. 4.54.7 (`entwickler/sf-verse-zusammen`):** Bibelstelle-Folie mit mehreren Versen bleibt eine Folie (Import, `StudyForgeImport` Vers-Platzhalter). Ungeprüft: Schriftgrösse/Überlauf bei langen Stellen im Browser.
 - **19.12. 4.54.6 (`entwickler/sf-cft-peer`, Urs):** unzulässige Zeichen im Dateinamen der neuen .cfs werden weggelassen statt durch «-» ersetzt (`Workspace::cfsName`).
 - **19.12. 4.54.5 (`entwickler/sf-cft-peer`):** .cft aus Peer-Hub: Dateiname der neuen .cfs wird FileForge-tauglich bereinigt (Ursache wahrscheinlich, nicht am Server belegt); Fehlercodes mit Text; Protokoll mit ref. Falls es weiter scheitert: error_log-Zeile im Biel-Hub nennt jetzt ref und Code. Kein eigener Hub-Protokoll-Weg in SlideForge (nur error_log).

@@ -1366,7 +1366,7 @@ foreach ($in['slides'] as $si => $s) {
         // Bibelverse in die Platzhalter des Layouts (4.35.0): Vers k → k-ter Referenz- und k-ter Verstext-Platzhalter; mehr Verse als Platzhalter → weitere
         // Folien mit demselben Layout (je Folie so viele Verse wie Platzhalter); unbenutzte Platzhalter werden weggelassen (nicht mit Platzhaltertext stehen gelassen).
         // 4.54.7: mehr Verse als Platzhalter → die überzähligen Verse stehen zusammen im letzten Platzhalter derselben Folie (eine Bibelstelle = eine Folie,
-        // nicht ein Vers je Folie); Verszahl vor jedem Vers, Referenz als Bereich («Psalm 50,9-13»).
+        // nicht ein Vers je Folie); ohne Verszahlen, mit Leerzeichen zu einem Text verbunden, Referenz als Bereich («Psalm 50,9-13»).
         if (count($vs) > $cap) {
             $rest = array_slice($vs, $cap - 1);
             $nums = [];
@@ -1374,7 +1374,7 @@ foreach ($in['slides'] as $si => $s) {
             foreach ($rest as $rv) {
                 $nm = preg_match('/[,:]\s*(\d+[a-z]?)\s*$/u', $rv['ref'], $mm) === 1 ? $mm[1] : '';
                 $nums[] = $nm;
-                $lines[] = ($nm !== '' ? $nm . ' ' : ($rv['ref'] !== '' ? $rv['ref'] . ' ' : '')) . $rv['text'];
+                $lines[] = trim($rv['text']);
             }
             $r0 = $rest[0]['ref'];
             $rl = $rest[count($rest) - 1]['ref'];
@@ -1383,7 +1383,7 @@ foreach ($in['slides'] as $si => $s) {
             $refAll = $pre0 !== null && $pre0 === $preL
                 ? $r0 . '-' . end($nums)
                 : implode('; ', array_values(array_filter(array_column($rest, 'ref'), static fn($x) => $x !== '')));
-            $merged = ['ref' => $clean($refAll, 200), 'bible' => $rest[0]['bible'], 'text' => implode("\n", $lines), 'style' => $rest[0]['style']];
+            $merged = ['ref' => $clean($refAll, 200), 'bible' => $rest[0]['bible'], 'text' => implode(' ', array_filter($lines, static fn($x) => $x !== '')), 'style' => $rest[0]['style']];
             $vs = array_merge(array_slice($vs, 0, $cap - 1), [$merged]);
         }
         foreach (array_chunk($vs, $cap) as $grp) {
