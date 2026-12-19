@@ -2549,9 +2549,12 @@
             updateUI(h);
           });
         } else if (!isPresentLeader && data.live) {
-          if (P.canBroadcast) {
+          if (P.canBroadcast && globalLeaderKind !== 'present') {
             claimPresentLeader();
           } else {
+            // 4.54.10: führt eine andere Referenten-Ansicht, folgen wir ihrer Position, statt die Führung
+            // erzwungen zurückzuholen (zwei Ansichten holten sie sich sonst gegenseitig, Folie sprang hin und her).
+            // Eigene Eingabe holt die Führung weiter über withLeaderControl().
             syncFollowerPosition(data.live);
           }
         }
