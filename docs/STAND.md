@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **19.12. 4.54.6 (`entwickler/sf-cft-peer`, Urs):** unzulässige Zeichen im Dateinamen der neuen .cfs werden weggelassen statt durch «-» ersetzt (`Workspace::cfsName`).
 - **19.12. 4.54.5 (`entwickler/sf-cft-peer`):** .cft aus Peer-Hub: Dateiname der neuen .cfs wird FileForge-tauglich bereinigt (Ursache wahrscheinlich, nicht am Server belegt); Fehlercodes mit Text; Protokoll mit ref. Falls es weiter scheitert: error_log-Zeile im Biel-Hub nennt jetzt ref und Code. Kein eigener Hub-Protokoll-Weg in SlideForge (nur error_log).
 - **17.12. 4.54.4 (`entwickler/sf-arbeitskopien-nicht-loeschen`):** Ursache «launische Vorlagenliste» behoben: Aufräumen löschte die ff-Arbeitskopien bei jedem templates.php-Aufruf.
 - **17.12. 4.54.3 (`entwickler/sf-zeichenabstand-em`):** Design-Vorschau Zeichenabstand in em. Urs' Stile «Text»/«Listenpunkt» haben 0,5 (halbe Schrifthöhe!), wohl px gemeint; muss er auf ca. 0,02 setzen (Folie «Blockzitat / Illustration» zeigt es).

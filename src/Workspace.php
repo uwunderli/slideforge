@@ -494,7 +494,11 @@ final class Workspace
     {
         // 4.54.5: FileForge legt neue Dateien nur mit Windows-tauglichen Namen an (FfPath::newName: keine <>:"|?*, kein Gerätename);
         // ein Titel wie «Predigt: Neubeginn?» scheiterte sonst mit bad_request (.cft aus verbundenem Hub, 19.12.)
-        $name = trim((string)preg_replace('/[\/\\\\<>:"|?*\x00-\x1f\x7f]/u', '-', $name));
+        // 4.54.6 (Urs 19.12.): Zeichen, die FileForge nicht annimmt, werden weggelassen («Was kann ich Jesus geben?» → «Was kann ich Jesus geben.cfs»);
+        // nur Schrägstriche trennen Wörter und werden zu «-»; mehrfache Leerzeichen zusammenziehen
+        $name = (string)preg_replace('/[\/\\\\]+/u', '-', $name);
+        $name = (string)preg_replace('/[<>:"|?*\x00-\x1f\x7f]/u', '', $name);
+        $name = trim((string)preg_replace('/ {2,}/u', ' ', $name));
         $name = (string)preg_replace('/\.(cfs|pptx?|odp)\z/i', '', $name);
         $name = rtrim($name, '. ');
         if (preg_match('/^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)(\..*)?$/iu', $name) === 1) {
