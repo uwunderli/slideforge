@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.54.17] - 2026-12-27
+- Text bearbeiten (Maus, Touch, Stift): Tipp auf ein gewähltes Textobjekt startet die Bearbeitung mit der Schreibmarke an der getippten Stelle; Doppeltipp markiert das Wort, Dreifachtipp den ganzen Text. Verschieben des Objekts bleibt unverändert.
+
 ## [4.54.16] - 2026-12-27
 - Editor: Vorhören-Zeile bleibt in der Panelbreite (Knopf, Regler, Zeit), Regler ziehbar ohne Zurückspringen; Text bearbeiten setzt die Schreibmarke an die getippte Stelle statt alles zu markieren; Markierung im Textmodus ist lesbar.
 

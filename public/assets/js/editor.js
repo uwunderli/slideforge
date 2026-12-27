@@ -7294,7 +7294,13 @@
       if (formatPinselZiel(node)) return;   // 4.10.0: Pinsel-Modus überträgt das Format statt zu wählen
       if (e.evt.shiftKey) toggleSelectNode(node);
       else if (e.evt.ctrlKey || e.evt.metaKey) selectDeeperAtPointer(node);
-      else selectNodes([node]);
+      else {
+        /* 4.54.17: Tipp auf ein bereits (allein) gewähltes Textobjekt startet die Textbearbeitung mit der Schreibmarke an der
+           getippten Stelle. Konva feuert click/tap nur ohne Ziehen (dragDistance), Verschieben bleibt also Verschieben. */
+        const warGewaehlt = SF.selectedNodes.length === 1 && SF.selectedNodes[0] === node;
+        selectNodes([node]);
+        if (warGewaehlt && node.getAttr('objType') === 'text' && !SF.inlineEdit) editTextInline(node, e.evt);
+      }
     });
     node.on('dragmove', () => {
       if (isObjectGroup(node)) {
@@ -7330,7 +7336,12 @@
       refreshPropsPanel();
     });
     if (node.getAttr('objType') === 'text') {
-      node.on('dblclick dbltap', (ev) => editTextInline(node, ev && ev.evt));
+      node.on('dblclick dbltap', (ev) => {
+        /* 4.54.17: läuft die Bearbeitung schon (der zweite Tipp hat sie gestartet), markiert der Doppeltipp das Wort an der Stelle. */
+        const ie = SF.inlineEdit;
+        if (ie && ie.node === node) ie.wortAn(ev && ev.evt);
+        else editTextInline(node, ev && ev.evt, true);
+      });
     }
     if (node.getAttr('objType') === 'table') {
       node.on('dblclick dbltap', () => editTableCell(node));
@@ -7487,7 +7498,36 @@
     if (dynTick % 20 === 0 || knoten.some((n) => String(n.text() || '').indexOf('{countdown:') !== -1)) SF.layer.batchDraw();
   }, 1000);
 
-  function editTextInline(node, ptrEv) {
+  /** Bereich an der Zeigerposition (Maus, Touch, Stift) im Feld el; null, wenn nicht ermittelbar. */
+  function textBereichAmZeiger(el, ptrEv) {
+    const pt = ptrEv && (ptrEv.changedTouches && ptrEv.changedTouches[0] ? ptrEv.changedTouches[0] : ptrEv);
+    if (!pt || !Number.isFinite(pt.clientX) || !Number.isFinite(pt.clientY)) return null;
+    let rg = null;
+    if (document.caretPositionFromPoint) {
+      const cp = document.caretPositionFromPoint(pt.clientX, pt.clientY);
+      if (cp && el.contains(cp.offsetNode)) { rg = document.createRange(); rg.setStart(cp.offsetNode, cp.offset); rg.collapse(true); }
+    } else if (document.caretRangeFromPoint) {
+      const cr = document.caretRangeFromPoint(pt.clientX, pt.clientY);
+      if (cr && el.contains(cr.startContainer)) rg = cr;
+    }
+    return rg;
+  }
+  /** Zusammengeklappten Bereich auf das Wort ausdehnen (Buchstaben/Ziffern); kein Wort an der Stelle: unverändert. */
+  function textWortAusdehnen(rg) {
+    const n = rg && rg.startContainer;
+    if (!n || n.nodeType !== 3) return rg;
+    const t = n.nodeValue;
+    const w = (c) => !!c && /[\p{L}\p{N}_]/u.test(c);
+    let a = rg.startOffset, b = a;
+    if (!w(t[a]) && !w(t[a - 1])) return rg;
+    while (a > 0 && w(t[a - 1])) a--;
+    while (b < t.length && w(t[b])) b++;
+    rg.setStart(n, a);
+    rg.setEnd(n, b);
+    return rg;
+  }
+
+  function editTextInline(node, ptrEv, wort) {
     if (!window.SfMarkup || !window.SfRichEdit) { editTextInlineRaw(node); return; }
     if (SF.inlineEdit) SF.inlineEdit.finish(true);
     selectNode(node);
@@ -7542,16 +7582,10 @@
       let rg = null;
       /* 4.54.16: Einstieg per Doppelklick/Doppeltipp (Maus, Touch, Stift) setzt die Schreibmarke an die getippte Stelle;
          vorher markierte jeder Einstieg den ganzen Text, ein weiterer Tipp ersetzte ihn. Ohne Zeigerposition (Rechtschreib-Sprung): alles markiert. */
-      const pt = ptrEv && (ptrEv.changedTouches && ptrEv.changedTouches[0] ? ptrEv.changedTouches[0] : ptrEv);
-      if (pt && Number.isFinite(pt.clientX) && Number.isFinite(pt.clientY)) {
-        if (document.caretPositionFromPoint) {
-          const cp = document.caretPositionFromPoint(pt.clientX, pt.clientY);
-          if (cp && el.contains(cp.offsetNode)) { rg = document.createRange(); rg.setStart(cp.offsetNode, cp.offset); rg.collapse(true); }
-        } else if (document.caretRangeFromPoint) {
-          const cr = document.caretRangeFromPoint(pt.clientX, pt.clientY);
-          if (cr && el.contains(cr.startContainer)) rg = cr;
-        }
+      if (ptrEv && (Number.isFinite(ptrEv.clientX) || (ptrEv.changedTouches && ptrEv.changedTouches[0]))) {
+        rg = textBereichAmZeiger(el, ptrEv);
         if (!rg) { rg = document.createRange(); rg.selectNodeContents(el); rg.collapse(false); }
+        else if (wort) textWortAusdehnen(rg);
       } else {
         rg = document.createRange();
         rg.selectNodeContents(el);
@@ -7565,6 +7599,17 @@
     const ie = {
       node, el, restyle,
       markDirty() { dirty = true; },
+      /** Doppeltipp/-klick: Wort an der Zeigerposition markieren. */
+      wortAn(evt) {
+        try {
+          const rg = textBereichAmZeiger(el, evt);
+          if (!rg) return;
+          textWortAusdehnen(rg);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(rg);
+        } catch (err) { /* Komfort */ }
+      },
       base,
       /* T4: Format-Bedienelemente, die die Bearbeitung nicht beenden */
       keepZone: (t) => !!(t && t.closest && inlineEditKeepZone(t)),
@@ -7677,6 +7722,18 @@
       finish(true);
     }
     el.addEventListener('input', () => { dirty = true; });
+    /* 4.54.17: Doppelklick/-tipp markiert das Wort, Dreifachklick/-tipp den ganzen Text des Felds (Maus, Touch, Stift gleich). */
+    el.addEventListener('dblclick', (e) => { ie.wortAn(e); });
+    el.addEventListener('click', (e) => {
+      if (e.detail < 3) return;
+      try {
+        const rg = document.createRange();
+        rg.selectNodeContents(el);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(rg);
+      } catch (err) { /* Komfort */ }
+    });
     el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); return; }
       if (e.key === 'Enter' && !e.isComposing && !e.ctrlKey && !e.metaKey && !e.altKey) {
