@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **27.12. 4.54.11 (`entwickler/audio-ueber-folien`, auf 4.54.10 = 7151bc0, nicht ausgeliefert):** Audio/Video-Eigenschaft `keepPlaying` («Über Folienwechsel weiterspielen»): Renderer `data-keep-playing`, `sfResetMedia` überspringt laufende Medien (Exporter.php), Konsole behält Uhr und zeigt laufende Medien anderer Folien (present.js), Zuschauer stoppt bei «blank». Offen: Browser/Gerät ungeprüft; Live-Inhaltsabgleich (Editor-Kanal, geänderte Folie) ersetzt die Section und stoppt das Medium darin.
+
 - **19.12. 4.54.10 (`entwickler/sf-fuehrung`):** Hin-und-Her zwischen Rechner und Tablet: present.js zog bei jedem Poll `claim_leader` (erzwungen) gegen eine andere Present-Ansicht; jetzt folgt sie. Offen: zweiter «toter» Client (Hintergrund-Tab/Presenter-Fenster am Rechner?) unbelegt.
 - **19.12. 4.54.9 (`entwickler/sf-verse-zusammen`):** Zusammenfassen der Verse gilt auch ohne erkannte Vers-Platzhalter (Rollen `bibelstelle1`/`bibelvers2` im Set «Schlicht - Logos»). Offen: Rollen-Aliase nicht gebaut.
 - **19.12. 4.54.8 (`entwickler/sf-verse-zusammen`):** zusammengefasste Verse als Fliesstext ohne Verszahlen/Zeilenumbrüche (Urs, Screenshot StudyForge).

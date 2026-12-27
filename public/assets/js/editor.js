@@ -6193,6 +6193,7 @@
       group.setAttr('playDelay', obj.playDelay || 0);
       group.setAttr('hideControls', !!obj.hideControls);
       group.setAttr('loop', !!obj.loop);
+      group.setAttr('keepPlaying', !!obj.keepPlaying);
       if (obj.mediaRef) group.setAttr('mediaRef', obj.mediaRef);
       if (obj.poster) group.setAttr('poster', obj.poster);
       else if (SF.canEdit && obj.src) standbildFuerKnoten(group);
@@ -6216,6 +6217,7 @@
       group.setAttr('playDelay', obj.playDelay || 0);
       group.setAttr('hideControls', !!obj.hideControls);
       group.setAttr('loop', !!obj.loop);
+      group.setAttr('keepPlaying', !!obj.keepPlaying);
       return group;
     }
     if (obj.type === 'shape') {
@@ -6538,6 +6540,7 @@
         playDelay: node.getAttr('playDelay') || 0,
         hideControls: !!node.getAttr('hideControls'),
         loop: !!node.getAttr('loop'),
+        keepPlaying: !!node.getAttr('keepPlaying'),
       };
       if (node.getAttr('mediaRef')) videoData.mediaRef = node.getAttr('mediaRef');
       if (node.getAttr('poster')) videoData.poster = node.getAttr('poster');
@@ -6562,6 +6565,7 @@
         playDelay: node.getAttr('playDelay') || 0,
         hideControls: !!node.getAttr('hideControls'),
         loop: !!node.getAttr('loop'),
+        keepPlaying: !!node.getAttr('keepPlaying'),
       });
     }
     if (type === 'objectGroup') {
@@ -10853,6 +10857,8 @@
       }
       html += '<label style="display:flex; align-items:center; gap:8px; margin-top:10px;"><input type="checkbox" id="p_hideControls" style="width:auto;" ' + (obj.hideControls ? 'checked' : '') + '> ' + I.hideControls + '</label>';
       html += '<label style="display:flex; align-items:center; gap:8px; margin-top:8px;"><input type="checkbox" id="p_loop" style="width:auto;" ' + (obj.loop ? 'checked' : '') + '> ' + I.loop + '</label>';
+      html += '<label style="display:flex; align-items:center; gap:8px; margin-top:8px;"><input type="checkbox" id="p_keepPlaying" style="width:auto;" ' + (obj.keepPlaying ? 'checked' : '') + '> ' + I.keepPlaying + '</label>';
+      html += '<div class="props-video-note">' + I.keepPlayingHint + '</div>';
       html += '<div class="props-video-note">' + I.playTriggerHint + '</div>';
       if (!isAudio) html += vzHtml(obj, 'vz');
     }
@@ -13816,6 +13822,10 @@
       });
       on('p_loop', 'change', (e) => {
         node.setAttr('loop', e.target.checked);
+        scheduleSave();
+      });
+      on('p_keepPlaying', 'change', (e) => {
+        node.setAttr('keepPlaying', e.target.checked);
         scheduleSave();
       });
       if (type === 'video') wireVideoZeit(vidZeitZugriff(node));

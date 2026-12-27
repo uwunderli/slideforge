@@ -674,6 +674,8 @@ return [
     'props.play_delay' => "Délai (ms) après l'apparition de la diapositive",
     'props.hide_controls' => 'Masquer les contrôles',
     'props.loop' => 'Lecture en boucle',
+    'props.keep_playing' => 'Continuer la lecture lors du changement de diapositive',
+    'props.keep_playing_hint' => 'Si le média est en lecture, il continue à la diapositive suivante (fin, arrêt ou pause dans la console).',
     'props.duplicate' => 'Dupliquer',
     'props.copy' => 'Copier',
     'props.cut' => 'Couper',

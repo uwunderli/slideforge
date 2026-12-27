@@ -713,6 +713,8 @@ return [
     'props.play_delay' => 'Delay (ms) after the slide appears',
     'props.hide_controls' => 'Hide controls',
     'props.loop' => 'Loop playback',
+    'props.keep_playing' => 'Keep playing across slide changes',
+    'props.keep_playing_hint' => 'If the media is playing, it keeps playing when you advance to the next slide (it ends at the end, on stop or pause in the console).',
     'props.duplicate' => 'Duplicate',
     'props.copy' => 'Copy',
     'props.cut' => 'Cut',

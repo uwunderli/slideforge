@@ -416,6 +416,24 @@ JS : '';
       d.forEach(function (x, k) { m = Math.max(m, zeit(x) + zeit(v[k % v.length])); });
       return Math.min(10000, Math.max(0, m));
     }
+    /* 4.54.11: Medium mit data-keep-playing läuft beim Folienwechsel weiter (nicht pausieren/zurückspulen), solange es spielt.
+       Zuschauer/Export: echtes Abspielen; Konsole (stumm, Uhr in present.js): Rückfrage beim Eltern-Fenster. */
+    function sfKeepPlayingActive(el) {
+      if (!el || !el.hasAttribute('data-keep-playing')) return false;
+      if (window.SF_MEDIA_AUDIBLE === false) {
+        try {
+          var mid = el.getAttribute('data-media-id');
+          return !!(mid && window.parent && window.parent !== window && typeof window.parent.sfConsoleMediaPlaying === 'function' && window.parent.sfConsoleMediaPlaying(mid));
+        } catch (err) { return false; }
+      }
+      return !el.paused && !el.ended;
+    }
+    /* Ende der Präsentation: alle weiterlaufenden Medien anhalten. */
+    function sfStopKeepPlaying() {
+      document.querySelectorAll('[data-keep-playing]').forEach(function (el) {
+        try { el.pause(); el.currentTime = 0; } catch (err) {}
+      });
+    }
     function sfResetMedia(slideEl) {
       if (!slideEl) return;
       /* 4.20.10: Hintergrund-Video liegt seit 4.20.8 in der Folie. Sofort auf 0 (und videoJs zurück auf In) liess das Bild der
@@ -426,6 +444,7 @@ JS : '';
          oder ist die Folie wieder da, wird nicht gespult. Ton wird wie bisher sofort zurückgestellt (nicht sichtbar). */
       var warten = Math.max(2500, sfUebergangMs(slideEl) + 400);
       slideEl.querySelectorAll('video, audio').forEach(function (el) {
+        if (sfKeepPlayingActive(el)) return;
         el.pause();
         if (el.tagName === 'VIDEO') {
           setTimeout(function () {

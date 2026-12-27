@@ -2653,7 +2653,8 @@ JS;
             $nativControls = empty($obj['hideControls']) && !$vBearbeitet;
             $extraAttrs = ' preload="auto"' . ($nativControls ? ' controls' : '')
                 . (!empty($obj['loop']) ? ' loop' : '') . ' ' . $mediaId
-                . ' data-play-trigger="' . h($trigger) . '"';
+                . ' data-play-trigger="' . h($trigger) . '"'
+                . (!empty($obj['keepPlaying']) ? ' data-keep-playing="1"' : '');   /* 4.54.11: läuft über Folienwechsel weiter (sfResetMedia, Konsole) */
             if ($trigger === 'timed') {
                 $delay = max(0, (int)($obj['playDelay'] ?? 0));
                 $extraAttrs .= ' data-play-delay="' . $delay . '"';

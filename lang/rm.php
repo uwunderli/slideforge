@@ -667,6 +667,8 @@ return [
     'props.play_delay' => 'Retard (ms) suenter che la slide appare',
     'props.hide_controls' => 'Zuppar controllas',
     'props.loop' => 'Reproducziun en loop',
+    'props.keep_playing' => 'Cuntinuar a reproducir tar il midar da slide',
+    'props.keep_playing_hint' => 'Sch\'il medium vegn reproducì, cuntinuescha el sin la proxima slide (finescha a la fin, cun stop u pausa en la consola).',
     'props.duplicate' => 'Duplicar',
     'props.copy' => 'Copiar',
     'props.cut' => 'Tagliar',

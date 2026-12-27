@@ -330,6 +330,7 @@ html,body{margin:0;height:100%;background:#000;} .sf-object{color:#fff;}
     var lastBlank = false;
     function zeigeSchwarz(an) {
       lastBlank = an;
+      if (an && typeof sfStopKeepPlaying === 'function') sfStopKeepPlaying();   // 4.54.11: Ende der Präsentation beendet weiterlaufende Medien
       var el = document.getElementById('sfEndBlank');
       if (el) el.classList.toggle('on', an);
     }

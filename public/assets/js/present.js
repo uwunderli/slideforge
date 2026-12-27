@@ -1732,12 +1732,28 @@
   const consoleMediaClock = Object.create(null);
 
   function clearConsoleMediaClocks() {
-    Object.keys(consoleMediaClock).forEach((k) => { delete consoleMediaClock[k]; });
+    /* 4.54.11: Uhr eines weiterlaufenden Mediums (Eigenschaft keepPlaying) überlebt den Folienwechsel. */
+    Object.keys(consoleMediaClock).forEach((k) => {
+      if (consoleKeepPlaying(k)) return;
+      delete consoleMediaClock[k];
+    });
   }
 
   function consoleMediaPlaying(mediaId) {
     return !!(consoleMediaClock[mediaId] && consoleMediaClock[mediaId].playing);
   }
+
+  /** Medium mit keepPlaying, dessen Konsole-Uhr noch läuft (Ende der Datei beendet sie). */
+  function consoleKeepPlaying(mediaId) {
+    const c = consoleMediaClock[mediaId];
+    if (!c || !c.playing) return false;
+    const el = findLocalMediaEl(mediaId);
+    if (!el || !el.hasAttribute('data-keep-playing')) return false;
+    consoleMediaNow(mediaId, el);   // setzt playing=false, wenn die Dauer erreicht ist
+    return !!c.playing;
+  }
+  // Konsole-Frame (present_frame.php, sfResetMedia) fragt hier nach.
+  window.sfConsoleMediaPlaying = consoleKeepPlaying;
 
   function consoleMediaNow(mediaId, el) {
     const c = consoleMediaClock[mediaId];
@@ -2059,6 +2075,11 @@
       mediaEls = slide
         ? Array.from(slide.querySelectorAll('audio[data-media-id], video[data-media-id]'))
         : [];
+      /* 4.54.11: laufende keepPlaying-Medien anderer Folien bleiben in der Liste (▶⏸⏹, Position). */
+      const doc = mainFrame.contentDocument;
+      doc.querySelectorAll('.reveal .slides > section audio[data-keep-playing][data-media-id], .reveal .slides > section video[data-keep-playing][data-media-id]').forEach((el) => {
+        if (mediaEls.indexOf(el) === -1 && consoleKeepPlaying(el.getAttribute('data-media-id'))) mediaEls.push(el);
+      });
     } catch (e) { /* Frame evtl. noch nicht bereit */ }
 
     const show = userWants && mediaEls.length > 0;

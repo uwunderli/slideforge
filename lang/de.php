@@ -810,6 +810,8 @@ return [
     'props.play_delay' => 'Verzögerung (ms) nachdem die Folie erscheint',
     'props.hide_controls' => 'Steuerelemente ausblenden',
     'props.loop' => 'In Dauerschleife wiederholen',
+    'props.keep_playing' => 'Über Folienwechsel weiterspielen',
+    'props.keep_playing_hint' => 'Läuft das Medium, spielt es beim Weiterschalten auf die nächste Folie weiter (Ende, Stopp oder Pause in der Konsole beendet es).',
     'props.duplicate' => 'Duplizieren',
     'props.copy' => 'Kopieren',
     'props.cut' => 'Ausschneiden',

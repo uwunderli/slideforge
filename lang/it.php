@@ -667,6 +667,8 @@ return [
     'props.play_delay' => 'Ritardo (ms) dopo la comparsa della diapositiva',
     'props.hide_controls' => 'Nascondi controlli',
     'props.loop' => 'Riproduzione in loop',
+    'props.keep_playing' => 'Continua la riproduzione al cambio di diapositiva',
+    'props.keep_playing_hint' => 'Se il media è in riproduzione, continua alla diapositiva successiva (termina alla fine, con stop o pausa nella console).',
     'props.duplicate' => 'Duplica',
     'props.copy' => 'Copia',
     'props.cut' => 'Taglia',
