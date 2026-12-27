@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.54.12] - 2026-12-27
+- Weiterspielen über Folienwechsel: Reveal pausierte das Medium trotzdem (data-ignore fehlte), und die Rückfrage «Auf dieser Folie läuft noch eine Mediendatei» kam weiter. Beides behoben.
+
 ## [4.54.11] - 2026-12-27
 - Audio und Video: neue Eigenschaft «Über Folienwechsel weiterspielen» (`keepPlaying`, Standard aus). Ein laufendes Medium wird beim Weiterschalten nicht mehr pausiert und zurückgespult; es läuft bis zum Ende, bis Stopp/Pause in der Konsole oder bis zum Ende der Präsentation. Die Konsole zeigt es mit ▶⏸⏹ und Position auch auf den Folgefolien.
 

@@ -2654,7 +2654,7 @@ JS;
             $extraAttrs = ' preload="auto"' . ($nativControls ? ' controls' : '')
                 . (!empty($obj['loop']) ? ' loop' : '') . ' ' . $mediaId
                 . ' data-play-trigger="' . h($trigger) . '"'
-                . (!empty($obj['keepPlaying']) ? ' data-keep-playing="1"' : '');   /* 4.54.11: läuft über Folienwechsel weiter (sfResetMedia, Konsole) */
+                . (!empty($obj['keepPlaying']) ? ' data-keep-playing="1" data-ignore' : '');   /* 4.54.11: läuft über Folienwechsel weiter (sfResetMedia, Konsole); 4.54.12: data-ignore, sonst pausiert Reveal (stopEmbeddedContent) */
             if ($trigger === 'timed') {
                 $delay = max(0, (int)($obj['playDelay'] ?? 0));
                 $extraAttrs .= ' data-play-delay="' . $delay . '"';

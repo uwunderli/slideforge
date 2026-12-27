@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **27.12. 4.54.12 (`entwickler/audio-hotfix`, auf 4.54.11 = 378c00f):** Hotfix keepPlaying: `data-ignore` am Medium (Reveal 5.1.0 stopEmbeddedContent pausiert sonst), Leave-Rückfrage nimmt keepPlaying-Medien aus. Reveal startet paused-by-reveal nirgends neu. Offen: Gerätetest.
+
 - **27.12. 4.54.11 (`entwickler/audio-ueber-folien`, auf 4.54.10 = 7151bc0, nicht ausgeliefert):** Audio/Video-Eigenschaft `keepPlaying` («Über Folienwechsel weiterspielen»): Renderer `data-keep-playing`, `sfResetMedia` überspringt laufende Medien (Exporter.php), Konsole behält Uhr und zeigt laufende Medien anderer Folien (present.js), Zuschauer stoppt bei «blank». Offen: Browser/Gerät ungeprüft; Live-Inhaltsabgleich (Editor-Kanal, geänderte Folie) ersetzt die Section und stoppt das Medium darin.
 
 - **19.12. 4.54.10 (`entwickler/sf-fuehrung`):** Hin-und-Her zwischen Rechner und Tablet: present.js zog bei jedem Poll `claim_leader` (erzwungen) gegen eine andere Present-Ansicht; jetzt folgt sie. Offen: zweiter «toter» Client (Hintergrund-Tab/Presenter-Fenster am Rechner?) unbelegt.

@@ -1873,6 +1873,7 @@
     if (!slide) return false;
     return Array.from(slide.querySelectorAll('video, audio')).some((el) => {
       try {
+        if (el.hasAttribute('data-keep-playing')) return false;   // 4.54.12: läuft über den Folienwechsel weiter, keine Rückfrage
         const mid = el.getAttribute('data-media-id');
         if (mid && consoleMediaPlaying(mid)) return true;
         return el.tagName === 'VIDEO' && !el.paused && !el.ended && el.readyState > 0;
