@@ -12168,11 +12168,17 @@ select.sf-fsel-native { display: none !important; }
 .sf-ta-wahl .sf-ts-tile { min-height: 50px; }
 .sf-ta-wahl .sf-ta-wahl-ico svg { width: 22px; height: 22px; display: block; }
 
-/* 4.54.16: Vorhören im Eigenschaftspanel — eine Zeile, alles innerhalb der Panelbreite (globale .props-section input[type=range]{width:100%} neutralisiert). */
-.sf-vorhoer { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; width: 100%; max-width: 100%; box-sizing: border-box; margin-top: 8px; min-width: 0; }
-.sf-vorhoer .sf-vorhoer-btn { flex: 0 0 auto; width: auto; min-width: 2.2em; margin: 0; }
-.sf-vorhoer .sf-vorhoer-pos { flex: 1 1 0; width: auto; min-width: 0; height: 28px; margin: 0; padding: 0; box-sizing: border-box; touch-action: none; accent-color: var(--accent); }
-.sf-vorhoer .sf-vorhoer-zeit { flex: 0 0 auto; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 0.75rem; color: var(--text-muted); }
+/* 4.54.16/18: Vorhören im Eigenschaftspanel — eine Zeile innerhalb der Panelbreite. Ursache der Überbreite (4.54.17):
+   `.props-object-widgets .ribbon-object-shapes-content .button-sm { width:100% }` zog den Knopf auf volle Breite und schob Regler und Zeit hinaus
+   (Spezifität 0,3,0); darum hat der Knopf kein button-sm mehr und die Regeln unten stehen mit höherer Spezifität. */
+.props-object-widgets .ribbon-object-shapes-content .sf-vorhoer,
+.sf-vorhoer { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; margin-top: 8px; overflow: hidden; }
+.props-object-widgets .ribbon-object-shapes-content .sf-vorhoer .sf-vorhoer-btn,
+.sf-vorhoer .sf-vorhoer-btn { flex: 0 0 auto; width: auto; max-width: none; min-width: 2.2em; margin: 0; white-space: nowrap; }
+.props-object-widgets .ribbon-object-shapes-content .sf-vorhoer .sf-vorhoer-pos,
+.sf-vorhoer .sf-vorhoer-pos { flex: 1 1 0; width: auto; max-width: 100%; min-width: 0; height: 28px; margin: 0; padding: 0; box-sizing: border-box; touch-action: none; accent-color: var(--accent); }
+.props-object-widgets .ribbon-object-shapes-content .sf-vorhoer .sf-vorhoer-zeit,
+.sf-vorhoer .sf-vorhoer-zeit { flex: 0 0 auto; width: auto; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 0.75rem; color: var(--text-muted); }
 
 /* 4.54.16: lesbare Markierung im Editor-Textmodus (auf dunklem Layout war sie dunkel mit schwarzer Schrift); nur Editor, nicht Präsentation. */
 .sf-inline-rich { --sf-sel-bg: #2b7de9; --sf-sel-fg: #ffffff; }

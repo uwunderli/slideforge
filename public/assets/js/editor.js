@@ -10980,7 +10980,7 @@
       html += '<div class="props-video-note">' + I.mediaPlaceholderHint.replace(/\{type\}/g, isAudio ? I.mediaAudio : I.mediaVideo) + '</div>';
       if (obj.src) {
         html += '<div class="sf-vorhoer">'
-          + '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm sf-vorhoer-btn" id="vorhoerBtn" aria-label="' + escapeHtml(I.vorhoeren) + '" title="' + escapeHtml(I.vorhoeren) + '">&#9654;</button>'
+          + '<button type="button" class="button hub-btn hub-btn--ghost hub-btn--sm sf-vorhoer-btn" id="vorhoerBtn" aria-label="' + escapeHtml(I.vorhoeren) + '" title="' + escapeHtml(I.vorhoeren) + '">&#9654;</button>'
           + '<input type="range" id="vorhoerPos" class="sf-vorhoer-pos" min="0" max="0" step="0.1" value="0" aria-label="' + escapeHtml(I.vorhoerenPos) + '" disabled>'
           + '<span id="vorhoerZeit" class="sf-vorhoer-zeit" aria-live="off">0:00 / &ndash;</span></div>';
       }
