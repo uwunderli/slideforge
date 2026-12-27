@@ -10590,7 +10590,39 @@
     syncRibbonObjectDelete();
   }
 
+  /* 4.54.13: Vorhören im Eigenschaftspanel (Audio/Video), nur im Editor; endet beim Neuaufbau des Panels (Auswahl-/Folienwechsel). */
+  let vorhoerEl = null;
+  function vorhoerStopp() {
+    if (!vorhoerEl) return;
+    try { vorhoerEl.pause(); } catch (e) { /* ignore */ }
+    vorhoerEl = null;
+  }
+  function vorhoerZeitText(sec) {
+    if (!Number.isFinite(sec) || sec < 0) return '&ndash;';
+    const s = Math.floor(sec);
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  function vorhoerAnschliessen(src) {
+    const btn = document.getElementById('vorhoerBtn');
+    const zeit = document.getElementById('vorhoerZeit');
+    if (!btn || !zeit || !src) return;
+    const zeigen = () => {
+      const a = vorhoerEl;
+      zeit.innerHTML = vorhoerZeitText(a ? a.currentTime : 0) + ' / ' + vorhoerZeitText(a ? a.duration : NaN);
+      btn.innerHTML = a && !a.paused ? '&#9724;' : '&#9654;';
+    };
+    btn.addEventListener('click', () => {
+      if (vorhoerEl) { vorhoerStopp(); zeigen(); return; }
+      const a = new Audio(src);
+      vorhoerEl = a;
+      ['timeupdate', 'loadedmetadata', 'play', 'pause'].forEach((ev) => a.addEventListener(ev, zeigen));
+      a.addEventListener('ended', () => { if (vorhoerEl === a) vorhoerEl = null; zeigen(); });
+      a.play().catch(() => { if (vorhoerEl === a) vorhoerEl = null; zeigen(); });
+    });
+  }
+
   function refreshPropsPanel() {
+    vorhoerStopp();
     const textPanel = document.getElementById('propsTextStilPanel');
     const templatesPanel = document.getElementById('propsTextTemplatesPanel');
     const positionPanel = document.getElementById('propsPositionPanel');
@@ -10850,6 +10882,11 @@
     if (obj.type === 'video' || obj.type === 'audio') {
       const isAudio = obj.type === 'audio';
       html += '<div class="props-video-note">' + I.mediaPlaceholderHint.replace('{type}', isAudio ? I.mediaAudio : I.mediaVideo) + '</div>';
+      if (obj.src) {
+        html += '<div class="props-video-note" style="display:flex; align-items:center; gap:8px;">'
+          + '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="vorhoerBtn" aria-label="' + escapeHtml(I.vorhoeren) + '" title="' + escapeHtml(I.vorhoeren) + '">&#9654;</button>'
+          + '<span id="vorhoerZeit" aria-live="off">0:00 / &ndash;</span></div>';
+      }
       html += '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="replaceAssetBtn" style="width:100%;">' + (isAudio ? I.replaceAudio : I.replaceVideo) + '</button>';
       html += fieldSelectKV('p_playTrigger', I.playTrigger, PLAY_TRIGGER_OPTIONS, obj.playTrigger || 'manual');
       if ((obj.playTrigger || 'manual') === 'timed') {
@@ -13807,6 +13844,7 @@
       if (replaceBtn) replaceBtn.addEventListener('click', () => {
         pickObjectMedia(type === 'audio' ? 'audio' : 'video', node);
       });
+      vorhoerAnschliessen(obj.src);
       on('p_playTrigger', 'change', (e) => {
         node.setAttr('playTrigger', e.target.value);
         scheduleSave();

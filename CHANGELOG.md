@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.54.13] - 2026-12-27
+- Editor: Audio und Video lassen sich im Eigenschaftspanel mit ▶/⏹ vorhören (mit Position und Dauer); das Vorhören endet beim Wechsel der Auswahl oder Folie.
+
 ## [4.54.12] - 2026-12-27
 - Weiterspielen über Folienwechsel: Reveal pausierte das Medium trotzdem (data-ignore fehlte), und die Rückfrage «Auf dieser Folie läuft noch eine Mediendatei» kam weiter. Beides behoben.
 
