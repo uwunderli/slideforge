@@ -7498,6 +7498,51 @@
     if (dynTick % 20 === 0 || knoten.some((n) => String(n.text() || '').indexOf('{countdown:') !== -1)) SF.layer.batchDraw();
   }, 1000);
 
+  /* 4.54.19: Das Inline-Feld muss exakt so gross sein wie der Konva-Text auf der Bühne (Urs: Tablet, Feld erschien um ~15 % kleiner,
+     Umbruch 6 statt 7 Zeilen). Statt die Browser-Darstellung des Overlays (CSS-Schrift unter transform) zu vermuten, wird sie gemessen:
+     eine unsichtbare Probe mit denselben Schrift-/Skalierungswerten wird gegen die Canvas-Messung (measureText, wie sfRichLayout) und
+     gegen den Zeilenabstand der Bühne (Zeilenhöhe × Massstab) verglichen. Abweichung > 2 %: Schrift- und Zeilenfaktor werden nachgeführt. */
+  function inlineMassAbgleich(node, scale) {
+    const r = { f: 1, lh: 1 };
+    try {
+      const fs = node.fontSize() || 32;
+      const st = String(node.fontStyle() || 'normal');
+      const bold = /bold|[6-9]00/.test(st), italic = /italic/.test(st);
+      const fam = sfRichFamily(node.fontFamily());
+      const LH = node.lineHeight() || 1.2;
+      const sx = scale * node.scaleX(), sy = scale * node.scaleY();
+      const stil = (extra) => Object.assign({
+        position: 'fixed', left: '-20000px', top: '0', visibility: 'hidden', pointerEvents: 'none', margin: '0', padding: '0',
+        fontFamily: fam, fontSize: fs + 'px', fontWeight: bold ? 'bold' : 'normal', fontStyle: italic ? 'italic' : 'normal',
+        letterSpacing: '0px', fontVariant: 'normal', textTransform: 'none', transformOrigin: 'left top', whiteSpace: 'nowrap',
+      }, extra);
+      const txt = 'Bewahre mich, Gott; denn ich traue auf dich. HERRN';
+      const pw = document.createElement('span');
+      pw.textContent = txt;
+      Object.assign(pw.style, stil({ transform: 'scale(' + sx + ',' + sy + ')' }));
+      const ph = document.createElement('div');
+      ph.innerHTML = 'A<br>A<br>A';
+      Object.assign(ph.style, stil({ lineHeight: String(LH), transform: 'scale(' + sx + ',' + sy + ')' }));
+      document.body.appendChild(pw);
+      document.body.appendChild(ph);
+      const aktBreite = pw.getBoundingClientRect().width;
+      const aktZeile = ph.getBoundingClientRect().height / 3;
+      pw.remove();
+      ph.remove();
+      const ctx = sfRichMeasureCtx();
+      ctx.font = sfRichFont({ bold: bold, italic: italic, sc: false }, fs, fam);
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+      const sollBreite = ctx.measureText(txt).width * sx;
+      const sollZeile = LH * fs * sy;
+      const ok = (v) => Number.isFinite(v) && v > 0.5 && v < 2;
+      const f = aktBreite > 0 ? sollBreite / aktBreite : 1;
+      if (ok(f) && Math.abs(f - 1) > 0.02) r.f = f;
+      const z = aktZeile > 0 ? sollZeile / (aktZeile * r.f) : 1;
+      if (ok(z) && Math.abs(z - 1) > 0.02) r.lh = z;
+    } catch (e) { /* Abgleich ist Komfort */ }
+    return r;
+  }
+
   /** Bereich an der Zeigerposition (Maus, Touch, Stift) im Feld el; null, wenn nicht ermittelbar. */
   function textBereichAmZeiger(el, ptrEv) {
     const pt = ptrEv && (ptrEv.changedTouches && ptrEv.changedTouches[0] ? ptrEv.changedTouches[0] : ptrEv);
@@ -7551,11 +7596,12 @@
       const pos = node.absolutePosition();
       const st = String(node.fontStyle() || 'normal');
       const fs = node.fontSize() || 32;
+      const abg = inlineMassAbgleich(node, scale);   // 4.54.19
       Object.assign(el.style, {
         top: stageBox.top + pos.y + 'px',
         left: stageBox.left + pos.x + 'px',
-        width: Math.max(1, node.width()) + 'px',
-        minHeight: Math.max(1, node.height()) + 'px',
+        width: Math.max(1, node.width() / abg.f) + 'px',
+        minHeight: Math.max(1, node.height() / abg.f) + 'px',
         padding: '0',   // SfRichText zeichnet ohne Innenabstand
         fontFamily: sfRichFamily(node.fontFamily()),
         fontSize: fs + 'px',
@@ -7564,12 +7610,12 @@
         textDecoration: node.textDecoration() || 'none',
         color: node.fill(),
         textAlign: node.align() || 'left',
-        lineHeight: String(node.lineHeight() || 1.2),
+        lineHeight: String((node.lineHeight() || 1.2) * abg.lh),
         letterSpacing: (node.letterSpacing() || 0) + 'px',
         textTransform: node.getAttr('uppercase') ? 'uppercase' : 'none',
         fontVariant: (node.getAttr('smallCaps') || node.fontVariant() === 'small-caps') ? 'small-caps' : 'normal',
         transform: (node.rotation() ? 'rotate(' + node.rotation() + 'deg) ' : '') +
-          'scale(' + (scale * node.scaleX()) + ',' + (scale * node.scaleY()) + ')',
+          'scale(' + (scale * node.scaleX() * abg.f) + ',' + (scale * node.scaleY() * abg.f) + ')',
       });
     }
     restyle();

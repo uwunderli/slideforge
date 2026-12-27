@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **27.12. 4.54.19 (`entwickler/inline-massstab`, auf 4.54.18 = d2bfa9f):** Inline-Feld wird per Probe-Messung auf Canvas-Mass (Breite measureText, Zeilenabstand LH·fs·Massstab) gebracht. Ursache im Code nicht gefunden (restyle nutzt stage.scaleX() und node.fontSize() wie Konva); Tablet ungeprüft, bei Abweichung Probe-Werte in der Konsole prüfen.
+
 - **27.12. 4.54.18 (`entwickler/vorhoeren-breite`, auf 4.54.17 = 8747b00):** Vorhören-Zeile: Regel `.props-object-widgets .ribbon-object-shapes-content .button-sm{width:100%}` war die Ursache. Offen: Browser ungeprüft.
 
 - **27.12. 4.54.17 (`entwickler/text-tippen`, auf 4.54.16 = c5eaf4e):** Text-Tippen: 1. Tipp wählt, 2. Tipp ins gewählte Objekt startet Bearbeitung mit Schreibmarke an der Stelle (click/tap-Handler), Doppelklick/-tipp = Wort, Dreifach = alles (Feld-Listener). Offen: Tablet/Pen ungeprüft; Doppelklick auf ungewähltes Objekt = Wort.
