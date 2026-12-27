@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [4.54.19] - 2026-12-27
-- Textbearbeitung im Editor: Das Eingabefeld hat dieselbe Schriftgrösse, Zeilenhöhe und denselben Umbruch wie der Text auf der Bühne (auf dem Tablet war es kleiner); Abgleich per Messung.
+- Textbearbeitung im Editor: Das Eingabefeld folgt dem sichtbar gemessenen Bühnenfaktor (Schrift, Zeilenhöhe, Position), damit es so gross ist wie der Text auf der Bühne.
 
 ## [4.54.18] - 2026-12-27
 - Editor-Vorhören: Knopf wurde von einer Panel-Regel (`.button-sm {width:100%}`) auf volle Breite gezogen und schob Regler und Zeit hinaus; behoben.
