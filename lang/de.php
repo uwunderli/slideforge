@@ -805,6 +805,7 @@ return [
     'props.replace_audio' => 'Audio ersetzen',
     'props.media_placeholder_hint' => 'Im Editor kannst du {type} mit &#9654; vorhören; im fertigen Foliensatz spielt {type} wie eingestellt ab.',
     'props.preview_listen' => 'Vorhören / Stopp',
+    'props.preview_position' => 'Position',
     'props.media_video' => 'das Video',
     'props.media_audio' => 'die Audiodatei',
     'props.play_trigger' => 'Wiedergabe starten',

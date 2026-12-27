@@ -708,6 +708,7 @@ return [
     'props.replace_audio' => 'Replace audio',
     'props.media_placeholder_hint' => 'In the editor you can preview {type} with &#9654;; in the finished deck {type} plays as configured.',
     'props.preview_listen' => 'Preview / stop',
+    'props.preview_position' => 'Position',
     'props.media_video' => 'the video',
     'props.media_audio' => 'the audio file',
     'props.play_trigger' => 'Start playback',

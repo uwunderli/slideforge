@@ -662,6 +662,7 @@ return [
     'props.replace_audio' => 'Sostituisci audio',
     'props.media_placeholder_hint' => 'Nell\'editor puoi ascoltare {type} con &#9654;; nella presentazione finale {type} viene riprodotto come impostato.',
     'props.preview_listen' => 'Anteprima / stop',
+    'props.preview_position' => 'Posizione',
     'props.media_video' => 'il video',
     'props.media_audio' => 'il file audio',
     'props.play_trigger' => 'Avvia riproduzione',

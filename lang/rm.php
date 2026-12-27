@@ -662,6 +662,7 @@ return [
     'props.replace_audio' => 'Remplazzar audio',
     'props.media_placeholder_hint' => 'En l\'editur pos ti preaudir {type} cun &#9654;; en la preschataziun finida vegn {type} reproduì sco configurà.',
     'props.preview_listen' => 'Preaudir / halt',
+    'props.preview_position' => 'Posiziun',
     'props.media_video' => 'il video',
     'props.media_audio' => 'il file audio',
     'props.play_trigger' => 'Cumenzar reproducziun',

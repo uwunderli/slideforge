@@ -10605,9 +10605,15 @@
   function vorhoerAnschliessen(src) {
     const btn = document.getElementById('vorhoerBtn');
     const zeit = document.getElementById('vorhoerZeit');
-    if (!btn || !zeit || !src) return;
+    const pos = document.getElementById('vorhoerPos');
+    if (!btn || !zeit || !pos || !src) return;
+    pos.addEventListener('input', () => { if (vorhoerEl) { try { vorhoerEl.currentTime = parseFloat(pos.value) || 0; } catch (e) { /* ignore */ } } });
     const zeigen = () => {
       const a = vorhoerEl;
+      const dauer = a && Number.isFinite(a.duration) ? a.duration : 0;
+      pos.disabled = !a || dauer <= 0;
+      pos.max = String(dauer);
+      pos.value = String(a ? a.currentTime : 0);
       zeit.innerHTML = vorhoerZeitText(a ? a.currentTime : 0) + ' / ' + vorhoerZeitText(a ? a.duration : NaN);
       btn.innerHTML = a && !a.paused ? '&#9724;' : '&#9654;';
     };
@@ -10881,11 +10887,12 @@
 
     if (obj.type === 'video' || obj.type === 'audio') {
       const isAudio = obj.type === 'audio';
-      html += '<div class="props-video-note">' + I.mediaPlaceholderHint.replace('{type}', isAudio ? I.mediaAudio : I.mediaVideo) + '</div>';
+      html += '<div class="props-video-note">' + I.mediaPlaceholderHint.replace(/\{type\}/g, isAudio ? I.mediaAudio : I.mediaVideo) + '</div>';
       if (obj.src) {
-        html += '<div class="props-video-note" style="display:flex; align-items:center; gap:8px;">'
-          + '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="vorhoerBtn" aria-label="' + escapeHtml(I.vorhoeren) + '" title="' + escapeHtml(I.vorhoeren) + '">&#9654;</button>'
-          + '<span id="vorhoerZeit" aria-live="off">0:00 / &ndash;</span></div>';
+        html += '<div style="display:flex; flex-wrap:nowrap; align-items:center; gap:8px; width:100%; margin-top:8px;">'
+          + '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="vorhoerBtn" style="flex:0 0 auto;" aria-label="' + escapeHtml(I.vorhoeren) + '" title="' + escapeHtml(I.vorhoeren) + '">&#9654;</button>'
+          + '<input type="range" id="vorhoerPos" min="0" max="0" step="0.1" value="0" style="flex:1 1 auto; min-width:0;" aria-label="' + escapeHtml(I.vorhoerenPos) + '" disabled>'
+          + '<span id="vorhoerZeit" aria-live="off" style="flex:0 0 auto; white-space:nowrap;">0:00 / &ndash;</span></div>';
       }
       html += '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="replaceAssetBtn" style="width:100%;">' + (isAudio ? I.replaceAudio : I.replaceVideo) + '</button>';
       html += fieldSelectKV('p_playTrigger', I.playTrigger, PLAY_TRIGGER_OPTIONS, obj.playTrigger || 'manual');

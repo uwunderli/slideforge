@@ -669,6 +669,7 @@ return [
     'props.replace_audio' => "Remplacer l'audio",
     'props.media_placeholder_hint' => 'Dans l\'éditeur, vous pouvez écouter {type} avec &#9654;; dans le diaporama final, {type} est lu comme configuré.',
     'props.preview_listen' => 'Écouter / arrêter',
+    'props.preview_position' => 'Position',
     'props.media_video' => 'la vidéo',
     'props.media_audio' => 'le fichier audio',
     'props.play_trigger' => 'Démarrer la lecture',

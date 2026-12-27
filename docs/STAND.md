@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **27.12. 4.54.14 (`entwickler/audio-vorhoeren2`, auf 4.54.13 = 2752f55):** Vorhören einzeilig mit Positionsregler; Platzhalter {type} kam doppelt im Satz, replace ersetzte nur das erste. Offen: Browser ungeprüft.
+
 - **27.12. 4.54.13 (`entwickler/audio-vorhoeren`, auf 4.54.12 = 65bcc28):** Vorhören-Knopf im Eigenschaftspanel von Audio/Video (nur Editor). Offen: Browser ungeprüft; Quelle ist `obj.src` direkt (wie der Renderer).
 
 - **27.12. 4.54.12 (`entwickler/audio-hotfix`, auf 4.54.11 = 378c00f):** Hotfix keepPlaying: `data-ignore` am Medium (Reveal 5.1.0 stopEmbeddedContent pausiert sonst), Leave-Rückfrage nimmt keepPlaying-Medien aus. Reveal startet paused-by-reveal nirgends neu. Offen: Gerätetest.

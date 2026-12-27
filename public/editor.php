@@ -460,6 +460,7 @@ $bootstrap = [
         'playDelay' => t('props.play_delay'),
         'hideControls' => t('props.hide_controls'),
         'loop' => t('props.loop'),
+        'vorhoerenPos' => t('props.preview_position'),
         'vorhoeren' => t('props.preview_listen'),
         'keepPlaying' => t('props.keep_playing'),
         'keepPlayingHint' => t('props.keep_playing_hint'),
