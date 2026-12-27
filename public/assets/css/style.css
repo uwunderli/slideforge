@@ -12167,3 +12167,13 @@ select.sf-fsel-native { display: none !important; }
 /* 4.13.1: Kachel-Auswahl Animieren/Schreibstil (Symbol + Name) */
 .sf-ta-wahl .sf-ts-tile { min-height: 50px; }
 .sf-ta-wahl .sf-ta-wahl-ico svg { width: 22px; height: 22px; display: block; }
+
+/* 4.54.16: Vorhören im Eigenschaftspanel — eine Zeile, alles innerhalb der Panelbreite (globale .props-section input[type=range]{width:100%} neutralisiert). */
+.sf-vorhoer { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; width: 100%; max-width: 100%; box-sizing: border-box; margin-top: 8px; min-width: 0; }
+.sf-vorhoer .sf-vorhoer-btn { flex: 0 0 auto; width: auto; min-width: 2.2em; margin: 0; }
+.sf-vorhoer .sf-vorhoer-pos { flex: 1 1 0; width: auto; min-width: 0; height: 28px; margin: 0; padding: 0; box-sizing: border-box; touch-action: none; accent-color: var(--accent); }
+.sf-vorhoer .sf-vorhoer-zeit { flex: 0 0 auto; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 0.75rem; color: var(--text-muted); }
+
+/* 4.54.16: lesbare Markierung im Editor-Textmodus (auf dunklem Layout war sie dunkel mit schwarzer Schrift); nur Editor, nicht Präsentation. */
+.sf-inline-rich { --sf-sel-bg: #2b7de9; --sf-sel-fg: #ffffff; }
+.sf-inline-rich::selection, .sf-inline-rich *::selection { background: var(--sf-sel-bg); color: var(--sf-sel-fg); -webkit-text-fill-color: var(--sf-sel-fg); }

@@ -7330,7 +7330,7 @@
       refreshPropsPanel();
     });
     if (node.getAttr('objType') === 'text') {
-      node.on('dblclick dbltap', () => editTextInline(node));
+      node.on('dblclick dbltap', (ev) => editTextInline(node, ev && ev.evt));
     }
     if (node.getAttr('objType') === 'table') {
       node.on('dblclick dbltap', () => editTableCell(node));
@@ -7487,7 +7487,7 @@
     if (dynTick % 20 === 0 || knoten.some((n) => String(n.text() || '').indexOf('{countdown:') !== -1)) SF.layer.batchDraw();
   }, 1000);
 
-  function editTextInline(node) {
+  function editTextInline(node, ptrEv) {
     if (!window.SfMarkup || !window.SfRichEdit) { editTextInlineRaw(node); return; }
     if (SF.inlineEdit) SF.inlineEdit.finish(true);
     selectNode(node);
@@ -7538,9 +7538,24 @@
     refreshCanvas();
     el.focus();
     try {
-      const rg = document.createRange();
-      rg.selectNodeContents(el);
       const sel = window.getSelection();
+      let rg = null;
+      /* 4.54.16: Einstieg per Doppelklick/Doppeltipp (Maus, Touch, Stift) setzt die Schreibmarke an die getippte Stelle;
+         vorher markierte jeder Einstieg den ganzen Text, ein weiterer Tipp ersetzte ihn. Ohne Zeigerposition (Rechtschreib-Sprung): alles markiert. */
+      const pt = ptrEv && (ptrEv.changedTouches && ptrEv.changedTouches[0] ? ptrEv.changedTouches[0] : ptrEv);
+      if (pt && Number.isFinite(pt.clientX) && Number.isFinite(pt.clientY)) {
+        if (document.caretPositionFromPoint) {
+          const cp = document.caretPositionFromPoint(pt.clientX, pt.clientY);
+          if (cp && el.contains(cp.offsetNode)) { rg = document.createRange(); rg.setStart(cp.offsetNode, cp.offset); rg.collapse(true); }
+        } else if (document.caretRangeFromPoint) {
+          const cr = document.caretRangeFromPoint(pt.clientX, pt.clientY);
+          if (cr && el.contains(cr.startContainer)) rg = cr;
+        }
+        if (!rg) { rg = document.createRange(); rg.selectNodeContents(el); rg.collapse(false); }
+      } else {
+        rg = document.createRange();
+        rg.selectNodeContents(el);
+      }
       sel.removeAllRanges();
       sel.addRange(rg);
     } catch (e) { /* Markierung ist Komfort */ }
@@ -10617,7 +10632,7 @@
     const dauer = a && Number.isFinite(a.duration) ? a.duration : 0;
     pos.disabled = !a || dauer <= 0;
     pos.max = String(dauer);
-    pos.value = String(a ? a.currentTime : 0);
+    if (pos.dataset.ziehen !== '1') pos.value = String(a ? a.currentTime : 0);   // beim Ziehen nicht zurückspringen
     zeit.innerHTML = vorhoerZeitText(a ? a.currentTime : 0) + ' / ' + vorhoerZeitText(a ? a.duration : NaN);
     btn.innerHTML = a && !a.paused ? '&#9724;' : '&#9654;';
   }
@@ -10626,6 +10641,8 @@
     const pos = document.getElementById('vorhoerPos');
     if (!btn || !pos || !src) return;
     btn.dataset.src = src;
+    pos.addEventListener('pointerdown', () => { pos.dataset.ziehen = '1'; });
+    ['pointerup', 'pointercancel', 'change'].forEach((ev) => pos.addEventListener(ev, () => { pos.dataset.ziehen = '0'; }));
     pos.addEventListener('input', () => {
       if (vorhoerEl && vorhoerSrc === src) { try { vorhoerEl.currentTime = parseFloat(pos.value) || 0; } catch (e) { /* ignore */ } }
     });
@@ -10905,10 +10922,10 @@
       const isAudio = obj.type === 'audio';
       html += '<div class="props-video-note">' + I.mediaPlaceholderHint.replace(/\{type\}/g, isAudio ? I.mediaAudio : I.mediaVideo) + '</div>';
       if (obj.src) {
-        html += '<div style="display:flex; flex-wrap:nowrap; align-items:center; gap:8px; width:100%; margin-top:8px;">'
-          + '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="vorhoerBtn" style="flex:0 0 auto;" aria-label="' + escapeHtml(I.vorhoeren) + '" title="' + escapeHtml(I.vorhoeren) + '">&#9654;</button>'
-          + '<input type="range" id="vorhoerPos" min="0" max="0" step="0.1" value="0" style="flex:1 1 auto; min-width:0;" aria-label="' + escapeHtml(I.vorhoerenPos) + '" disabled>'
-          + '<span id="vorhoerZeit" aria-live="off" style="flex:0 0 auto; white-space:nowrap;">0:00 / &ndash;</span></div>';
+        html += '<div class="sf-vorhoer">'
+          + '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm sf-vorhoer-btn" id="vorhoerBtn" aria-label="' + escapeHtml(I.vorhoeren) + '" title="' + escapeHtml(I.vorhoeren) + '">&#9654;</button>'
+          + '<input type="range" id="vorhoerPos" class="sf-vorhoer-pos" min="0" max="0" step="0.1" value="0" aria-label="' + escapeHtml(I.vorhoerenPos) + '" disabled>'
+          + '<span id="vorhoerZeit" class="sf-vorhoer-zeit" aria-live="off">0:00 / &ndash;</span></div>';
       }
       html += '<button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="replaceAssetBtn" style="width:100%;">' + (isAudio ? I.replaceAudio : I.replaceVideo) + '</button>';
       html += fieldSelectKV('p_playTrigger', I.playTrigger, PLAY_TRIGGER_OPTIONS, obj.playTrigger || 'manual');

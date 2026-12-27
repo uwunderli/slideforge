@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **27.12. 4.54.16 (`entwickler/audio-vorhoeren4`, auf 4.54.15 = 62bd0c2):** Vorhören-Layout, Texteditor-Einstieg mit Schreibmarke an Tippstelle (Ursache: editTextInline markierte immer allen Text), ::selection im Textmodus. Offen: Tablet/Pen ungeprüft; Dreifachklick = Browser-Standard (Absatz); Konsole-Medienbalken war bereits in Ordnung (flex:1, touch-action).
+
 - **27.12. 4.54.15 (`entwickler/audio-vorhoeren3`, auf 4.54.14 = 6896d2a):** Vorhören-Audio lebt ausserhalb des Panels, läuft über Folien-/Auswahlwechsel; Stopp ⏹/Esc/Ende/pagehide. Offen: Browser ungeprüft; wird eine Datei vorgehört, die man nicht mehr anwählt, hilft nur Esc.
 
 - **27.12. 4.54.14 (`entwickler/audio-vorhoeren2`, auf 4.54.13 = 2752f55):** Vorhören einzeilig mit Positionsregler; Platzhalter {type} kam doppelt im Satz, replace ersetzte nur das erste. Offen: Browser ungeprüft.
