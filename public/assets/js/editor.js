@@ -10590,45 +10590,61 @@
     syncRibbonObjectDelete();
   }
 
-  /* 4.54.13: Vorhören im Eigenschaftspanel (Audio/Video), nur im Editor; endet beim Neuaufbau des Panels (Auswahl-/Folienwechsel). */
+  /* 4.54.13/15: Vorhören im Eigenschaftspanel (Audio/Video), nur im Editor. Das Audio-Element lebt ausserhalb des Panels und läuft
+     über Panel-Neuaufbau, Auswahl- und Folienwechsel weiter; Stopp nur per ⏹ (auch nach Rückkehr zum Objekt), Esc, Ende der Datei
+     oder Verlassen der Seite. vorhoerAnschliessen hängt Knopf/Regler/Zeit des neu gezeichneten Panels wieder an. */
   let vorhoerEl = null;
+  let vorhoerSrc = '';
   function vorhoerStopp() {
-    if (!vorhoerEl) return;
-    try { vorhoerEl.pause(); } catch (e) { /* ignore */ }
+    const a = vorhoerEl;
     vorhoerEl = null;
+    vorhoerSrc = '';
+    if (a) { try { a.pause(); } catch (e) { /* ignore */ } }
+    vorhoerZeigen();
   }
   function vorhoerZeitText(sec) {
     if (!Number.isFinite(sec) || sec < 0) return '&ndash;';
     const s = Math.floor(sec);
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   }
-  function vorhoerAnschliessen(src) {
+  /* Anzeige im gerade vorhandenen Panel; gehört das Panel zu einer anderen Datei, bleibt es im Ruhezustand. */
+  function vorhoerZeigen() {
     const btn = document.getElementById('vorhoerBtn');
     const zeit = document.getElementById('vorhoerZeit');
     const pos = document.getElementById('vorhoerPos');
-    if (!btn || !zeit || !pos || !src) return;
-    pos.addEventListener('input', () => { if (vorhoerEl) { try { vorhoerEl.currentTime = parseFloat(pos.value) || 0; } catch (e) { /* ignore */ } } });
-    const zeigen = () => {
-      const a = vorhoerEl;
-      const dauer = a && Number.isFinite(a.duration) ? a.duration : 0;
-      pos.disabled = !a || dauer <= 0;
-      pos.max = String(dauer);
-      pos.value = String(a ? a.currentTime : 0);
-      zeit.innerHTML = vorhoerZeitText(a ? a.currentTime : 0) + ' / ' + vorhoerZeitText(a ? a.duration : NaN);
-      btn.innerHTML = a && !a.paused ? '&#9724;' : '&#9654;';
-    };
+    if (!btn || !zeit || !pos) return;
+    const a = (vorhoerEl && btn.dataset.src === vorhoerSrc) ? vorhoerEl : null;
+    const dauer = a && Number.isFinite(a.duration) ? a.duration : 0;
+    pos.disabled = !a || dauer <= 0;
+    pos.max = String(dauer);
+    pos.value = String(a ? a.currentTime : 0);
+    zeit.innerHTML = vorhoerZeitText(a ? a.currentTime : 0) + ' / ' + vorhoerZeitText(a ? a.duration : NaN);
+    btn.innerHTML = a && !a.paused ? '&#9724;' : '&#9654;';
+  }
+  function vorhoerAnschliessen(src) {
+    const btn = document.getElementById('vorhoerBtn');
+    const pos = document.getElementById('vorhoerPos');
+    if (!btn || !pos || !src) return;
+    btn.dataset.src = src;
+    pos.addEventListener('input', () => {
+      if (vorhoerEl && vorhoerSrc === src) { try { vorhoerEl.currentTime = parseFloat(pos.value) || 0; } catch (e) { /* ignore */ } }
+    });
     btn.addEventListener('click', () => {
-      if (vorhoerEl) { vorhoerStopp(); zeigen(); return; }
+      if (vorhoerEl && vorhoerSrc === src) { vorhoerStopp(); return; }
+      vorhoerStopp();   // anderes Vorhören beenden
       const a = new Audio(src);
       vorhoerEl = a;
-      ['timeupdate', 'loadedmetadata', 'play', 'pause'].forEach((ev) => a.addEventListener(ev, zeigen));
-      a.addEventListener('ended', () => { if (vorhoerEl === a) vorhoerEl = null; zeigen(); });
-      a.play().catch(() => { if (vorhoerEl === a) vorhoerEl = null; zeigen(); });
+      vorhoerSrc = src;
+      ['timeupdate', 'loadedmetadata', 'play', 'pause'].forEach((ev) => a.addEventListener(ev, vorhoerZeigen));
+      a.addEventListener('ended', () => { if (vorhoerEl === a) { vorhoerEl = null; vorhoerSrc = ''; } vorhoerZeigen(); });
+      a.play().catch(() => { if (vorhoerEl === a) { vorhoerEl = null; vorhoerSrc = ''; } vorhoerZeigen(); });
     });
+    vorhoerZeigen();
   }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && vorhoerEl) vorhoerStopp(); });
+  window.addEventListener('pagehide', () => { if (vorhoerEl) vorhoerStopp(); });
 
   function refreshPropsPanel() {
-    vorhoerStopp();
     const textPanel = document.getElementById('propsTextStilPanel');
     const templatesPanel = document.getElementById('propsTextTemplatesPanel');
     const positionPanel = document.getElementById('propsPositionPanel');

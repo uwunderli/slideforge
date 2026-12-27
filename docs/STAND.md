@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **27.12. 4.54.15 (`entwickler/audio-vorhoeren3`, auf 4.54.14 = 6896d2a):** Vorhören-Audio lebt ausserhalb des Panels, läuft über Folien-/Auswahlwechsel; Stopp ⏹/Esc/Ende/pagehide. Offen: Browser ungeprüft; wird eine Datei vorgehört, die man nicht mehr anwählt, hilft nur Esc.
+
 - **27.12. 4.54.14 (`entwickler/audio-vorhoeren2`, auf 4.54.13 = 2752f55):** Vorhören einzeilig mit Positionsregler; Platzhalter {type} kam doppelt im Satz, replace ersetzte nur das erste. Offen: Browser ungeprüft.
 
 - **27.12. 4.54.13 (`entwickler/audio-vorhoeren`, auf 4.54.12 = 65bcc28):** Vorhören-Knopf im Eigenschaftspanel von Audio/Video (nur Editor). Offen: Browser ungeprüft; Quelle ist `obj.src` direkt (wie der Renderer).

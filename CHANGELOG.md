@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.54.15] - 2026-12-27
+- Editor-Vorhören bricht beim Auswahl- und Folienwechsel nicht mehr ab; Stopp per ⏹ (auch nach Rückkehr zur Datei), Esc, Dateiende oder Verlassen der Seite.
+
 ## [4.54.14] - 2026-12-27
 - Editor-Vorhören: eine Zeile über die Panelbreite (Knopf, Positionsregler, Zeit); Hinweistext zeigte {type} unersetzt, jetzt behoben.
 
