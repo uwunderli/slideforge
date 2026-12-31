@@ -188,6 +188,38 @@
     });
   }
 
+  /** Siebensegment-Ziffern, selbst gezeichnet (keine Schrift, nichts von Fremdservern): Segmente a–g je Ziffer, aus = sehr dunkel, an = leuchtend (CSS `.an`). */
+  const SEG_MASKE = { 0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
+  let segZiffern = null;
+  function segBauen(g) {
+    const W = 30, H = 54, T = 5.2, M = H / 2;
+    const hor = (cy) => { const x0 = T / 2 + 1, x1 = W - T / 2 - 1; return [x0, cy, x0 + T / 2, cy - T / 2, x1 - T / 2, cy - T / 2, x1, cy, x1 - T / 2, cy + T / 2, x0 + T / 2, cy + T / 2]; };
+    const ver = (cx, y0, y1) => [cx, y0, cx + T / 2, y0 + T / 2, cx + T / 2, y1 - T / 2, cx, y1, cx - T / 2, y1 - T / 2, cx - T / 2, y0 + T / 2];
+    const form = { a: hor(T / 2), g: hor(M), d: hor(H - T / 2), f: ver(T / 2, T / 2 + 1, M - 1), b: ver(W - T / 2, T / 2 + 1, M - 1), e: ver(T / 2, M + 1, H - T / 2 - 1), c: ver(W - T / 2, M + 1, H - T / 2 - 1) };
+    segZiffern = [0, 36, 94, 130].map((x) => {   // Ziffer 1, 2, (Doppelpunkt), Ziffer 3, 4; Gesamtbreite 160
+      const d = document.createElementNS(SVG_NS, 'g'), segs = {};
+      d.setAttribute('transform', 'translate(' + x + ' 0)');
+      'abcdefg'.split('').forEach((k) => {
+        const p = document.createElementNS(SVG_NS, 'polygon');
+        p.setAttribute('points', form[k].join(' ')); p.setAttribute('class', 'seg'); d.appendChild(p); segs[k] = p;
+      });
+      g.appendChild(d);
+      return segs;
+    });
+    [20, 34].forEach((y) => {   // Doppelpunkt, blinkt nicht
+      const r = document.createElementNS(SVG_NS, 'rect');
+      r.setAttribute('x', '77'); r.setAttribute('y', String(y)); r.setAttribute('width', '6'); r.setAttribute('height', '6'); r.setAttribute('class', 'seg an');
+      g.appendChild(r);
+    });
+  }
+  function segSetzen(g, vier) {
+    if (!segZiffern) segBauen(g);
+    for (let i = 0; i < 4; i++) {
+      const maske = SEG_MASKE[vier.charAt(i)] || '';
+      Object.keys(segZiffern[i]).forEach((k) => { segZiffern[i][k].setAttribute('class', 'seg' + (maske.indexOf(k) >= 0 ? ' an' : '')); });
+    }
+  }
+
   /** Studio-Uhr (4.43.0): Zeit des Servers (Abstand aus `data-now` beim Laden), Zeitzone des Hubs (`data-tz`), nie die Zeitzone des Browsers. */
   const studioUhr = (function () {
     const box = document.getElementById('presentStudioUhr');
@@ -209,7 +241,7 @@
       const jetzt = new Date(Date.now() + abstand);
       const t = teile(jetzt);
       const m = parseInt(t.minute, 10) || 0, s = parseInt(t.second, 10) || 0;
-      zeitEl.textContent = t.hour + ':' + t.minute;   // Sekunden nur als Punkte
+      segSetzen(zeitEl, t.hour + t.minute);   // Sekunden nur als Punkte
       datumEl.textContent = fd.format(jetzt);
       const fuellen = (m % 2) === 0;   // gerade Minute: füllt sich, ungerade: leert sich (wie die Uhr-Anzeige «Studiouhr»)
       box.querySelectorAll('.studio-ring-dot').forEach((dot) => {

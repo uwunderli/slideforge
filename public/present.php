@@ -289,7 +289,7 @@ echo sf_app_ort_extra((string)$id);
             <svg viewBox="0 0 200 200" class="studio-clock-svg" aria-hidden="true">
               <g id="studioUhrMarks"></g>
               <g id="studioUhrRing"></g>
-              <text id="studioUhrZeit" x="100" y="108" text-anchor="middle" class="studio-gorgy-digits">--:--</text>
+              <g id="studioUhrZeit" transform="translate(36 78) scale(.8)" aria-hidden="true"></g>
               <text id="studioUhrDatum" x="100" y="134" text-anchor="middle" class="present-studio-datum"></text>
             </svg>
           </div>

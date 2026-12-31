@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.54.21] - 2026-12-31
+### Changed
+- Baustein «Studio-Uhr»: die Digitalzeit HH:MM erscheint in selbst gezeichneten Siebensegment-Ziffern (Segmente als SVG, ausgeschaltete sehr dunkel, eingeschaltete leuchtend grün, Doppelpunkt ohne Blinken); keine Schrift, nichts von Fremdservern. Datum bleibt weiss in normaler Schrift.
+
 ## [4.54.20] - 2026-12-31
 ### Added
 - Präsentationsmodus: neuer Baustein «Studio-Uhr» in der rechten Leiste neben «Uhr» und «Timer» (einklappbar, verschiebbar, in der Höhe änderbar, im Menüband unter den Bausteinen ein- und ausblendbar). Auf Schwarz: Digitalzeit HH:MM grün in der Mitte, Datum weiss klein darunter, die Sekunden als Punktering (graue Punkte; gerade Minute füllen sie sich grün leuchtend, ungerade erlöschen sie). Zeit des Servers in der Zeitzone des Hubs (`SfZeitzone`).
