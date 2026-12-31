@@ -24,6 +24,7 @@ function present_ribbon_command_catalog(): array
         ['id' => 'panel_next', 'kind' => 'command', 'category' => 'settings', 'labelKey' => 'ribbon.panel_next_short', 'icon' => 'present_local', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
         ['id' => 'panel_clock', 'kind' => 'command', 'category' => 'settings', 'labelKey' => 'present.clock_section', 'icon' => 'clock', 'gridSpan' => ['cols' => 1, 'rows' => 2]],
         ['id' => 'panel_timer', 'kind' => 'command', 'category' => 'settings', 'labelKey' => 'present.timer_section', 'icon' => 'presentation', 'gridSpan' => ['cols' => 1, 'rows' => 2]],
+        ['id' => 'panel_studio', 'kind' => 'command', 'category' => 'settings', 'labelKey' => 'present.studio_section', 'icon' => 'clock', 'gridSpan' => ['cols' => 1, 'rows' => 2]],
         ['id' => 'panel_timebar', 'kind' => 'command', 'category' => 'settings', 'labelKey' => 'ribbon.panel_timebar_short', 'icon' => 'timebar', 'gridSpan' => ['cols' => 2, 'rows' => 2]],
         ['id' => 'panel_media', 'kind' => 'command', 'category' => 'settings', 'labelKey' => 'ribbon.panel_media_short', 'icon' => 'media_video', 'visibleWhen' => ['canBroadcast'], 'gridSpan' => ['cols' => 2, 'rows' => 2]],
         ['id' => 'panel_slides', 'kind' => 'command', 'category' => 'settings', 'labelKey' => 'ribbon.panel_slides_short', 'icon' => 'slides', 'gridSpan' => ['cols' => 2, 'rows' => 2]],

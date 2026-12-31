@@ -1,4 +1,4 @@
-/* =========================================================
+/* ==================================================
    SlideForge – Design Tokens
    ========================================================= */
 
@@ -12183,3 +12183,22 @@ select.sf-fsel-native { display: none !important; }
 /* 4.54.16: lesbare Markierung im Editor-Textmodus (auf dunklem Layout war sie dunkel mit schwarzer Schrift); nur Editor, nicht Präsentation. */
 .sf-inline-rich { --sf-sel-bg: #2b7de9; --sf-sel-fg: #ffffff; }
 .sf-inline-rich::selection, .sf-inline-rich *::selection { background: var(--sf-sel-bg); color: var(--sf-sel-fg); -webkit-text-fill-color: var(--sf-sel-fg); }
+=======
+/* Baustein «Studio-Uhr» (4.43.0): Digitalzeit (grün) in der Mitte, Datum (weiss) klein darunter, die Sekunden als Punktering auf Schwarz: Punkte grau;
+   gerade Minute füllen sie sich grün leuchtend, ungerade erlöschen sie wieder (Füll-Regel wie die Uhr-Anzeige «Studiouhr»). Farben an einer Stelle. */
+.present-studio-uhr {
+  --studio-grau: #4b4f55;
+  --studio-gruen: #3ddc57;
+  width: min(100%, 320px);
+  margin: 0 auto;
+  padding: 0.4rem;
+  border-radius: 8px;
+  background: #000;
+  color: #fff;
+}
+.present-studio-uhr .studio-clock-svg { width: 100%; height: auto; display: block; }
+.present-studio-uhr .studio-ring-dot { fill: var(--studio-grau); }
+.present-studio-uhr .studio-ring-dot.lit { fill: var(--studio-gruen); filter: drop-shadow(0 0 2.5px var(--studio-gruen)); }
+.present-studio-uhr .studio-mark-dot { fill: var(--studio-gruen); }
+.present-studio-uhr .studio-gorgy-digits { fill: var(--studio-gruen); }
+.present-studio-datum { font-size: 11px; fill: #fff; }

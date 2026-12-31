@@ -564,6 +564,7 @@ return [
     'present.fullscreen_start' => 'Schermo intero',
     'present.fullscreen_hint' => 'Clicca una volta per presentare a schermo intero sul display selezionato.',
     'present.clock_studio' => 'Orologio studio',
+    'present.studio_section' => 'Orologio da studio',
     'present.clock_analog' => 'Analogico',
     'present.clock_digital' => 'Digitale',
     'present.clock_cycle_hint' => 'Clicca per la visualizzazione successiva',

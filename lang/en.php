@@ -609,6 +609,7 @@ return [
     'present.fullscreen_start' => 'Enter fullscreen',
     'present.fullscreen_hint' => 'Click once to present in fullscreen on the selected display.',
     'present.clock_studio' => 'Studio clock',
+    'present.studio_section' => 'Studio clock',
     'present.clock_analog' => 'Analog',
     'present.clock_digital' => 'Digital',
     'present.clock_cycle_hint' => 'Click for next clock display',

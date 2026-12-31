@@ -73,6 +73,7 @@ $presentPanelIcons = [
     'notes' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h16"/></svg>',
     'clock' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="12" x2="12" y2="7"/><line x1="12" y1="12" x2="16" y2="12"/></svg>',
     'timer' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg>',
+    'studio' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M7 10v4M12 10v4M17 10v4"/></svg>',
     'slides' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 6l-4 6 4 6"/><path d="M17 6l4 6-4 6"/><line x1="12" y1="4" x2="12" y2="20"/></svg>',
 ];
 $presentPanelLabels = [
@@ -80,6 +81,7 @@ $presentPanelLabels = [
     'notes' => t('present.notes'),
     'clock' => t('present.clock_section'),
     'timer' => t('present.timer_section'),
+    'studio' => t('present.studio_section'),
     'slides' => t('present.slide_control'),
 ];
 $presentRibbonContext = PresentRibbonLayout::buildContext([
@@ -270,6 +272,29 @@ echo sf_app_ort_extra((string)$id);
           </div>
           </div>
           <div class="present-panel-resize-handle" data-panel-resize="timer" role="separator" aria-orientation="horizontal" title="<?= h(t('present.resize_panel')) ?>"></div>
+        </div>
+      </div>
+
+      <?php /* 4.43.0: Baustein «Studio-Uhr» (Urs 31.12.2026): Digitalzeit in der Mitte, Datum klein darunter, die Sekunden als Punktering; Zeit des Servers in der Zeitzone des Hubs (`SfZeitzone`). */ ?>
+      <div class="props-accordion-group open" data-acc="studio">
+        <button type="button" class="props-accordion-header">
+          <span class="present-panel-drag-handle" aria-hidden="true" title="<?= h(t('editor.reorder_slide')) ?>">⋮⋮</span>
+          <span class="present-panel-header-icon"><?= $presentPanelIcons['studio'] ?></span>
+          <span class="present-panel-header-title"><?= h(t('present.studio_section')) ?></span>
+          <span class="props-accordion-chevron">▾</span>
+        </button>
+        <div class="props-accordion-body">
+          <div class="present-panel-body-inner">
+          <div class="present-studio-uhr" id="presentStudioUhr" role="timer" aria-live="off" data-tz="<?= h(date_default_timezone_get()) ?>" data-now="<?= (int)time() ?>">
+            <svg viewBox="0 0 200 200" class="studio-clock-svg" aria-hidden="true">
+              <g id="studioUhrMarks"></g>
+              <g id="studioUhrRing"></g>
+              <text id="studioUhrZeit" x="100" y="108" text-anchor="middle" class="studio-gorgy-digits">--:--</text>
+              <text id="studioUhrDatum" x="100" y="134" text-anchor="middle" class="present-studio-datum"></text>
+            </svg>
+          </div>
+          </div>
+          <div class="present-panel-resize-handle" data-panel-resize="studio" role="separator" aria-orientation="horizontal" title="<?= h(t('present.resize_panel')) ?>"></div>
         </div>
       </div>
 

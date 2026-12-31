@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **31.12. 4.54.20 (`entwickler/sf-studiouhr` auf origin/main fde2f3f = 4.54.19, nicht ausgeliefert, nicht im Browser geprüft):** Baustein «Studio-Uhr» im Präsentationsmodus (grüne Digitalzeit, weisses Datum, graue Sekundenpunkte die sich grün füllen). Offen: Zuklappen unter kleiner Breite (`collapseRules` kennen den Baustein nicht).
 - **27.12. 4.54.19 (`entwickler/inline-massstab`, auf 4.54.18 = d2bfa9f):** Inline-Feld nutzt k = sichtbare Bühnenbreite / stage.width() (Controller-Auflage statt Probe). Ursache nicht belegt: im Code kein transform/zoom an Eltern der Bühne (nur Vorschaubilder); Tablet ungeprüft, bleibt es kleiner, Computed-Werte am Gerät lesen.
 
 - **27.12. 4.54.18 (`entwickler/vorhoeren-breite`, auf 4.54.17 = 8747b00):** Vorhören-Zeile: Regel `.props-object-widgets .ribbon-object-shapes-content .button-sm{width:100%}` war die Ursache. Offen: Browser ungeprüft.

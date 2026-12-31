@@ -700,6 +700,7 @@ return [
     'present.fullscreen_start' => 'Vollbild starten',
     'present.fullscreen_hint' => 'Ein Klick startet die Präsentation im Vollbild auf dem gewählten Bildschirm.',
     'present.clock_studio' => 'Studiouhr',
+    'present.studio_section' => 'Studio-Uhr',
     'present.clock_analog' => 'Analog',
     'present.clock_digital' => 'Digital',
     'present.clock_cycle_hint' => 'Klicken für nächste Uhr-Anzeige',

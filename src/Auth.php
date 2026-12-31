@@ -213,6 +213,7 @@ class Auth
             ['id' => 'next', 'visible' => true],
             ['id' => 'clock', 'visible' => true],
             ['id' => 'timer', 'visible' => true],
+            ['id' => 'studio', 'visible' => true],   // 4.43.0: Baustein «Studio-Uhr»
             ['id' => 'media', 'visible' => true],
             ['id' => 'slides', 'visible' => true],
         ];
@@ -353,7 +354,7 @@ class Auth
         $timebarPx = isset($layout['timebarPx']) ? (int)$layout['timebarPx'] : $defaults['timebarPx'];
         $timebarPx = max(100, min(220, $timebarPx));
         $showTimebar = !array_key_exists('showTimebar', $layout) || (bool)$layout['showTimebar'];
-        $allowedPanels = ['next', 'clock', 'timer', 'slides', 'media'];
+        $allowedPanels = ['next', 'clock', 'timer', 'studio', 'slides', 'media'];
         $panelHeights = [];
         if (isset($layout['panelHeights']) && is_array($layout['panelHeights'])) {
             foreach ($layout['panelHeights'] as $id => $h) {

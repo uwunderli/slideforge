@@ -105,10 +105,9 @@
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
-  function initStudioClock() {
-    const ringG = document.getElementById('studioRingDots');
-    const marksG = document.getElementById('studioHourMarks');
-    if (!ringG || ringG.dataset.built) return;
+  /** Punktering (60 Punkte) und Viertel-Markierungen des Studio-Stils; dieselbe Zeichnung für die Uhr-Anzeige «Studiouhr» und den Baustein «Studio-Uhr». */
+  function baueStudioRing(ringG, marksG) {
+    if (!ringG || !marksG || ringG.dataset.built) return;
     ringG.dataset.built = '1';
 
     for (let i = 0; i < 60; i++) {
@@ -138,6 +137,11 @@
         marksG.appendChild(mark);
       });
     });
+  }
+
+  function initStudioClock() {
+    baueStudioRing(document.getElementById('studioRingDots'), document.getElementById('studioHourMarks'));
+    baueStudioRing(document.getElementById('studioUhrRing'), document.getElementById('studioUhrMarks'));
   }
 
   function initAnalogClock() {
@@ -184,7 +188,39 @@
     });
   }
 
+  /** Studio-Uhr (4.43.0): Zeit des Servers (Abstand aus `data-now` beim Laden), Zeitzone des Hubs (`data-tz`), nie die Zeitzone des Browsers. */
+  const studioUhr = (function () {
+    const box = document.getElementById('presentStudioUhr');
+    const zeitEl = document.getElementById('studioUhrZeit');
+    const datumEl = document.getElementById('studioUhrDatum');
+    if (!box || !zeitEl || !datumEl) return () => {};
+    const tz = box.dataset.tz || 'Europe/Zurich';
+    const abstand = (parseInt(box.dataset.now, 10) || 0) * 1000 - Date.now();
+    let fz, fd;
+    try {
+      fz = new Intl.DateTimeFormat('de-CH', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });   // nur zum Zerlegen: Stunde, Minute, Sekunde
+      fd = new Intl.DateTimeFormat('de-CH', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    } catch (e) {
+      fz = new Intl.DateTimeFormat('de-CH', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+      fd = new Intl.DateTimeFormat('de-CH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+    const teile = (d) => { const o = {}; fz.formatToParts(d).forEach((t) => { o[t.type] = t.value; }); return o; };
+    return function () {
+      const jetzt = new Date(Date.now() + abstand);
+      const t = teile(jetzt);
+      const m = parseInt(t.minute, 10) || 0, s = parseInt(t.second, 10) || 0;
+      zeitEl.textContent = t.hour + ':' + t.minute;   // Sekunden nur als Punkte
+      datumEl.textContent = fd.format(jetzt);
+      const fuellen = (m % 2) === 0;   // gerade Minute: füllt sich, ungerade: leert sich (wie die Uhr-Anzeige «Studiouhr»)
+      box.querySelectorAll('.studio-ring-dot').forEach((dot) => {
+        const idx = parseInt(dot.dataset.sec, 10);
+        dot.classList.toggle('lit', fuellen ? idx < s : idx >= s);
+      });
+    };
+  })();
+
   function updateClock() {
+    studioUhr();
     const now = new Date();
     const h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
     const timeStr = pad(h) + ':' + pad(m) + ':' + pad(s);
@@ -389,7 +425,7 @@
     i18n: P.i18n,
   });
 
-  const CONFIGURABLE_PANELS = ['next', 'clock', 'timer', 'media', 'slides'];
+  const CONFIGURABLE_PANELS = ['next', 'clock', 'timer', 'studio', 'media', 'slides'];
 
   (function initPresentRemoteQrDialog() {
     const modal = document.getElementById('presentRemoteQrModal');

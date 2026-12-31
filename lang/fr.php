@@ -571,6 +571,7 @@ return [
     'present.fullscreen_start' => 'Plein écran',
     'present.fullscreen_hint' => 'Un clic lance la présentation en plein écran sur l\'écran choisi.',
     'present.clock_studio' => 'Horloge studio',
+    'present.studio_section' => 'Horloge de studio',
     'present.clock_analog' => 'Analogique',
     'present.clock_digital' => 'Numérique',
     'present.clock_cycle_hint' => 'Cliquer pour l\'affichage horloge suivant',

@@ -144,7 +144,7 @@ class PresentRibbonLayout
             'settings_display' => 'panel_ghost',
         ];
         $legacyExpand = [
-            'settings_panels' => ['panel_next', 'panel_clock', 'panel_timer', 'panel_timebar', 'panel_media', 'panel_slides', 'panel_ghost', 'panel_laser'],
+            'settings_panels' => ['panel_next', 'panel_clock', 'panel_timer', 'panel_studio', 'panel_timebar', 'panel_media', 'panel_slides', 'panel_ghost', 'panel_laser'],
         ];
 
         $tabs = [];
@@ -353,7 +353,8 @@ class PresentRibbonLayout
     private static function ensurePanelCommands(array $layout, array $catalog): array
     {
         $insertAfter = [
-            'panel_timebar' => 'panel_timer',
+            'panel_studio' => 'panel_timer',   // 4.43.0
+            'panel_timebar' => 'panel_studio',
             'panel_media' => 'panel_timebar',
             'panel_ghost' => 'panel_slides',
             'panel_laser' => 'panel_ghost',

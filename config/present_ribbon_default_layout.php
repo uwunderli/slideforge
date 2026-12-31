@@ -79,6 +79,7 @@ function present_ribbon_default_layout(): array
                             ['id' => 'panel_next'],
                             ['id' => 'panel_clock'],
                             ['id' => 'panel_timer'],
+                            ['id' => 'panel_studio'],
                             ['id' => 'panel_timebar'],
                             ['id' => 'panel_media'],
                             ['id' => 'panel_slides'],
