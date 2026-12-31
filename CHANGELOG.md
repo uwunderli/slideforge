@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.54.23] - 2026-12-31
+### Changed
+- Baustein «Studio-Uhr»: die Dreier-Markierungen bei 12, 3, 6 und 9 Uhr sind entfernt (Element, Zeichnung, Stil); der Ring der 60 Sekundenpunkte läuft dort normal weiter, die vier Punkte sind nur etwas grösser (Radius 3,1 statt 2,35). Die Uhr-Anzeige «Studiouhr» der Uhr behält ihre Markierungen.
+
 ## [4.54.22] - 2026-12-31
 ### Fixed
 - Baustein «Studio-Uhr»: die Siebensegment-Zeit lag breiter als der Punktering (Urs, Test am Beamer). Sie ist auf 58 % verkleinert (93 von 200 Zeicheneinheiten, rund 61 % des Ring-Innendurchmessers von 153), das Datum steht kleiner (7,5 Einheiten) darunter innerhalb des Rings; die Viertel-Markierungen bleiben frei.

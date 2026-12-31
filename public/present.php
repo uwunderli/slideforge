@@ -287,7 +287,6 @@ echo sf_app_ort_extra((string)$id);
           <div class="present-panel-body-inner">
           <div class="present-studio-uhr" id="presentStudioUhr" role="timer" aria-live="off" data-tz="<?= h(date_default_timezone_get()) ?>" data-now="<?= (int)time() ?>">
             <svg viewBox="0 0 200 200" class="studio-clock-svg" aria-hidden="true">
-              <g id="studioUhrMarks"></g>
               <g id="studioUhrRing"></g>
               <g id="studioUhrZeit" transform="translate(53.6 74) scale(.58)" aria-hidden="true"></g>
               <text id="studioUhrDatum" x="100" y="119" text-anchor="middle" class="present-studio-datum"></text>

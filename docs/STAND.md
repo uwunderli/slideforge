@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **31.12. 4.54.23 (`entwickler/sf-studiouhr-ziffern` auf 4.54.22 = 9e71177, nicht ausgeliefert, nicht im Browser geprüft):** Studio-Uhr-Baustein ohne Dreier-Markierungen, Viertelpunkte etwas grösser.
 - **31.12. 4.54.22 (`entwickler/sf-studiouhr-ziffern` auf 4.54.21 = f9529bb, nicht ausgeliefert, nicht im Browser geprüft):** Studio-Uhr: Zeit auf 58 % (rund 61 % des Ring-Innendurchmessers), Datum kleiner darunter, alles im Ring.
 - **31.12. 4.54.21 (`entwickler/sf-studiouhr-ziffern` auf 4.54.20 = 51b50b9, nicht ausgeliefert, nicht im Browser geprüft):** Studio-Uhr-Baustein mit selbst gezeichneten Siebensegment-Ziffern.
 - **31.12. 4.54.20 (`entwickler/sf-studiouhr` auf origin/main fde2f3f = 4.54.19, nicht ausgeliefert, nicht im Browser geprüft):** Baustein «Studio-Uhr» im Präsentationsmodus (grüne Digitalzeit, weisses Datum, graue Sekundenpunkte die sich grün füllen). Offen: Zuklappen unter kleiner Breite (`collapseRules` kennen den Baustein nicht).
