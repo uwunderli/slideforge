@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.54.22] - 2026-12-31
+### Fixed
+- Baustein «Studio-Uhr»: die Siebensegment-Zeit lag breiter als der Punktering (Urs, Test am Beamer). Sie ist auf 58 % verkleinert (93 von 200 Zeicheneinheiten, rund 61 % des Ring-Innendurchmessers von 153), das Datum steht kleiner (7,5 Einheiten) darunter innerhalb des Rings; die Viertel-Markierungen bleiben frei.
+
 ## [4.54.21] - 2026-12-31
 ### Changed
 - Baustein «Studio-Uhr»: die Digitalzeit HH:MM erscheint in selbst gezeichneten Siebensegment-Ziffern (Segmente als SVG, ausgeschaltete sehr dunkel, eingeschaltete leuchtend grün, Doppelpunkt ohne Blinken); keine Schrift, nichts von Fremdservern. Datum bleibt weiss in normaler Schrift.

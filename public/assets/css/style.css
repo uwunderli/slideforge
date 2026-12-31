@@ -12202,4 +12202,4 @@ select.sf-fsel-native { display: none !important; }
 .present-studio-uhr .studio-mark-dot { fill: var(--studio-gruen); }
 .present-studio-uhr .seg { fill: rgba(61, 220, 87, 0.07); }
 .present-studio-uhr .seg.an { fill: var(--studio-gruen); filter: drop-shadow(0 0 2px var(--studio-gruen)); }
-.present-studio-datum { font-size: 11px; fill: #fff; }
+.present-studio-datum { font-size: 7.5px; fill: #fff; }
