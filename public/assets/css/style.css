@@ -12226,8 +12226,8 @@ select.sf-fsel-native { display: none !important; }
 .editor-slide-grid-item.has-sg-gruppe::after, .editor-filmstrip-item.has-sg-gruppe .filmstrip-thumb-wrap::after {
   content: ''; position: absolute; inset: 0; border: 3px solid var(--sg-grp); border-radius: 6px; pointer-events: none; z-index: 2;
 }
-/* 4.63.2: ausgewählte/offene Folie ohne Gruppenrahmen, damit die Auswahl klar sichtbar bleibt (Namensschild bleibt) */
-.editor-slide-grid-item.has-sg-gruppe.selected::after, .editor-slide-grid-item.has-sg-gruppe.is-current::after,
+/* 4.63.2: markierte Folie ohne Gruppenrahmen, damit die Auswahl klar sichtbar bleibt (Namensschild bleibt); 4.64.1: im Raster die nur geöffnete (nicht markierte) Folie behält ihn */
+.editor-slide-grid-item.has-sg-gruppe.selected::after,
 .editor-filmstrip-item.has-sg-gruppe.selected .filmstrip-thumb-wrap::after, .editor-filmstrip-item.has-sg-gruppe.active .filmstrip-thumb-wrap::after { display: none; }
 .editor-slide-grid-thumb, .filmstrip-thumb-wrap { position: relative; }
 .sf-grid-gruppe { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 64px); padding: 1px 8px; border-radius: 999px; background: var(--sg-grp); color: #fff; font-size: 0.72rem; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; z-index: 3; }

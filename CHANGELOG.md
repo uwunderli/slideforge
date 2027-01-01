@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.64.1 — 2027-01-01
+- Rasteransicht: die geöffnete, aber nicht markierte Folie zeigt den Gruppenrahmen wieder (er fehlte bei ihr); nur markierte Folien blenden ihn aus.
+
 ## 4.64.0 — 2027-01-01
 - **Ansicht und Reiter werden gemerkt** (Urs): Die Rasteransicht bleibt nach dem Neuladen (Strg+Umschalt+R) bestehen, ebenso der zuletzt gewählte Unterreiter im Reiter «SignForge» (Datum & Zeit / Termine / Gruppen). Gespeichert je Person in `editor_ui` (`viewMode`, `sgSubtab`).
 
