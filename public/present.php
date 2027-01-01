@@ -215,7 +215,6 @@ echo sf_app_ort_extra((string)$id);
             <div class="present-clock-face<?= $initialClock === 'studio' ? ' is-active' : '' ?>" data-clock="studio" id="clockFaceStudio"<?= $initialClock !== 'studio' ? ' hidden' : '' ?>>
               <div class="studio-clock-gorgy">
                 <svg viewBox="0 0 200 200" class="studio-clock-svg" aria-hidden="true">
-                  <g id="studioHourMarks"></g>
                   <g id="studioRingDots"></g>
                   <text id="studioTimeText" x="100" y="114" text-anchor="middle" class="studio-gorgy-digits">00:00</text>
                 </svg>

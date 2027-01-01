@@ -1,5 +1,6 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **31.12. 4.54.24 (`entwickler/sf-studiouhr-ziffern` auf 4.54.23 = f353a39, nicht ausgeliefert, nicht im Browser geprüft):** Uhr-Anzeige «Studiouhr» ohne Dreier-Markierungen, Viertelpunkte etwas grösser (gemeinsame Funktion `baueStudioRing`).
 - **31.12. 4.54.23 (`entwickler/sf-studiouhr-ziffern` auf 4.54.22 = 9e71177, nicht ausgeliefert, nicht im Browser geprüft):** Studio-Uhr-Baustein ohne Dreier-Markierungen, Viertelpunkte etwas grösser.
 - **31.12. 4.54.22 (`entwickler/sf-studiouhr-ziffern` auf 4.54.21 = f9529bb, nicht ausgeliefert, nicht im Browser geprüft):** Studio-Uhr: Zeit auf 58 % (rund 61 % des Ring-Innendurchmessers), Datum kleiner darunter, alles im Ring.
 - **31.12. 4.54.21 (`entwickler/sf-studiouhr-ziffern` auf 4.54.20 = 51b50b9, nicht ausgeliefert, nicht im Browser geprüft):** Studio-Uhr-Baustein mit selbst gezeichneten Siebensegment-Ziffern.

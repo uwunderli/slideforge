@@ -105,8 +105,8 @@
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
-  /** Punktering (60 Punkte), mit `marksG` auch die Viertel-Markierungen des Studio-Stils; dieselbe Zeichnung für die Uhr-Anzeige «Studiouhr» und den Baustein «Studio-Uhr». */
-  function baueStudioRing(ringG, marksG) {   // ohne `marksG` (Baustein «Studio-Uhr»): keine Dreier-Markierungen, die Punkte bei 12, 3, 6, 9 Uhr nur etwas grösser
+  /** Punktering (60 Punkte; 12, 3, 6, 9 Uhr je ein etwas grösserer Punkt); dieselbe Zeichnung für die Uhr-Anzeige «Studiouhr» und den Baustein «Studio-Uhr». */
+  function baueStudioRing(ringG) {
     if (!ringG || ringG.dataset.built) return;
     ringG.dataset.built = '1';
 
@@ -117,31 +117,16 @@
       const dot = document.createElementNS(SVG_NS, 'circle');
       dot.setAttribute('cx', cx.toFixed(2));
       dot.setAttribute('cy', cy.toFixed(2));
-      dot.setAttribute('r', !marksG && i % 15 === 0 ? '3.1' : '2.35');
+      dot.setAttribute('r', i % 15 === 0 ? '3.1' : '2.35');
       dot.setAttribute('class', 'studio-ring-dot');
       dot.dataset.sec = String(i);
       ringG.appendChild(dot);
     }
-
-    if (marksG) [0, 15, 30, 45].forEach((tick) => {
-      const angle = (tick / 60) * 2 * Math.PI - Math.PI / 2;
-      const bx = 100 + 90 * Math.cos(angle);
-      const by = 100 + 90 * Math.sin(angle);
-      const tangent = angle + Math.PI / 2;
-      [-3.2, 0, 3.2].forEach((spread) => {
-        const mark = document.createElementNS(SVG_NS, 'circle');
-        mark.setAttribute('cx', (bx + Math.cos(tangent) * spread).toFixed(2));
-        mark.setAttribute('cy', (by + Math.sin(tangent) * spread).toFixed(2));
-        mark.setAttribute('r', '2.55');
-        mark.setAttribute('class', 'studio-mark-dot');
-        marksG.appendChild(mark);
-      });
-    });
   }
 
   function initStudioClock() {
-    baueStudioRing(document.getElementById('studioRingDots'), document.getElementById('studioHourMarks'));
-    baueStudioRing(document.getElementById('studioUhrRing'), null);
+    baueStudioRing(document.getElementById('studioRingDots'));
+    baueStudioRing(document.getElementById('studioUhrRing'));
   }
 
   function initAnalogClock() {

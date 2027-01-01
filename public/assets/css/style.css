@@ -3032,10 +3032,6 @@ body.present-panel-dragging { cursor: grabbing !important; user-select: none; }
   fill: var(--clock-progress-color);
   transition: fill 0.6s ease;
 }
-.studio-mark-dot {
-  fill: var(--clock-progress-color);
-  transition: fill 0.6s ease;
-}
 
 .present-analog-clock {
   width: min(100%, 156px);
