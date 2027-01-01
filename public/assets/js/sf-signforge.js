@@ -1,6 +1,6 @@
 /*
  * SfSignForge — Reiter «SignForge» im Editor (4.55.0, Urs 1.1.2027): Anzeige-Regeln der Folie für SignForge.
- * Unterreiter «Termine» (Bedingung je Folie: Kalender + Muster + Stufen), «Datum & Zeit» (Start/Ende, Wochentage, jährlich, Dauer wie in
+ * Unterreiter «Termine» (Bedingung je Folie: Kalender + Muster + Stufen), «Datum & Zeit» (Start/Ende, Wochentage, jährlich wie in
  * SignForge) und «Gruppen» (Zufall: «eine» je Durchlauf / «mischen»).
  * Gespeichert in der Präsentation (slides.json → .cfs): Folie `anzeige` {termin, gruppe}, Datei `sfGruppen`. Server: SignForgeAnzeige.
  * Der Reiter bleibt versteckt, solange SignForge im selben Hub nicht antwortet (api signforge_info).
@@ -73,7 +73,7 @@
     ungueltig: 'Datum oder Uhrzeit ist ungültig.', zeit_mischform: 'Start und Ende beide mit oder beide ohne Datum.',
     ende_vor_start: 'Das Ende liegt nicht nach dem Start.', zeit_gleich: 'Start und Ende sind gleich.',
     jahr_ungueltig: 'Der jährliche Bereich ist ungültig (TT.MM.).', jahr_unvollstaendig: 'Jährlich: «von» und «bis» ausfüllen.',
-    tage_ungueltig: 'Wochentage ungültig.', dauer_ungueltig: 'Dauer: ganze Sekunden von 0 bis 86400.'
+    tage_ungueltig: 'Wochentage ungültig.'
   };
   function renderTermine(root) {
     var f = folie();
@@ -247,8 +247,7 @@
       if ((jv === '') !== (jb === '')) { return; }   // erst speichern, wenn beide stehen
       var tage = [];
       root.querySelectorAll('[data-wtag]').forEach(function (b) { if (b.getAttribute('aria-pressed') === 'true') tage.push(parseInt(b.getAttribute('data-wtag'), 10)); });
-      var d = dauer.value.trim();
-      aendern({ start: s, ende: e, tage: tage, jahr_von: jv, jahr_bis: jb, dauer: d === '' ? 0 : Number(d) });
+      aendern({ start: s, ende: e, tage: tage, jahr_von: jv, jahr_bis: jb });
     };
     var zs = zeitZeile('start', a.start, function () { speichern(); });
     var ze = zeitZeile('ende', a.ende, function () { speichern(); });
@@ -290,9 +289,6 @@
     root.appendChild(feld('Jahreszeit', jz));
     root.appendChild(el('p', { class: 'props-hint', text: 'Gilt jedes Jahr; leer = ganzes Jahr, z. B. 01.12.–28.02. = Winter.' }));
 
-    var dauer = el('input', { type: 'number', min: '0', max: '86400', step: '1', placeholder: 'aus der Folie', value: a.dauer > 0 ? String(a.dauer) : '' });
-    dauer.addEventListener('change', speichern);
-    root.appendChild(feld('Dauer (Sekunden)', dauer));
   }
 
   /* ---- Gruppen ---- */

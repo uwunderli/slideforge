@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Anzeige-Regeln für SignForge (4.55.0, Urs 1.1.2027: «Wann eine Slide präsentiert wird … in der FolienSchmiede definieren»).
  * Gespeichert in der Präsentation selbst (slides.json, geht mit in die .cfs):
  *   je Folie   `anzeige` = {termin?: {quelle:'of'|'ical', kalender, kalenderName | url, muster, auchText, stufen:[{n, einheit, bis, bisN?, bisEinheit?}]}, gruppe?: <id>,
- *                start?, ende?, tage?, jahr_von?, jahr_bis?, dauer?}   (Zeitfenster wie in SignForge: `HH:MM` täglich oder `JJJJ-MM-TTTHH:MM`, `MM-TT`)
+ *                start?, ende?, tage?, jahr_von?, jahr_bis?}   (Zeitfenster wie in SignForge: `HH:MM` täglich oder `JJJJ-MM-TTTHH:MM`, `MM-TT`)
  *   je Datei   `sfGruppen` = [{id, name, modus:'eine'|'mischen'}]   («eine»: je Durchlauf eine zufällige Folie der Gruppe; «mischen»: alle, zufällige Reihenfolge)
  * Eine Folie ohne `anzeige` läuft immer, in der Reihe der Präsentation. SignForge liest das beim Abspielen (Bedingung `termin` wie SgTermin).
  * Der Reiter erscheint nur, wenn SignForge im selben Hub installiert ist (AppCall `hooks/info.php`).
@@ -131,7 +131,7 @@ final class SignForgeAnzeige
     }
 
     /**
-     * Zeitfenster einer Folie säubern und prüfen (gleiche Felder und Regeln wie SignForge): start, ende, tage (ISO 1–7), jahr_von/jahr_bis, dauer.
+     * Zeitfenster einer Folie säubern und prüfen (gleiche Felder und Regeln wie SignForge): start, ende, tage (ISO 1–7), jahr_von/jahr_bis.
      * @param array<string,mixed> $in @return array{0:array<string,mixed>,1:string} [gesäubert, Fehlercode oder '']
      */
     public static function fenster(array $in): array
@@ -180,20 +180,11 @@ final class SignForgeAnzeige
         if ($tage !== [] && count($tage) < 7) {
             $out['tage'] = array_values($tage);
         }
-        $d = $in['dauer'] ?? 0;
-        if ($d !== '' && $d !== null && $d !== 0) {
-            if (!is_numeric($d) || (int)$d != $d || (int)$d < 0 || (int)$d > 86400) {
-                return [[], 'dauer_ungueltig'];
-            }
-            if ((int)$d > 0) {
-                $out['dauer'] = (int)$d;
-            }
-        }
         return [$out, ''];
     }
 
     /**
-     * Regeln einer Folie setzen (`anzeige`: termin, gruppe, Zeitfenster, dauer); leer = Regeln entfernen. Rückgabe wie Storage::update oder
+     * Regeln einer Folie setzen (`anzeige`: termin, gruppe, Zeitfenster); leer = Regeln entfernen. Rückgabe wie Storage::update oder
      * ['fehler' => code] bei ungültigem Zeitfenster. @param array<string,mixed> $anzeige
      */
     public static function folieSetzen(string $id, string $slideId, int $index, array $anzeige): array
