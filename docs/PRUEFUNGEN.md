@@ -1,5 +1,7 @@
 - (entwickler/sf-vorlagen-reiter, 2027-01-01, auf 4.64.8 = 1b9e87d, nicht ausgeliefert) · VERSION 4.65.0: Reiter «Vorlagen» mit eingebetteter FileForge-Ansicht im Vorlagen-Ordner (braucht Hub ≥ 3.0.10, sonst Kacheln) (index.php, sf-ff.js actions.vorlagen/vorlagenKacheln, sf-backstage.js, sf-ff.css, ASSET_VERSION 932) · `php -l`, `node --check`; nutzt bestehende API `templates`/`template_dir`/`create`, keine neue Schnittstelle; Texte per textContent (keine Fremdeingaben als HTML); nicht im Browser geprüft.
 
+- (entwickler/sf-vorlagen-reiter, 2027-01-01, auf 4.67.6 = 6a3b509, nicht ausgeliefert) · VERSION 4.67.7: sf-dyntext.js echtJe je Objekt-ID (vorschau/stand mit id), editor.js dynTerminPruefen je Feld mit Merker je Quelle (5 Min.) · `node --check`; nur Editor-Anzeige, gleiche Lese-Aktion dyn_termin
+
 - (entwickler/sf-vorlagen-reiter, 2027-01-01, auf 4.67.5 = c91372c, nicht ausgeliefert) · VERSION 4.67.6: RibbonLayout::sanitizeLayout erzwingt 2×2 für ff_save* nur noch ohne gespeicherte gridSpan (Spanne bleibt durch max/min 1–16/1–2 begrenzt) · `php -l`; ACL/Kommunikation: keine Rechte betroffen, Eingabe weiter begrenzt · Ursache: ha-bkb las gespeichertes g_file (ff_save_copy 2×2 trotz Änderung)
 
 - (entwickler/sf-vorlagen-reiter, 2027-01-01, auf 4.67.4 = 6b81834, nicht ausgeliefert) · VERSION 4.67.5: editor.js dynTerminPruefen (ein Abruf `dyn_termin` je Folie/Feld-Änderung, Schlüssel-Vergleich gegen Schleifen), SfDynText.echtSetzen · `node --check`; ACL/Kommunikation: gleiche Lese-Aktion wie 4.67.0, höchstens ein Abruf je Änderung; nur Editor

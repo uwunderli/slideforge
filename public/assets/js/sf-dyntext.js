@@ -28,16 +28,21 @@
     return window.SfDatenfeld && window.SfDatenfeld.beispielTermin ? window.SfDatenfeld.beispielTermin() : null;
   }
   var echtNr = 0;   // zählt jede Änderung des geholten Termins (Bühne rechnet nur bei geändertem stand() neu)
-  var echt;   // 4.67.0: echter nächster Termin des markierten Feldes (Editor-Vorschau); undefined = Beispieltermin
-  function kontext() {
-    return { tz: '', w: woerter(), jetzt: new Date(), termin: echt !== undefined ? echt : beispielTermin() };
+  var echtJe = {};   // 4.67.7: echter nächster Termin je Feld (Objekt-ID); fehlt der Eintrag, gilt der Beispieltermin
+  function kontext(id) {
+    return { tz: '', w: woerter(), jetzt: new Date(), termin: id && Object.prototype.hasOwnProperty.call(echtJe, id) ? echtJe[id] : beispielTermin() };
   }
-  function vorschau(text) {
-    return Z.ersetzen(text, kontext());
+  function echtSetzenFuer(id, t) {
+    if (!id) return;
+    if (t === undefined) delete echtJe[id]; else echtJe[id] = t;
+    echtNr++;
   }
-  function stand(text) {
+  function vorschau(text, id) {
+    return Z.ersetzen(text, kontext(id));
+  }
+  function stand(text, id) {
     var d = new Date();
-    return echtNr + '|' + d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate() + ' ' + d.getHours() + ':' + d.getMinutes()
+    return echtNr + '|' + (id || '') + '|' + d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate() + ' ' + d.getHours() + ':' + d.getMinutes()
       + (String(text || '').indexOf('{countdown:') !== -1 ? ':' + d.getSeconds() : '');
   }
   function wertVon(marke, k) {
@@ -175,7 +180,7 @@
   }
   function vorschauText(ctx) {
     var m = einzelMarke(ctx.text);
-    return (m ? vorschau(m) : vorschau(ctx.text || '')) || '(leer)';
+    return (m ? vorschau(m, ctx.objId) : vorschau(ctx.text || '', ctx.objId)) || '(leer)';
   }
 
   /* Echten nächsten Termin holen (Kalender des Feldes oder der Folie) und in Bühne und Vorschau zeigen. */
@@ -184,20 +189,19 @@
     var nr = ++holNr;
     var brauchtTermin = /\{(termin\.|countdown:termin)/.test(String(ctx.text || ''));
     var hint = box.querySelector('#sfDynHinweis'), vor = box.querySelector('#sfDynVorschau');
-    if (!brauchtTermin || !ctx.terminHolen) { echt = undefined; if (hint) hint.textContent = ''; return; }
-    if (ctx.dynTermin && !ctx.dynTermin.kalender) { echt = undefined; if (hint) hint.textContent = 'Bitte einen Kalender wählen. Bis dahin zeigt die Vorschau einen Beispieltermin.'; return; }
+    if (!brauchtTermin || !ctx.terminHolen) { echtSetzenFuer(ctx.objId, undefined); if (hint) hint.textContent = ''; return; }
+    if (ctx.dynTermin && !ctx.dynTermin.kalender) { echtSetzenFuer(ctx.objId, undefined); if (hint) hint.textContent = 'Bitte einen Kalender wählen. Bis dahin zeigt die Vorschau einen Beispieltermin.'; return; }
     if (hint) hint.textContent = 'Holt den nächsten Termin …';
     ctx.terminHolen(ctx.dynTermin || null).then(function (r) {
       if (nr !== holNr) return;
-      echtNr++;
       if (!r || !r.hat) {
-        echt = undefined;
+        echtSetzenFuer(ctx.objId, undefined);
         if (hint) hint.textContent = 'Die Folie hat keinen Termin (Reiter «SignForge › Termine»). Die Vorschau zeigt einen Beispieltermin.';
       } else if (r.fehler) {
-        echt = undefined;
+        echtSetzenFuer(ctx.objId, undefined);
         if (hint) hint.textContent = 'Der Kalender ist nicht erreichbar. Die Vorschau zeigt einen Beispieltermin.';
       } else {
-        echt = r.termin || null;
+        echtSetzenFuer(ctx.objId, r.termin || null);
         if (hint) hint.textContent = r.termin ? '' : 'Kein passender kommender Termin gefunden: das Feld bleibt leer.';
       }
       if (vor) vor.textContent = vorschauText(ctx);
@@ -347,5 +351,5 @@
     }
   }
 
-  window.SfDynText = { echtSetzen: function (t) { echt = t; echtNr++; }, echtLeeren: function () { echt = undefined; echtNr++; }, vorschau: vorschau, stand: stand, chipHtml: chipHtml, marke: marke, panel: panel };
+  window.SfDynText = { echtSetzenFuer: echtSetzenFuer, vorschau: vorschau, stand: stand, chipHtml: chipHtml, marke: marke, panel: panel };
 })();

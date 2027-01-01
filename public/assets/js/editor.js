@@ -1583,7 +1583,7 @@
     while (e > a && alle[e - 1].type === 'blank') e--;
     const blocks = alle.slice(a, e);
     if (node.getAttr('dyn') && window.SfDynText) {
-      blocks.forEach((b) => b.runs.forEach((r) => { r.text = window.SfDynText.vorschau(r.text); }));
+      blocks.forEach((b) => b.runs.forEach((r) => { r.text = window.SfDynText.vorschau(r.text, node.id ? node.id() : ''); }));
     }
     return blocks;
   }
@@ -1880,7 +1880,7 @@
       this._sfLayout = null;
     }
     _sfGetLayout() {
-      const dynStand = this.getAttr('dyn') && window.SfDynText ? window.SfDynText.stand(this.text()) : '';
+      const dynStand = this.getAttr('dyn') && window.SfDynText ? window.SfDynText.stand(this.text(), this.id ? this.id() : '') : '';
       if (!this._sfLayout || this._sfLayoutEpoch !== sfFontEpoch || this._sfDynStand !== dynStand) {
         this._sfLayout = sfRichLayout(this);
         this._sfLayoutEpoch = sfFontEpoch;
@@ -14276,24 +14276,33 @@
     wirePropsTransferButtons(node);
   }
 
-  /* 4.67.5: Dynamische Textfelder mit Termin-Marken zeigen auf der Bühne den echten nächsten Termin (nicht den Beispieltermin), auch ohne dass das Feld
-     markiert ist: beim Zeichnen prüfen, ob sich Felder/Quellen geändert haben, und dann einmal holen (erstes Feld mit Termin-Marken gilt für die Bühne). */
-  let dynTerminKey = '';
+  /* 4.67.5/4.67.7: Dynamische Textfelder mit Termin-Marken zeigen auf der Bühne den echten nächsten Termin (nicht den Beispieltermin), JE FELD
+     nach dessen eigener Quelle (`dynTermin`) bzw. dem Termin der Folie — auch ohne dass das Feld markiert ist. Je Quelle ein Abruf, 5 Minuten gemerkt. */
+  const dynTerminMerk = {};
   function dynTerminPruefen() {
-    if (!window.SfDynText || !window.SfDynText.echtSetzen || !SF.layer) return;
+    if (!window.SfDynText || !window.SfDynText.echtSetzenFuer || !SF.layer) return;
     const knoten = SF.layer.find((n) => n.getAttr && n.getAttr('dyn') && /\{(termin\.|countdown:termin)/.test(String(n.text() || '')));
-    const n0 = knoten[0];
-    const key = n0 ? JSON.stringify([SF.id, n0.id ? n0.id() : '', n0.getAttr('dynTermin') || null, SF.currentIndex != null ? SF.currentIndex : '']) : '';
-    if (key === dynTerminKey) return;
-    dynTerminKey = key;
-    if (!n0) { window.SfDynText.echtSetzen(undefined); return; }
-    const t = n0.getAttr('dynTermin') || null;
-    if (t && !t.kalender) return;
-    apiSend('dyn_termin', t ? { t: t } : { obj: n0.id ? n0.id() : '' }).then((r) => {
-      if (dynTerminKey !== key) return;
-      window.SfDynText.echtSetzen(!r || !r.hat || r.fehler ? undefined : (r.termin || null));
-      SF.layer.batchDraw();
-    }).catch(() => {});
+    knoten.forEach((n) => {
+      const nid = n.id ? n.id() : '';
+      const t = n.getAttr('dynTermin') || null;
+      if (!nid || (t && !t.kalender)) return;
+      const key = t ? 'f|' + JSON.stringify(t) : 'folie|' + SF.id + '|' + (SF.currentIndex != null ? SF.currentIndex : '') + '|' + nid;
+      const m = dynTerminMerk[key];
+      const jetzt = Date.now();
+      if (m && m.ok !== undefined && jetzt - m.zeit < 300000) {
+        if (n._dynKey !== key) { window.SfDynText.echtSetzenFuer(nid, m.ok ? m.termin : undefined); n._dynKey = key; }
+        return;
+      }
+      if (m && m.laeuft) return;
+      dynTerminMerk[key] = { laeuft: true, zeit: jetzt };
+      apiSend('dyn_termin', t ? { t: t } : { obj: nid }).then((r) => {
+        const ok = !!(r && r.hat && !r.fehler);
+        dynTerminMerk[key] = { ok: ok, termin: ok ? (r.termin || null) : undefined, zeit: Date.now() };
+        window.SfDynText.echtSetzenFuer(nid, ok ? (r.termin || null) : undefined);
+        n._dynKey = key;
+        SF.layer.batchDraw();
+      }).catch(() => { delete dynTerminMerk[key]; });
+    });
   }
 
   function refreshCanvas() {
