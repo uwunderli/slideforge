@@ -777,6 +777,19 @@
           } });
         }).catch(other);
       },
+      /* 4.56.0: «Öffnen» eingebettet in den Reiter der Startseite (Hub ≥ 3.0.6: HubFiles.EINGEBETTET); sonst false → Dialog */
+      openInline: function (mount) {
+        return loadHubFiles().then(function () {
+          if (!global.HubFiles || global.HubFiles.EINGEBETTET !== true) return false;
+          var lauf = function () {
+            return global.HubFiles.choose({ app: 'slideforge', kinds: ['file'], accept: ['cfs', 'cft'], title: 'Präsentation öffnen', mount: mount }).then(function (r) {
+              if (r && r.ref) { openTarget(r.ref, ''); return true; }
+              return true;
+            });
+          };
+          return lauf();
+        }).catch(function (e) { pickError(e); return true; });
+      },
       open: function () {
         choose(['file'], ['cfs', 'cft'], 'Präsentation öffnen').then(function (r) { if (r && r.ref) openTarget(r.ref, ''); }).catch(pickError);
       },
