@@ -140,6 +140,8 @@ final class DynText
         $oid = (string)($obj['id'] ?? '');
         $oid = preg_match(self::OID_RE, $oid) === 1 ? $oid : '';
         $takt = self::takt($obj);
+        $eigen = $live ? self::eigeneQuelle($obj) : null;
+        $tJson = null;   // Termin aus eigenem Kalender des Feldes: beim Darstellen geholt und eingebettet (kein Abruf vom Gerät)
         $src = $praesentation !== null && $praesentation !== '' && $oid !== '' ? 'dyn_termin.php?id=' . rawurlencode($praesentation) . '&obj=' . rawurlencode($oid) : '';
         $w = Datenfeld::woerter();
         $jetzt = self::jetzt();
@@ -151,14 +153,25 @@ final class DynText
             if ($t === '' || $t[0] === '<' || !str_contains($t, '{')) {
                 continue;
             }
-            $teile[$i] = (string)preg_replace_callback(self::MARKE, static function (array $m) use ($live, $oid, $takt, $w, $jetzt, $src): string {
+            $teile[$i] = (string)preg_replace_callback(self::MARKE, static function (array $m) use ($live, $oid, $takt, $w, $jetzt, $src, $eigen, $praesentation, &$tJson): string {
                 $v = h(self::wert($m, $jetzt, $w));
                 if (!$live) {
                     return $v;
                 }
                 $attr = ' data-sf-dyn="' . h(substr($m[0], 1, -1)) . '"';
                 if ((($m[1] ?? '') !== '' || ($m[5] ?? '') === 'termin') && $oid !== '') {
-                    $attr .= ' data-sf-dyn-id="' . h($oid) . '" data-sf-dyn-takt="' . $takt . '"';
+                    $attr .= ' data-sf-dyn-id="' . h($oid) . '" data-sf-dyn-takt="' . $takt . '"' . ($src !== '' ? ' data-sf-dyn-src="' . h($src) . '"' : '');
+                    if ($eigen !== null) {
+                        if ($tJson === null) {
+                            try {
+                                $meta = $praesentation !== null ? Presentation::getMeta($praesentation) : null;
+                                $tJson = json_encode(self::naechster($eigen, (string)($meta['owner_id'] ?? ''), true), JSON_UNESCAPED_UNICODE) ?: 'null';
+                            } catch (Throwable) {
+                                $tJson = 'null';
+                            }
+                        }
+                        $attr .= ' data-sf-dyn-t="' . h($tJson) . '"';
+                    }
                 }
                 return '<span class="sf-dyn"' . $attr . '>' . $v . '</span>';
             }, $t);
@@ -182,44 +195,61 @@ final class DynText
         return $obj;
     }
 
-    /** Objekt (Dynamisches Textfeld) und Folie-Termin-Bedingung zu einer Objekt-ID. @return array<string,mixed>|null `anzeige.termin` der Folie */
+    /**
+     * Termin-Quelle zu einer Objekt-ID: die eigene des Feldes (`dynTermin`, 4.67.0), sonst die Termin-Bedingung der Folie (`anzeige.termin`).
+     * @return array<string,mixed>|null geprüft (SignForgeAnzeige::termin)
+     */
     public static function folienTermin(array $slidesData, string $objId): ?array
     {
-        $hat = static function (array $objekte, int $tiefe) use (&$hat, $objId): bool {
+        $suche = static function (array $objekte, int $tiefe) use (&$suche, $objId): ?array {
             foreach ($objekte as $o) {
                 if (!is_array($o)) {
                     continue;
                 }
                 if (($o['id'] ?? null) === $objId && self::ist($o)) {
-                    return true;
+                    return $o;
                 }
-                if ($tiefe < 8 && ($o['type'] ?? '') === 'group' && is_array($o['children'] ?? null) && $hat($o['children'], $tiefe + 1)) {
-                    return true;
+                if ($tiefe < 8 && ($o['type'] ?? '') === 'group' && is_array($o['children'] ?? null)) {
+                    $x = $suche($o['children'], $tiefe + 1);
+                    if ($x !== null) {
+                        return $x;
+                    }
                 }
             }
-            return false;
+            return null;
         };
         foreach ($slidesData['slides'] ?? [] as $slide) {
-            if (is_array($slide) && $hat(is_array($slide['objects'] ?? null) ? $slide['objects'] : [], 0)) {
-                $t = SignForgeAnzeige::termin($slide['anzeige']['termin'] ?? null);
-                return $t;
+            $o = is_array($slide) ? $suche(is_array($slide['objects'] ?? null) ? $slide['objects'] : [], 0) : null;
+            if ($o !== null) {
+                return self::eigeneQuelle($o) ?? SignForgeAnzeige::termin($slide['anzeige']['termin'] ?? null);
             }
         }
         return null;
     }
 
     /**
-     * Nächster Termin (4.66.0) zur Termin-Bedingung der Folie (Kalender/iCal + Muster, wie in SignForge: Teil des Titels, mit `auchText`
-     * auch Ort, Beschreibung und Tags): der laufende oder der erste, der noch kommt. @param array<string,mixed> $t Ergebnis von SignForgeAnzeige::termin
+     * Nächster Termin (4.66.0) zur Termin-Bedingung (Kalender/iCal + Muster, wie in SignForge: Teil des Titels, mit `auchText`
+     * auch Ort, Beschreibung und Tags): der laufende oder der erste, der noch kommt. OfficeForge-Kalender mit den Rechten von `$person`
+     * (4.67.0: Eigentümer der Präsentation bzw. angemeldete Person), ohne Person über den Systembenutzer.
+     * @param array<string,mixed> $t Ergebnis von SignForgeAnzeige::termin
      * @return array{titel:string,beginn:string,ende:string,ort:string,ganztag:bool}|null
      */
-    public static function naechster(array $t): ?array
+    public static function naechster(array $t, string $person = '', bool $netz = true): ?array
     {
-        $q = ($t['quelle'] ?? '') === 'of' ? ['kalender' => [(string)$t['kalender']]] : ['icals' => [['url' => (string)($t['url'] ?? '')]]];
         $jetzt = self::jetzt();
-        $r = KalenderQuelle::eintraege(['quelle' => $q], $jetzt->modify('-1 day')->getTimestamp(), $jetzt->modify('+400 days')->getTimestamp(), true);
+        $von = $jetzt->modify('-1 day')->getTimestamp();
+        $bis = $jetzt->modify('+400 days')->getTimestamp();
+        $liste = [];
+        if (($t['quelle'] ?? '') === 'of' && $person !== '') {
+            foreach (Datenfeld::ofTermine([(string)$t['kalender']], $von, $bis, $person, $netz) as $e) {
+                $liste[] = ['titel' => $e['t'], 'start' => $e['s'], 'ende' => $e['e'], 'ganztag' => $e['g'], 'ort' => $e['o'], 'beschreibung' => $e['d'], 'tags' => $e['k']];
+            }
+        } else {
+            $q = ($t['quelle'] ?? '') === 'of' ? ['kalender' => [(string)$t['kalender']]] : ['icals' => [['url' => (string)($t['url'] ?? '')]]];
+            $liste = KalenderQuelle::eintraege(['quelle' => $q], $von, $bis, $netz)['eintraege'];
+        }
         $m = (string)($t['muster'] ?? '');
-        foreach ($r['eintraege'] as $e) {
+        foreach ($liste as $e) {
             if ((int)$e['ende'] <= $jetzt->getTimestamp()) {
                 continue;   // vorbei
             }
@@ -245,6 +275,12 @@ final class DynText
         return null;
     }
 
+    /** Eigene Termin-Quelle des Feldes (4.67.0, `dynTermin` am Objekt: Kalender + Muster), geprüft; null = Termin der Folie. */
+    public static function eigeneQuelle(array $obj): ?array
+    {
+        return is_array($obj['dynTermin'] ?? null) ? SignForgeAnzeige::termin($obj['dynTermin']) : null;
+    }
+
     /**
      * Laufzeit (ohne Inline-Handler, mit Nonce einsetzbar): rechnet jede Sekunde alle [data-sf-dyn] nach (Zone und Wörter beim
      * Darstellen eingesetzt). Termin-Marken: nur wenn die Gastgeber-Seite `window.SF_DATENFELD_URL` setzt; GET <URL>[?|&]objekt=<id>
@@ -261,7 +297,7 @@ fetch(u,{credentials:"same-origin",cache:"no-store"}).then(function(r){if(!r.ok)
 if(!j)return;if((j.termin&&typeof j.termin==="object")||(j.termin===null&&!j.fehler))T[id]=j.termin;}).catch(function(){});}
 function takt(){var jetzt=new Date(),url=typeof window.SF_DATENFELD_URL==="string"&&window.SF_DATENFELD_URL;
 Array.prototype.forEach.call(document.querySelectorAll("[data-sf-dyn]"),function(el){var k=el.getAttribute("data-sf-dyn")||"",id=el.getAttribute("data-sf-dyn-id")||"";
-if(/^(termin\.|countdown:termin)/.test(k)){if(!id)return;var sr=el.getAttribute("data-sf-dyn-src")||"";if((url||sr)&&!L[id]){L[id]=1;var m=Math.max(1,parseInt(el.getAttribute("data-sf-dyn-takt"),10)||5);
+if(/^(termin\.|countdown:termin)/.test(k)){if(!id)return;var et=el.getAttribute("data-sf-dyn-t");if(et!==null&&T[id]===undefined&&!L[id]){L[id]=1;try{T[id]=JSON.parse(et);}catch(x){T[id]=null;}}var sr=el.getAttribute("data-sf-dyn-src")||"";if((url||sr)&&!L[id]&&et===null){L[id]=1;var m=Math.max(1,parseInt(el.getAttribute("data-sf-dyn-takt"),10)||5);
 setTimeout(function(){lade(id,sr);},Math.random()*3000);setInterval(function(){lade(id,sr);},m*60000);}}
 var v=Z.ersetzen("{"+k+"}",{tz:K.tz,w:W,jetzt:jetzt,termin:T[id]});if(el.textContent!==v)el.textContent=v;});}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",takt);else takt();setInterval(takt,1000);})();

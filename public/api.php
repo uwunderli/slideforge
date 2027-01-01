@@ -161,6 +161,22 @@ switch ($action) {
         ]);
         break;
 
+    case 'dyn_termin':
+        /* Dynamisches Feld (4.67.0), Vorschau im Editor: nächster Termin aus der Quelle des Feldes (`t`, Kalender + Muster) oder, ohne `t`,
+           aus der Termin-Bedingung der Folie des Objekts (`obj`, gespeicherter Stand). Rechte der angemeldeten Person. */
+        $dq = is_array($body['t'] ?? null) ? SignForgeAnzeige::termin($body['t']) : DynText::folienTermin(Presentation::getSlides($id), (string)($body['obj'] ?? ''));
+        $dx = null;
+        if ($dq !== null) {
+            try {
+                $dx = DynText::naechster($dq, (string)$me['id'], true);
+            } catch (Throwable) {
+                json_ok(['termin' => null, 'hat' => true, 'fehler' => true]);
+                break;
+            }
+        }
+        json_ok(['termin' => $dx, 'hat' => $dq !== null, 'fehler' => false]);
+        break;
+
     case 'datenfeld_kalender':
         /* OF-Kalender, die die angemeldete Person sieht (AppCall mit Person; OfficeForge entscheidet). */
         $dk = Datenfeld::ofKalender((string)$me['id']);

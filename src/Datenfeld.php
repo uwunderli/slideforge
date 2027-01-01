@@ -363,6 +363,58 @@ final class Datenfeld
         return ['buecher' => is_array($r['daten']) ? $r['daten'] : [], 'fehler' => $r['fehler']];
     }
 
+    /**
+     * Termine aus OfficeForge-Kalendern mit den Rechten einer Person (4.67.0, Dynamisches Feld: «Termin aus eigenem Kalender»).
+     * @param list<string> $ids @return list<array{t:string,s:int,e:int,g:bool,o:string,d:string,k:string}> sortiert nach Beginn
+     */
+    public static function ofTermine(array $ids, int $von, int $bis, string $person, bool $netz): array
+    {
+        $ids = array_values(array_filter(array_map('strval', $ids), static fn(string $i): bool => $i !== ''));
+        if ($ids === [] || !self::personGueltig($person)) {
+            return [];
+        }
+        sort($ids);
+        $zone = self::zone();
+        $pfad = self::OF_KALENDER . '?action=events&from=' . (new DateTimeImmutable('@' . $von))->setTimezone($zone)->format('Y-m-d')
+            . '&to=' . (new DateTimeImmutable('@' . $bis))->setTimezone($zone)->format('Y-m-d') . '&calendarIds=' . rawurlencode(implode(',', $ids));
+        $r = KalenderQuelle::mitSpeicher('df|dynt|' . $person . '|' . $pfad, $netz, static function () use ($pfad, $person): array {
+            $a = HubApp::call('officeforge', 'GET', $pfad, null, $person, 15);
+            $j = is_array($a['json']) ? $a['json'] : [];
+            if (empty($a['ok']) || empty($j['ok']) || !is_array($j['items'] ?? null)) {
+                return ['ok' => false, 'daten' => [], 'fehler' => self::ofFehler($a)];
+            }
+            $aus = [];
+            foreach (array_slice($j['items'], 0, 2000) as $it) {
+                if (is_array($it)) {
+                    $aus[] = ['t' => mb_substr((string)($it['title'] ?? ''), 0, 200), 's' => (string)($it['start'] ?? ''), 'e' => (string)($it['end'] ?? ''), 'g' => !empty($it['allDay']),
+                        'o' => mb_substr((string)($it['location'] ?? ''), 0, 200), 'd' => mb_substr((string)($it['description'] ?? ''), 0, 1000),
+                        'k' => mb_substr(implode(' · ', array_slice(array_filter(array_map('strval', is_array($it['tags'] ?? null) ? $it['tags'] : []), static fn($x) => $x !== ''), 0, 20)), 0, 400)];
+                }
+            }
+            return ['ok' => true, 'daten' => $aus, 'fehler' => ''];
+        }, self::TTL_TERMINE);
+        $liste = [];
+        foreach (is_array($r['daten']) ? $r['daten'] : [] as $it) {
+            try {
+                $s = new DateTimeImmutable((string)($it['s'] ?? ''), $zone);
+                $e = (string)($it['e'] ?? '') !== '' ? new DateTimeImmutable((string)$it['e'], $zone) : $s;
+            } catch (Throwable) {
+                continue;
+            }
+            $g = !empty($it['g']);
+            if ($g) {
+                $s = $s->setTime(0, 0);
+                $e = $e->setTime(0, 0);
+                if ($e <= $s) {
+                    $e = $s->modify('+1 day');
+                }
+            }
+            $liste[] = ['t' => (string)$it['t'], 's' => $s->getTimestamp(), 'e' => max($s->getTimestamp(), $e->getTimestamp()), 'g' => $g, 'o' => (string)$it['o'], 'd' => (string)$it['d'], 'k' => (string)$it['k']];
+        }
+        usort($liste, static fn(array $a, array $b): int => [$a['s'], !$a['g'], $a['t']] <=> [$b['s'], !$b['g'], $b['t']]);
+        return $liste;
+    }
+
     /** @return array{ok:bool,zeilen:list<string>,stand:int,fehler:string} */
     private static function termine(array $df, string $person, bool $netz): array
     {

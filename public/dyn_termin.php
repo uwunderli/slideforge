@@ -37,7 +37,8 @@ if ($t === null) {
     exit;
 }
 try {
-    $x = DynText::naechster($t);
+    $meta = Presentation::getMeta($id);
+    $x = DynText::naechster($t, (string)($meta['owner_id'] ?? ''));
 } catch (Throwable) {
     echo '{"termin":null,"fehler":true}';
     exit;

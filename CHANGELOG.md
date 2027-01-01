@@ -5,6 +5,11 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.67.0 — 2027-01-01
+- **Dynamisches Textfeld mit drei Reitern** (Urs 1.1.2027): *Datum* (Format und Versatz in Tagen frei wählbar), *Kalender* (Termin aus dem Kalender: Datum, Wann, Beginn, Ende, Titel, Ort) und *Countdown* (bis Termin oder Uhrzeit, Format). Jede Auswahl setzt das Feld auf eine Angabe; mehrere Marken in einem Text weiterhin unter «Mehrere Angaben in einem Text».
+- **Eigener Kalender je Feld:** Unter «Termin aus» ein OfficeForge-Kalender mit Muster im Titel (auch in Ort, Beschreibung und Tags), sonst der Termin der Folie. Vorschau im Editor mit dem echten nächsten Termin.
+- **Behoben (4.66.0):** Die Adresse `data-sf-dyn-src` wurde nie eingesetzt, Termin-Marken blieben ausserhalb von SignForge leer.
+
 ## 4.66.1 — 2027-01-01
 - **Menüband anpassen wird gespeichert:** Eine Änderung am Aufbau wird am Layout des Hub-Bausteins selbst erkannt. Vorher galt sie oft als «nichts geändert» (nur Reiter gemerkt) und wurde nie gespeichert.
 

@@ -12255,3 +12255,15 @@ select.sf-fsel-native { display: none !important; }
 .sf-sg-stufen .sf-sg-stufe input[type="number"] { width: 4.25rem; }
 .sf-sg-stufen .sf-sg-stufe select { max-width: 11rem; }
 .sf-sg-stufen > .btn { width: auto; align-self: flex-start; }
+
+/* 4.67.0: Dynamisches Feld — Auswahl «Zeigt/Angabe», Vorschau, Knopfliste eingeklappt */
+.sf-dyn-panel select { width: 100%; margin: 2px 0 8px; }
+.sf-dyn-vorschau { padding: 6px 8px; border: 1px solid var(--border, #d6dae0); border-radius: 6px; background: var(--surface-2, #f6f7f9); margin: 2px 0 6px; word-break: break-word; }
+.sf-dyn-eigen { margin-top: 10px; }
+.sf-dyn-eigen > summary { cursor: pointer; font-weight: 600; margin-bottom: 6px; }
+.sf-dyn-tabs { display: flex; gap: 4px; margin: 0 0 10px; border-bottom: 1px solid var(--border, #d6dae0); }
+.sf-dyn-tab { border: 0; background: transparent; padding: 6px 12px; cursor: pointer; border-bottom: 2px solid transparent; font: inherit; color: inherit; }
+.sf-dyn-tab.is-active { border-bottom-color: var(--accent, #2563eb); font-weight: 600; }
+.sf-dyn-panel label { display: block; margin-top: 6px; }
+.sf-dyn-panel .sf-dyn-auch { display: flex; gap: 6px; align-items: center; }
+.sf-dyn-panel input[type="text"] { width: 100%; }

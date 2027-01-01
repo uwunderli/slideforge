@@ -6158,6 +6158,7 @@
       if (obj.dyn) {
         node.setAttr('dyn', true);
         node.setAttr('dynTakt', Math.max(1, Math.min(1440, parseInt(obj.dynTakt, 10) || 5)));
+        if (obj.dynTermin && typeof obj.dynTermin === 'object') node.setAttr('dynTermin', obj.dynTermin);   // 4.67.0: eigene Termin-Quelle des Feldes
       }
       return node;
     }
@@ -6479,6 +6480,7 @@
       if (node.getAttr('dyn')) {
         textObj.dyn = true;
         textObj.dynTakt = node.getAttr('dynTakt') || 5;
+        if (node.getAttr('dynTermin')) textObj.dynTermin = node.getAttr('dynTermin');
       }
       return textObj;
     }
@@ -13675,6 +13677,29 @@
           takt: node.getAttr('dynTakt') || 5,
           fieldNumber: fieldNumber,
           einfuegen: (marke) => dynMarkeEinfuegen(node, marke),
+          text: String(node.text() || ''),
+          objId: node.id ? node.id() : '',
+          dynTermin: node.getAttr('dynTermin') || null,
+          kalenderListe: () => apiSend('datenfeld_kalender', {}),
+          terminHolen: (t) => apiSend('dyn_termin', t ? { t: t } : { obj: node.id ? node.id() : '' }),
+          neuZeichnen: () => { refreshCanvas(); },
+          dynTerminSetzen: (t) => {
+            if (!SF.canEdit) return;
+            pushHistory();
+            node.setAttr('dynTermin', t || null);
+            refreshCanvas();
+            scheduleSave();
+          },
+          /* 4.67.0: ganzer Inhalt des Feldes auf eine Marke setzen (Auswahl «Zeigt/Angabe»); offene Text-Bearbeitung vorher schliessen. */
+          textSetzen: (t) => {
+            if (!SF.canEdit) return;
+            const ie = SF.inlineEdit;
+            if (ie && ie.node === node && ie.finish) ie.finish(false);
+            pushHistory();
+            node.text(t);
+            refreshCanvas();
+            scheduleSave();
+          },
           taktSetzen: (min) => {
             pushHistory();
             node.setAttr('dynTakt', min);

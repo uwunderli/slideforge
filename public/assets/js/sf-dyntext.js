@@ -27,8 +27,9 @@
   function beispielTermin() {
     return window.SfDatenfeld && window.SfDatenfeld.beispielTermin ? window.SfDatenfeld.beispielTermin() : null;
   }
+  var echt;   // 4.67.0: echter nächster Termin des markierten Feldes (Editor-Vorschau); undefined = Beispieltermin
   function kontext() {
-    return { tz: '', w: woerter(), jetzt: new Date(), termin: beispielTermin() };
+    return { tz: '', w: woerter(), jetzt: new Date(), termin: echt !== undefined ? echt : beispielTermin() };
   }
   function vorschau(text) {
     return Z.ersetzen(text, kontext());
@@ -89,8 +90,196 @@
     return MIT_VERSATZ.map(function (e) { return knopf(marke(e[1], e[2], versatz), e[0], k); }).join('');
   }
 
+  /* 4.67.0 (Urs 1.1.2027): drei Reiter — Datum (frei definierbar), Kalender (Termine aus dem Kalender), Countdown. Jede Auswahl setzt das ganze Feld
+     auf genau eine Marke; mehrere Marken in einem Text weiterhin unter «Mehrere Angaben in einem Text». */
+  var TERMIN_ANGABEN = [['Datum, lang', '{termin.datum}'], ['Wann (Heute/Morgen/Wochentag)', '{termin.wann}'], ['Beginn', '{termin.zeit}'], ['Ende', '{termin.ende}'],
+    ['Titel', '{termin.titel}'], ['Ort', '{termin.ort}']];
+  /* [Beschriftung, Name, Format, mitVersatz] */
+  var DATUM_ANGABEN = [['Datum, lang (Sonntag, 10. Januar 2027)', 'datum', 'lang', 1], ['Datum, kurz (10.01.2027)', 'datum', 'kurz', 1], ['Datum mit Wochentag (So, 10.01.)', 'datum', 'mittel', 1],
+    ['Kurzdatum (10.01.2027)', 'heute', '', 1], ['Wochentag', 'wochentag', '', 1], ['Wochentag, kurz', 'wochentag', 'kurz', 1], ['Heute/Morgen/Wochentag', 'wann', '', 1],
+    ['Jahr', 'jahr', '', 1], ['Kalenderwoche', 'kw', '', 1], ['Uhrzeit', 'zeit', '', 0]];
+  var tab = '';
+  // Reiter beim Markieren eines anderen Feldes neu bestimmen
+
+  function einzelMarke(text) {
+    var t = String(text || '').trim();
+    return new RegExp('^' + Z.MARKE.source + '$').test(t) ? t : '';
+  }
+  function tabVon(text) {
+    var t = String(text || '');
+    if (/\{countdown:/.test(t)) return 'countdown';
+    if (/\{termin\./.test(t)) return 'kalender';
+    return 'datum';
+  }
+  function datumParse(m) {
+    var r = /^\{(heute|datum|wochentag|wann|zeit|jahr|kw)(?::(lang|kurz|mittel))?(?::?([+-]\d{1,3}))?\}$/.exec(m || '');
+    if (!r) return { idx: 0, n: 0, fremd: !!m };
+    for (var i = 0; i < DATUM_ANGABEN.length; i++) {
+      var e = DATUM_ANGABEN[i];
+      if (e[1] === r[1] && (e[2] || '') === (r[2] || '')) return { idx: i, n: r[3] ? parseInt(r[3], 10) : 0 };
+    }
+    return { idx: 0, n: 0, fremd: true };
+  }
+  function cdParse(m) {
+    var r = /^\{countdown:(termin|[0-2]?\d:[0-5]\d)(?:\|(mm:ss|hh:mm:ss|tage|min))?\}$/.exec(m || '');
+    return r ? { ziel: r[1] === 'termin' ? 'termin' : 'uhr', zeit: r[1] === 'termin' ? cdZeit : r[1], fmt: r[2] || 'mm:ss' } : { ziel: 'termin', zeit: cdZeit, fmt: cdFormat };
+  }
+
+  function optionen(liste, aktuell) {
+    return liste.map(function (e, i) { return '<option value="' + i + '"' + (i === aktuell ? ' selected' : '') + '>' + esc(e[0]) + '</option>'; }).join('');
+  }
+
+  /* Quelle des Termins: Folie oder eigener OfficeForge-Kalender (Kalender, Muster, auch in Ort/Beschreibung/Tags). */
+  function quelleHtml(ctx) {
+    var hatEigen = !!ctx.dynTermin, t = ctx.dynTermin || {};
+    var h = '<label for="sfDynQuelle">Termin aus</label><select id="sfDynQuelle">'
+      + '<option value="folie"' + (hatEigen ? '' : ' selected') + '>Termin der Folie (Reiter «SignForge › Termine»)</option>'
+      + '<option value="eigen"' + (hatEigen ? ' selected' : '') + '>Eigener Kalender</option></select>';
+    if (hatEigen) {
+      h += '<label>Quelle</label><select disabled><option>OfficeForge-Kalender</option></select>'
+        + '<label for="sfDynKal">Kalender</label><select id="sfDynKal"><option value="">– Kalender wählen –</option>'
+        + (t.kalender ? '<option value="' + esc(t.kalender) + '" selected>' + esc(t.kalenderName || t.kalender) + '</option>' : '') + '</select>'
+        + '<label for="sfDynMuster">Muster im Titel</label><input type="text" id="sfDynMuster" value="' + esc(t.muster || '') + '" autocomplete="off" spellcheck="false">'
+        + '<label class="sf-dyn-auch"><input type="checkbox" id="sfDynAuch"' + (t.auchText ? ' checked' : '') + '> auch in Ort, Beschreibung und Tags suchen</label>';
+    }
+    return h;
+  }
+
+  function feldHtml(ctx) {
+    var m = einzelMarke(ctx.text);
+    if (tab === '') tab = tabVon(ctx.text);
+    var h = '<div class="sf-dyn-tabs" role="tablist">'
+      + [['datum', 'Datum'], ['kalender', 'Kalender'], ['countdown', 'Countdown']].map(function (x) {
+        return '<button type="button" role="tab" class="sf-dyn-tab' + (tab === x[0] ? ' is-active' : '') + '" data-dyn-tab="' + x[0] + '" aria-selected="' + (tab === x[0]) + '">' + x[1] + '</button>';
+      }).join('') + '</div>';
+    if (tab === 'datum') {
+      var d = datumParse(tabVon(ctx.text) === 'datum' ? m : ''), e = DATUM_ANGABEN[d.idx];
+      h += '<label for="sfDynDFormat">Anzeigen</label><select id="sfDynDFormat">' + optionen(DATUM_ANGABEN, d.idx) + '</select>'
+        + (e[3] ? ctx.fieldNumber('sfDynDVers', esc('Versatz in Tagen (0 = heute, 1 = morgen, −1 = gestern)'), d.n) : '');
+    } else if (tab === 'kalender') {
+      var idx = -1;
+      for (var i = 0; i < TERMIN_ANGABEN.length; i++) if (TERMIN_ANGABEN[i][1] === m) idx = i;
+      h += '<label for="sfDynAngabe">Anzeigen</label><select id="sfDynAngabe">' + (idx < 0 ? '<option value="" selected>– wählen –</option>' : '') + optionen(TERMIN_ANGABEN, idx) + '</select>'
+        + quelleHtml(ctx);
+    } else {
+      var c = cdParse(tabVon(ctx.text) === 'countdown' ? m : '');
+      h += '<label for="sfDynCZiel">Zählt bis</label><select id="sfDynCZiel"><option value="termin"' + (c.ziel === 'termin' ? ' selected' : '') + '>Beginn des Termins</option>'
+        + '<option value="uhr"' + (c.ziel === 'uhr' ? ' selected' : '') + '>Uhrzeit (täglich)</option></select>'
+        + (c.ziel === 'uhr' ? '<label for="sfDynCZeit">Uhrzeit</label><input type="text" id="sfDynCZeit" value="' + esc(c.zeit) + '" placeholder="HH:MM" autocomplete="off" spellcheck="false" inputmode="numeric">' : '')
+        + '<label for="sfDynCFormat">Format</label><select id="sfDynCFormat">'
+        + [['mm:ss', 'mm:ss'], ['hh:mm:ss', 'hh:mm:ss'], ['tage', 'T Tage hh:mm'], ['min', 'noch 5 Min.']].map(function (o) {
+          return '<option value="' + esc(o[0]) + '"' + (o[0] === c.fmt ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+        }).join('') + '</select>'
+        + (c.ziel === 'termin' ? quelleHtml(ctx) : '');
+    }
+    h += '<div class="options-subtitle">Vorschau</div><div class="sf-dyn-vorschau" id="sfDynVorschau">' + esc(vorschauText(ctx)) + '</div>'
+      + '<div class="field-hint" id="sfDynHinweis"></div>'
+      + '<div class="field-hint">Schriftart, Grösse und Farbe stellst du im Menüband ein.</div>';
+    return h;
+  }
+  function vorschauText(ctx) {
+    var m = einzelMarke(ctx.text);
+    return (m ? vorschau(m) : vorschau(ctx.text || '')) || '(leer)';
+  }
+
+  /* Echten nächsten Termin holen (Kalender des Feldes oder der Folie) und in Bühne und Vorschau zeigen. */
+  var holNr = 0;
+  function terminHolen(box, ctx) {
+    var nr = ++holNr;
+    var brauchtTermin = /\{(termin\.|countdown:termin)/.test(String(ctx.text || ''));
+    var hint = box.querySelector('#sfDynHinweis'), vor = box.querySelector('#sfDynVorschau');
+    if (!brauchtTermin || !ctx.terminHolen) { echt = undefined; if (hint) hint.textContent = ''; return; }
+    if (ctx.dynTermin && !ctx.dynTermin.kalender) { echt = undefined; if (hint) hint.textContent = 'Bitte einen Kalender wählen. Bis dahin zeigt die Vorschau einen Beispieltermin.'; return; }
+    if (hint) hint.textContent = 'Holt den nächsten Termin …';
+    ctx.terminHolen(ctx.dynTermin || null).then(function (r) {
+      if (nr !== holNr) return;
+      if (!r || !r.hat) {
+        echt = undefined;
+        if (hint) hint.textContent = 'Die Folie hat keinen Termin (Reiter «SignForge › Termine»). Die Vorschau zeigt einen Beispieltermin.';
+      } else if (r.fehler) {
+        echt = undefined;
+        if (hint) hint.textContent = 'Der Kalender ist nicht erreichbar. Die Vorschau zeigt einen Beispieltermin.';
+      } else {
+        echt = r.termin || null;
+        if (hint) hint.textContent = r.termin ? '' : 'Kein passender kommender Termin gefunden: das Feld bleibt leer.';
+      }
+      if (vor) vor.textContent = vorschauText(ctx);
+      if (ctx.neuZeichnen) ctx.neuZeichnen();
+    }).catch(function () { if (nr === holNr && hint) hint.textContent = 'Der Termin konnte nicht geholt werden.'; });
+  }
+
+  function feldZeichnen(box, ctx) {
+    box.innerHTML = feldHtml(ctx);
+    var neuText = function (t) { ctx.text = t; ctx.textSetzen(t); feldZeichnen(box, ctx); };
+    Array.prototype.forEach.call(box.querySelectorAll('[data-dyn-tab]'), function (b) {
+      b.addEventListener('click', function () { tab = b.getAttribute('data-dyn-tab'); feldZeichnen(box, ctx); });
+    });
+    /* Reiter Datum */
+    var df = box.querySelector('#sfDynDFormat'), dv = box.querySelector('#sfDynDVers');
+    var datumSetzen = function () {
+      var e = DATUM_ANGABEN[parseInt(df.value, 10)] || DATUM_ANGABEN[0], n = e[3] && dv ? parseInt(dv.value, 10) : 0;
+      neuTextOhneNeuzeichnen(marke(e[1], e[2], isNaN(n) ? 0 : Math.max(-999, Math.min(999, n))), e[3] !== (dv ? 1 : 0));
+    };
+    var neuTextOhneNeuzeichnen = function (t, neu) {
+      ctx.text = t; ctx.textSetzen(t);
+      if (neu) feldZeichnen(box, ctx);
+      else { var vor = box.querySelector('#sfDynVorschau'); if (vor) vor.textContent = vorschauText(ctx); }
+    };
+    if (df) df.addEventListener('change', datumSetzen);
+    if (dv) { dv.setAttribute('min', '-999'); dv.setAttribute('max', '999'); dv.addEventListener('change', datumSetzen); }
+    /* Reiter Kalender */
+    var ag = box.querySelector('#sfDynAngabe');
+    if (ag) ag.addEventListener('change', function () {
+      var e = TERMIN_ANGABEN[parseInt(ag.value, 10)];
+      if (e) neuText(e[1]);
+    });
+    /* Reiter Countdown */
+    var cz = box.querySelector('#sfDynCZiel'), cu = box.querySelector('#sfDynCZeit'), cf = box.querySelector('#sfDynCFormat');
+    var cdSetzen = function () {
+      var ziel = cz ? cz.value : 'termin', fmt = cf ? cf.value : 'mm:ss';
+      var z = ziel === 'uhr' ? (cu ? Z.zeitLesen(cu.value) : cdZeit) : 'termin';
+      if (ziel === 'uhr' && (z === null || z === '')) { if (cu) cu.classList.add('is-invalid'); return; }
+      if (ziel === 'uhr') cdZeit = z;
+      cdFormat = fmt;
+      neuText('{countdown:' + z + (fmt !== 'mm:ss' ? '|' + fmt : '') + '}');
+    };
+    [cz, cu, cf].forEach(function (x) { if (x) x.addEventListener('change', cdSetzen); });
+    /* Termin-Quelle (Kalender und Countdown bis Termin) */
+    var qs = box.querySelector('#sfDynQuelle');
+    if (qs) qs.addEventListener('change', function () {
+      ctx.dynTermin = qs.value === 'eigen' ? { quelle: 'of', kalender: '', kalenderName: '', muster: '', auchText: false } : null;
+      ctx.dynTerminSetzen(ctx.dynTermin);
+      feldZeichnen(box, ctx);
+    });
+    var ks = box.querySelector('#sfDynKal'), mu = box.querySelector('#sfDynMuster'), au = box.querySelector('#sfDynAuch');
+    if (ks) {
+      var aendern = function () {
+        var o = ks.selectedOptions[0];
+        ctx.dynTermin = { quelle: 'of', kalender: ks.value, kalenderName: ks.value && o ? o.text : '', muster: mu ? mu.value.trim() : '', auchText: !!(au && au.checked) };
+        ctx.dynTerminSetzen(ctx.dynTermin);
+        terminHolen(box, ctx);
+      };
+      ks.addEventListener('change', aendern);
+      if (mu) mu.addEventListener('change', aendern);
+      if (au) au.addEventListener('change', aendern);
+      if (ctx.kalenderListe) ctx.kalenderListe().then(function (r) {
+        var aktuell = ks.value;
+        (r && r.kalender || []).forEach(function (kk) {
+          if (kk.id === aktuell) {
+            Array.prototype.forEach.call(ks.options, function (op) { if (op.value === aktuell) op.textContent = kk.label || kk.name || kk.id; });
+            return;
+          }
+          var op = document.createElement('option'); op.value = kk.id; op.textContent = kk.label || kk.name || kk.id; ks.appendChild(op);
+        });
+        ks.value = aktuell;
+      }).catch(function () {});
+    }
+    terminHolen(box, ctx);
+  }
+
   function panel(host, ctx) {
     if (!host || !Z) return;
+    tab = '';
     var k = kontext();
     /* Erklärungen nur im Mouseover (Urs 29.11. «UI beachten!», Controller U1). */
     var h = gruppe('Datum', knopf('{heute-1}', 'Heute −1', k) + knopf('{heute}', 'Heute', k) + knopf('{heute+1}', 'Heute +1', k) + knopf('{zeit}', 'Zeit', k),
@@ -110,7 +299,9 @@
     h += gruppe('Termin (Kalender)', TERMIN.map(function (e) { return knopf('{termin.' + e[1] + '}', e[0], k); }).join(''),
       'Termin-Marken füllt der Termin des Ablauf-Eintrags auf dem SignForge-Bildschirm; sonst bleiben sie leer. Die Vorschau zeigt einen Beispieltermin (morgen 19:30 «BibleStudy»).');
     h += ctx.fieldNumber('sfDynTakt', esc('Termin neu laden alle … Minuten'), ctx.takt);
-    host.innerHTML = '<div class="props-table-fields sf-dyn-panel">' + h + '</div>';
+    host.innerHTML = '<div class="props-table-fields sf-dyn-panel"><div id="sfDynFeld"></div>'
+      + '<details class="sf-dyn-eigen"><summary>Mehrere Angaben in einem Text</summary>' + h + '</details></div>';
+    feldZeichnen(host.querySelector('#sfDynFeld'), ctx);
 
     host.addEventListener('click', function (e) {
       var b = e.target.closest('[data-dyn-marke]');
@@ -164,5 +355,5 @@
     }
   }
 
-  window.SfDynText = { vorschau: vorschau, stand: stand, chipHtml: chipHtml, marke: marke, panel: panel };
+  window.SfDynText = { echtLeeren: function () { echt = undefined; }, vorschau: vorschau, stand: stand, chipHtml: chipHtml, marke: marke, panel: panel };
 })();
