@@ -1130,8 +1130,7 @@ $sfGripSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentCol
             <span class="editor-slide-grid-selection" id="slideGridSelectionInfo"></span>
             <button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="slideGridSelectAllBtn"><?= h(t('editor.slide_grid_select_all')) ?></button>
             <button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="slideGridSelectNoneBtn"><?= h(t('editor.slide_grid_select_none')) ?></button>
-            <button type="button" class="button button-ghost button-sm hub-btn hub-btn--ghost hub-btn--sm" id="slideGridGruppeBtn" hidden title="<?= h(t('sg.grid_gruppe_title')) ?>"><?= h(t('sg.grid_gruppe')) ?></button>
-            <select class="hub-btn hub-btn--ghost hub-btn--sm sf-grid-gruppe-sel" id="slideGridGruppeSel" hidden aria-label="<?= h(t('sg.grid_zu_gruppe')) ?>"></select>
+            <span class="sf-sg-leiste" id="slideGridGruppen" hidden></span>
             <span class="editor-slide-grid-toolbar-hint"><?= h(t('editor.slide_grid_ribbon_hint')) ?></span>
           </div>
         </div>

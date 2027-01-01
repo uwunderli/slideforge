@@ -55,44 +55,82 @@
     var id = slide && slide.anzeige && slide.anzeige.gruppe;
     if (!da || !id) return null;
     for (var i = 0; i < gruppen.length; i++) {
-      if (gruppen[i].id === id) return { name: gruppen[i].name, farbe: 'hsl(' + ((i * 67 + 200) % 360) + ' 60% 42%)', modus: gruppen[i].modus };
+      if (gruppen[i].id === id) return { name: gruppen[i].name, farbe: farbeVon(i), modus: gruppen[i].modus, nr: i + 1 };
     }
     return null;
   }
-  /** «Gruppe bilden» in der Rasteransicht: die markierten Folien zu einer neuen Gruppe zusammenfassen (Name «Gruppe N», «eine zufällig»). */
-  function gruppeAusAuswahl() {
-    var ids = C && C.auswahl ? C.auswahl() : [];
-    if (!da || ids.length < 2) return;
-    C.api('signforge_gruppe_zuordnen', { slide_ids: ids, gruppe: '', neu: { name: 'Gruppe ' + (gruppen.length + 1), modus: 'eine' } }).then(function (r) {
-      if (r && r.slides) C.SF.slides = r.slides;
-      if (r && r.gruppen) gruppen = r.gruppen;
-      meld('success', ids.length + ' Folien zu einer Gruppe zusammengefasst. Name und Art ändern: Reiter «SignForge» › «Gruppen».');
-      gridNeu();
-      refresh();
-    }).catch(fehler);
+  /* ---- Gruppen-Symbole (Raster-Auswahlleiste und Reiter «Gruppen»): Gruppe bilden, Folien in eine Gruppe legen, Gruppe auflösen ---- */
+  var SVG_A = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+  var IC_GRUPPE = SVG_A + '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 2.2"/><rect x="6.5" y="6.5" width="5" height="5" rx="1"/><rect x="12.5" y="12.5" width="5" height="5" rx="1"/></svg>';
+  var IC_GRUPPE_PLUS = SVG_A + '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 2.2"/><rect x="6.5" y="6.5" width="5" height="5" rx="1"/><path d="M15 12.5v6M12 15.5h6"/></svg>';
+  var IC_AUFLOESEN = SVG_A + '<rect x="3" y="3" width="7.5" height="7.5" rx="1.2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.2"/><path d="M14 10l4-4M15 6h3v3"/></svg>';
+  function farbeVon(i) { return 'hsl(' + ((i * 67 + 200) % 360) + ' 60% 42%)'; }
+  function ikonKnopf(html, titel, klasse, onClick) {
+    var b = el('button', { type: 'button', class: 'sf-sg-ikon ' + (klasse || ''), title: titel, 'aria-label': titel });
+    b.innerHTML = html;
+    b.addEventListener('click', onClick);
+    return b;
   }
-  /** Auswahlleiste der Rasteransicht: «Zu Gruppe …» mit den vorhandenen Gruppen (nur bei mehreren markierten Folien und vorhandener Gruppe). */
-  function gridLeiste(btn, sel, n) {
-    if (!sel) return;
-    var zeigen = da && n > 1 && gruppen.length > 0 && C && C.SF.canEdit;
-    sel.hidden = !zeigen;
-    if (!zeigen) return;
-    sel.textContent = '';
-    sel.appendChild(el('option', { value: '#', text: 'Zu Gruppe …' }));
-    gruppen.forEach(function (g) { sel.appendChild(el('option', { value: g.id, text: g.name })); });
-    sel.appendChild(el('option', { value: '-', text: '– aus der Gruppe nehmen –' }));
-    sel.value = '#';
+  function ids() { return C && C.auswahl ? C.auswahl() : []; }
+  function nachAenderung(r) {
+    if (r && r.slides) C.SF.slides = r.slides;
+    if (r && r.gruppen) gruppen = r.gruppen;
+    render();
+    gridNeu();
   }
-  /** Markierte Folien einer vorhandenen Gruppe zuordnen ('' = aus der Gruppe nehmen). */
-  function zuGruppe(gid) {
-    var ids = C && C.auswahl ? C.auswahl() : [];
-    if (!da || ids.length < 2) return;
-    C.api('signforge_gruppe_zuordnen', { slide_ids: ids, gruppe: gid }).then(function (r) {
-      if (r && r.slides) C.SF.slides = r.slides;
-      if (r && r.gruppen) gruppen = r.gruppen;
-      gridNeu();
-      refresh();
-    }).catch(fehler);
+  /** Eine oder mehrere markierte Folien: zu einer neuen Gruppe zusammenfassen oder einer vorhandenen zuordnen. */
+  function zuordnen(body) {
+    var sel = ids();
+    if (!da || !sel.length) return;
+    C.api('signforge_gruppe_zuordnen', Object.assign({ slide_ids: sel }, body)).then(nachAenderung).catch(fehler);
+  }
+  /** Gruppen auflösen: die Folien bleiben, nur die Gruppe fällt weg. */
+  function aufloesen(gids, text) {
+    var weg = {};
+    gids.forEach(function (g) { weg[g] = true; });
+    var los = function () {
+      C.api('signforge_gruppen', { gruppen: gruppen.filter(function (g) { return !weg[g.id]; }) }).then(nachAenderung).catch(fehler);
+    };
+    if (window.HubConfirm && window.HubConfirm.ask) {
+      window.HubConfirm.ask({ title: 'Gruppe auflösen', message: text, okLabel: 'Auflösen' }).then(function (ok) { if (ok) los(); });
+    } else {
+      los();
+    }
+  }
+  function gruppenDerAuswahl() {
+    var w = {}, out = [];
+    ids().forEach(function (id) {
+      var sl = C.SF.slides.filter(function (x) { return x.id === id; })[0];
+      var g = sl && sl.anzeige && sl.anzeige.gruppe;
+      if (g && !w[g]) { w[g] = true; out.push(g); }
+    });
+    return out;
+  }
+  /** Symbolleiste: [Gruppe bilden] [Gruppe 1] [Gruppe 2] … [Gruppe auflösen] — gilt für die markierten Folien (ohne Markierung: die offene Folie). */
+  function leiste(host) {
+    var n = ids().length;
+    host.appendChild(ikonKnopf(IC_GRUPPE_PLUS, n > 1 ? 'Aus den ' + n + ' markierten Folien eine neue Gruppe bilden' : 'Aus der Folie eine neue Gruppe bilden', 'sf-sg-ikon--neu', function () {
+      zuordnen({ gruppe: '', neu: { name: 'Gruppe ' + (gruppen.length + 1), modus: 'eine' } });
+    }));
+    gruppen.forEach(function (g, i) {
+      var b = ikonKnopf(IC_GRUPPE + '<span>' + (i + 1) + '</span>', (n > 1 ? 'Die ' + n + ' markierten Folien' : 'Die Folie') + ' in «' + g.name + '» legen', 'sf-sg-ikon--gruppe', function () { zuordnen({ gruppe: g.id }); });
+      b.style.setProperty('--sg-grp', farbeVon(i));
+      host.appendChild(b);
+    });
+    var gd = gruppenDerAuswahl();
+    var ab = ikonKnopf(IC_AUFLOESEN, gd.length ? 'Die Gruppe der markierten Folien auflösen (die Folien bleiben)' : 'Keine der markierten Folien liegt in einer Gruppe', 'sf-sg-ikon--auf', function () {
+      aufloesen(gd, gd.length === 1 ? 'Die Gruppe «' + ((gruppen.filter(function (g) { return g.id === gd[0]; })[0] || {}).name || '') + '» auflösen? Die Folien bleiben bestehen.' : gd.length + ' Gruppen auflösen? Die Folien bleiben bestehen.');
+    });
+    ab.disabled = !gd.length;
+    host.appendChild(ab);
+  }
+  /** Auswahlleiste der Rasteransicht (editor.js updateGridSelectionUi): Symbole zeigen, wenn SignForge da ist und etwas markiert ist. */
+  function gridLeiste(host) {
+    if (!host) return;
+    host.textContent = '';
+    var zeigen = !!(da && C && C.SF.canEdit && ids().length >= 1);
+    host.hidden = !zeigen;
+    if (zeigen) leiste(host);
   }
   function gridNeu() { if (C && C.gridNeu) C.gridNeu(); }
   function open() { if (da) render(); }
@@ -344,29 +382,11 @@
       .catch(fehler);
   }
   function renderGruppen(root) {
-    var ids = C.auswahl ? C.auswahl() : [];
-    if (ids.length > 1) {
-      /* Mehrere Folien markiert: alle auf einmal einer Gruppe zuordnen oder zu einer neuen Gruppe zusammenfassen */
-      var zuord = function (body) {
-        return C.api('signforge_gruppe_zuordnen', Object.assign({ slide_ids: ids }, body)).then(function (r) {
-          if (r && r.slides) C.SF.slides = r.slides;
-          if (r && r.gruppen) gruppen = r.gruppen;
-          render();
-          gridNeu();
-        }).catch(fehler);
-      };
-      var box = el('div', { class: 'sf-sg-auswahl' });
-      box.appendChild(el('p', { class: 'props-hint', text: ids.length + ' Folien markiert.' }));
-      var neuB = el('button', { type: 'button', class: 'btn btn-primary btn-small', text: '+ Neue Gruppe aus diesen ' + ids.length + ' Folien' });
-      neuB.addEventListener('click', function () { zuord({ gruppe: '', neu: { name: 'Gruppe ' + (gruppen.length + 1), modus: 'eine' } }); });
-      var gs = el('select', { 'aria-label': 'Markierte Folien einer Gruppe zuordnen' }, [el('option', { value: '#', text: 'Markierte einer Gruppe zuordnen …' }), el('option', { value: '', text: '– aus der Gruppe nehmen –' })].concat(
-        gruppen.map(function (g) { return el('option', { value: g.id, text: g.name }); })));
-      gs.addEventListener('change', function () { if (gs.value !== '#') zuord({ gruppe: gs.value }); });
-      box.appendChild(neuB);
-      box.appendChild(feld('Vorhandene Gruppe', gs));
-      box.appendChild(el('hr', {}));
-      root.appendChild(box);
-    }
+    var n = ids().length;
+    root.appendChild(el('p', { class: 'props-hint', text: n > 1 ? n + ' Folien markiert.' : (n === 1 ? 'Eine Folie gewählt.' : 'Keine Folie gewählt.') }));
+    var lh = el('div', { class: 'sf-sg-leiste' });
+    leiste(lh);
+    root.appendChild(lh);
     root.appendChild(el('p', { class: 'props-hint', text: '«Eine»: bei jedem Durchlauf kommt zufällig eine Folie der Gruppe. «Mischen»: alle Folien der Gruppe, in zufälliger Reihenfolge. Die Gruppe steht dort, wo ihre erste Folie in der Präsentation liegt.' }));
     gruppen.forEach(function (g, i) {
       var name = el('input', { type: 'text', maxlength: '60', value: g.name });
@@ -374,18 +394,14 @@
       var modus = el('select', {}, [el('option', { value: 'eine', text: 'Eine zufällig' }), el('option', { value: 'mischen', text: 'Alle mischen' })]);
       modus.value = g.modus;
       modus.addEventListener('change', function () { g.modus = modus.value; gruppenSpeichern(); });
-      var n = C.SF.slides.filter(function (s) { return s.anzeige && s.anzeige.gruppe === g.id; }).length;
-      var weg = el('button', { type: 'button', class: 'btn btn-small', title: 'Gruppe löschen', text: '×' });
-      weg.addEventListener('click', function () { gruppen.splice(i, 1); gruppenSpeichern(); });
-      root.appendChild(el('div', { class: 'sf-sg-gruppe' }, [name, modus, el('span', { class: 'props-hint', text: n + (n === 1 ? ' Folie' : ' Folien') }), weg]));
+      var anz = C.SF.slides.filter(function (x) { return x.anzeige && x.anzeige.gruppe === g.id; }).length;
+      var nr = el('span', { class: 'sf-sg-nr', title: 'Gruppe ' + (i + 1) }); nr.innerHTML = IC_GRUPPE + '<span>' + (i + 1) + '</span>';
+      nr.style.setProperty('--sg-grp', farbeVon(i));
+      var weg = ikonKnopf(IC_AUFLOESEN, 'Gruppe «' + g.name + '» auflösen (die Folien bleiben)', 'sf-sg-ikon--auf', function () {
+        aufloesen([g.id], 'Die Gruppe «' + g.name + '» mit ' + anz + (anz === 1 ? ' Folie' : ' Folien') + ' auflösen? Die Folien bleiben bestehen.');
+      });
+      root.appendChild(el('div', { class: 'sf-sg-gruppe' }, [nr, name, modus, el('span', { class: 'props-hint', text: anz + (anz === 1 ? ' Folie' : ' Folien') }), weg]));
     });
-    var neu = el('button', { type: 'button', class: 'btn btn-small', text: '+ Gruppe' });
-    neu.addEventListener('click', function () {
-      gruppen.push({ id: uid(), name: 'Gruppe ' + (gruppen.length + 1), modus: 'eine' });
-      gruppenSpeichern();
-    });
-    root.appendChild(neu);
-
     var f = folie();
     if (f) {
       var a = f.anzeige || {};
@@ -405,5 +421,5 @@
     if (sub === 'gruppen') renderGruppen(root); else if (sub === 'zeit') renderZeit(root); else renderTermine(root);
   }
 
-  window.SfSignForge = { init: init, open: open, refresh: refresh, marke: marke, verfuegbar: function () { return da; }, gruppeAusAuswahl: gruppeAusAuswahl, gridLeiste: gridLeiste, zuGruppe: zuGruppe };
+  window.SfSignForge = { init: init, open: open, refresh: refresh, marke: marke, verfuegbar: function () { return da; }, gridLeiste: gridLeiste };
 })();

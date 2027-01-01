@@ -4406,10 +4406,10 @@
     const n = gridSelectedIndices.size;
     const tpl = SF.i18n.slideGridSelected || '{n} ausgewählt';
     if (info) info.textContent = tpl.replace('{n}', String(n));
-    const gBtn = document.getElementById('slideGridGruppeBtn');
-    if (gBtn) gBtn.hidden = !(SF.canEdit && n > 1 && window.SfSignForge && window.SfSignForge.verfuegbar());   // 4.59.0: «Gruppe bilden» (SignForge)
-    if (window.SfSignForge) window.SfSignForge.refresh();
-    if (window.SfSignForge && window.SfSignForge.gridLeiste) window.SfSignForge.gridLeiste(gBtn, document.getElementById('slideGridGruppeSel'), n);
+    if (window.SfSignForge) {   // 4.61.0: Gruppen-Symbole (Bilden, in Gruppe legen, Auflösen)
+      window.SfSignForge.refresh();
+      window.SfSignForge.gridLeiste(document.getElementById('slideGridGruppen'));
+    }
     if (applyBtn) {
       applyBtn.disabled = n === 0 || !SF.canEdit;
     }
@@ -17405,15 +17405,6 @@
     }
   });
 
-  document.getElementById('slideGridGruppeSel')?.addEventListener('change', (e) => {
-    const v = e.target.value;
-    if (v !== '#' && window.SfSignForge) window.SfSignForge.zuGruppe(v === '-' ? '' : v);
-    e.target.value = '#';
-  });
-  document.getElementById('slideGridGruppeBtn')?.addEventListener('click', () => {
-    if (window.SfSignForge) window.SfSignForge.gruppeAusAuswahl();
-  });
-
   /* 4.55.0: Reiter «SignForge» (Anzeige-Regeln: Termine, Gruppen); erscheint nur, wenn SignForge im Hub antwortet. */
   if (window.SfSignForge) {
     window.SfSignForge.init({
@@ -17421,8 +17412,8 @@
       api: apiSend,
       kalenderListe: () => apiSend('datenfeld_kalender', {}),
       setSideTab: setSideTab,
-      gridNeu: () => { if (SF.editorViewMode === 'grid') renderSlideGrid(); renderSlideFilmstrip(); },
-      auswahl: () => (gridSelectedIndices.size > 1 ? slideIdsAt([...gridSelectedIndices].sort((x, y) => x - y)) : []),
+      gridNeu: () => { if (SF.editorViewMode === 'grid') { renderSlideGrid(); updateGridSelectionUi(); } renderSlideFilmstrip(); },
+      auswahl: () => slideIdsAt(gridSelectedIndices.size > 0 ? [...gridSelectedIndices].sort((x, y) => x - y) : [SF.currentIndex]),
     });
   }
 

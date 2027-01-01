@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.61.0 — 2027-01-01
+- **Gruppen mit Symbolen** (Urs): ein Symbol «Gruppe bilden» macht aus einer oder mehreren markierten Folien eine Gruppe; je Gruppe ein Symbol mit der Gruppennummer legt die markierten Folien hinein; ein Symbol löst die Gruppe wieder auf (die Folien bleiben). In der Auswahlleiste der Rasteransicht und im Reiter «SignForge» › «Gruppen». Die frühere Auswahl «Zu Gruppe …» und der Textknopf «Gruppe bilden» entfallen.
+
 ## 4.60.1 — 2027-01-01
 - Rasteransicht: neben «Gruppe bilden» die Auswahl «Zu Gruppe …»: markierte Folien gleich einer vorhandenen Gruppe zuordnen (oder aus der Gruppe nehmen) (Urs).
 

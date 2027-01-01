@@ -12229,3 +12229,13 @@ select.sf-fsel-native { display: none !important; }
 .editor-slide-grid-item.has-sg-gruppe.selected { box-shadow: 0 0 0 2px var(--accent); }
 .editor-slide-grid-thumb, .filmstrip-thumb-wrap { position: relative; }
 .sf-grid-gruppe { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 64px); padding: 1px 8px; border-radius: 999px; background: var(--sg-grp); color: #fff; font-size: 0.72rem; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; z-index: 3; }
+
+/* 4.61.0 Gruppen-Symbole */
+.sf-sg-leiste { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0.4rem 0; }
+.sf-sg-leiste[hidden] { display: none; }
+.sf-sg-ikon { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.25rem 0.45rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 0.8rem; cursor: pointer; }
+.sf-sg-ikon:hover:not(:disabled) { background: var(--surface-raised); }
+.sf-sg-ikon:disabled { opacity: 0.4; cursor: default; }
+.sf-sg-ikon--gruppe { border-color: var(--sg-grp); color: var(--sg-grp); font-weight: 600; }
+.sf-sg-nr { display: inline-flex; align-items: center; gap: 0.2rem; color: var(--sg-grp); font-weight: 600; font-size: 0.8rem; }
+.sf-sg-gruppe { flex-wrap: wrap; }
