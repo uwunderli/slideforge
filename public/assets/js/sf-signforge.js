@@ -7,7 +7,7 @@
  */
 (function () {
   'use strict';
-  var C = null, gruppen = [], sub = 'termine', da = false, kal = null, kalFehler = '', neuFuer = '';
+  var C = null, gruppen = [], sub = 'zeit', da = false, kal = null, kalFehler = '', neuFuer = '';
 
   function el(tag, attrs, kids) {
     var e = document.createElement(tag);
