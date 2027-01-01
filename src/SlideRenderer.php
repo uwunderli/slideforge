@@ -2228,6 +2228,7 @@ JS;
             if (!empty($plan['hasExit'])) {
                 $html .= self::exitCss() . "\n";
             }
+            DynText::folie($slide['anzeige']['termin'] ?? null);
             foreach (array_values($objects) as $objIndex => $obj) {
                 $html .= self::renderObject($obj, $publicToken, $plan, $objIndex);
             }
@@ -2960,6 +2961,7 @@ JS;
         $html = '<div style="position:relative; width:100%; height:100%; box-sizing:border-box; overflow:hidden;">';
         $vorher = self::$wsPlatzhalter;
         self::$wsPlatzhalter = true;
+        DynText::folie($slide['anzeige']['termin'] ?? null);
         try {
             foreach (array_values($objects) as $objIndex => $obj) {
                 $html .= self::renderObject($obj, $publicToken, $plan, $objIndex);
@@ -3116,6 +3118,7 @@ JS;
         self::$kalNetz = false;   // Kalender in Vorschaubildern nur aus dem Zwischenspeicher
         $miniVorher = self::$miniatur;
         self::$miniatur = true;
+        DynText::folie($slide['anzeige']['termin'] ?? null);
         try {
             foreach (array_values($objects) as $objIndex => $obj) {
                 $html .= self::renderObject($obj, $publicToken, $plan, $objIndex);

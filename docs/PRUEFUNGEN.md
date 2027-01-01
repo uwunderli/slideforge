@@ -1,5 +1,7 @@
 - (entwickler/sf-vorlagen-reiter, 2027-01-01, auf 4.64.8 = 1b9e87d, nicht ausgeliefert) · VERSION 4.65.0: Reiter «Vorlagen» mit eingebetteter FileForge-Ansicht im Vorlagen-Ordner (braucht Hub ≥ 3.0.10, sonst Kacheln) (index.php, sf-ff.js actions.vorlagen/vorlagenKacheln, sf-backstage.js, sf-ff.css, ASSET_VERSION 932) · `php -l`, `node --check`; nutzt bestehende API `templates`/`template_dir`/`create`, keine neue Schnittstelle; Texte per textContent (keine Fremdeingaben als HTML); nicht im Browser geprüft.
 
+- (entwickler/sf-vorlagen-reiter, 2027-01-01, auf 4.67.8 = f0e47b0, nicht ausgeliefert) · VERSION 4.68.0: DynText::terminWert (PHP-Rechnung wie SfZeitwort.termin), DynText::folie/html berechnen den Termin des Feldes (eigene Quelle oder Folie) serverseitig, SlideRenderer setzt die Folien-Quelle vor den Objekten (3 Schleifen) · `php -l`; ACL/Kommunikation: gleicher OF-Abruf mit den Rechten des Eigentümers über Datenfeld::ofTermine/KalenderQuelle (5-min-Zwischenspeicher), keine Person vom Client; Architektur: Lesen direkt · nicht im Betrieb geprüft
+
 - (entwickler/sf-vorlagen-reiter, 2027-01-01, auf 4.67.7 = c737823, nicht ausgeliefert) · VERSION 4.67.8: sf-ff.js save(manual): Toast «Gespeichert.» immer bei Handklick · `node --check`; nur Anzeige
 
 - (entwickler/sf-vorlagen-reiter, 2027-01-01, auf 4.67.6 = 6a3b509, nicht ausgeliefert) · VERSION 4.67.7: sf-dyntext.js echtJe je Objekt-ID (vorschau/stand mit id), editor.js dynTerminPruefen je Feld mit Merker je Quelle (5 Min.) · `node --check`; nur Editor-Anzeige, gleiche Lese-Aktion dyn_termin

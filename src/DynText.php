@@ -62,6 +62,60 @@ final class DynText
         return new DateTimeImmutable('now', Datenfeld::zone());
     }
 
+    /** Termin-Bedingung der Folie, die gerade gezeichnet wird (4.68.0); gesetzt von SlideRenderer vor den Objekten. @var array<string,mixed>|null */
+    private static ?array $folieQuelle = null;
+
+    public static function folie($anzeigeTermin): void
+    {
+        self::$folieQuelle = SignForgeAnzeige::termin($anzeigeTermin);
+    }
+
+    /**
+     * Wert einer Termin-Marke aus einem Termin {titel, beginn, ende, ort, ganztag} (gleiche Rechnung wie SfZeitwort.termin); ohne Termin ''.
+     * @param array<string,mixed>|null $t
+     */
+    public static function terminWert(string $feld, ?array $t, DateTimeImmutable $jetzt, array $w): string
+    {
+        if (!is_array($t)) {
+            return '';
+        }
+        try {
+            $z = Datenfeld::zone();
+            $b = (new DateTimeImmutable((string)($t['beginn'] ?? '')))->setTimezone($z);
+            $e = (string)($t['ende'] ?? '') !== '' ? (new DateTimeImmutable((string)$t['ende']))->setTimezone($z) : null;
+        } catch (Throwable) {
+            return '';
+        }
+        $ga = !empty($t['ganztag']);
+        $tag = static fn(DateTimeImmutable $d): int => (int)floor(((int)$d->setTime(0, 0)->format('U') + (int)$d->setTime(0, 0)->getOffset()) / 86400);
+        $diff = $tag($b) - $tag($jetzt);
+        $wd = (int)$b->format('N') - 1;
+        switch ($feld) {
+            case 'wann':
+                if (!$ga && $e !== null && $jetzt >= $b && $jetzt < $e) {
+                    return (string)($w['jetzt'] ?? '');
+                }
+                return match (true) {
+                    $diff === 0 => $w['heute'],
+                    $diff === 1 => $w['morgen'],
+                    $diff === 2 => $w['uebermorgen'],
+                    $diff >= 3 && $diff <= 6 => $w['tage'][$wd],
+                    default => $w['kurz'][$wd] . ' ' . $b->format('j') . '.' . $b->format('n') . '.',
+                };
+            case 'zeit':
+                return $ga ? '' : $b->format('H:i');
+            case 'ende':
+                return $ga || $e === null ? '' : $e->format('H:i');
+            case 'titel':
+                return mb_substr((string)($t['titel'] ?? ''), 0, 300);
+            case 'ort':
+                return mb_substr((string)($t['ort'] ?? ''), 0, 300);
+            case 'datum':
+                return self::datum($b, 'lang', $w);
+        }
+        return '';
+    }
+
     /** @param array<int,string|null> $m Treffer von MARKE; Termin-Marken ohne Termin → ''. */
     public static function wert(array $m, ?DateTimeImmutable $jetzt = null, ?array $w = null): string
     {
@@ -140,7 +194,19 @@ final class DynText
         $oid = (string)($obj['id'] ?? '');
         $oid = preg_match(self::OID_RE, $oid) === 1 ? $oid : '';
         $takt = self::takt($obj);
-        $eigen = $live ? self::eigeneQuelle($obj) : null;
+        $eigen = self::eigeneQuelle($obj);
+        $quelle = $eigen ?? self::$folieQuelle;
+        $hatTermin = (bool)preg_match('/\{(termin\.|countdown:termin)/', $html);
+        $terminStand = null;   // Termin dieses Feldes für den Stand beim Darstellen (Vorschaubilder, Bogen, Präsentation vor dem ersten Abruf)
+        if ($hatTermin && $quelle !== null) {
+            try {
+                $metaP = $praesentation !== null ? Presentation::getMeta($praesentation) : null;
+                $terminStand = self::naechster($quelle, (string)($metaP['owner_id'] ?? ''), true);
+            } catch (Throwable) {
+                $terminStand = null;
+            }
+        }
+        $eigen = $live ? $eigen : null;
         $tJson = null;   // Termin aus eigenem Kalender des Feldes: beim Darstellen geholt und eingebettet (kein Abruf vom Gerät)
         $src = $praesentation !== null && $praesentation !== '' && $oid !== '' ? 'dyn_termin.php?id=' . rawurlencode($praesentation) . '&obj=' . rawurlencode($oid) : '';
         $w = Datenfeld::woerter();
@@ -153,8 +219,8 @@ final class DynText
             if ($t === '' || $t[0] === '<' || !str_contains($t, '{')) {
                 continue;
             }
-            $teile[$i] = (string)preg_replace_callback(self::MARKE, static function (array $m) use ($live, $oid, $takt, $w, $jetzt, $src, $eigen, $praesentation, &$tJson): string {
-                $v = h(self::wert($m, $jetzt, $w));
+            $teile[$i] = (string)preg_replace_callback(self::MARKE, static function (array $m) use ($live, $oid, $takt, $w, $jetzt, $src, $eigen, $praesentation, &$tJson, $terminStand): string {
+                $v = h(($m[1] ?? '') !== '' ? self::terminWert((string)$m[1], $terminStand, $jetzt, $w) : self::wert($m, $jetzt, $w));
                 if (!$live) {
                     return $v;
                 }
