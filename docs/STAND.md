@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **1.1.2027 4.60.0 (Zweig `entwickler/sf-gruppe-rahmen`, auf 4.59.0):** Gruppenmarke im Filmstreifen + Farbrahmen um jede Folie. Nicht im Browser geprüft.
+
 - **1.1.2027 4.59.0 (Zweig `entwickler/sf-gruppe-auswahl`, auf 4.58.0):** Rasteransicht zeigt Gruppen (Farbrahmen + Name), Knopf «Gruppe bilden» für markierte Folien. Nicht im Browser geprüft.
 
 - **1.1.2027 4.58.0 (Zweig `entwickler/sf-gruppe-auswahl`, `wt-sf-start-reiter`, auf 4.57.2):** markierte Folien → Gruppe im Reiter SignForge › Gruppen. Nicht im Browser geprüft.

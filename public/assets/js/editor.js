@@ -2655,6 +2655,8 @@
         '</div>' +
         labelHtml;
 
+      sgMarkeAnwenden(tab, slide, '.filmstrip-thumb-wrap');
+
       tab.addEventListener('click', (e) => {
         if (SF.filmstripSuppressClick) return;
         if (e.target.closest('[data-act]') || e.target.closest('.editor-filmstrip-handle') || e.target.closest('.filmstrip-label-input')) return;
@@ -4412,6 +4414,21 @@
     }
   }
 
+  /** 4.60.0: Gruppe aus dem Reiter «SignForge» an Kachel/Filmstreifen-Eintrag: Farbrahmen um die Folie und Namensschild. */
+  function sgMarkeAnwenden(karte, slide, thumbSel) {
+    const m = window.SfSignForge && window.SfSignForge.marke ? window.SfSignForge.marke(slide) : null;
+    if (!m) return;
+    karte.classList.add('has-sg-gruppe');
+    karte.style.setProperty('--sg-grp', m.farbe);
+    const th = karte.querySelector(thumbSel);
+    if (!th) return;
+    const b = document.createElement('span');
+    b.className = 'sf-grid-gruppe';
+    b.textContent = m.name;
+    b.title = 'Gruppe «' + m.name + '» (' + (m.modus === 'mischen' ? 'alle, zufällige Reihenfolge' : 'je Durchlauf eine zufällige') + ')';
+    th.appendChild(b);
+  }
+
   function renderSlideGrid() {
     const grid = document.getElementById('slideGrid');
     if (!grid) return;
@@ -4452,20 +4469,7 @@
           '</div>' +
         '</div>' +
         gridSlideMetaHtml(slide, i);
-      /* 4.59.0: Gruppe aus dem Reiter «SignForge»: Farbrahmen und Name auf der Kachel */
-      const sgMarke = window.SfSignForge && window.SfSignForge.marke ? window.SfSignForge.marke(slide) : null;
-      if (sgMarke) {
-        card.classList.add('has-sg-gruppe');
-        card.style.setProperty('--sg-grp', sgMarke.farbe);
-        const th = card.querySelector('.editor-slide-grid-thumb');
-        if (th) {
-          const b = document.createElement('span');
-          b.className = 'sf-grid-gruppe';
-          b.textContent = sgMarke.name;
-          b.title = 'Gruppe «' + sgMarke.name + '» (' + (sgMarke.modus === 'mischen' ? 'alle, zufällige Reihenfolge' : 'je Durchlauf eine zufällige') + ')';
-          th.appendChild(b);
-        }
-      }
+      sgMarkeAnwenden(card, slide, '.editor-slide-grid-thumb');
       card.addEventListener('mousedown', (e) => {
         /* Shift/Ctrl: Browser-Textselektion in Miniaturen unterbinden */
         if (e.shiftKey || e.ctrlKey || e.metaKey) e.preventDefault();
@@ -17411,7 +17415,7 @@
       api: apiSend,
       kalenderListe: () => apiSend('datenfeld_kalender', {}),
       setSideTab: setSideTab,
-      gridNeu: () => { if (SF.editorViewMode === 'grid') renderSlideGrid(); },
+      gridNeu: () => { if (SF.editorViewMode === 'grid') renderSlideGrid(); renderSlideFilmstrip(); },
       auswahl: () => (gridSelectedIndices.size > 1 ? slideIdsAt([...gridSelectedIndices].sort((x, y) => x - y)) : []),
     });
   }

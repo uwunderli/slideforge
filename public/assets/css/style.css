@@ -12221,7 +12221,11 @@ select.sf-fsel-native { display: none !important; }
 .sf-sg-tag.is-on { background: var(--accent); color: #fff; border-color: var(--accent); }
 .sf-sg-feld input[type="number"], .sf-sg-feld input[type="text"] { width: 100%; box-sizing: border-box; }
 
-/* 4.59.0 Rasteransicht: Gruppen aus dem Reiter «SignForge» (Farbrahmen + Name) */
-.editor-slide-grid-item.has-sg-gruppe .editor-slide-grid-thumb { box-shadow: inset 0 0 0 3px var(--sg-grp); border-radius: var(--radius-sm); }
-.editor-slide-grid-thumb { position: relative; }
-.sf-grid-gruppe { position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); padding: 1px 8px; border-radius: 999px; background: var(--sg-grp); color: #fff; font-size: 0.72rem; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+/* 4.60.0 Gruppen aus dem Reiter «SignForge» (Raster und Filmstreifen): Rahmen in der Gruppenfarbe um die ganze Folie + Namensschild */
+.editor-slide-grid-item.has-sg-gruppe, .editor-filmstrip-item.has-sg-gruppe { position: relative; }
+.editor-slide-grid-item.has-sg-gruppe::after, .editor-filmstrip-item.has-sg-gruppe .filmstrip-thumb-wrap::after {
+  content: ''; position: absolute; inset: 0; border: 3px solid var(--sg-grp); border-radius: 6px; pointer-events: none; z-index: 2;
+}
+.editor-slide-grid-item.has-sg-gruppe.selected { box-shadow: 0 0 0 2px var(--accent); }
+.editor-slide-grid-thumb, .filmstrip-thumb-wrap { position: relative; }
+.sf-grid-gruppe { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 64px); padding: 1px 8px; border-radius: 999px; background: var(--sg-grp); color: #fff; font-size: 0.72rem; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; z-index: 3; }
