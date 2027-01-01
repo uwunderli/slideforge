@@ -8139,7 +8139,7 @@
       return (I.typeGroup || 'Gruppe') + ' (' + count + ')';
     }
     if (obj.type === 'text') {
-      const preview = textObjektKlartext(obj.text, obj.dyn).replace(/\s+/g, ' ').trim();
+      const preview = textObjektKlartext(obj.text, obj.dyn, obj.id).replace(/\s+/g, ' ').trim();
       if (!preview) return I.typeText;
       return preview.length > 30 ? preview.slice(0, 30) + '…' : preview;
     }
@@ -8163,13 +8163,13 @@
 
   /** Reiner Text eines Textobjekts für Namen (Ebenen, Effekte, Bezug): Auszeichnung weg (SfMarkup.plainText, gleiche Regeln
       wie Markdown.php), beim Dynamischen Textfeld die Marken als Wert wie auf der Bühne (SfDynText.vorschau). 4.17.2. */
-  function textObjektKlartext(text, dyn) {
+  function textObjektKlartext(text, dyn, id) {
     let t = String(text || '');
     if (window.SfMarkup) {
       try { t = window.SfMarkup.plainText(t); } catch (e) { /* Rohtext bleibt */ }
     }
     if (dyn && window.SfDynText) {
-      try { t = window.SfDynText.vorschau(t); } catch (e) { /* Marken bleiben stehen */ }
+      try { t = window.SfDynText.vorschau(t, id); } catch (e) { /* Marken bleiben stehen */ }
     }
     return t;
   }
@@ -14301,6 +14301,7 @@
         window.SfDynText.echtSetzenFuer(nid, ok ? (r.termin || null) : undefined);
         n._dynKey = key;
         SF.layer.batchDraw();
+        try { if (typeof renderLayersPanel === 'function' && document.getElementById('propsLayersPanel')) renderLayersPanel(); } catch (e) { /* Ebenenliste nachführen ist Komfort */ }
       }).catch(() => { delete dynTerminMerk[key]; });
     });
   }
