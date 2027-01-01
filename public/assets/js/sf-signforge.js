@@ -226,7 +226,7 @@
       kalSel.textContent = '';
       kalSel.appendChild(el('option', { value: '', text: '– Kalender wählen –' }));
       (kal || []).forEach(function (k) {
-        var o = el('option', { value: k.id, text: k.name || k.id });
+        var o = el('option', { value: k.id, text: k.label || k.name || k.id });
         kalSel.appendChild(o);
       });
       if (t.kalender && !(kal || []).some(function (k) { return k.id === t.kalender; })) {

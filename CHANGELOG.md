@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.64.5 — 2027-01-01
+- Reiter «SignForge» › «Termine»: die Kalender-Auswahl zeigt die Namen der Kalender statt ihrer Kennungen (Feld `label` statt `name`).
+
 ## 4.64.4 — 2027-01-01
 - Reiter-Symbol «SignForge» steht jetzt vor dem Zwischenablage-Symbol (Urs).
 
