@@ -2731,7 +2731,9 @@ JS;
             }
             $stroke = self::color($obj['stroke'] ?? 'transparent', 'transparent');
             $strokeWidth = (int)(is_numeric($obj['strokeWidth'] ?? null) ? $obj['strokeWidth'] : 0);
-            $selfStyle .= sprintf('background:%s; border:%dpx solid %s;', $fillCss, $strokeWidth, h($stroke));
+            /* 4.69.2 (Urs 1.1.2027: «rechts und unten abgeschnitten», Rahmen mit Strich): `box-sizing:border-box` ausdrücklich — ausserhalb von reveal.css
+               (Vorschaubilder im Editor, Filmstreifen, Raster) gilt sonst content-box, und der Kasten (Breite + Strichbreite + 2 × Rand) ragt über den Rand hinaus. */
+            $selfStyle .= sprintf('box-sizing:border-box; background:%s; border:%dpx solid %s;', $fillCss, $strokeWidth, h($stroke));
             if ($strokeWidth > 0) {
                 /* 4.20.10 (Urs 30.11.: «Grüner Rahmen stimmt noch nicht»): Strich zentriert auf der Objektkante wie im Editor
                    (Konva Rect/Ellipse, editor.js createNode), nicht ganz innen: Kasten um die halbe Strichbreite nach aussen. */

@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.69.2 — 2027-01-01
+- **Vorschaubilder (Filmstreifen, Raster, Miniaturen):** Formen mit Strich (z. B. der Rahmen um die Folie) sind nicht mehr rechts und unten abgeschnitten. Der Kasten rechnete ausserhalb der Präsentation ohne `box-sizing:border-box` und ragte um die Strichbreite über den Rand.
+
 ## 4.69.1 — 2027-01-01
 - **Ebenenliste:** Dynamische Felder heissen in der Ebenenliste wie ihr echter Wert (z. B. «Allianz Gottesdienst», «Sonntag, 10. Januar 2027»), nicht wie der Beispieltermin.
 
