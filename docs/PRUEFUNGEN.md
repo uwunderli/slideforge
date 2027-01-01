@@ -1,3 +1,4 @@
+- (entwickler/sf-tab-reihenfolge, 2027-01-01, auf 4.64.5 = bcdfffa, nicht ausgeliefert) · VERSION 4.64.6: Termin-Stufen kompakt (style.css, ASSET_VERSION 929) · nur CSS.
 - (entwickler/sf-tab-reihenfolge, 2027-01-01, auf 4.64.4 = 535f854, nicht ausgeliefert) · VERSION 4.64.5: Kalender-Auswahl zeigt `label` (sf-signforge.js, ASSET_VERSION 928) · `node --check`; Ursache: Datenfeld::ofKalender liefert {id, label}, ich las `name`.
 - (entwickler/sf-tab-reiter-reihenfolge, 2027-01-01, auf 4.64.3 = d5aba5a, nicht ausgeliefert) · VERSION 4.64.4: Reihenfolge der Seiten-Reiter (editor.php, SignForge vor Zwischenablage) · `php -l`; nur Markup-Reihenfolge, kein Script/CSS.
 - (entwickler/sf-ansicht-fix, 2027-01-01, auf 4.64.2 = 026a4f3, nicht ausgeliefert) · VERSION 4.64.3: Wiederherstellung der Rasteransicht am Ende von init() statt beim Laden des Skripts (editor.js, ASSET_VERSION 927) · `node --check`; Ursache: lief vor init() (DOMContentLoaded), Folien und Bühne fehlten.

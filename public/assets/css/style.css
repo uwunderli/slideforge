@@ -12248,3 +12248,10 @@ select.sf-fsel-native { display: none !important; }
 .sf-sg-zeile > .sf-sg-feld { margin: 0; flex: 1 1 0; min-width: 0; }
 .sf-sg-zeile > input[type="text"] { flex: 1 1 auto; min-width: 0; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.3rem 0.4rem; }
 .sf-sg-zeile--2 > .sf-sg-feld:last-child { flex: 0 0 9rem; }
+
+/* 4.64.6 Termin-Stufen kompakt: «ab [n] [Tage] vorher bis [Ende] [×]» in einer umbrechenden Zeile statt lauter Vollzeilen */
+.sf-sg-stufen .sf-sg-stufe { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.sf-sg-stufen .sf-sg-stufe > * { flex: 0 0 auto; width: auto; margin: 0; }
+.sf-sg-stufen .sf-sg-stufe input[type="number"] { width: 4.25rem; }
+.sf-sg-stufen .sf-sg-stufe select { max-width: 11rem; }
+.sf-sg-stufen > .btn { width: auto; align-self: flex-start; }
