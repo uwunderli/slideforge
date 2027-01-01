@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.63.1 — 2027-01-01
+- Reiter «SignForge» › «Gruppen»: Auswahl «Diese Folie gehört zur Gruppe» entfernt (Urs), die Gruppen-Symbole decken es ab.
+
 ## 4.63.0 — 2027-01-01
 - **Datum & Zeit und Termine für mehrere markierte Folien** (Urs): was du änderst, gilt für alle markierten Folien (Raster oder Filmstreifen); Felder mit unterschiedlichen Werten zeigen «verschieden» und bleiben unverändert, bis du sie änderst. Neue Schnittstelle `signforge_folien`; gespeichert wird nur, was sich geändert hat.
 

@@ -454,16 +454,6 @@
       box.appendChild(el('div', { class: 'sf-sg-zeile sf-sg-zeile--2' }, zeile2));
       root.appendChild(box);
     });
-    var f = folie();
-    if (f) {
-      var a = f.anzeige || {};
-      var sel = el('select', { id: 'sgFolieGruppe' }, [el('option', { value: '', text: '– keine (läuft immer) –' })].concat(
-        gruppen.map(function (g) { return el('option', { value: g.id, text: g.name }); })));
-      sel.value = a.gruppe || '';
-      sel.addEventListener('change', function () { aendern({ gruppe: sel.value }, true); });
-      root.appendChild(el('hr', {}));
-      root.appendChild(el('label', { class: 'sf-sg-feld' }, [el('span', { text: 'Diese Folie gehört zur Gruppe' }), sel]));
-    }
   }
 
   function render() {
