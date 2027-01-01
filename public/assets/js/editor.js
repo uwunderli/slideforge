@@ -1980,6 +1980,8 @@
         resizeRaf = requestAnimationFrame(resizeStageToFit);
       }).observe(canvasScrollEl);
     }
+    /* 4.64.3: gemerkte Ansicht (Rasteransicht) erst wiederherstellen, wenn Folien und Bühne stehen (vorher lief es vor init()) */
+    if (boot.editorUi && boot.editorUi.viewMode === 'grid' && SF.canEdit && SF.editorViewMode !== 'grid') setEditorViewMode('grid');
   }
 
   // ---------- Stage / Canvas ----------
@@ -17410,11 +17412,6 @@
       if (window.CfStatus) CfStatus.show('error', e.message);
     }
   });
-
-  /* 4.64.0: gemerkte Ansicht wiederherstellen (Rasteransicht), sobald die Seite steht */
-  if (boot.editorUi && boot.editorUi.viewMode === 'grid') {
-    setTimeout(() => { if (SF.editorViewMode !== 'grid') setEditorViewMode('grid'); }, 0);
-  }
 
   /* 4.55.0: Reiter «SignForge» (Anzeige-Regeln: Termine, Gruppen); erscheint nur, wenn SignForge im Hub antwortet. */
   if (window.SfSignForge) {

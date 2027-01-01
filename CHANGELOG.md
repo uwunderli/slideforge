@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.64.3 — 2027-01-01
+- Die gemerkte Rasteransicht wird jetzt wirklich wiederhergestellt: sie wird am Ende des Editor-Starts gesetzt (vorher lief sie zu früh, vor dem Laden der Folien).
+
 ## 4.64.2 — 2027-01-01
 - Gruppen: Beschriftung «Anzahl Folien» ohne Klammer (brach um); im Zahlenfeld ist höchstens die Zahl der Folien der Gruppe eintragbar (Urs).
 
