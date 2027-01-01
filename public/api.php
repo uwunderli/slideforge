@@ -82,7 +82,7 @@ if (!$perm) {
 $canEdit = in_array($perm, ['owner', 'edit'], true);
 
 // Alle verändernden Aktionen brauchen Edit-Recht + gültiges CSRF-Token
-$mutating = ['save_slide', 'save_slide_label', 'add_slide', 'delete_slide', 'restore_slides', 'duplicate_slide', 'reorder_slides', 'apply_slide_template', 'apply_layout_from_set', 'apply_transition_slides', 'apply_transition_all', 'apply_background_slides', 'notes_outline_to_path', 'notes_outline_style', 'clip_copy_slides', 'clip_paste_slides', 'insert_presentation_file', 'find_replace', 'import_slide_to_layout_set', 'save_layout_set_settings', 'save_logos_zones_accordion', 'set_display_options', 'save_meta', 'delete_media_asset', 'cleanup_unused_media', 'shrink_mf_videos', 'remove_image_background', 'mf_ziele', 'mf_ablegen', 'webseite_pruefen', 'kalender_of_liste', 'datenfeld_daten', 'datenfeld_kalender', 'datenfeld_buecher', 'datenfeld_orte', 'vorbereiten_neu', 'signforge_info', 'signforge_folie', 'signforge_gruppen'];
+$mutating = ['save_slide', 'save_slide_label', 'add_slide', 'delete_slide', 'restore_slides', 'duplicate_slide', 'reorder_slides', 'apply_slide_template', 'apply_layout_from_set', 'apply_transition_slides', 'apply_transition_all', 'apply_background_slides', 'notes_outline_to_path', 'notes_outline_style', 'clip_copy_slides', 'clip_paste_slides', 'insert_presentation_file', 'find_replace', 'import_slide_to_layout_set', 'save_layout_set_settings', 'save_logos_zones_accordion', 'set_display_options', 'save_meta', 'delete_media_asset', 'cleanup_unused_media', 'shrink_mf_videos', 'remove_image_background', 'mf_ziele', 'mf_ablegen', 'webseite_pruefen', 'kalender_of_liste', 'datenfeld_daten', 'datenfeld_kalender', 'datenfeld_buecher', 'datenfeld_orte', 'vorbereiten_neu', 'signforge_info', 'signforge_folie', 'signforge_gruppen', 'signforge_gruppe_zuordnen'];
 // 4.14.0 (Controller B1): Kalender-Vorschau mit frei gesendeten Einstellungen (`objekt`) nur wie ein Bearbeiten-Schritt (Recht Bearbeiten + CSRF);
 // mit Leserecht nur das gespeicherte Objekt der Präsentation (objektId).
 if ($action === 'kalender_daten' && is_array($body['objekt'] ?? null)) {
@@ -234,6 +234,15 @@ switch ($action) {
             json_fail((string)$r['fehler'], 400);
         }
         json_ok(['slides' => $r['slides']]);
+        break;
+
+    case 'signforge_gruppe_zuordnen':
+        /* Mehrere markierte Folien einer (auch neuen) Gruppe zuordnen; Bearbeiten-Recht + CSRF über $mutating. */
+        $r = SignForgeAnzeige::gruppeZuordnen($id, is_array($body['slide_ids'] ?? null) ? $body['slide_ids'] : [], (string)($body['gruppe'] ?? ''), is_array($body['neu'] ?? null) ? $body['neu'] : null);
+        if (isset($r['fehler'])) {
+            json_fail((string)$r['fehler'], 400);
+        }
+        json_ok(['slides' => $r['slides'], 'gruppen' => $r['gruppen']]);
         break;
 
     case 'signforge_gruppen':

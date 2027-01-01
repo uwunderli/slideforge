@@ -298,6 +298,28 @@
       .catch(fehler);
   }
   function renderGruppen(root) {
+    var ids = C.auswahl ? C.auswahl() : [];
+    if (ids.length > 1) {
+      /* Mehrere Folien markiert: alle auf einmal einer Gruppe zuordnen oder zu einer neuen Gruppe zusammenfassen */
+      var zuord = function (body) {
+        return C.api('signforge_gruppe_zuordnen', Object.assign({ slide_ids: ids }, body)).then(function (r) {
+          if (r && r.slides) C.SF.slides = r.slides;
+          if (r && r.gruppen) gruppen = r.gruppen;
+          render();
+        }).catch(fehler);
+      };
+      var box = el('div', { class: 'sf-sg-auswahl' });
+      box.appendChild(el('p', { class: 'props-hint', text: ids.length + ' Folien markiert.' }));
+      var neuB = el('button', { type: 'button', class: 'btn btn-primary btn-small', text: '+ Neue Gruppe aus diesen ' + ids.length + ' Folien' });
+      neuB.addEventListener('click', function () { zuord({ gruppe: '', neu: { name: 'Gruppe ' + (gruppen.length + 1), modus: 'eine' } }); });
+      var gs = el('select', { 'aria-label': 'Markierte Folien einer Gruppe zuordnen' }, [el('option', { value: '#', text: 'Markierte einer Gruppe zuordnen …' }), el('option', { value: '', text: '– aus der Gruppe nehmen –' })].concat(
+        gruppen.map(function (g) { return el('option', { value: g.id, text: g.name }); })));
+      gs.addEventListener('change', function () { if (gs.value !== '#') zuord({ gruppe: gs.value }); });
+      box.appendChild(neuB);
+      box.appendChild(feld('Vorhandene Gruppe', gs));
+      box.appendChild(el('hr', {}));
+      root.appendChild(box);
+    }
     root.appendChild(el('p', { class: 'props-hint', text: '«Eine»: bei jedem Durchlauf kommt zufällig eine Folie der Gruppe. «Mischen»: alle Folien der Gruppe, in zufälliger Reihenfolge. Die Gruppe steht dort, wo ihre erste Folie in der Präsentation liegt.' }));
     gruppen.forEach(function (g, i) {
       var name = el('input', { type: 'text', maxlength: '60', value: g.name });

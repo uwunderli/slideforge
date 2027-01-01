@@ -226,6 +226,57 @@ final class SignForgeAnzeige
         return $res;
     }
 
+    /**
+     * Mehrere Folien auf einmal einer Gruppe zuordnen (`$gruppe` = Gruppen-ID, '' = aus der Gruppe nehmen). Mit `$neu` {name, modus} entsteht
+     * zuerst eine neue Gruppe (ID vom Server). Rückgabe: Storage::update-Ergebnis plus `gruppen`, oder ['fehler' => code].
+     * @param list<string> $slideIds @param array<string,mixed>|null $neu
+     */
+    public static function gruppeZuordnen(string $id, array $slideIds, string $gruppe, ?array $neu): array
+    {
+        $slideIds = array_values(array_unique(array_filter($slideIds, static fn($x) => is_string($x) && $x !== '')));
+        if ($slideIds === [] || count($slideIds) > 500) {
+            return ['fehler' => 'bad_request'];
+        }
+        $ok = true;
+        $res = Storage::update(Presentation::dir($id) . '/slides.json', function ($data) use ($slideIds, $gruppe, $neu, &$ok) {
+            $gr = self::gruppen($data['sfGruppen'] ?? []);
+            if ($neu !== null) {
+                if (count($gr) >= self::MAX_GRUPPEN) {
+                    $ok = false;
+                    return $data;
+                }
+                $gruppe = 'g' . substr(bin2hex(random_bytes(4)), 0, 7);
+                $gr[] = ['id' => $gruppe, 'name' => mb_substr(trim((string)($neu['name'] ?? '')), 0, 60) ?: 'Gruppe ' . (count($gr) + 1),
+                    'modus' => in_array($neu['modus'] ?? '', self::MODI, true) ? (string)$neu['modus'] : 'eine'];
+                $data['sfGruppen'] = $gr;
+            }
+            if ($gruppe !== '' && !in_array($gruppe, array_column($gr, 'id'), true)) {
+                $ok = false;
+                return $data;
+            }
+            $wahl = array_flip($slideIds);
+            foreach ((array)($data['slides'] ?? []) as $k => $sl) {
+                if (!isset($wahl[(string)($sl['id'] ?? '')])) {
+                    continue;
+                }
+                if ($gruppe === '') {
+                    unset($data['slides'][$k]['anzeige']['gruppe']);
+                    if (empty($data['slides'][$k]['anzeige'])) {
+                        unset($data['slides'][$k]['anzeige']);
+                    }
+                } else {
+                    $data['slides'][$k]['anzeige']['gruppe'] = $gruppe;
+                }
+            }
+            return $data;
+        }, ['slides' => []]);
+        if (!$ok) {
+            return ['fehler' => 'bad_request'];
+        }
+        Presentation::updateMeta($id, []);
+        return $res + ['gruppen' => self::lesen($id)['gruppen']];
+    }
+
     /** Gruppen der Datei setzen; Folien mit einer gelöschten Gruppe verlieren nur den Gruppen-Verweis. @param mixed $gruppen */
     public static function gruppenSetzen(string $id, $gruppen): array
     {

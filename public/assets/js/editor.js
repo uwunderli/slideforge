@@ -2754,6 +2754,7 @@
   function updateFilmstripSelection() {
     const container = document.getElementById('slideFilmstrip');
     if (!container) return;
+    if (window.SfSignForge) window.SfSignForge.refresh();   // 4.58.0: Reiter «SignForge» kennt die markierten Folien
     const mehrere = gridSelectedIndices.size > 1;
     container.querySelectorAll('.editor-filmstrip-item').forEach((item) => {
       const idx = SF.slides.findIndex((s) => s.id === item.dataset.id);
@@ -17389,6 +17390,7 @@
       api: apiSend,
       kalenderListe: () => apiSend('datenfeld_kalender', {}),
       setSideTab: setSideTab,
+      auswahl: () => (gridSelectedIndices.size > 1 ? slideIdsAt([...gridSelectedIndices].sort((x, y) => x - y)) : []),
     });
   }
 

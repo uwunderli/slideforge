@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **1.1.2027 4.58.0 (Zweig `entwickler/sf-gruppe-auswahl`, `wt-sf-start-reiter`, auf 4.57.2):** markierte Folien → Gruppe im Reiter SignForge › Gruppen. Nicht im Browser geprüft.
+
 - **1.1.2027 4.57.0 (Zweig `entwickler/sf-signforge-zeit`, `wt-sf-start-reiter`, auf 4.56.3):** Reiter «SignForge» › «Datum & Zeit». Live bis 4.56.3 (Biel): Startseite mit Reitern, Reiter SignForge (Termine, Gruppen). Offen: SignForge liest die Regeln (Eintrag «Datei», `anzeige` → Karten/Plan, Felder ausgegraut) auf 0.47.0.
 
 - **1.1.2027 4.56.0 (Zweig `entwickler/sf-start-reiter`, `wt-sf-start-reiter`, auf 4.54.24, nicht ausgeliefert):** Startseite mit seitlichen Reitern Zuletzt geöffnet/Öffnen; Hub-Teil `entwickler/hub-files-inline` (3.0.6). Nicht im Browser geprüft. ASSET_VERSION 906 kollidiert mit `sf-signforge-tab` (beim Vereinen auf 907).
