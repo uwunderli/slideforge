@@ -27,6 +27,7 @@
   function beispielTermin() {
     return window.SfDatenfeld && window.SfDatenfeld.beispielTermin ? window.SfDatenfeld.beispielTermin() : null;
   }
+  var echtNr = 0;   // zählt jede Änderung des geholten Termins (Bühne rechnet nur bei geändertem stand() neu)
   var echt;   // 4.67.0: echter nächster Termin des markierten Feldes (Editor-Vorschau); undefined = Beispieltermin
   function kontext() {
     return { tz: '', w: woerter(), jetzt: new Date(), termin: echt !== undefined ? echt : beispielTermin() };
@@ -36,7 +37,7 @@
   }
   function stand(text) {
     var d = new Date();
-    return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate() + ' ' + d.getHours() + ':' + d.getMinutes()
+    return echtNr + '|' + d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate() + ' ' + d.getHours() + ':' + d.getMinutes()
       + (String(text || '').indexOf('{countdown:') !== -1 ? ':' + d.getSeconds() : '');
   }
   function wertVon(marke, k) {
@@ -188,6 +189,7 @@
     if (hint) hint.textContent = 'Holt den nächsten Termin …';
     ctx.terminHolen(ctx.dynTermin || null).then(function (r) {
       if (nr !== holNr) return;
+      echtNr++;
       if (!r || !r.hat) {
         echt = undefined;
         if (hint) hint.textContent = 'Die Folie hat keinen Termin (Reiter «SignForge › Termine»). Die Vorschau zeigt einen Beispieltermin.';
@@ -345,5 +347,5 @@
     }
   }
 
-  window.SfDynText = { echtLeeren: function () { echt = undefined; }, vorschau: vorschau, stand: stand, chipHtml: chipHtml, marke: marke, panel: panel };
+  window.SfDynText = { echtLeeren: function () { echt = undefined; echtNr++; }, vorschau: vorschau, stand: stand, chipHtml: chipHtml, marke: marke, panel: panel };
 })();
