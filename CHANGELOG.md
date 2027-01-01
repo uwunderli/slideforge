@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.69.0 — 2027-01-01
+- **Dynamisches Feld, Reiter Kalender:** Zuerst der Kalender, dann die Angabe; «Anzeigen» ist gesperrt, bis ein Kalender gewählt ist. Zur Wahl stehen alle Felder des Kalenders aus OfficeForge (z. B. Referent, Moderation, Beschreibung, Tags) zusätzlich zu Datum, Beginn, Ende, Titel und Ort. Neue Marken `{termin.beschreibung}`, `{termin.tags}` und `{termin.f.FELDNAME}` (Personenfelder mit dem Namen der Person).
+
 ## 4.68.0 — 2027-01-01
 - **Termin-Marken in Vorschaubildern und beim Darstellen:** Miniaturen, Filmstreifen und der Stand beim Laden zeigen Datum, Uhrzeit, Titel und Ort des echten nächsten Termins (Kalender des Feldes bzw. Termin der Folie) statt leer («Uhr ·»). Der Termin wird 5 Minuten zwischengespeichert.
 

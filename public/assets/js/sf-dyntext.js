@@ -99,7 +99,21 @@
   /* 4.67.0 (Urs 1.1.2027): drei Reiter — Datum (frei definierbar), Kalender (Termine aus dem Kalender), Countdown. Jede Auswahl setzt das ganze Feld
      auf genau eine Marke; mehrere Marken in einem Text weiterhin unter «Mehrere Angaben in einem Text». */
   var TERMIN_ANGABEN = [['Datum, lang', '{termin.datum}'], ['Wann (Heute/Morgen/Wochentag)', '{termin.wann}'], ['Beginn', '{termin.zeit}'], ['Ende', '{termin.ende}'],
-    ['Titel', '{termin.titel}'], ['Ort', '{termin.ort}']];
+    ['Titel', '{termin.titel}'], ['Ort', '{termin.ort}'], ['Beschreibung', '{termin.beschreibung}'], ['Tags', '{termin.tags}']];
+  var kalListe = null;   // 4.69.0: OfficeForge-Kalender samt Feldern (einmal geladen)
+  /** Angaben für den gewählten Kalender: Standardfelder und die eigenen Felder des Kalenders (z. B. Referent). */
+  function angaben(ctx, aktMarke) {
+    var l = TERMIN_ANGABEN.slice(), id = ctx.dynTermin && ctx.dynTermin.kalender;
+    var k = id && kalListe ? kalListe.filter(function (x) { return x.id === id; })[0] : null;
+    var bekannt = {};
+    if (k && k.felder) k.felder.forEach(function (f) {
+      var m = '{termin.f.' + f.name + '}';
+      bekannt[m] = 1;
+      l.push([f.label || f.name, m]);
+    });
+    if (aktMarke && /^\{termin\.f\./.test(aktMarke) && !bekannt[aktMarke]) l.push([aktMarke.slice(10, -1), aktMarke]);   // Feld noch unbekannt (Liste lädt)
+    return l;
+  }
   /* [Beschriftung, Name, Format, mitVersatz] */
   var DATUM_ANGABEN = [['Datum, lang (Sonntag, 10. Januar 2027)', 'datum', 'lang', 1], ['Datum, kurz (10.01.2027)', 'datum', 'kurz', 1], ['Datum mit Wochentag (So, 10.01.)', 'datum', 'mittel', 1],
     ['Kurzdatum (10.01.2027)', 'heute', '', 1], ['Wochentag', 'wochentag', '', 1], ['Wochentag, kurz', 'wochentag', 'kurz', 1], ['Heute/Morgen/Wochentag', 'wann', '', 1],
@@ -135,15 +149,27 @@
     return liste.map(function (e, i) { return '<option value="' + i + '"' + (i === aktuell ? ' selected' : '') + '>' + esc(e[0]) + '</option>'; }).join('');
   }
 
-  /* Quelle des Termins (Urs 1.1.2027: Kalender und Suchmuster gleich sichtbar): OfficeForge-Kalender, Muster im Titel, auch in Ort/Beschreibung/Tags.
-     Ohne Kalender gilt der Termin der Folie (Reiter «SignForge › Termine»). */
-  function quelleHtml(ctx) {
+  /* Kalender-Wahl (Urs 1.1.2027: zuerst der Kalender, dann die Angabe): OfficeForge-Kalender; «Termin der Folie» für Felder ohne eigenen Kalender. */
+  function kalenderHtml(ctx) {
+    var t = ctx.dynTermin || {}, folie = !ctx.dynTermin && /\{(termin\.|countdown:termin)/.test(String(ctx.text || ''));
+    var opts = '<option value=""' + (!t.kalender && !folie ? ' selected' : '') + '>– Kalender wählen –</option>';
+    var gefunden = false;
+    (kalListe || []).forEach(function (k) {
+      if (k.id === t.kalender) gefunden = true;
+      opts += '<option value="' + esc(k.id) + '"' + (k.id === t.kalender ? ' selected' : '') + '>' + esc(k.label || k.name || k.id) + '</option>';
+    });
+    if (t.kalender && !gefunden) opts += '<option value="' + esc(t.kalender) + '" selected>' + esc(t.kalenderName || t.kalender) + '</option>';
+    opts += '<option value="folie"' + (folie ? ' selected' : '') + '>Termin der Folie (Reiter «SignForge › Termine»)</option>';
+    return '<label for="sfDynKal">Kalender</label><select id="sfDynKal">' + opts + '</select>';
+  }
+  function musterHtml(ctx) {
     var t = ctx.dynTermin || {}, hat = !!t.kalender;
-    return '<label for="sfDynKal">Kalender</label><select id="sfDynKal"><option value="">Termin der Folie (Reiter «SignForge › Termine»)</option>'
-      + (t.kalender ? '<option value="' + esc(t.kalender) + '" selected>' + esc(t.kalenderName || t.kalender) + '</option>' : '') + '</select>'
-      + '<label for="sfDynMuster">Muster im Titel</label><input type="text" id="sfDynMuster" value="' + esc(t.muster || '') + '" autocomplete="off" spellcheck="false"'
+    return '<label for="sfDynMuster">Muster im Titel</label><input type="text" id="sfDynMuster" value="' + esc(t.muster || '') + '" autocomplete="off" spellcheck="false"'
       + (hat ? '' : ' disabled title="Erst einen Kalender wählen"') + '>'
       + '<label class="sf-dyn-auch"><input type="checkbox" id="sfDynAuch"' + (t.auchText ? ' checked' : '') + (hat ? '' : ' disabled') + '> auch in Ort, Beschreibung und Tags suchen</label>';
+  }
+  function quelleHtml(ctx) {
+    return kalenderHtml(ctx) + musterHtml(ctx);
   }
 
   function feldHtml(ctx) {
@@ -158,10 +184,12 @@
       h += '<label for="sfDynDFormat">Anzeigen</label><select id="sfDynDFormat">' + optionen(DATUM_ANGABEN, d.idx) + '</select>'
         + (e[3] ? ctx.fieldNumber('sfDynDVers', esc('Versatz in Tagen (0 = heute, 1 = morgen, −1 = gestern)'), d.n) : '');
     } else if (tab === 'kalender') {
-      var idx = -1;
-      for (var i = 0; i < TERMIN_ANGABEN.length; i++) if (TERMIN_ANGABEN[i][1] === m) idx = i;
-      h += '<label for="sfDynAngabe">Anzeigen</label><select id="sfDynAngabe">' + (idx < 0 ? '<option value="" selected>– wählen –</option>' : '') + optionen(TERMIN_ANGABEN, idx) + '</select>'
-        + quelleHtml(ctx);
+      var idx = -1, liste = angaben(ctx, m), wahl = !!(ctx.dynTermin && ctx.dynTermin.kalender) || !ctx.dynTermin && /\{(termin\.|countdown:termin)/.test(String(ctx.text || ''));
+      for (var i = 0; i < liste.length; i++) if (liste[i][1] === m) idx = i;
+      h += kalenderHtml(ctx)
+        + '<label for="sfDynAngabe">Anzeigen</label><select id="sfDynAngabe"' + (wahl ? '' : ' disabled title="Erst einen Kalender wählen"') + '>'
+        + (idx < 0 ? '<option value="" selected>– wählen –</option>' : '') + optionen(liste, idx) + '</select>'
+        + musterHtml(ctx);
     } else {
       var c = cdParse(tabVon(ctx.text) === 'countdown' ? m : '');
       h += '<label for="sfDynCZiel">Zählt bis</label><select id="sfDynCZiel"><option value="termin"' + (c.ziel === 'termin' ? ' selected' : '') + '>Beginn des Termins</option>'
@@ -231,7 +259,7 @@
     /* Reiter Kalender */
     var ag = box.querySelector('#sfDynAngabe');
     if (ag) ag.addEventListener('change', function () {
-      var e = TERMIN_ANGABEN[parseInt(ag.value, 10)];
+      var e = angaben(ctx, einzelMarke(ctx.text))[parseInt(ag.value, 10)];
       if (e) neuText(e[1]);
     });
     /* Reiter Countdown */
@@ -248,27 +276,24 @@
     /* Termin-Quelle (Kalender und Countdown bis Termin) */
     var ks = box.querySelector('#sfDynKal'), mu = box.querySelector('#sfDynMuster'), au = box.querySelector('#sfDynAuch');
     if (ks) {
+      var kalSchluessel = ks.value;   // Stand beim Zeichnen: «» / «folie» / Kalender-ID
       var aendern = function () {
-        var o = ks.selectedOptions[0], vorher = !!ctx.dynTermin;
-        ctx.dynTermin = ks.value ? { quelle: 'of', kalender: ks.value, kalenderName: o ? o.text : '', muster: mu ? mu.value.trim() : '', auchText: !!(au && au.checked) } : null;
+        var o = ks.selectedOptions[0];
+        ctx.dynTermin = ks.value && ks.value !== 'folie' ? { quelle: 'of', kalender: ks.value, kalenderName: o ? o.text : '', muster: mu ? mu.value.trim() : '', auchText: !!(au && au.checked) } : null;
         ctx.dynTerminSetzen(ctx.dynTermin);
-        if (vorher !== !!ctx.dynTermin) { feldZeichnen(box, ctx); return; }   // Muster/Häkchen frei- bzw. sperren
+        if (ks.value !== kalSchluessel) { feldZeichnen(box, ctx); return; }   // Anzeigen/Muster frei- bzw. sperren, Felder des Kalenders laden
         terminHolen(box, ctx);
       };
       ks.addEventListener('change', aendern);
       if (mu) mu.addEventListener('change', aendern);
       if (au) au.addEventListener('change', aendern);
-      if (ctx.kalenderListe) ctx.kalenderListe().then(function (r) {
-        var aktuell = ks.value;
-        (r && r.kalender || []).forEach(function (kk) {
-          if (kk.id === aktuell) {
-            Array.prototype.forEach.call(ks.options, function (op) { if (op.value === aktuell) op.textContent = kk.label || kk.name || kk.id; });
-            return;
-          }
-          var op = document.createElement('option'); op.value = kk.id; op.textContent = kk.label || kk.name || kk.id; ks.appendChild(op);
-        });
-        ks.value = aktuell;
-      }).catch(function () {});
+    }
+    if (kalListe === null && ctx.kalenderListe) {
+      kalListe = [];
+      ctx.kalenderListe().then(function (r) {
+        kalListe = (r && r.kalender) || [];
+        feldZeichnen(box, ctx);   // Kalender und ihre Felder sind da: Auswahl neu aufbauen
+      }).catch(function () { kalListe = null; });
     }
     terminHolen(box, ctx);
   }

@@ -335,7 +335,14 @@ final class Datenfeld
             $liste = [];
             foreach ($j['calendars'] as $c) {
                 if (is_array($c) && is_string($c['id'] ?? null) && preg_match('/^[A-Za-z0-9._:@+-]{1,128}$/', $c['id']) === 1) {
-                    $liste[] = ['id' => $c['id'], 'label' => mb_substr((string)($c['label'] ?? $c['id']), 0, 120)];
+                    $felder = [];   // 4.69.0: Felder des Kalenders (OfficeForge), für die Wahl der Angabe im Dynamischen Feld
+                    foreach (array_slice(is_array($c['fieldSchema'] ?? null) ? $c['fieldSchema'] : [], 0, 80) as $f) {
+                        $n = strtoupper((string)($f['name'] ?? ''));
+                        if (preg_match('/^[A-Z0-9_]{1,40}$/', $n) === 1) {
+                            $felder[] = ['name' => $n, 'label' => mb_substr((string)($f['label'] ?? $n), 0, 80), 'type' => mb_substr((string)($f['type'] ?? 'text'), 0, 20)];
+                        }
+                    }
+                    $liste[] = ['id' => $c['id'], 'label' => mb_substr((string)($c['label'] ?? $c['id']), 0, 120), 'felder' => $felder];
                 }
             }
             return ['ok' => true, 'daten' => $liste, 'fehler' => ''];
@@ -363,6 +370,24 @@ final class Datenfeld
         return ['buecher' => is_array($r['daten']) ? $r['daten'] : [], 'fehler' => $r['fehler']];
     }
 
+    /** Feldwerte eines OF-Termins (Hook `events`): Anzeigename der Person bei Dienst-Feldern (`fieldNames`), sonst der Wert; nur Skalare. @return array<string,string> */
+    private static function ofFelder(array $it): array
+    {
+        $aus = [];
+        $namen = is_array($it['fieldNames'] ?? null) ? $it['fieldNames'] : [];
+        foreach (array_slice(is_array($it['fields'] ?? null) ? $it['fields'] : [], 0, 80, true) as $fn => $fv) {
+            $n = strtoupper((string)$fn);
+            if (preg_match('/^[A-Z0-9_]{1,40}$/', $n) !== 1 || !is_scalar($fv)) {
+                continue;
+            }
+            $v = trim((string)($namen[$fn] ?? $namen[$n] ?? $fv));
+            if ($v !== '') {
+                $aus[$n] = mb_substr($v, 0, 300);
+            }
+        }
+        return $aus;
+    }
+
     /**
      * Termine aus OfficeForge-Kalendern mit den Rechten einer Person (4.67.0, Dynamisches Feld: «Termin aus eigenem Kalender»).
      * @param list<string> $ids @return list<array{t:string,s:int,e:int,g:bool,o:string,d:string,k:string}> sortiert nach Beginn
@@ -388,7 +413,8 @@ final class Datenfeld
                 if (is_array($it)) {
                     $aus[] = ['t' => mb_substr((string)($it['title'] ?? ''), 0, 200), 's' => (string)($it['start'] ?? ''), 'e' => (string)($it['end'] ?? ''), 'g' => !empty($it['allDay']),
                         'o' => mb_substr((string)($it['location'] ?? ''), 0, 200), 'd' => mb_substr((string)($it['description'] ?? ''), 0, 1000),
-                        'k' => mb_substr(implode(' · ', array_slice(array_filter(array_map('strval', is_array($it['tags'] ?? null) ? $it['tags'] : []), static fn($x) => $x !== ''), 0, 20)), 0, 400)];
+                        'k' => mb_substr(implode(' · ', array_slice(array_filter(array_map('strval', is_array($it['tags'] ?? null) ? $it['tags'] : []), static fn($x) => $x !== ''), 0, 20)), 0, 400),
+                        'f' => self::ofFelder($it)];
                 }
             }
             return ['ok' => true, 'daten' => $aus, 'fehler' => ''];
@@ -409,7 +435,7 @@ final class Datenfeld
                     $e = $s->modify('+1 day');
                 }
             }
-            $liste[] = ['t' => (string)$it['t'], 's' => $s->getTimestamp(), 'e' => max($s->getTimestamp(), $e->getTimestamp()), 'g' => $g, 'o' => (string)$it['o'], 'd' => (string)$it['d'], 'k' => (string)$it['k']];
+            $liste[] = ['t' => (string)$it['t'], 's' => $s->getTimestamp(), 'e' => max($s->getTimestamp(), $e->getTimestamp()), 'g' => $g, 'o' => (string)$it['o'], 'd' => (string)$it['d'], 'k' => (string)$it['k'], 'f' => is_array($it['f'] ?? null) ? $it['f'] : []];
         }
         usort($liste, static fn(array $a, array $b): int => [$a['s'], !$a['g'], $a['t']] <=> [$b['s'], !$b['g'], $b['t']]);
         return $liste;

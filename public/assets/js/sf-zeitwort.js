@@ -31,7 +31,7 @@
   var WS = { jetzt: 'Jetzt', heute: 'Heute', morgen: 'Morgen', uebermorgen: 'Übermorgen',
     tage: ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], kurz: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] };
   var MO = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-  var MARKE = /\{(?:termin\.(wann|zeit|ende|titel|ort|datum)|(heute|wochentag|datum|wann|zeit|jahr|kw)(?::(lang|kurz|mittel))?(?::?([+-]\d{1,3}))?|countdown:(termin|[01]?\d:[0-5]\d|2[0-3]:[0-5]\d)(?:\|(mm:ss|hh:mm:ss|tage|min))?)\}/g;
+  var MARKE = /\{(?:termin\.(wann|zeit|ende|titel|ort|datum|beschreibung|tags|f\.[A-Za-z0-9_]{1,40})|(heute|wochentag|datum|wann|zeit|jahr|kw)(?::(lang|kurz|mittel))?(?::?([+-]\d{1,3}))?|countdown:(termin|[01]?\d:[0-5]\d|2[0-3]:[0-5]\d)(?:\|(mm:ss|hh:mm:ss|tage|min))?)\}/g;
 
   function zwei(n) { return (n < 10 ? '0' : '') + n; }
 
@@ -111,7 +111,8 @@
     } else if (e && jetzt >= b && jetzt < e) wann = w.jetzt;
     if (!wann) wann = wannWort(diff, pb, w);
     return { wann: wann, zeit: ga ? '' : zwei(pb.h) + ':' + zwei(pb.mi), ende: ga || !pe ? '' : zwei(pe.h) + ':' + zwei(pe.mi),
-      titel: String(t.titel || '').slice(0, 300), ort: String(t.ort || '').slice(0, 300), datum: datumText(pb, 'lang', w) };   // 4.67.3: «Sonntag, 10. Januar 2027» (vorher Kurzform «So 10.1.»)
+      titel: String(t.titel || '').slice(0, 300), ort: String(t.ort || '').slice(0, 300), datum: datumText(pb, 'lang', w),
+      beschreibung: String(t.beschreibung || '').slice(0, 1000), tags: String(t.tags || '').slice(0, 400), felder: t.felder && typeof t.felder === 'object' ? t.felder : {} };   // 4.67.3: «Sonntag, 10. Januar 2027» (vorher Kurzform «So 10.1.»)
   }
 
   /* ---------------------------------------------------------------- Countdown (4.17.0) */
@@ -217,7 +218,9 @@
     }
     if (m[1]) {
       var tw = termin(k.termin, k.tz, w, k.jetzt);
-      return tw ? tw[m[1]] : '';
+      if (!tw) return '';
+      if (m[1].slice(0, 2) === 'f.') { var fv = tw.felder[m[1].slice(2).toUpperCase()]; return fv == null ? '' : String(fv).slice(0, 500); }
+      return tw[m[1]] == null ? '' : tw[m[1]];
     }
     var name = m[2], fmt = m[3] || '', n = m[4] ? parseInt(m[4], 10) : 0;
     var p0 = teile(k.tz, k.jetzt || new Date()), p = versetzt(p0, n);

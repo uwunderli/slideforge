@@ -24,7 +24,7 @@ declare(strict_types=1);
  */
 final class DynText
 {
-    public const MARKE = '/\{(?:termin\.(wann|zeit|ende|titel|ort|datum)|(heute|wochentag|datum|wann|zeit|jahr|kw)(?::(lang|kurz|mittel))?(?::?([+-]\d{1,3}))?|countdown:(termin|[01]?\d:[0-5]\d|2[0-3]:[0-5]\d)(?:\|(mm:ss|hh:mm:ss|tage|min))?)\}/';
+    public const MARKE = '/\{(?:termin\.(wann|zeit|ende|titel|ort|datum|beschreibung|tags|f\.[A-Za-z0-9_]{1,40})|(heute|wochentag|datum|wann|zeit|jahr|kw)(?::(lang|kurz|mittel))?(?::?([+-]\d{1,3}))?|countdown:(termin|[01]?\d:[0-5]\d|2[0-3]:[0-5]\d)(?:\|(mm:ss|hh:mm:ss|tage|min))?)\}/';
     private const MONATE = [1 => 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
     private const OID_RE = '/^[A-Za-z0-9_-]{1,64}$/';
 
@@ -112,6 +112,14 @@ final class DynText
                 return mb_substr((string)($t['ort'] ?? ''), 0, 300);
             case 'datum':
                 return self::datum($b, 'lang', $w);
+            case 'beschreibung':
+                return mb_substr((string)($t['beschreibung'] ?? ''), 0, 1000);
+            case 'tags':
+                return mb_substr((string)($t['tags'] ?? ''), 0, 400);
+        }
+        if (str_starts_with($feld, 'f.') && is_array($t['felder'] ?? null)) {
+            $v = $t['felder'][strtoupper(substr($feld, 2))] ?? '';
+            return is_scalar($v) ? mb_substr((string)$v, 0, 500) : '';
         }
         return '';
     }
@@ -298,7 +306,7 @@ final class DynText
      * auch Ort, Beschreibung und Tags): der laufende oder der erste, der noch kommt. OfficeForge-Kalender mit den Rechten von `$person`
      * (4.67.0: Eigentümer der Präsentation bzw. angemeldete Person), ohne Person über den Systembenutzer.
      * @param array<string,mixed> $t Ergebnis von SignForgeAnzeige::termin
-     * @return array{titel:string,beginn:string,ende:string,ort:string,ganztag:bool}|null
+     * @return array{titel:string,beginn:string,ende:string,ort:string,ganztag:bool,beschreibung:string,tags:string,felder:array<string,string>}|null
      */
     public static function naechster(array $t, string $person = '', bool $netz = true): ?array
     {
@@ -308,7 +316,7 @@ final class DynText
         $liste = [];
         if (($t['quelle'] ?? '') === 'of' && $person !== '') {
             foreach (Datenfeld::ofTermine([(string)$t['kalender']], $von, $bis, $person, $netz) as $e) {
-                $liste[] = ['titel' => $e['t'], 'start' => $e['s'], 'ende' => $e['e'], 'ganztag' => $e['g'], 'ort' => $e['o'], 'beschreibung' => $e['d'], 'tags' => $e['k']];
+                $liste[] = ['titel' => $e['t'], 'start' => $e['s'], 'ende' => $e['e'], 'ganztag' => $e['g'], 'ort' => $e['o'], 'beschreibung' => $e['d'], 'tags' => $e['k'], 'felder' => $e['f'] ?? []];
             }
         } else {
             $q = ($t['quelle'] ?? '') === 'of' ? ['kalender' => [(string)$t['kalender']]] : ['icals' => [['url' => (string)($t['url'] ?? '')]]];
@@ -336,6 +344,9 @@ final class DynText
                 'ende' => (new DateTimeImmutable('@' . (int)$e['ende']))->setTimezone($z)->format(DATE_ATOM),
                 'ort' => (string)$e['ort'],
                 'ganztag' => !empty($e['ganztag']),
+                'beschreibung' => mb_substr((string)($e['beschreibung'] ?? ''), 0, 1000),
+                'tags' => mb_substr((string)($e['tags'] ?? ''), 0, 400),
+                'felder' => is_array($e['felder'] ?? null) ? $e['felder'] : [],
             ];
         }
         return null;
