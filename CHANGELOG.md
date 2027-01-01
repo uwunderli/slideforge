@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.64.2 — 2027-01-01
+- Gruppen: Beschriftung «Anzahl Folien» ohne Klammer (brach um); im Zahlenfeld ist höchstens die Zahl der Folien der Gruppe eintragbar (Urs).
+
 ## 4.64.1 — 2027-01-01
 - Rasteransicht: die geöffnete, aber nicht markierte Folie zeigt den Gruppenrahmen wieder (er fehlte bei ihr); nur markierte Folien blenden ihn aus.
 

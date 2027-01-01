@@ -454,9 +454,12 @@
       rf.addEventListener('change', function () { g.reihenfolge = rf.value; if (rf.value === 'zufall' && !(g.anzahl >= 0)) g.anzahl = 1; gruppenSpeichern(); });
       var zeile2 = [feld('Anzeigefolge', rf)];
       if (g.reihenfolge !== 'fest') {
-        var an = el('input', { type: 'number', min: '0', max: String(Math.max(anz, 1)), step: '1', placeholder: 'alle', value: g.anzahl > 0 ? String(g.anzahl) : '', 'aria-label': 'Anzahl Folien der Gruppe' });
-        an.addEventListener('change', function () { var v = parseInt(an.value || '0', 10); g.anzahl = v > 0 ? Math.min(v, Math.max(anz, 1)) : 0; gruppenSpeichern(); });
-        zeile2.push(feld('Anzahl Folien (von ' + anz + ')', an));
+        var hoechst = Math.max(anz, 1);
+        var an = el('input', { type: 'number', min: '0', max: String(hoechst), step: '1', placeholder: 'alle', value: g.anzahl > 0 ? String(Math.min(g.anzahl, hoechst)) : '', title: 'Höchstens ' + hoechst + ' (so viele Folien hat die Gruppe); leer = alle', 'aria-label': 'Anzahl Folien der Gruppe' });
+        /* nur so viele eintragbar, wie die Gruppe Folien hat */
+        an.addEventListener('input', function () { var v = parseInt(an.value || '0', 10); if (v > hoechst) an.value = String(hoechst); if (v < 0) an.value = ''; });
+        an.addEventListener('change', function () { var v = parseInt(an.value || '0', 10); g.anzahl = v > 0 ? Math.min(v, hoechst) : 0; gruppenSpeichern(); });
+        zeile2.push(feld('Anzahl Folien', an));
       }
       box.appendChild(el('div', { class: 'sf-sg-zeile sf-sg-zeile--2' }, zeile2));
       root.appendChild(box);
