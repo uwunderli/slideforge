@@ -182,7 +182,7 @@ label.hub-toggle.sf-toggle .hub-toggle-label { flex: 1 1 auto; min-width: 0; fon
 .sf-back__tab:hover { background: var(--surface-raised); }
 .sf-back__tab.is-active { background: var(--surface-raised); color: var(--accent); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
 .sf-back__body { min-width: 0; }
-.sf-back__panel--open { height: calc(100vh - 9rem); padding: 0.75rem 1rem 1rem; }
+.sf-back__panel--open { height: min(36rem, calc(100vh - 13rem)); max-width: 64rem; padding: 0.75rem 1rem 1rem; }   /* 4.56.1: nicht mehr die ganze Fläche (Urs: «etwas zu gross») */
 .sf-back__mount { height: 100%; }
 .sf-back__panel[hidden] { display: none; }
 @media (max-width: 720px) { .sf-back { grid-template-columns: 1fr; } .sf-back__nav { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--border); } }
