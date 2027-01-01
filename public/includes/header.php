@@ -54,6 +54,7 @@ $faviconSvg = $webPrefix . '/assets/icons/slides.svg';
 <?= sf_theme_after() ?><script src="assets/js/mobile-detect.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/modal-backdrop.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="<?= h(sf_hub_asset('js/hub-page-busy.js')) ?>"></script>
+<script defer src="<?= h(sf_hub_asset('js/hub-hilfe-app.js')) ?>"></script><?php /* (?) und F1 «Erkläre mir» im eigenen Tab (Hub 3.1.0) */ ?>
 <?php if (function_exists('hub_asset')): /* Kürzel «Neuer Zettel» (Strg+Alt+Z, Hub 2.54.0) auch ohne Menüband */ ?>
 <script defer src="<?= h(hub_asset('js/hub-postit-key.js')) ?>"></script>
 <?php endif; ?>
