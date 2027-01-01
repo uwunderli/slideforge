@@ -290,7 +290,7 @@
     sichtbar();
     quelle.addEventListener('change', sichtbar);
     root.appendChild(el('label', { class: 'sf-sg-feld' }, [el('span', { text: 'Muster im Titel' }), muster]));
-    root.appendChild(el('label', { class: 'sf-sg-row' }, [auch, el('span', { text: 'auch in Ort und Beschreibung suchen' })]));
+    root.appendChild(el('label', { class: 'sf-sg-row' }, [auch, el('span', { text: 'auch in Ort, Beschreibung und Tags suchen' })]));
     root.appendChild(el('div', { class: 'sf-sg-feld' }, [el('span', { text: 'Anzeigen' }), stufenBox]));
     var ok = el('button', { type: 'button', class: 'btn btn-primary btn-small', text: 'Übernehmen' });
     ok.addEventListener('click', function () {

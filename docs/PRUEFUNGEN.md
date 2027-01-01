@@ -1,3 +1,4 @@
+- (entwickler/sf-muster-tags, 2027-01-01, auf 4.64.6 = 05ba00c, nicht ausgeliefert) · VERSION 4.64.7: Beschriftung der Suchoption (sf-signforge.js, ASSET_VERSION 930) · `node --check`.
 - (entwickler/sf-tab-reihenfolge, 2027-01-01, auf 4.64.5 = bcdfffa, nicht ausgeliefert) · VERSION 4.64.6: Termin-Stufen kompakt (style.css, ASSET_VERSION 929) · nur CSS.
 - (entwickler/sf-tab-reihenfolge, 2027-01-01, auf 4.64.4 = 535f854, nicht ausgeliefert) · VERSION 4.64.5: Kalender-Auswahl zeigt `label` (sf-signforge.js, ASSET_VERSION 928) · `node --check`; Ursache: Datenfeld::ofKalender liefert {id, label}, ich las `name`.
 - (entwickler/sf-tab-reiter-reihenfolge, 2027-01-01, auf 4.64.3 = d5aba5a, nicht ausgeliefert) · VERSION 4.64.4: Reihenfolge der Seiten-Reiter (editor.php, SignForge vor Zwischenablage) · `php -l`; nur Markup-Reihenfolge, kein Script/CSS.

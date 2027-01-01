@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.64.7 — 2027-01-01
+- Reiter «SignForge» › «Termine»: Die Option heisst «auch in Ort, Beschreibung und Tags suchen» (SignForge ab 0.51.2 und OfficeForge ab 2.171.5 durchsuchen auch die Tags eines Termins).
+
 ## 4.64.6 — 2027-01-01
 - Reiter «SignForge» › «Termine»: die Stufe («ab n Tage vorher bis Ende») steht kompakt in einer Zeile statt in lauter vollbreiten Feldern.
 
