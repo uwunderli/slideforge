@@ -12,7 +12,8 @@ declare(strict_types=1);
  *   {wochentag[:kurz][±N]}              «Sonntag» | «So»
  *   {wann:±N}                           Heute/Morgen/Übermorgen, 3–6 Tage Wochentag, sonst «Do 4.12.»
  *   {zeit} {jahr[±N]} {kw[±N]}          HH:MM | Jahr | ISO-Kalenderwoche
- *   {termin.wann|zeit|ende|titel|ort|datum}  Termin des SignForge-Eintrags (Vertrag SF_DATENFELD_URL?objekt=<id> → {termin})
+ *   {termin.wann|zeit|ende|titel|ort|datum}  4.66.0: nächster Termin aus dem Kalender der Folie (Reiter SignForge › Termine: Kalender + Muster,
+ *                                       `anzeige.termin`; Abruf `dyn_termin.php`); in SignForge der Termin des Eintrags (SF_DATENFELD_URL?objekt=<id> → {termin})
  *   {countdown:HH:MM[|mm:ss|hh:mm:ss|tage|min]}  Countdown bis täglich HH:MM (nach Ablauf 60 Min. 00:00, dann nächster Tag)
  *   {countdown:termin[|…]}              Countdown bis Beginn des Termins (Server: leer, das Gerät rechnet)
  * Wörter: Einstellungen › Allgemein (Datenfeld::woerter, Config `datenfeld_woerter`). Zone: Datenfeld::zone().
@@ -134,11 +135,12 @@ final class DynText
      * $live: <span class="sf-dyn" data-sf-dyn="…"> für die Laufzeit (Termin-Marken mit Objekt-ID und Takt); sonst nur der Text
      * (Text in Kurve als SVG, Text-Animation mit Teilen: Stand beim Darstellen).
      */
-    public static function html(string $html, array $obj, bool $live): string
+    public static function html(string $html, array $obj, bool $live, ?string $praesentation = null): string
     {
         $oid = (string)($obj['id'] ?? '');
         $oid = preg_match(self::OID_RE, $oid) === 1 ? $oid : '';
         $takt = self::takt($obj);
+        $src = $praesentation !== null && $praesentation !== '' && $oid !== '' ? 'dyn_termin.php?id=' . rawurlencode($praesentation) . '&obj=' . rawurlencode($oid) : '';
         $w = Datenfeld::woerter();
         $jetzt = self::jetzt();
         $teile = preg_split('/(<[^>]*>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
@@ -149,7 +151,7 @@ final class DynText
             if ($t === '' || $t[0] === '<' || !str_contains($t, '{')) {
                 continue;
             }
-            $teile[$i] = (string)preg_replace_callback(self::MARKE, static function (array $m) use ($live, $oid, $takt, $w, $jetzt): string {
+            $teile[$i] = (string)preg_replace_callback(self::MARKE, static function (array $m) use ($live, $oid, $takt, $w, $jetzt, $src): string {
                 $v = h(self::wert($m, $jetzt, $w));
                 if (!$live) {
                     return $v;
@@ -180,6 +182,69 @@ final class DynText
         return $obj;
     }
 
+    /** Objekt (Dynamisches Textfeld) und Folie-Termin-Bedingung zu einer Objekt-ID. @return array<string,mixed>|null `anzeige.termin` der Folie */
+    public static function folienTermin(array $slidesData, string $objId): ?array
+    {
+        $hat = static function (array $objekte, int $tiefe) use (&$hat, $objId): bool {
+            foreach ($objekte as $o) {
+                if (!is_array($o)) {
+                    continue;
+                }
+                if (($o['id'] ?? null) === $objId && self::ist($o)) {
+                    return true;
+                }
+                if ($tiefe < 8 && ($o['type'] ?? '') === 'group' && is_array($o['children'] ?? null) && $hat($o['children'], $tiefe + 1)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        foreach ($slidesData['slides'] ?? [] as $slide) {
+            if (is_array($slide) && $hat(is_array($slide['objects'] ?? null) ? $slide['objects'] : [], 0)) {
+                $t = SignForgeAnzeige::termin($slide['anzeige']['termin'] ?? null);
+                return $t;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Nächster Termin (4.66.0) zur Termin-Bedingung der Folie (Kalender/iCal + Muster, wie in SignForge: Teil des Titels, mit `auchText`
+     * auch Ort, Beschreibung und Tags): der laufende oder der erste, der noch kommt. @param array<string,mixed> $t Ergebnis von SignForgeAnzeige::termin
+     * @return array{titel:string,beginn:string,ende:string,ort:string,ganztag:bool}|null
+     */
+    public static function naechster(array $t): ?array
+    {
+        $q = ($t['quelle'] ?? '') === 'of' ? ['kalender' => [(string)$t['kalender']]] : ['icals' => [['url' => (string)($t['url'] ?? '')]]];
+        $jetzt = self::jetzt();
+        $r = KalenderQuelle::eintraege(['quelle' => $q], $jetzt->modify('-1 day')->getTimestamp(), $jetzt->modify('+400 days')->getTimestamp(), true);
+        $m = (string)($t['muster'] ?? '');
+        foreach ($r['eintraege'] as $e) {
+            if ((int)$e['ende'] <= $jetzt->getTimestamp()) {
+                continue;   // vorbei
+            }
+            if ($m !== '') {
+                $treffer = mb_stripos((string)$e['titel'], $m) !== false;
+                if (!$treffer && !empty($t['auchText'])) {
+                    $treffer = mb_stripos((string)$e['ort'], $m) !== false || mb_stripos((string)($e['beschreibung'] ?? ''), $m) !== false
+                        || mb_stripos((string)($e['tags'] ?? ''), $m) !== false;
+                }
+                if (!$treffer) {
+                    continue;
+                }
+            }
+            $z = Datenfeld::zone();
+            return [
+                'titel' => (string)$e['titel'],
+                'beginn' => (new DateTimeImmutable('@' . (int)$e['start']))->setTimezone($z)->format(DATE_ATOM),
+                'ende' => (new DateTimeImmutable('@' . (int)$e['ende']))->setTimezone($z)->format(DATE_ATOM),
+                'ort' => (string)$e['ort'],
+                'ganztag' => !empty($e['ganztag']),
+            ];
+        }
+        return null;
+    }
+
     /**
      * Laufzeit (ohne Inline-Handler, mit Nonce einsetzbar): rechnet jede Sekunde alle [data-sf-dyn] nach (Zone und Wörter beim
      * Darstellen eingesetzt). Termin-Marken: nur wenn die Gastgeber-Seite `window.SF_DATENFELD_URL` setzt; GET <URL>[?|&]objekt=<id>
@@ -191,13 +256,13 @@ final class DynText
         $k = json_encode(['tz' => Datenfeld::zone()->getName(), 'w' => Datenfeld::woerter()], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
         return Datenfeld::zeitwortJs() . "\n" . '(function(){if(window.__sfDyn)return;window.__sfDyn=1;var Z=window.SfZeitwort;if(!Z)return;var K=' . ($k ?: '{}') . ';' . <<<'JS'
 var W=Z.woerter(K.w),T={},L={};
-function lade(id){var b=window.SF_DATENFELD_URL;if(typeof b!=="string"||!b)return;
-fetch(b+(b.indexOf("?")===-1?"?":"&")+"objekt="+encodeURIComponent(id),{credentials:"same-origin",cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){
+function lade(id,src){var b=window.SF_DATENFELD_URL,u;if(typeof b==="string"&&b)u=b+(b.indexOf("?")===-1?"?":"&")+"objekt="+encodeURIComponent(id);else if(src)u=src+"&_="+Date.now();else return;
+fetch(u,{credentials:"same-origin",cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){
 if(!j)return;if((j.termin&&typeof j.termin==="object")||(j.termin===null&&!j.fehler))T[id]=j.termin;}).catch(function(){});}
 function takt(){var jetzt=new Date(),url=typeof window.SF_DATENFELD_URL==="string"&&window.SF_DATENFELD_URL;
 Array.prototype.forEach.call(document.querySelectorAll("[data-sf-dyn]"),function(el){var k=el.getAttribute("data-sf-dyn")||"",id=el.getAttribute("data-sf-dyn-id")||"";
-if(/^(termin\.|countdown:termin)/.test(k)){if(!id)return;if(url&&!L[id]){L[id]=1;var m=Math.max(1,parseInt(el.getAttribute("data-sf-dyn-takt"),10)||5);
-setTimeout(function(){lade(id);},Math.random()*3000);setInterval(function(){lade(id);},m*60000);}}
+if(/^(termin\.|countdown:termin)/.test(k)){if(!id)return;var sr=el.getAttribute("data-sf-dyn-src")||"";if((url||sr)&&!L[id]){L[id]=1;var m=Math.max(1,parseInt(el.getAttribute("data-sf-dyn-takt"),10)||5);
+setTimeout(function(){lade(id,sr);},Math.random()*3000);setInterval(function(){lade(id,sr);},m*60000);}}
 var v=Z.ersetzen("{"+k+"}",{tz:K.tz,w:W,jetzt:jetzt,termin:T[id]});if(el.textContent!==v)el.textContent=v;});}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",takt);else takt();setInterval(takt,1000);})();
 JS;

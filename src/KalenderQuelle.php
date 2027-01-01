@@ -817,6 +817,7 @@ class KalenderQuelle
                 'titel' => mb_substr((string)($it['title'] ?? ''), 0, 500),
                 'ort' => mb_substr((string)($it['location'] ?? ''), 0, 500),
                 'beschreibung' => mb_substr((string)($it['description'] ?? ''), 0, 2000),
+                'tags' => mb_substr(implode(' · ', array_slice(array_filter(array_map('strval', is_array($it['tags'] ?? null) ? $it['tags'] : []), static fn($x) => $x !== ''), 0, 20)), 0, 400),   // 4.66.0: für «auch in Tags suchen» (Marke {termin.*})
                 'kategorie' => '',
                 'kalender' => mb_substr((string)($it['calendarLabel'] ?? ''), 0, 200),
                 'farbe' => $farben[$cid] ?? '',

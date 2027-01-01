@@ -107,7 +107,7 @@
         return '<option value="' + esc(o[0]) + '"' + (o[0] === cdFormat ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
       }).join('') + '</select></div></div>';
     h += '<div class="sf-dyn-knoepfe" role="group" aria-label="' + esc('Countdown') + '" id="sfDynCdKnoepfe">' + cdKnoepfe(k) + '</div>';
-    h += gruppe('Termin (SignForge)', TERMIN.map(function (e) { return knopf('{termin.' + e[1] + '}', e[0], k); }).join(''),
+    h += gruppe('Termin (Kalender)', TERMIN.map(function (e) { return knopf('{termin.' + e[1] + '}', e[0], k); }).join(''),
       'Termin-Marken füllt der Termin des Ablauf-Eintrags auf dem SignForge-Bildschirm; sonst bleiben sie leer. Die Vorschau zeigt einen Beispieltermin (morgen 19:30 «BibleStudy»).');
     h += ctx.fieldNumber('sfDynTakt', esc('Termin neu laden alle … Minuten'), ctx.takt);
     host.innerHTML = '<div class="props-table-fields sf-dyn-panel">' + h + '</div>';
