@@ -1314,6 +1314,7 @@ $sfGripSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentCol
           </header>
           <div class="props-pos-subtabs" id="propsSgSubtabs" role="tablist" aria-label="<?= h(t('sg.title')) ?>">
             <button type="button" class="props-pos-subtab active" role="tab" data-sg-subtab="termine" aria-selected="true"><?= h(t('sg.sub_termine')) ?></button>
+            <button type="button" class="props-pos-subtab" role="tab" data-sg-subtab="zeit" aria-selected="false" tabindex="-1"><?= h(t('sg.sub_zeit')) ?></button>
             <button type="button" class="props-pos-subtab" role="tab" data-sg-subtab="gruppen" aria-selected="false" tabindex="-1"><?= h(t('sg.sub_gruppen')) ?></button>
           </div>
           <div class="props-side-panel-body" id="propsSgBody"></div>

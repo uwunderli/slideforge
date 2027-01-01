@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.57.0 — 2027-01-01
+- **Reiter «SignForge» › «Datum & Zeit»** (Urs): Start/Ende mit Datum und Uhrzeit, Wochentage, jährlicher Bereich mit Jahreszeit, Dauer je Folie, wie bisher in SignForge; gespeichert in der Präsentation (`anzeige`), gleiche Prüfungen wie SignForge. Termin-Stufen mit «bis … vor Beginn».
+
 ## 4.56.3 — 2027-01-01
 - Reiter «Öffnen»: Dateiansicht füllt die ganze Fläche (Urs), unten etwas Abstand.
 

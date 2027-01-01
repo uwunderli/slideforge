@@ -4,7 +4,8 @@ declare(strict_types=1);
 /**
  * Anzeige-Regeln für SignForge (4.55.0, Urs 1.1.2027: «Wann eine Slide präsentiert wird … in der FolienSchmiede definieren»).
  * Gespeichert in der Präsentation selbst (slides.json, geht mit in die .cfs):
- *   je Folie   `anzeige` = {termin?: {quelle:'of'|'ical', kalender, kalenderName | url, muster, auchText, stufen:[{n, einheit, bis}]}, gruppe?: <id>}
+ *   je Folie   `anzeige` = {termin?: {quelle:'of'|'ical', kalender, kalenderName | url, muster, auchText, stufen:[{n, einheit, bis, bisN?, bisEinheit?}]}, gruppe?: <id>,
+ *                start?, ende?, tage?, jahr_von?, jahr_bis?, dauer?}   (Zeitfenster wie in SignForge: `HH:MM` täglich oder `JJJJ-MM-TTTHH:MM`, `MM-TT`)
  *   je Datei   `sfGruppen` = [{id, name, modus:'eine'|'mischen'}]   («eine»: je Durchlauf eine zufällige Folie der Gruppe; «mischen»: alle, zufällige Reihenfolge)
  * Eine Folie ohne `anzeige` läuft immer, in der Reihe der Präsentation. SignForge liest das beim Abspielen (Bedingung `termin` wie SgTermin).
  * Der Reiter erscheint nur, wenn SignForge im selben Hub installiert ist (AppCall `hooks/info.php`).
@@ -15,6 +16,7 @@ final class SignForgeAnzeige
     public const MAX_STUFEN = 5;
     public const MODI = ['eine', 'mischen'];
     private const HALTEN = 300;
+    private const MAX_BIS = ['minuten' => 43200, 'stunden' => 720, 'tage' => 60];
 
     /** @return array{ok:bool,version:string} ob SignForge im selben Hub antwortet (5 Min. in der Sitzung gemerkt) */
     public static function verfuegbar(string $person): array
@@ -60,10 +62,17 @@ final class SignForgeAnzeige
                 continue;
             }
             $e = (string)($s['einheit'] ?? 'tage') === 'stunden' ? 'stunden' : 'tage';
-            $n = max(0, min($e === 'tage' ? 60 : 720, (int)($s['n'] ?? 0)));
-            $stufen[] = ['n' => $n, 'einheit' => $e, 'bis' => (string)($s['bis'] ?? 'beginn') === 'ende' ? 'ende' : 'beginn'];
+            $bis = (string)($s['bis'] ?? 'ende');
+            $st = ['n' => max(0, min($e === 'tage' ? 60 : 720, (int)($s['n'] ?? 0))), 'einheit' => $e, 'bis' => $bis === 'beginn' ? 'beginn' : ($bis === 'vor' ? 'vor' : 'ende')];
+            if ($st['bis'] === 'vor') {
+                $be = (string)($s['bisEinheit'] ?? '');
+                $be = $be === 'minuten' || $be === 'stunden' ? $be : 'tage';
+                $st['bisN'] = max(1, min(self::MAX_BIS[$be], (int)($s['bisN'] ?? 1)));
+                $st['bisEinheit'] = $be;
+            }
+            $stufen[] = $st;
         }
-        $o['stufen'] = $stufen !== [] ? $stufen : [['n' => 1, 'einheit' => 'tage', 'bis' => 'beginn']];
+        $o['stufen'] = $stufen !== [] ? $stufen : [['n' => 1, 'einheit' => 'tage', 'bis' => 'ende']];
         return $o;
     }
 
@@ -94,10 +103,108 @@ final class SignForgeAnzeige
         return ['gruppen' => self::gruppen($d['sfGruppen'] ?? [])];
     }
 
-    /** Regel einer Folie setzen; leer = Regel entfernen. @param ?array<string,mixed> $termin */
-    public static function folieSetzen(string $id, string $slideId, int $index, ?array $termin, string $gruppe): array
+    /** Uhrzeit `HH:MM` (täglich) oder `JJJJ-MM-TTTHH:MM`; '' = leer, null = ungültig (wie SignForge SgCore::zeit). @param mixed $v */
+    private static function zeit($v): ?string
     {
-        $res = Storage::update(Presentation::dir($id) . '/slides.json', function ($data) use ($slideId, $index, $termin, $gruppe) {
+        $s = trim((string)$v);
+        if ($s === '') {
+            return '';
+        }
+        if (preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d\z/', $s) === 1) {
+            return $s;
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\z/', $s) !== 1) {
+            return null;
+        }
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $s);
+        return $d !== false && $d->format('Y-m-d\TH:i') === $s ? $s : null;
+    }
+
+    /** Tag im Jahr `MM-TT` (29.02. erlaubt); '' = leer, null = ungültig. @param mixed $v */
+    private static function jahrTag($v): ?string
+    {
+        $s = trim((string)$v);
+        if ($s === '') {
+            return '';
+        }
+        return preg_match('/^(\d{2})-(\d{2})\z/', $s, $m) === 1 && checkdate((int)$m[1], (int)$m[2], 2024) ? $s : null;
+    }
+
+    /**
+     * Zeitfenster einer Folie säubern und prüfen (gleiche Felder und Regeln wie SignForge): start, ende, tage (ISO 1–7), jahr_von/jahr_bis, dauer.
+     * @param array<string,mixed> $in @return array{0:array<string,mixed>,1:string} [gesäubert, Fehlercode oder '']
+     */
+    public static function fenster(array $in): array
+    {
+        $out = [];
+        $z = [];
+        foreach (['start', 'ende'] as $k) {
+            $v = self::zeit($in[$k] ?? '');
+            if ($v === null) {
+                return [[], 'ungueltig'];
+            }
+            $z[$k] = $v;
+            if ($v !== '') {
+                $out[$k] = $v;
+            }
+        }
+        if ($z['start'] !== '' && $z['ende'] !== '') {
+            $tz = static fn(string $x): bool => strlen($x) === 5;
+            if ($tz($z['start']) !== $tz($z['ende'])) {
+                return [[], 'zeit_mischform'];
+            }
+            if ($tz($z['start']) ? $z['start'] === $z['ende'] : strcmp($z['ende'], $z['start']) <= 0) {
+                return [[], $tz($z['start']) ? 'zeit_gleich' : 'ende_vor_start'];
+            }
+        }
+        $jv = self::jahrTag($in['jahr_von'] ?? '');
+        $jb = self::jahrTag($in['jahr_bis'] ?? '');
+        if ($jv === null || $jb === null) {
+            return [[], 'jahr_ungueltig'];
+        }
+        if (($jv === '') !== ($jb === '')) {
+            return [[], 'jahr_unvollstaendig'];
+        }
+        if ($jv !== '') {
+            $out['jahr_von'] = $jv;
+            $out['jahr_bis'] = $jb;
+        }
+        $tage = [];
+        foreach (is_array($in['tage'] ?? null) ? $in['tage'] : [] as $t) {
+            if (!(is_int($t) || (is_string($t) && preg_match('/^[1-7]\z/', $t) === 1)) || (int)$t < 1 || (int)$t > 7) {
+                return [[], 'tage_ungueltig'];
+            }
+            $tage[(int)$t] = (int)$t;
+        }
+        ksort($tage);
+        if ($tage !== [] && count($tage) < 7) {
+            $out['tage'] = array_values($tage);
+        }
+        $d = $in['dauer'] ?? 0;
+        if ($d !== '' && $d !== null && $d !== 0) {
+            if (!is_numeric($d) || (int)$d != $d || (int)$d < 0 || (int)$d > 86400) {
+                return [[], 'dauer_ungueltig'];
+            }
+            if ((int)$d > 0) {
+                $out['dauer'] = (int)$d;
+            }
+        }
+        return [$out, ''];
+    }
+
+    /**
+     * Regeln einer Folie setzen (`anzeige`: termin, gruppe, Zeitfenster, dauer); leer = Regeln entfernen. Rückgabe wie Storage::update oder
+     * ['fehler' => code] bei ungültigem Zeitfenster. @param array<string,mixed> $anzeige
+     */
+    public static function folieSetzen(string $id, string $slideId, int $index, array $anzeige): array
+    {
+        [$fenster, $fehler] = self::fenster($anzeige);
+        if ($fehler !== '') {
+            return ['fehler' => $fehler];
+        }
+        $termin = self::termin($anzeige['termin'] ?? null);
+        $gruppe = (string)($anzeige['gruppe'] ?? '');
+        $res = Storage::update(Presentation::dir($id) . '/slides.json', function ($data) use ($slideId, $index, $termin, $gruppe, $fenster) {
             $i = null;
             foreach ((array)($data['slides'] ?? []) as $k => $s) {
                 if ($slideId !== '' && (string)($s['id'] ?? '') === $slideId) {
@@ -110,7 +217,7 @@ final class SignForgeAnzeige
                 return $data;
             }
             $ids = array_column(self::gruppen($data['sfGruppen'] ?? []), 'id');
-            $a = [];
+            $a = $fenster;
             if ($termin !== null) {
                 $a['termin'] = $termin;
             }

@@ -1,6 +1,7 @@
 /*
  * SfSignForge — Reiter «SignForge» im Editor (4.55.0, Urs 1.1.2027): Anzeige-Regeln der Folie für SignForge.
- * Unterreiter «Termine» (Bedingung je Folie: Kalender + Muster + Stufen) und «Gruppen» (Zufall: «eine» je Durchlauf / «mischen»).
+ * Unterreiter «Termine» (Bedingung je Folie: Kalender + Muster + Stufen), «Datum & Zeit» (Start/Ende, Wochentage, jährlich, Dauer wie in
+ * SignForge) und «Gruppen» (Zufall: «eine» je Durchlauf / «mischen»).
  * Gespeichert in der Präsentation (slides.json → .cfs): Folie `anzeige` {termin, gruppe}, Datei `sfGruppen`. Server: SignForgeAnzeige.
  * Der Reiter bleibt versteckt, solange SignForge im selben Hub nicht antwortet (api signforge_info).
  */
@@ -55,13 +56,25 @@
   }
 
   /* ---- Termine ---- */
-  function speichernFolie(anz) {
+  /** Regeln der Folie ändern: `patch` wird über die gespeicherten gelegt (null/'' = Feld entfernen), dann alles gespeichert. */
+  function aendern(patch) {
     var f = folie();
     if (!f) return Promise.resolve();
-    return C.api('signforge_folie', { slide_id: f.id || '', index: C.SF.currentIndex, termin: anz.termin || null, gruppe: anz.gruppe || '' })
+    var anz = Object.assign({}, f.anzeige || {}, patch);
+    Object.keys(anz).forEach(function (k) {
+      var v = anz[k];
+      if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) delete anz[k];
+    });
+    return C.api('signforge_folie', { slide_id: f.id || '', index: C.SF.currentIndex, anzeige: anz })
       .then(function (r) { if (r && r.slides) C.SF.slides = r.slides; render(); })
-      .catch(fehler);
+      .catch(function (e) { meld('error', FEHLER[e && e.message] || (e && e.message) || 'Fehler'); });
   }
+  var FEHLER = {
+    ungueltig: 'Datum oder Uhrzeit ist ungültig.', zeit_mischform: 'Start und Ende beide mit oder beide ohne Datum.',
+    ende_vor_start: 'Das Ende liegt nicht nach dem Start.', zeit_gleich: 'Start und Ende sind gleich.',
+    jahr_ungueltig: 'Der jährliche Bereich ist ungültig (TT.MM.).', jahr_unvollstaendig: 'Jährlich: «von» und «bis» ausfüllen.',
+    tage_ungueltig: 'Wochentage ungültig.', dauer_ungueltig: 'Dauer: ganze Sekunden von 0 bis 86400.'
+  };
   function renderTermine(root) {
     var f = folie();
     if (!f) { root.appendChild(el('p', { class: 'props-hint', text: 'Keine Folie gewählt.' })); return; }
@@ -78,7 +91,7 @@
       });
       return;
     }
-    an.addEventListener('change', function () { neuFuer = ''; speichernFolie({ gruppe: a.gruppe }); });
+    an.addEventListener('change', function () { neuFuer = ''; aendern({ termin: null }); });
 
     var quelle = el('select', { id: 'sgQuelle' }, [
       el('option', { value: 'of', text: 'OfficeForge-Kalender' }),
@@ -93,7 +106,9 @@
     var auch = el('input', { type: 'checkbox', id: 'sgAuch' });
     auch.checked = !!t.auchText;
     var stufenBox = el('div', { class: 'sf-sg-stufen' });
-    var stufen = (t.stufen && t.stufen.length ? t.stufen : [{ n: 1, einheit: 'tage', bis: 'beginn' }]).map(function (s) { return { n: s.n, einheit: s.einheit, bis: s.bis }; });
+    var stufen = (t.stufen && t.stufen.length ? t.stufen : [{ n: 1, einheit: 'tage', bis: 'ende' }]).map(function (s) {
+      return { n: s.n, einheit: s.einheit, bis: s.bis, bisN: s.bisN || 1, bisEinheit: s.bisEinheit || 'tage' };
+    });
 
     function kalFuellen() {
       kalSel.textContent = '';
@@ -123,18 +138,28 @@
         n.addEventListener('input', function () { s.n = Math.max(0, parseInt(n.value || '0', 10)); });
         var ein = el('select', {}, [el('option', { value: 'tage', text: 'Tage' }), el('option', { value: 'stunden', text: 'Stunden' })]);
         ein.value = s.einheit;
-        ein.addEventListener('change', function () { s.einheit = ein.value; });
-        var bis = el('select', {}, [el('option', { value: 'beginn', text: 'Beginn' }), el('option', { value: 'ende', text: 'Ende' })]);
+        ein.addEventListener('change', function () { s.einheit = ein.value; stufenZeichnen(); });
+        var bis = el('select', {}, [el('option', { value: 'ende', text: 'Ende' }), el('option', { value: 'beginn', text: 'Beginn' }), el('option', { value: 'vor', text: 'bis … vor Beginn' })]);
         bis.value = s.bis;
-        bis.addEventListener('change', function () { s.bis = bis.value; });
+        bis.addEventListener('change', function () { s.bis = bis.value; stufenZeichnen(); });
+        var zeile = [el('span', { text: 'ab' }), n, ein, el('span', { text: 'vorher bis' }), bis];
+        if (s.bis === 'vor') {
+          var bn = el('input', { type: 'number', min: '1', max: '43200', value: String(s.bisN) });
+          bn.addEventListener('input', function () { s.bisN = Math.max(1, parseInt(bn.value || '1', 10)); });
+          var be = el('select', {}, [el('option', { value: 'minuten', text: 'Minuten' }), el('option', { value: 'stunden', text: 'Stunden' }), el('option', { value: 'tage', text: 'Tage' })]);
+          be.value = s.bisEinheit;
+          be.addEventListener('change', function () { s.bisEinheit = be.value; });
+          zeile.push(bn, be, el('span', { text: 'vor Beginn' }));
+        }
         var weg = el('button', { type: 'button', class: 'btn btn-small', title: 'Stufe entfernen', text: '×' });
         weg.disabled = stufen.length < 2;
         weg.addEventListener('click', function () { stufen.splice(i, 1); stufenZeichnen(); });
-        stufenBox.appendChild(el('div', { class: 'sf-sg-stufe' }, [el('span', { text: 'ab' }), n, ein, el('span', { text: 'vorher bis' }), bis, weg]));
+        zeile.push(weg);
+        stufenBox.appendChild(el('div', { class: 'sf-sg-stufe' }, zeile));
       });
       if (stufen.length < 5) {
         var plus = el('button', { type: 'button', class: 'btn btn-small', text: '+ Stufe' });
-        plus.addEventListener('click', function () { stufen.push({ n: 1, einheit: 'tage', bis: 'beginn' }); stufenZeichnen(); });
+        plus.addEventListener('click', function () { stufen.push({ n: 1, einheit: 'tage', bis: 'ende', bisN: 1, bisEinheit: 'tage' }); stufenZeichnen(); });
         stufenBox.appendChild(plus);
       }
     }
@@ -164,9 +189,110 @@
       neu.auchText = auch.checked;
       neu.stufen = stufen;
       neuFuer = '';
-      speichernFolie({ termin: neu, gruppe: a.gruppe });
+      aendern({ termin: neu });
     });
     root.appendChild(ok);
+  }
+
+  /* ---- Datum & Zeit (wie «Folie» in SignForge: Start/Ende, Wochentage, jährlich, Dauer) ---- */
+  var JAHRESZEITEN = { fruehling: ['Frühling', '03-21', '06-20'], sommer: ['Sommer', '06-21', '09-22'], herbst: ['Herbst', '09-23', '12-20'], winter: ['Winter', '12-21', '03-20'] };
+  var WT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+  function jahrText(v) { return /^\d{2}-\d{2}$/.test(v || '') ? v.slice(3) + '.' + v.slice(0, 2) + '.' : ''; }
+  function parseJahr(raw) {
+    var t = String(raw || '').trim().replace(/\s+/g, '');
+    if (!t) return '';
+    var m = /^(\d{1,2})[.\/-](\d{1,2})\.?$/.exec(t);
+    if (!m) return null;
+    var d = parseInt(m[1], 10), mo = parseInt(m[2], 10);
+    if (mo < 1 || mo > 12 || d < 1 || d > new Date(2024, mo, 0).getDate()) return null;
+    return (mo < 10 ? '0' : '') + mo + '-' + (d < 10 ? '0' : '') + d;
+  }
+  /** `800`, `8:00`, `08.00` → `08:00`; '' leer, null ungültig */
+  function parseZeit(raw) {
+    var t = String(raw || '').trim();
+    if (!t) return '';
+    var m = /^(\d{1,2})[:.]?(\d{2})$/.exec(t) || /^(\d{1,2})$/.exec(t);
+    if (!m) return null;
+    var h = parseInt(m[1], 10), mi = m[2] === undefined ? 0 : parseInt(m[2], 10);
+    return h > 23 || mi > 59 ? null : (h < 10 ? '0' : '') + h + ':' + (mi < 10 ? '0' : '') + mi;
+  }
+  function feld(label, input) { return el('label', { class: 'hub-admin-field sf-sg-feld' }, [el('span', { text: label }), input]); }
+  function zeitZeile(art, iso, extra) {
+    var tag = /^\d{2}:\d{2}$/.test(iso || '');
+    var di = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: 'leer = täglich', 'data-art': art + '-d' });
+    var ti = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: 'HH:MM', 'data-art': art + '-t' });
+    if (iso && !tag) { di.value = window.HubDatePicker ? window.HubDatePicker.formatDate(iso.slice(0, 10)) : iso.slice(0, 10); di.setAttribute('data-iso', iso.slice(0, 10)); }
+    ti.value = iso ? (tag ? iso : iso.slice(11, 16)) : '';
+    if (window.HubDatePicker && window.HubDatePicker.bindField) window.HubDatePicker.bindField(di, { onChange: extra });
+    ti.addEventListener('blur', extra);
+    ti.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); extra(); } });
+    return { zeile: el('div', { class: 'sf-sg-zeit' }, [feld((art === 'start' ? 'Start' : 'Ende') + ' Datum', di), feld('Zeit', ti)]), d: di, t: ti };
+  }
+  function zeitAus(z, art) {
+    var dLeer = z.d.value.trim() === '', t = parseZeit(z.t.value), d = dLeer ? '' : (z.d.getAttribute('data-iso') || '');
+    if (t === null || (!dLeer && !d)) return null;
+    if (dLeer) return t;
+    return d + 'T' + (t || (art === 'ende' ? '23:59' : '00:00'));
+  }
+  function renderZeit(root) {
+    var f = folie();
+    if (!f) { root.appendChild(el('p', { class: 'props-hint', text: 'Keine Folie gewählt.' })); return; }
+    var a = f.anzeige || {};
+    root.appendChild(el('p', { class: 'props-hint', text: 'Wann SignForge diese Folie zeigt. Leer = immer. Alle Angaben zusammen müssen passen.' }));
+    var speichern = function () {
+      var s = zeitAus(zs, 'start'), e = zeitAus(ze, 'ende');
+      if (s === null || e === null) { meld('error', FEHLER.ungueltig); return; }
+      var jv = parseJahr(von.value), jb = parseJahr(bis.value);
+      if (jv === null || jb === null) { meld('error', FEHLER.jahr_ungueltig); return; }
+      if ((jv === '') !== (jb === '')) { return; }   // erst speichern, wenn beide stehen
+      var tage = [];
+      root.querySelectorAll('[data-wtag]').forEach(function (b) { if (b.getAttribute('aria-pressed') === 'true') tage.push(parseInt(b.getAttribute('data-wtag'), 10)); });
+      var d = dauer.value.trim();
+      aendern({ start: s, ende: e, tage: tage, jahr_von: jv, jahr_bis: jb, dauer: d === '' ? 0 : Number(d) });
+    };
+    var zs = zeitZeile('start', a.start, function () { speichern(); });
+    var ze = zeitZeile('ende', a.ende, function () { speichern(); });
+    root.appendChild(zs.zeile);
+    root.appendChild(ze.zeile);
+    root.appendChild(el('p', { class: 'props-hint', text: 'Datum leer lassen = täglich zur angegebenen Uhrzeit (z. B. Start 06:00, Ende 11:00; über Mitternacht möglich). Start und Ende beide mit oder beide ohne Datum.' }));
+
+    var seg = el('div', { class: 'sf-sg-tage', role: 'group', 'aria-label': 'Wochentage' });
+    WT.forEach(function (n, k) {
+      var an = (a.tage || []).indexOf(k + 1) >= 0;
+      var b = el('button', { type: 'button', class: 'sf-sg-tag' + (an ? ' is-on' : ''), 'data-wtag': String(k + 1), 'aria-pressed': String(an), text: n });
+      b.addEventListener('click', function () {
+        var on = b.getAttribute('aria-pressed') !== 'true';
+        b.setAttribute('aria-pressed', String(on));
+        b.classList.toggle('is-on', on);
+        speichern();
+      });
+      seg.appendChild(b);
+    });
+    root.appendChild(el('div', { class: 'hub-admin-field sf-sg-feld', title: 'Keiner gewählt = alle Tage. Bei einem Fenster über Mitternacht zählt der Tag des Beginns.' }, [el('span', { text: 'Wochentage' }), seg]));
+
+    var von = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: 'TT.MM.', value: jahrText(a.jahr_von) });
+    var bis = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: 'TT.MM.', value: jahrText(a.jahr_bis) });
+    [von, bis].forEach(function (inp) {
+      var fertig = function () { var v = parseJahr(inp.value); if (v) inp.value = jahrText(v); speichern(); };
+      inp.addEventListener('blur', fertig);
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); fertig(); } });
+    });
+    root.appendChild(el('div', { class: 'sf-sg-zeit' }, [feld('Jährlich von', von), feld('bis', bis)]));
+    var jz = el('select', { 'aria-label': 'Jahreszeit einsetzen' }, [el('option', { value: '', text: 'wählen …' })].concat(
+      Object.keys(JAHRESZEITEN).map(function (k) { var z = JAHRESZEITEN[k]; return el('option', { value: k, text: z[0] + ' ' + jahrText(z[1]) + '–' + jahrText(z[2]) }); }),
+      [el('option', { value: '-', text: 'Ganzes Jahr (leeren)' })]));
+    jz.addEventListener('change', function () {
+      var z = JAHRESZEITEN[jz.value];
+      von.value = z ? jahrText(z[1]) : ''; bis.value = z ? jahrText(z[2]) : '';
+      jz.value = '';
+      speichern();
+    });
+    root.appendChild(feld('Jahreszeit', jz));
+    root.appendChild(el('p', { class: 'props-hint', text: 'Gilt jedes Jahr; leer = ganzes Jahr, z. B. 01.12.–28.02. = Winter.' }));
+
+    var dauer = el('input', { type: 'number', min: '0', max: '86400', step: '1', placeholder: 'aus der Folie', value: a.dauer > 0 ? String(a.dauer) : '' });
+    dauer.addEventListener('change', speichern);
+    root.appendChild(feld('Dauer (Sekunden)', dauer));
   }
 
   /* ---- Gruppen ---- */
@@ -201,7 +327,7 @@
       var sel = el('select', { id: 'sgFolieGruppe' }, [el('option', { value: '', text: '– keine (läuft immer) –' })].concat(
         gruppen.map(function (g) { return el('option', { value: g.id, text: g.name }); })));
       sel.value = a.gruppe || '';
-      sel.addEventListener('change', function () { speichernFolie({ termin: a.termin, gruppe: sel.value }); });
+      sel.addEventListener('change', function () { aendern({ gruppe: sel.value }); });
       root.appendChild(el('hr', {}));
       root.appendChild(el('label', { class: 'sf-sg-feld' }, [el('span', { text: 'Diese Folie gehört zur Gruppe' }), sel]));
     }
@@ -211,7 +337,7 @@
     var root = body();
     if (!root || !C) return;
     root.textContent = '';
-    if (sub === 'gruppen') renderGruppen(root); else renderTermine(root);
+    if (sub === 'gruppen') renderGruppen(root); else if (sub === 'zeit') renderZeit(root); else renderTermine(root);
   }
 
   window.SfSignForge = { init: init, open: open, refresh: refresh };

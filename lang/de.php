@@ -1357,6 +1357,7 @@ return [
     'clip.open' => 'Zwischenablage',
     'sg.title' => 'SignForge',
     'sg.sub_termine' => 'Termine',
+    'sg.sub_zeit' => 'Datum & Zeit',
     'sg.sub_gruppen' => 'Gruppen',
     'clip.title' => 'Folien-Zwischenablage',
     'clip.hint' => 'Kopierte Folien aus allen Präsentationen. Beim Einfügen werden Bilder mitkopiert.',

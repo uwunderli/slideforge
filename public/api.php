@@ -229,8 +229,10 @@ switch ($action) {
         break;
 
     case 'signforge_folie':
-        $tt = is_array($body['termin'] ?? null) ? SignForgeAnzeige::termin($body['termin']) : null;
-        $r = SignForgeAnzeige::folieSetzen($id, (string)($body['slide_id'] ?? ''), (int)($body['index'] ?? -1), $tt, (string)($body['gruppe'] ?? ''));
+        $r = SignForgeAnzeige::folieSetzen($id, (string)($body['slide_id'] ?? ''), (int)($body['index'] ?? -1), is_array($body['anzeige'] ?? null) ? $body['anzeige'] : []);
+        if (isset($r['fehler'])) {
+            json_fail((string)$r['fehler'], 400);
+        }
         json_ok(['slides' => $r['slides']]);
         break;
 
