@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.66.1 — 2027-01-01
+- **Menüband anpassen wird gespeichert:** Eine Änderung am Aufbau wird am Layout des Hub-Bausteins selbst erkannt. Vorher galt sie oft als «nichts geändert» (nur Reiter gemerkt) und wurde nie gespeichert.
+
 ## 4.66.0 — 2027-01-01
 - **Dynamisches Textfeld: Termin-Marken aus dem Kalender der Folie.** `{termin.datum|zeit|ende|titel|ort|wann}` und `{countdown:termin}` holen den nächsten Termin aus dem Kalender und Muster, die im Reiter «SignForge › Termine» der Folie stehen (auch in Ort, Beschreibung und Tags, wenn gewählt) — im Editor, in der Präsentation und in SignForge, neuer Abruf `dyn_termin.php`. Die Gruppe im Menü heisst «Termin (Kalender)».
 

@@ -143,18 +143,21 @@
 
   /* Speicher-Adapter: Aufbau geändert → «save» (Server prüft, behält im Kontext ausgeblendete Befehle), nur Reiter/Einklappen → «save_prefs». */
   let lastStructure = '';
-  function structureOf(sf) {
-    return JSON.stringify([sf.tabs, sf.shortcuts, sf.prefs.iconSize, sf.prefs.showLabels]);
+  /* 4.66.1 (Urs 1.1.2027: «ich passe die Menüliste an, nach dem Neuladen ist sie wieder wie vorher»): Änderung am Aufbau wird am Hub-Layout selbst
+     erkannt (Reiter, Gruppen, Einträge samt Grösse/Spanne/Beschriftung, Kürzel, Symbolgrösse), nicht erst an der nach SlideForge umgerechneten Form —
+     Felder, die die Umrechnung auslässt, gingen sonst als «nichts geändert» durch und wurden nie gespeichert. */
+  function structureOf(l) {
+    return JSON.stringify([l.tabs, l.shortcuts, l.iconSize, l.hideLabels]);
   }
   const storage = {
     load: function () {
       const l = toHub(boot.layout);
-      if (l) lastStructure = structureOf(fromHub(l));
+      if (l) lastStructure = structureOf(l);
       return l;
     },
     save: function (l) {
       const sf = fromHub(l);
-      const st = structureOf(sf);
+      const st = structureOf(l);
       if (st === lastStructure) {
         return post({ action: 'save_prefs', prefs: { activeTab: sf.prefs.activeTab, collapsed: sf.prefs.collapsed } }).catch(() => {});
       }
