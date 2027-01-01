@@ -586,7 +586,7 @@
           blocked = '';
           if (j.status) st = j.status;
           idle();
-          if (manual && j.saved) toast('success', 'Gespeichert.');
+          if (manual) toast('success', 'Gespeichert.');   // 4.67.8 (Urs 1.1.2027): Meldung auch, wenn nichts zu speichern war
         } else if (j.error === 'changed' || j.error === 'read_only' || j.error === 'need_copy') {
           blocked = j.error;
           idle();
