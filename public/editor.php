@@ -1196,14 +1196,14 @@ $sfGripSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentCol
           <?= $sideTabIcon('media') ?>
           <span class="sr-only"><?= h(t('props.side_tab_media')) ?></span>
         </button>
-        <button type="button" class="props-side-tab" role="tab" id="propsSideTabClipboard" data-side-tab="clipboard" aria-selected="false" aria-controls="propsSidePanelClipboard" title="<?= h(t('clip.title')) ?>">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5h6v2.5H9z" fill="currentColor" stroke="none"/><path d="M8.5 11.5h7M8.5 15h4.5"/></svg>
-          <span class="sr-only"><?= h(t('clip.title')) ?></span>
-        </button>
         <button type="button" class="props-side-tab" role="tab" id="propsSideTabSignforge" data-side-tab="signforge" aria-selected="false" aria-controls="propsSidePanelSignforge" title="<?= h(t('sg.title')) ?>" hidden>
           <?php /* 4.55.0: nur sichtbar, wenn SignForge im selben Hub antwortet (api signforge_info). */ ?>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/><path d="M8 10l2.5 2.5L16 7.5"/></svg>
           <span class="sr-only"><?= h(t('sg.title')) ?></span>
+        </button>
+        <button type="button" class="props-side-tab" role="tab" id="propsSideTabClipboard" data-side-tab="clipboard" aria-selected="false" aria-controls="propsSidePanelClipboard" title="<?= h(t('clip.title')) ?>">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5h6v2.5H9z" fill="currentColor" stroke="none"/><path d="M8.5 11.5h7M8.5 15h4.5"/></svg>
+          <span class="sr-only"><?= h(t('clip.title')) ?></span>
         </button>
         <button type="button" class="props-side-tab props-side-tab-customize" id="ribbonCustomizeBtn" title="<?= h(t('ribbon.customize_title')) ?>" aria-label="<?= h(t('ribbon.customize_short')) ?>">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5h4.5M10.5 4.5h5"/><rect x="3" y="7" width="18" height="11.5" rx="1.5"/><rect x="5.5" y="9.5" width="3.8" height="6.5" rx="0.7"/><rect x="10.8" y="9.5" width="3.8" height="6.5" rx="0.7"/><path d="M15.4 18.2l5.5-5.5 2 2-5.5 5.5-2.55.55.55-2.55z" fill="currentColor" stroke="none"/></svg>
