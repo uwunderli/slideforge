@@ -12267,3 +12267,7 @@ select.sf-fsel-native { display: none !important; }
 .sf-dyn-panel label { display: block; margin-top: 6px; }
 .sf-dyn-panel .sf-dyn-auch { display: flex; gap: 6px; align-items: center; }
 .sf-dyn-panel input[type="text"] { width: 100%; }
+
+/* 4.70.0: Start-Übergang der Gruppe (Hart / Überblenden) zwischen Titel und Auflösen */
+.sf-sg-ikon--ueb.is-an { background: var(--accent); border-color: var(--accent); color: #fff; }
+.sf-sg-ikon--ueb svg { width: 1rem; height: 1rem; }

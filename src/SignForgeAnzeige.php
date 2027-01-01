@@ -102,7 +102,9 @@ final class SignForgeAnzeige
             }
             $name = mb_substr(trim((string)($x['name'] ?? '')), 0, 60);
             $ids[$id] = true;
-            $out[] = ['id' => $id, 'name' => $name !== '' ? $name : 'Gruppe', 'reihenfolge' => $rf, 'anzahl' => $an, 'modus' => $rf === 'zufall' && $an === 1 ? 'eine' : 'mischen'];
+            $ue = (string)($x['uebergang'] ?? '');   // 4.70.0: Start-Übergang der Gruppe: 'hart' | 'weich' | '' (wie die Playlist)
+            $out[] = ['id' => $id, 'name' => $name !== '' ? $name : 'Gruppe', 'reihenfolge' => $rf, 'anzahl' => $an, 'modus' => $rf === 'zufall' && $an === 1 ? 'eine' : 'mischen']
+                + (in_array($ue, ['hart', 'weich'], true) ? ['uebergang' => $ue] : []);
         }
         return $out;
     }

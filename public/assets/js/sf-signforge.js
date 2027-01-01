@@ -70,6 +70,9 @@
   var SVG_A = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
   var IC_GRUPPE = SVG_A + '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 2.2"/><rect x="6.5" y="6.5" width="5" height="5" rx="1"/><rect x="12.5" y="12.5" width="5" height="5" rx="1"/></svg>';
   var IC_GRUPPE_PLUS = SVG_A + '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 2.2"/><rect x="6.5" y="6.5" width="5" height="5" rx="1"/><path d="M15 12.5v6M12 15.5h6"/></svg>';
+  /* 4.70.0: Start-Übergang der Gruppe — Hart (Schnitt) und Überblenden (Weich), je ein Symbol */
+  var IC_HART = SVG_A + '<path d="M4 5v14M20 5v14M8 12h8M13 9l3 3-3 3"/></svg>';
+  var IC_WEICH = SVG_A + '<circle cx="9.5" cy="12" r="5.5"/><circle cx="14.5" cy="12" r="5.5"/></svg>';
   var IC_AUFLOESEN = SVG_A + '<rect x="3" y="3" width="7.5" height="7.5" rx="1.2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.2"/><path d="M14 10l4-4M15 6h3v3"/></svg>';
   /** Kurztext zur Anzeigefolge einer Gruppe (Tooltip). */
   function artText(g) {
@@ -447,7 +450,19 @@
       var weg = ikonKnopf(IC_AUFLOESEN, 'Gruppe «' + g.name + '» auflösen (die Folien bleiben)', 'sf-sg-ikon--auf', function () {
         aufloesen([g.id], 'Die Gruppe «' + g.name + '» mit ' + anz + (anz === 1 ? ' Folie' : ' Folien') + ' auflösen? Die Folien bleiben bestehen.');
       });
-      box.appendChild(el('div', { class: 'sf-sg-zeile' }, [nr, name, weg]));
+      /* Start-Übergang (zwischen Titel und Auflösen): Hart = Schnitt, Überblenden = weich; nochmal klicken = Vorgabe der Playlist/des Geräts */
+      var ueWahl = function (art, ic, titel) {
+        var an = g.uebergang === art;
+        var b = ikonKnopf(ic, titel + (an ? ' (gewählt; nochmal klicken = wie die Playlist)' : ''), 'sf-sg-ikon--ueb' + (an ? ' is-an' : ''), function () {
+          g.uebergang = g.uebergang === art ? '' : art;
+          gruppenSpeichern();
+        });
+        b.setAttribute('aria-pressed', an ? 'true' : 'false');
+        return b;
+      };
+      var hart = ueWahl('hart', IC_HART, 'Beim Einblenden der Gruppe: Hart (Schnitt ohne Überblendung)');
+      var weich = ueWahl('weich', IC_WEICH, 'Beim Einblenden der Gruppe: Überblenden');
+      box.appendChild(el('div', { class: 'sf-sg-zeile' }, [nr, name, hart, weich, weg]));
       /* Zeile 2: Anzeigefolge (Reihenfolge wie in der Präsentation / zufällig) und, nur bei zufällig, die Anzahl Folien */
       var rf = el('select', { 'aria-label': 'Anzeigefolge' }, [el('option', { value: 'fest', text: 'Reihenfolge (wie in der Präsentation)' }), el('option', { value: 'zufall', text: 'Zufällig' })]);
       rf.value = g.reihenfolge === 'fest' ? 'fest' : 'zufall';

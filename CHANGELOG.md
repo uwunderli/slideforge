@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.70.0 — 2027-01-01
+- **Gruppen: Start-Übergang.** Im Reiter «SignForge › Gruppen» stehen zwischen Titel und «Gruppe auflösen» zwei Symbole: **Hart** (Schnitt) und **Überblenden**. SignForge blendet die erste Folie der Gruppe so ein (braucht SignForge ab 0.59.0). Nochmal klicken = wie die Playlist.
+
 ## 4.69.3 — 2027-01-01
 - **Filmstreifen und Raster:** Die Miniaturen rechnen Massstab und Höhe aus der tatsächlichen Breite des Vorschaufelds. Vorher ragte die Folie um die Breite von Rahmen und Innenabstand rechts und unten heraus (Rahmen fehlte, Text abgeschnitten). Beim Ändern der Miniatur-Grösse ändern sich Breite und Höhe jetzt gemeinsam.
 
