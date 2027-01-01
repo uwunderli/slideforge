@@ -4409,6 +4409,7 @@
     const gBtn = document.getElementById('slideGridGruppeBtn');
     if (gBtn) gBtn.hidden = !(SF.canEdit && n > 1 && window.SfSignForge && window.SfSignForge.verfuegbar());   // 4.59.0: «Gruppe bilden» (SignForge)
     if (window.SfSignForge) window.SfSignForge.refresh();
+    if (window.SfSignForge && window.SfSignForge.gridLeiste) window.SfSignForge.gridLeiste(gBtn, document.getElementById('slideGridGruppeSel'), n);
     if (applyBtn) {
       applyBtn.disabled = n === 0 || !SF.canEdit;
     }
@@ -17404,6 +17405,11 @@
     }
   });
 
+  document.getElementById('slideGridGruppeSel')?.addEventListener('change', (e) => {
+    const v = e.target.value;
+    if (v !== '#' && window.SfSignForge) window.SfSignForge.zuGruppe(v === '-' ? '' : v);
+    e.target.value = '#';
+  });
   document.getElementById('slideGridGruppeBtn')?.addEventListener('click', () => {
     if (window.SfSignForge) window.SfSignForge.gruppeAusAuswahl();
   });

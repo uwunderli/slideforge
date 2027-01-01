@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.60.1 — 2027-01-01
+- Rasteransicht: neben «Gruppe bilden» die Auswahl «Zu Gruppe …»: markierte Folien gleich einer vorhandenen Gruppe zuordnen (oder aus der Gruppe nehmen) (Urs).
+
 ## 4.60.0 — 2027-01-01
 - **Gruppen auch im Filmstreifen** und **Rahmen in der Gruppenfarbe um jede Folie** (Raster und Filmstreifen), dazu das Namensschild (Urs).
 

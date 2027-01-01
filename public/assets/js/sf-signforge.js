@@ -71,6 +71,29 @@
       refresh();
     }).catch(fehler);
   }
+  /** Auswahlleiste der Rasteransicht: «Zu Gruppe …» mit den vorhandenen Gruppen (nur bei mehreren markierten Folien und vorhandener Gruppe). */
+  function gridLeiste(btn, sel, n) {
+    if (!sel) return;
+    var zeigen = da && n > 1 && gruppen.length > 0 && C && C.SF.canEdit;
+    sel.hidden = !zeigen;
+    if (!zeigen) return;
+    sel.textContent = '';
+    sel.appendChild(el('option', { value: '#', text: 'Zu Gruppe …' }));
+    gruppen.forEach(function (g) { sel.appendChild(el('option', { value: g.id, text: g.name })); });
+    sel.appendChild(el('option', { value: '-', text: '– aus der Gruppe nehmen –' }));
+    sel.value = '#';
+  }
+  /** Markierte Folien einer vorhandenen Gruppe zuordnen ('' = aus der Gruppe nehmen). */
+  function zuGruppe(gid) {
+    var ids = C && C.auswahl ? C.auswahl() : [];
+    if (!da || ids.length < 2) return;
+    C.api('signforge_gruppe_zuordnen', { slide_ids: ids, gruppe: gid }).then(function (r) {
+      if (r && r.slides) C.SF.slides = r.slides;
+      if (r && r.gruppen) gruppen = r.gruppen;
+      gridNeu();
+      refresh();
+    }).catch(fehler);
+  }
   function gridNeu() { if (C && C.gridNeu) C.gridNeu(); }
   function open() { if (da) render(); }
   function refresh() {
@@ -382,5 +405,5 @@
     if (sub === 'gruppen') renderGruppen(root); else if (sub === 'zeit') renderZeit(root); else renderTermine(root);
   }
 
-  window.SfSignForge = { init: init, open: open, refresh: refresh, marke: marke, verfuegbar: function () { return da; }, gruppeAusAuswahl: gruppeAusAuswahl };
+  window.SfSignForge = { init: init, open: open, refresh: refresh, marke: marke, verfuegbar: function () { return da; }, gruppeAusAuswahl: gruppeAusAuswahl, gridLeiste: gridLeiste, zuGruppe: zuGruppe };
 })();

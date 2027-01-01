@@ -1357,6 +1357,7 @@ return [
     'clip.open' => 'Zwischenablage',
     'sg.title' => 'SignForge',
     'sg.sub_termine' => 'Termine',
+    'sg.grid_zu_gruppe' => 'Markierte einer Gruppe zuordnen',
     'sg.grid_gruppe' => 'Gruppe bilden',
     'sg.grid_gruppe_title' => 'Die markierten Folien zu einer SignForge-Gruppe zusammenfassen (zufällig eine)',
     'sg.sub_zeit' => 'Datum & Zeit',
