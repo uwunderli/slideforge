@@ -143,6 +143,18 @@
 
   /* Speicher-Adapter: Aufbau geändert → «save» (Server prüft, behält im Kontext ausgeblendete Befehle), nur Reiter/Einklappen → «save_prefs». */
   let lastStructure = '';
+  /* 4.67.2 (Urs 1.1.2027: «ich entferne Knöpfe, nach dem Neuladen sind sie wieder da»): Der Server setzt Befehle, die im Browser nicht als sichtbar
+     gemeldet werden (`visible`), aus dem gespeicherten Menüband zurück. Die Knöpfe der Dateiablage (ff_save_copy …) stehen nicht im Katalog der Seite;
+     darum meldet der Browser alle Einträge, die er selbst gezeigt hat, als sichtbar — was die Person entfernt, bleibt entfernt. */
+  let gezeigt = new Set();
+  function idsVon(l) {
+    const out = new Set();
+    (l && l.tabs || []).forEach((t) => (t.groups || []).forEach((g) => (g.items || []).forEach((it) => {
+      const id = typeof it === 'object' ? String(it.id || '') : String(it || '');
+      if (id && id !== 'separator' && id !== 'row_separator') out.add(id);
+    })));
+    return out;
+  }
   /* 4.66.1 (Urs 1.1.2027: «ich passe die Menüliste an, nach dem Neuladen ist sie wieder wie vorher»): Änderung am Aufbau wird am Hub-Layout selbst
      erkannt (Reiter, Gruppen, Einträge samt Grösse/Spanne/Beschriftung, Kürzel, Symbolgrösse), nicht erst an der nach SlideForge umgerechneten Form —
      Felder, die die Umrechnung auslässt, gingen sonst als «nichts geändert» durch und wurden nie gespeichert. */
@@ -152,7 +164,7 @@
   const storage = {
     load: function () {
       const l = toHub(boot.layout);
-      if (l) lastStructure = structureOf(l);
+      if (l) { lastStructure = structureOf(l); gezeigt = idsVon(l); }
       return l;
     },
     save: function (l) {
@@ -165,8 +177,9 @@
       return post({
         action: 'save',
         layout: sf,
-        visible: Object.keys(commands).concat(['separator', 'row_separator', 'ribbon_customize']),
+        visible: Object.keys(commands).concat(Array.from(gezeigt), Array.from(idsVon(l)), ['separator', 'row_separator', 'ribbon_customize']),
       }).then((data) => {
+        gezeigt = idsVon(l);
         if (data.layout) boot.layout = data.layout;
       }).catch((err) => {
         lastStructure = '';
