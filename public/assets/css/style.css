@@ -12198,3 +12198,16 @@ select.sf-fsel-native { display: none !important; }
 .present-studio-uhr .seg { fill: rgba(61, 220, 87, 0.07); }
 .present-studio-uhr .seg.an { fill: var(--studio-gruen); filter: drop-shadow(0 0 2px var(--studio-gruen)); }
 .present-studio-datum { font-size: 7.5px; fill: #fff; }
+
+/* 4.55.0 Reiter «SignForge» (Anzeige-Regeln) */
+.sf-sg-row { display: flex; align-items: center; gap: .5rem; margin: .4rem 0; }
+.sf-sg-feld { display: flex; flex-direction: column; gap: .25rem; margin: .6rem 0; font-size: .85rem; color: var(--text-muted); }
+.sf-sg-feld input[type="text"], .sf-sg-feld input[type="url"], .sf-sg-feld select, .sf-sg-gruppe input, .sf-sg-gruppe select, .sf-sg-stufe input, .sf-sg-stufe select {
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .3rem .4rem; min-width: 0;
+}
+.sf-sg-feld[hidden] { display: none; }
+.sf-sg-stufen { display: flex; flex-direction: column; gap: .35rem; }
+.sf-sg-stufe { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; }
+.sf-sg-stufe input[type="number"] { width: 3.5rem; }
+.sf-sg-gruppe { display: flex; align-items: center; gap: .35rem; margin: .4rem 0; flex-wrap: wrap; }
+.sf-sg-gruppe input[type="text"] { flex: 1 1 8rem; }

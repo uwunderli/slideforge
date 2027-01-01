@@ -3401,6 +3401,7 @@
     SF.currentIndex = index;
     const slide = SF.slides[index];
     if (!slide) return;
+    if (window.SfSignForge) window.SfSignForge.refresh();
     /* In der Folienansicht folgt die Auswahl der geöffneten Folie; Strg/Umschalt-Klick
        in der Folienleiste erweitert sie, ohne die Folie zu wechseln. */
     if (SF.editorViewMode !== 'grid') {
@@ -8147,7 +8148,7 @@
   function syncLayersPropsLayout() {
     const wrap = document.getElementById('propsPanelWrap');
     if (!wrap) return;
-    wrap.classList.remove('side-tab-templates', 'side-tab-format', 'side-tab-position', 'side-tab-effects', 'side-tab-spell', 'side-tab-media', 'side-tab-timeline');
+    wrap.classList.remove('side-tab-templates', 'side-tab-format', 'side-tab-position', 'side-tab-effects', 'side-tab-spell', 'side-tab-media', 'side-tab-timeline', 'side-tab-signforge');
     wrap.classList.add('side-tab-' + (SF.activeSideTab || 'templates'));
     requestAnimationFrame(updatePropsSidebarOverflow);
   }
@@ -8193,6 +8194,9 @@
       /* 4.9.3: noch nie gewählt → «Bild», wenn ein Bild markiert ist, sonst «Hintergrund». */
       const einBild = SF.selectedNodes.length === 1 && SF.selectedNode && ['image', 'video'].includes(SF.selectedNode.getAttr('objType'));
       setMediaSubtab(SF.activeMediaSubtab || (einBild ? 'bild' : 'hintergrund'), { persist: false });
+    }
+    if (next === 'signforge' && window.SfSignForge) {
+      window.SfSignForge.open();
     }
     if (next === 'spell' && window.SlideForgeSpellcheck?.ensureOpen) {
       window.SlideForgeSpellcheck.ensureOpen();
@@ -17377,6 +17381,16 @@
       if (window.CfStatus) CfStatus.show('error', e.message);
     }
   });
+
+  /* 4.55.0: Reiter «SignForge» (Anzeige-Regeln: Termine, Gruppen); erscheint nur, wenn SignForge im Hub antwortet. */
+  if (window.SfSignForge) {
+    window.SfSignForge.init({
+      SF: SF,
+      api: apiSend,
+      kalenderListe: () => apiSend('datenfeld_kalender', {}),
+      setSideTab: setSideTab,
+    });
+  }
 
 })();
 

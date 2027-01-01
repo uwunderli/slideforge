@@ -704,7 +704,7 @@ class Auth
         if (!is_array($ui)) {
             return $defaults;
         }
-        $sideTabs = ['templates', 'format', 'position', 'effects', 'spell', 'media', 'clipboard'];
+        $sideTabs = ['templates', 'format', 'position', 'effects', 'spell', 'media', 'clipboard', 'signforge'];
         $sideTab = (string)($ui['sideTab'] ?? $defaults['sideTab']);
         if (!in_array($sideTab, $sideTabs, true)) {
             $sideTab = $defaults['sideTab'];

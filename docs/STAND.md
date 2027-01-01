@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **1.1.2027 4.55.0 (Zweig `entwickler/sf-signforge-tab`, `wt-sf-signforge-tab`, auf 4.54.24, nicht ausgeliefert):** Reiter «SignForge» (Termine, Gruppen) schreibt `anzeige`/`sfGruppen` in die .cfs; braucht SignForge 0.11.1 (`entwickler/sg-info-haken`). Plan `_berichte/signage/plan-regeln-in-folienschmiede-2027-01-01.md`. Offen: SignForge liest die Regeln (E1), Ausgrauen in SignForge (E3), Browserprobe.
+
 - **31.12. 4.54.24 (`entwickler/sf-studiouhr-ziffern` auf 4.54.23 = f353a39, nicht ausgeliefert, nicht im Browser geprüft):** Uhr-Anzeige «Studiouhr» ohne Dreier-Markierungen, Viertelpunkte etwas grösser (gemeinsame Funktion `baueStudioRing`).
 - **31.12. 4.54.23 (`entwickler/sf-studiouhr-ziffern` auf 4.54.22 = 9e71177, nicht ausgeliefert, nicht im Browser geprüft):** Studio-Uhr-Baustein ohne Dreier-Markierungen, Viertelpunkte etwas grösser.
 - **31.12. 4.54.22 (`entwickler/sf-studiouhr-ziffern` auf 4.54.21 = f9529bb, nicht ausgeliefert, nicht im Browser geprüft):** Studio-Uhr: Zeit auf 58 % (rund 61 % des Ring-Innendurchmessers), Datum kleiner darunter, alles im Ring.

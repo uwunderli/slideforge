@@ -1199,6 +1199,11 @@ $sfGripSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentCol
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5h6v2.5H9z" fill="currentColor" stroke="none"/><path d="M8.5 11.5h7M8.5 15h4.5"/></svg>
           <span class="sr-only"><?= h(t('clip.title')) ?></span>
         </button>
+        <button type="button" class="props-side-tab" role="tab" id="propsSideTabSignforge" data-side-tab="signforge" aria-selected="false" aria-controls="propsSidePanelSignforge" title="<?= h(t('sg.title')) ?>" hidden>
+          <?php /* 4.55.0: nur sichtbar, wenn SignForge im selben Hub antwortet (api signforge_info). */ ?>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/><path d="M8 10l2.5 2.5L16 7.5"/></svg>
+          <span class="sr-only"><?= h(t('sg.title')) ?></span>
+        </button>
         <button type="button" class="props-side-tab props-side-tab-customize" id="ribbonCustomizeBtn" title="<?= h(t('ribbon.customize_title')) ?>" aria-label="<?= h(t('ribbon.customize_short')) ?>">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5h4.5M10.5 4.5h5"/><rect x="3" y="7" width="18" height="11.5" rx="1.5"/><rect x="5.5" y="9.5" width="3.8" height="6.5" rx="0.7"/><rect x="10.8" y="9.5" width="3.8" height="6.5" rx="0.7"/><path d="M15.4 18.2l5.5-5.5 2 2-5.5 5.5-2.55.55.55-2.55z" fill="currentColor" stroke="none"/></svg>
         </button>
@@ -1302,6 +1307,17 @@ $sfGripSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentCol
           </div>
         </section>
         <?php endif; ?>
+
+        <section class="props-side-panel" id="propsSidePanelSignforge" data-side-panel="signforge" role="tabpanel" aria-labelledby="propsSideTabSignforge" hidden>
+          <header class="props-side-panel-head">
+            <h2 class="props-side-panel-title"><?= h(t('sg.title')) ?></h2>
+          </header>
+          <div class="props-pos-subtabs" id="propsSgSubtabs" role="tablist" aria-label="<?= h(t('sg.title')) ?>">
+            <button type="button" class="props-pos-subtab active" role="tab" data-sg-subtab="termine" aria-selected="true"><?= h(t('sg.sub_termine')) ?></button>
+            <button type="button" class="props-pos-subtab" role="tab" data-sg-subtab="gruppen" aria-selected="false" tabindex="-1"><?= h(t('sg.sub_gruppen')) ?></button>
+          </div>
+          <div class="props-side-panel-body" id="propsSgBody"></div>
+        </section>
 
         <section class="props-side-panel" id="propsSidePanelClipboard" data-side-panel="clipboard" role="tabpanel" aria-labelledby="propsSideTabClipboard" hidden>
           <header class="props-side-panel-head">
@@ -1581,6 +1597,7 @@ window.SF_BOOTSTRAP = <?= json_encode($bootstrap, JSON_UNESCAPED_UNICODE) ?>;
 <script src="assets/js/sf-zeitwort.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/sf-datenfeld.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/sf-dyntext.js?v=<?= ASSET_VERSION ?>"></script>
+<script src="assets/js/sf-signforge.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/editor.js?v=<?= ASSET_VERSION ?>"></script>
 <script src="assets/js/sf-keytips-side.js?v=<?= ASSET_VERSION ?>"></script>
 <?php $ffStatus = Workspace::status($id, (string)$me['id']); if ($ffStatus !== null): ?>
