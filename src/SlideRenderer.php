@@ -3100,8 +3100,15 @@ JS;
                 self::hgAusschnitt($bg), self::hgBildFilter($bg), self::hgSpiegel($bg)) . '</div>';
         }
         $bfEbenen = is_array($bg) ? self::hgBildEbenen($bg, $publicToken) : '';
+        $ebenen = false;
         if ($bfEbenen !== '') {
-            $html = str_replace($bgStyle, 'background:#161a12;', $html) . $bfEbenen;
+            /* 4.64.8 (Urs 1.1.2027: «der Rahmen fehlt rechts und unten» im Filmstreifen): Ein Hintergrund mit Bildfilter (Unschärfe) wird vom
+               Browser in eine eigene Grafikebene gelegt und verdeckte im kleinen, skalierten Vorschaubild die Objekte am rechten/unteren Rand.
+               Darum Hintergrund und Objekte in zwei Ebenen mit fester Reihenfolge (z-index), der Hintergrund in sich abgeschlossen. */
+            $html = str_replace($bgStyle, 'background:#161a12;', $html)
+                . '<div style="position:absolute; inset:0; overflow:hidden; z-index:0; isolation:isolate; contain:paint;">' . $bfEbenen . '</div>'
+                . '<div style="position:absolute; inset:0; z-index:1;">';
+            $ebenen = true;
         }
         $vorher = self::$wsPlatzhalter;
         self::$wsPlatzhalter = true;
@@ -3117,6 +3124,9 @@ JS;
             self::$wsPlatzhalter = $vorher;
             self::$kalNetz = $netz;
             self::$miniatur = $miniVorher;
+        }
+        if ($ebenen) {
+            $html .= '</div>';   // Objekt-Ebene
         }
         $html .= '</div>';
         return $html;
