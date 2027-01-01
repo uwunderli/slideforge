@@ -34,6 +34,7 @@
       if (tab) tab.hidden = !da;
       if (!da && C.SF.activeSideTab === 'signforge') C.setSideTab('templates', { persist: false });
       else if (da && C.SF.activeSideTab === 'signforge') open();
+      gridNeu();
     }).catch(function () { /* ohne SignForge bleibt der Reiter weg */ });
     var st = document.getElementById('propsSgSubtabs');
     if (st) st.addEventListener('click', function (e) {
@@ -49,6 +50,28 @@
       render();
     });
   }
+  /** Gruppenmarke einer Folie für die Rasteransicht: {name, farbe} oder null (Farbe je Gruppe, in der Reihenfolge der Gruppenliste). */
+  function marke(slide) {
+    var id = slide && slide.anzeige && slide.anzeige.gruppe;
+    if (!da || !id) return null;
+    for (var i = 0; i < gruppen.length; i++) {
+      if (gruppen[i].id === id) return { name: gruppen[i].name, farbe: 'hsl(' + ((i * 67 + 200) % 360) + ' 60% 42%)', modus: gruppen[i].modus };
+    }
+    return null;
+  }
+  /** «Gruppe bilden» in der Rasteransicht: die markierten Folien zu einer neuen Gruppe zusammenfassen (Name «Gruppe N», «eine zufällig»). */
+  function gruppeAusAuswahl() {
+    var ids = C && C.auswahl ? C.auswahl() : [];
+    if (!da || ids.length < 2) return;
+    C.api('signforge_gruppe_zuordnen', { slide_ids: ids, gruppe: '', neu: { name: 'Gruppe ' + (gruppen.length + 1), modus: 'eine' } }).then(function (r) {
+      if (r && r.slides) C.SF.slides = r.slides;
+      if (r && r.gruppen) gruppen = r.gruppen;
+      meld('success', ids.length + ' Folien zu einer Gruppe zusammengefasst. Name und Art ändern: Reiter «SignForge» › «Gruppen».');
+      gridNeu();
+      refresh();
+    }).catch(fehler);
+  }
+  function gridNeu() { if (C && C.gridNeu) C.gridNeu(); }
   function open() { if (da) render(); }
   function refresh() {
     var p = document.getElementById('propsSidePanelSignforge');
@@ -66,7 +89,7 @@
       if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) delete anz[k];
     });
     return C.api('signforge_folie', { slide_id: f.id || '', index: C.SF.currentIndex, anzeige: anz })
-      .then(function (r) { if (r && r.slides) C.SF.slides = r.slides; render(); })
+      .then(function (r) { if (r && r.slides) C.SF.slides = r.slides; render(); gridNeu(); })
       .catch(function (e) { meld('error', FEHLER[e && e.message] || (e && e.message) || 'Fehler'); });
   }
   var FEHLER = {
@@ -294,7 +317,7 @@
   /* ---- Gruppen ---- */
   function gruppenSpeichern() {
     return C.api('signforge_gruppen', { gruppen: gruppen })
-      .then(function (r) { if (r) { if (r.slides) C.SF.slides = r.slides; if (r.gruppen) gruppen = r.gruppen; } render(); })
+      .then(function (r) { if (r) { if (r.slides) C.SF.slides = r.slides; if (r.gruppen) gruppen = r.gruppen; } render(); gridNeu(); })
       .catch(fehler);
   }
   function renderGruppen(root) {
@@ -306,6 +329,7 @@
           if (r && r.slides) C.SF.slides = r.slides;
           if (r && r.gruppen) gruppen = r.gruppen;
           render();
+          gridNeu();
         }).catch(fehler);
       };
       var box = el('div', { class: 'sf-sg-auswahl' });
@@ -358,5 +382,5 @@
     if (sub === 'gruppen') renderGruppen(root); else if (sub === 'zeit') renderZeit(root); else renderTermine(root);
   }
 
-  window.SfSignForge = { init: init, open: open, refresh: refresh };
+  window.SfSignForge = { init: init, open: open, refresh: refresh, marke: marke, verfuegbar: function () { return da; }, gruppeAusAuswahl: gruppeAusAuswahl };
 })();

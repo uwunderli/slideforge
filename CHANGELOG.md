@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.59.0 — 2027-01-01
+- **Rasteransicht zeigt Gruppen** (Urs): Folien einer SignForge-Gruppe haben einen Farbrahmen in der Gruppenfarbe und unten links den Gruppennamen. In der Auswahlleiste der Rasteransicht fasst der Knopf «Gruppe bilden» mehrere markierte Folien zu einer neuen Gruppe zusammen.
+
 ## 4.58.0 — 2027-01-01
 - **Reiter «SignForge» › «Gruppen»:** Mehrere in der Folienleiste markierte Folien lassen sich gleich zu einer neuen Gruppe zusammenfassen oder einer bestehenden Gruppe zuordnen (Urs).
 

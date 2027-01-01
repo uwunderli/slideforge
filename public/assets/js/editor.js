@@ -4404,6 +4404,9 @@
     const n = gridSelectedIndices.size;
     const tpl = SF.i18n.slideGridSelected || '{n} ausgewählt';
     if (info) info.textContent = tpl.replace('{n}', String(n));
+    const gBtn = document.getElementById('slideGridGruppeBtn');
+    if (gBtn) gBtn.hidden = !(SF.canEdit && n > 1 && window.SfSignForge && window.SfSignForge.verfuegbar());   // 4.59.0: «Gruppe bilden» (SignForge)
+    if (window.SfSignForge) window.SfSignForge.refresh();
     if (applyBtn) {
       applyBtn.disabled = n === 0 || !SF.canEdit;
     }
@@ -4449,6 +4452,20 @@
           '</div>' +
         '</div>' +
         gridSlideMetaHtml(slide, i);
+      /* 4.59.0: Gruppe aus dem Reiter «SignForge»: Farbrahmen und Name auf der Kachel */
+      const sgMarke = window.SfSignForge && window.SfSignForge.marke ? window.SfSignForge.marke(slide) : null;
+      if (sgMarke) {
+        card.classList.add('has-sg-gruppe');
+        card.style.setProperty('--sg-grp', sgMarke.farbe);
+        const th = card.querySelector('.editor-slide-grid-thumb');
+        if (th) {
+          const b = document.createElement('span');
+          b.className = 'sf-grid-gruppe';
+          b.textContent = sgMarke.name;
+          b.title = 'Gruppe «' + sgMarke.name + '» (' + (sgMarke.modus === 'mischen' ? 'alle, zufällige Reihenfolge' : 'je Durchlauf eine zufällige') + ')';
+          th.appendChild(b);
+        }
+      }
       card.addEventListener('mousedown', (e) => {
         /* Shift/Ctrl: Browser-Textselektion in Miniaturen unterbinden */
         if (e.shiftKey || e.ctrlKey || e.metaKey) e.preventDefault();
@@ -17383,6 +17400,10 @@
     }
   });
 
+  document.getElementById('slideGridGruppeBtn')?.addEventListener('click', () => {
+    if (window.SfSignForge) window.SfSignForge.gruppeAusAuswahl();
+  });
+
   /* 4.55.0: Reiter «SignForge» (Anzeige-Regeln: Termine, Gruppen); erscheint nur, wenn SignForge im Hub antwortet. */
   if (window.SfSignForge) {
     window.SfSignForge.init({
@@ -17390,6 +17411,7 @@
       api: apiSend,
       kalenderListe: () => apiSend('datenfeld_kalender', {}),
       setSideTab: setSideTab,
+      gridNeu: () => { if (SF.editorViewMode === 'grid') renderSlideGrid(); },
       auswahl: () => (gridSelectedIndices.size > 1 ? slideIdsAt([...gridSelectedIndices].sort((x, y) => x - y)) : []),
     });
   }
