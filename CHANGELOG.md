@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.67.6 — 2027-01-01
+- **Menüband:** Die Grösse der Dateiknöpfe (Speichern, Kopie, Vorlage) lässt sich einstellen und bleibt. Der Server setzte sie beim Speichern immer auf 2×2 zurück.
+
 ## 4.67.5 — 2027-01-01
 - **Dynamisches Feld:** Die Bühne zeigt den echten nächsten Termin schon beim Öffnen der Folie, nicht erst bei markiertem Feld (vorher stand dort der Beispieltermin «BibleStudy»).
 
