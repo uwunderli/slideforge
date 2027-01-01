@@ -21,6 +21,7 @@ require __DIR__ . '/includes/header.php';
   <?php /* 4.56.0 (Urs 1.1.2027): seitliche Reiter wie im Office-Backstage: Zuletzt geöffnet | Öffnen (FileForge-Dateistruktur gleich hier). */ ?>
   <nav class="sf-back__nav" role="tablist" aria-label="Start" aria-orientation="vertical">
     <button type="button" class="sf-back__tab is-active" role="tab" id="sfTabRecent" data-sf-back="recent" aria-selected="true" aria-controls="sfPanelRecent">Zuletzt geöffnet</button>
+    <button type="button" class="sf-back__tab" role="tab" id="sfTabTpl" data-sf-back="vorlagen" aria-selected="false" aria-controls="sfPanelTpl" tabindex="-1">Vorlagen</button>
     <button type="button" class="sf-back__tab" role="tab" id="sfTabOpen" data-sf-back="open" aria-selected="false" aria-controls="sfPanelOpen" tabindex="-1">Öffnen</button>
   </nav>
   <main class="sf-back__body">
@@ -32,6 +33,12 @@ require __DIR__ . '/includes/header.php';
       <div class="sf-home__block" aria-labelledby="sfForMeTitle">
         <h2 id="sfForMeTitle">Für mich freigegeben</h2>
         <div id="sfForMe"><p class="muted small">Lädt …</p></div>
+      </div>
+    </section>
+    <section class="sf-home sf-back__panel" id="sfPanelTpl" data-sf-panel="vorlagen" role="tabpanel" aria-labelledby="sfTabTpl" hidden>
+      <div class="sf-home__block">
+        <h2>Vorlagen</h2>
+        <div id="sfVorlagen"><p class="muted small">Lädt …</p></div>
       </div>
     </section>
     <section class="sf-back__panel sf-back__panel--open" id="sfPanelOpen" data-sf-panel="open" role="tabpanel" aria-labelledby="sfTabOpen" hidden>
@@ -72,6 +79,7 @@ require __DIR__ . '/includes/header.php';
     if (b && b.id === 'sfSettings') { window.location.href = 'templates.php?tab=slides'; return; }
     if (!b || b.disabled || !map[b.id]) return;
     if (b.id === 'sfOpen' && window.SfBackstage && window.SfBackstage.zeigen('open')) return;
+    if (b.id === 'sfNewTpl' && window.SfBackstage && window.SfBackstage.zeigen('vorlagen')) return;   // 4.65.0: Vorlagen im Reiter statt im Dialog
     act[map[b.id]]();
   });
 })();

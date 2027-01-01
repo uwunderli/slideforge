@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.65.0 — 2027-01-01
+- **Startseite: Reiter «Vorlagen»** (Urs): zwischen «Zuletzt geöffnet» und «Öffnen» zeigt die eingebettete FileForge-Ansicht gleich den vordefinierten Vorlagen-Ordner (Hub ≥ 3.0.10); «Neu aus Vorlage» legt daraus eine neue Präsentation an. Ohne Hub 3.0.10 oder ohne Vorlagen-Ordner: die Vorlagen als Kacheln, dazu «Andere Vorlage aus FileForge …» und «Vorlagen-Ordner wählen …». Der Menüband-Knopf «Aus Vorlage …» öffnet diesen Reiter statt des Dialogs.
+
 ## 4.64.8 — 2027-01-01
 - **Filmstreifen-Vorschau mit unscharfem Hintergrund:** Bei Folien mit Bildfilter (z. B. Unschärfe, Schwarz-Weiss) fehlte der Rahmen rechts und unten im Vorschaubild. Hintergrund und Objekte liegen in der Vorschau jetzt in zwei getrennten Ebenen mit fester Reihenfolge (Urs).
 

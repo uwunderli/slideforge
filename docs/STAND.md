@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **1.1.2027 4.65.0 (Zweig `entwickler/sf-vorlagen-reiter`, auf 4.64.8):** Startseite: Reiter «Vorlagen» (Kacheln). Nicht im Browser geprüft.
+
 - **1.1.2027 4.64.0 (Zweig `entwickler/sf-ansicht-merken`, auf 4.63.2):** Rasteransicht und SignForge-Unterreiter werden je Person gemerkt. Nicht im Browser geprüft.
 
 - **1.1.2027 4.63.0 (Zweig `entwickler/sf-mehrfach-zeit`, auf 4.62.1):** Datum & Zeit und Termine gelten für alle markierten Folien. Nicht im Browser geprüft.

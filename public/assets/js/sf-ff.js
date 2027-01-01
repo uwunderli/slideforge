@@ -752,6 +752,62 @@
       if (o) openTarget(o.getAttribute('data-ref'), o.getAttribute('data-share'));
     });
 
+    /* Rückfall für den Reiter «Vorlagen»: die Vorlagen des Vorlagen-Ordners als Kacheln (ältere Hubs, kein Ordner gewählt) */
+    function vorlagenKacheln(host) {
+      var andere = function () {
+        choose(['file'], ['cfs'], 'Vorlage wählen').then(function (r) { if (r && r.ref) create(r.ref, stem(r.name)); }).catch(pickError);
+      };
+      var fuss = function () {
+        var d = document.createElement('div');
+        d.className = 'sf-vl__fuss';
+        var b1 = document.createElement('button');
+        b1.type = 'button'; b1.className = 'hub-btn'; b1.textContent = 'Andere Vorlage aus FileForge …';
+        b1.addEventListener('click', andere);
+        var b2 = document.createElement('button');
+        b2.type = 'button'; b2.className = 'hub-btn hub-btn--ghost'; b2.textContent = 'Vorlagen-Ordner wählen …';
+        b2.addEventListener('click', function () { actions.templateDir(); });
+        d.appendChild(b1); d.appendChild(b2);
+        return d;
+      };
+      host.textContent = '';
+      if (!state.templateDir) {
+        var p0 = document.createElement('p');
+        p0.className = 'muted';
+        p0.textContent = 'Es ist noch kein Vorlagen-Ordner gewählt.';
+        host.appendChild(p0); host.appendChild(fuss());
+        return;
+      }
+      fetch(API + '?action=templates', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+        var list = j && j.ok ? (j.items || []) : [];
+        if (!j || !j.ok) toast('error', (j && j.message) || 'Vorlagen nicht lesbar.');
+        host.textContent = '';
+        var grid = document.createElement('div');
+        grid.className = 'sf-vl';
+        list.forEach(function (it) {
+          var b = document.createElement('button');
+          b.type = 'button'; b.className = 'sf-vl__karte';
+          b.title = 'Neue Präsentation aus «' + stem(it.name) + '»';
+          b.innerHTML = '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M8 21h8M12 17v4"/></svg><span></span>';
+          b.querySelector('span').textContent = stem(it.name);
+          b.addEventListener('click', function () { create(it.ref, stem(it.name)); });
+          grid.appendChild(b);
+        });
+        if (!list.length) {
+          var leer = document.createElement('p');
+          leer.className = 'muted';
+          leer.textContent = 'Im Vorlagen-Ordner liegen keine Vorlagen (.cfs).';
+          host.appendChild(leer);
+        } else {
+          host.appendChild(grid);
+        }
+        host.appendChild(fuss());
+      }).catch(function () {
+        host.textContent = '';
+        var e = document.createElement('p'); e.className = 'muted'; e.textContent = 'Die Vorlagen sind nicht erreichbar.';
+        host.appendChild(e); host.appendChild(fuss());
+      });
+    }
+
     var actions = {
       newBlank: function () { create(''); },
       newFromTemplate: function () {
@@ -776,6 +832,23 @@
             });
           } });
         }).catch(other);
+      },
+      /* 4.65.0 (Urs 1.1.2027): Reiter «Vorlagen» der Startseite. Mit Hub ≥ 3.0.10 (HubFiles.START) steht die FileForge-Dateiansicht eingebettet
+         direkt im Vorlagen-Ordner; die Wahl einer Vorlage legt daraus eine neue Präsentation an. Sonst (ältere Hubs, kein Ordner): Kacheln. */
+      vorlagen: function (host) {
+        if (!host) return;
+        if (!(state.templateDir && state.templateDir.ref)) { vorlagenKacheln(host); return; }
+        loadHubFiles().then(function () {
+          if (!global.HubFiles || global.HubFiles.EINGEBETTET !== true || global.HubFiles.START !== true) return false;
+          host.textContent = '';
+          var mount = document.createElement('div');
+          mount.className = 'sf-vl__mount';
+          host.appendChild(mount);
+          global.HubFiles.choose({ app: 'slideforge', kinds: ['file'], accept: ['cfs'], title: 'Vorlage wählen', okLabel: 'Neu aus Vorlage', start: state.templateDir.ref, mount: mount }).then(function (r) {
+            if (r && r.ref) create(r.ref, stem(r.name));
+          }).catch(pickError);
+          return true;
+        }).catch(function () { return false; }).then(function (eingebettet) { if (!eingebettet) vorlagenKacheln(host); });
       },
       /* 4.56.0: «Öffnen» eingebettet in den Reiter der Startseite (Hub ≥ 3.0.6: HubFiles.EINGEBETTET); sonst false → Dialog */
       openInline: function (mount) {

@@ -186,3 +186,16 @@ label.hub-toggle.sf-toggle .hub-toggle-label { flex: 1 1 auto; min-width: 0; fon
 .sf-back__mount { height: 100%; }
 .sf-back__panel[hidden] { display: none; }
 @media (max-width: 720px) { .sf-back { grid-template-columns: 1fr; } .sf-back__nav { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--border); } }
+
+/* 4.65.0 Reiter «Vorlagen» der Startseite */
+.sf-vl { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.75rem; margin: 0.75rem 0 1rem; }
+.sf-vl__karte { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; min-height: 7rem; padding: 0.9rem 0.6rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; text-align: center; cursor: pointer; }
+.sf-vl__karte:hover, .sf-vl__karte:focus-visible { background: var(--surface-raised); border-color: var(--accent); outline: none; }
+.sf-vl__karte svg { color: var(--accent); }
+.sf-vl__karte span { overflow-wrap: anywhere; }
+.sf-vl__fuss { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+#sfPanelTpl { padding: 0; }
+#sfPanelTpl .sf-home__block { margin: 0; padding: 0.75rem 1rem 1rem; height: calc(100vh - 11rem); display: flex; flex-direction: column; }
+#sfPanelTpl .sf-home__block > h2 { flex: 0 0 auto; }
+#sfVorlagen { flex: 1 1 auto; min-height: 0; }
+.sf-vl__mount { height: 100%; }

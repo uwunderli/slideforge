@@ -1,5 +1,5 @@
 /*
- * SfBackstage — seitliche Reiter der Startseite (4.56.0, Urs 1.1.2027, «ähnlich wie im Office»): «Zuletzt geöffnet» und «Öffnen».
+ * SfBackstage — seitliche Reiter der Startseite (4.56.0, Urs 1.1.2027, «ähnlich wie im Office»): «Zuletzt geöffnet», «Vorlagen» (4.65.0) und «Öffnen».
  * Im Reiter «Öffnen» steht die FileForge-Dateistruktur gleich eingebettet (HubFiles mount, Hub ≥ 3.0.6); ältere Hubs: Knopf → Dialog.
  */
 (function (global) {
@@ -19,6 +19,7 @@
     if (!ok) return false;
     document.querySelectorAll('#sfBack [data-sf-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-sf-panel') !== name; });
     if (name === 'open') oeffnen();
+    if (name === 'vorlagen' && act && act.vorlagen) act.vorlagen(document.getElementById('sfVorlagen'));
     try { sessionStorage.setItem('sf_back_tab', name); } catch (e) { /* egal */ }
     return true;
   }
@@ -61,7 +62,7 @@
     });
     var vorher = '';
     try { vorher = sessionStorage.getItem('sf_back_tab') || ''; } catch (e) { /* egal */ }
-    if (vorher === 'open') zeigen('open');
+    if (vorher === 'open' || vorher === 'vorlagen') zeigen(vorher);
   }
 
   global.SfBackstage = { init: init, zeigen: zeigen };
