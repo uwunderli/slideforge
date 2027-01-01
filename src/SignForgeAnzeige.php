@@ -288,6 +288,67 @@ final class SignForgeAnzeige
         return $res + ['gruppen' => self::lesen($id)['gruppen']];
     }
 
+    /**
+     * Mehreren Folien gleichzeitig dieselben Zeiten/Termine geben (`$patch`: nur die mitgeschickten Felder start, ende, tage, jahr_von,
+     * jahr_bis, termin; null/''/[] = Feld entfernen). Gruppe und übrige Felder jeder Folie bleiben. Ungültig → nichts geschrieben.
+     * @param list<string> $slideIds @param array<string,mixed> $patch @return array<string,mixed> Storage::update-Ergebnis oder ['fehler' => code]
+     */
+    public static function folienAendern(string $id, array $slideIds, array $patch): array
+    {
+        $slideIds = array_values(array_unique(array_filter($slideIds, static fn($x) => is_string($x) && $x !== '')));
+        $patch = array_intersect_key($patch, array_flip(['start', 'ende', 'tage', 'jahr_von', 'jahr_bis', 'termin']));
+        if ($slideIds === [] || count($slideIds) > 500 || $patch === []) {
+            return ['fehler' => 'bad_request'];
+        }
+        $fehler = '';
+        $res = Storage::update(Presentation::dir($id) . '/slides.json', function ($data) use ($slideIds, $patch, &$fehler) {
+            $wahl = array_flip($slideIds);
+            $gruppenIds = array_column(self::gruppen($data['sfGruppen'] ?? []), 'id');
+            $neu = [];
+            foreach ((array)($data['slides'] ?? []) as $k => $sl) {
+                if (!isset($wahl[(string)($sl['id'] ?? '')])) {
+                    continue;
+                }
+                $a = is_array($sl['anzeige'] ?? null) ? $sl['anzeige'] : [];
+                foreach ($patch as $key => $v) {
+                    if ($v === null || $v === '' || $v === []) {
+                        unset($a[$key]);
+                    } else {
+                        $a[$key] = $v;
+                    }
+                }
+                [$fenster, $fe] = self::fenster($a);
+                if ($fe !== '') {
+                    $fehler = $fe;
+                    return $data;
+                }
+                $t = self::termin($a['termin'] ?? null);
+                $g = (string)($a['gruppe'] ?? '');
+                $n = $fenster;
+                if ($t !== null) {
+                    $n['termin'] = $t;
+                }
+                if ($g !== '' && in_array($g, $gruppenIds, true)) {
+                    $n['gruppe'] = $g;
+                }
+                $neu[$k] = $n;
+            }
+            foreach ($neu as $k => $n) {
+                if ($n === []) {
+                    unset($data['slides'][$k]['anzeige']);
+                } else {
+                    $data['slides'][$k]['anzeige'] = $n;
+                }
+            }
+            return $data;
+        }, ['slides' => []]);
+        if ($fehler !== '') {
+            return ['fehler' => $fehler];
+        }
+        Presentation::updateMeta($id, []);
+        return $res;
+    }
+
     /** Gruppen der Datei setzen; Folien mit einer gelöschten Gruppe verlieren nur den Gruppen-Verweis. @param mixed $gruppen */
     public static function gruppenSetzen(string $id, $gruppen): array
     {

@@ -146,7 +146,13 @@
 
   /* ---- Termine ---- */
   /** Regeln der Folie ändern: `patch` wird über die gespeicherten gelegt (null/'' = Feld entfernen), dann alles gespeichert. */
-  function aendern(patch) {
+  function aendern(patch, einzeln) {
+    var sel = ids();
+    var fertig = function (r) { if (r && r.slides) C.SF.slides = r.slides; render(); gridNeu(); };
+    var fehl = function (e) { meld('error', FEHLER[e && e.message] || (e && e.message) || 'Fehler'); };
+    if (!einzeln && sel.length > 1) {   // mehrere markierte Folien: nur die mitgeschickten Felder, für alle
+      return C.api('signforge_folien', { slide_ids: sel, patch: patch }).then(fertig).catch(fehl);
+    }
     var f = folie();
     if (!f) return Promise.resolve();
     var anz = Object.assign({}, f.anzeige || {}, patch);
@@ -154,9 +160,17 @@
       var v = anz[k];
       if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) delete anz[k];
     });
-    return C.api('signforge_folie', { slide_id: f.id || '', index: C.SF.currentIndex, anzeige: anz })
-      .then(function (r) { if (r && r.slides) C.SF.slides = r.slides; render(); gridNeu(); })
-      .catch(function (e) { meld('error', FEHLER[e && e.message] || (e && e.message) || 'Fehler'); });
+    return C.api('signforge_folie', { slide_id: f.id || '', index: C.SF.currentIndex, anzeige: anz }).then(fertig).catch(fehl);
+  }
+  /** Mehrere markierte Folien? */
+  function mehrere() { return ids().length > 1; }
+  /** Ein Feld von `anzeige` über die markierten Folien: {gleich, v}; gleich = false → «verschieden». */
+  function wert(key) {
+    var fs = mehrere() ? ids().map(function (id) { return C.SF.slides.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean) : [folie()].filter(Boolean);
+    if (!fs.length) return { gleich: true, v: undefined };
+    var v0 = (fs[0].anzeige || {})[key], j0 = JSON.stringify(v0 === undefined ? null : v0);
+    var gleich = fs.every(function (f) { var v = (f.anzeige || {})[key]; return JSON.stringify(v === undefined ? null : v) === j0; });
+    return { gleich: gleich, v: gleich ? v0 : undefined };
   }
   var FEHLER = {
     ungueltig: 'Datum oder Uhrzeit ist ungültig.', zeit_mischform: 'Start und Ende beide mit oder beide ohne Datum.',
@@ -167,12 +181,14 @@
   function renderTermine(root) {
     var f = folie();
     if (!f) { root.appendChild(el('p', { class: 'props-hint', text: 'Keine Folie gewählt.' })); return; }
-    var a = f.anzeige || {};
-    var t = a.termin || (neuFuer === (f.id || '#') ? { quelle: 'of', kalender: '', stufen: [] } : null);
-    root.appendChild(el('p', { class: 'props-hint', text: 'Ohne Bedingung läuft die Folie immer, in der Reihe der Präsentation. Mit Bedingung zeigt SignForge sie nur, solange ein passender Termin im Fenster liegt.' }));
+    var n = ids().length;
+    var W = wert('termin');
+    var t = (W.gleich && W.v) || (neuFuer === (f.id || '#') ? { quelle: 'of', kalender: '', stufen: [] } : null);
+    root.appendChild(el('p', { class: 'props-hint', text: (n > 1 ? 'Gilt für alle ' + n + ' markierten Folien. ' : '') + 'Ohne Bedingung läuft die Folie immer, in der Reihe der Präsentation. Mit Bedingung zeigt SignForge sie nur, solange ein passender Termin im Fenster liegt.' }));
+    if (!W.gleich) root.appendChild(el('p', { class: 'props-hint', text: 'Die markierten Folien haben verschiedene Bedingungen. «Übernehmen» setzt für alle dieselbe.' }));
     var an = el('input', { type: 'checkbox', id: 'sgTerminAn' });
     an.checked = !!t;
-    root.appendChild(el('label', { class: 'sf-sg-row' }, [an, el('span', { text: 'Folie nur bei einem Termin zeigen' })]));
+    root.appendChild(el('label', { class: 'sf-sg-row' }, [an, el('span', { text: n > 1 ? 'Folien nur bei einem Termin zeigen' : 'Folie nur bei einem Termin zeigen' })]));
     if (!t) {
       an.addEventListener('change', function () {
         neuFuer = f.id || '#';   // erst mit «Übernehmen» (Kalender gewählt) wird die Bedingung gespeichert
@@ -306,10 +322,10 @@
     return h > 23 || mi > 59 ? null : (h < 10 ? '0' : '') + h + ':' + (mi < 10 ? '0' : '') + mi;
   }
   function feld(label, input) { return el('label', { class: 'hub-admin-field sf-sg-feld' }, [el('span', { text: label }), input]); }
-  function zeitZeile(art, iso, extra) {
+  function zeitZeile(art, iso, extra, verschieden) {
     var tag = /^\d{2}:\d{2}$/.test(iso || '');
-    var di = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: 'leer = täglich', 'data-art': art + '-d' });
-    var ti = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: 'HH:MM', 'data-art': art + '-t' });
+    var di = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: verschieden ? 'verschieden' : 'leer = täglich', 'data-art': art + '-d' });
+    var ti = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: verschieden ? 'verschieden' : 'HH:MM', 'data-art': art + '-t' });
     if (iso && !tag) { di.value = window.HubDatePicker ? window.HubDatePicker.formatDate(iso.slice(0, 10)) : iso.slice(0, 10); di.setAttribute('data-iso', iso.slice(0, 10)); }
     ti.value = iso ? (tag ? iso : iso.slice(11, 16)) : '';
     if (window.HubDatePicker && window.HubDatePicker.bindField) window.HubDatePicker.bindField(di, { onChange: extra });
@@ -326,42 +342,62 @@
   function renderZeit(root) {
     var f = folie();
     if (!f) { root.appendChild(el('p', { class: 'props-hint', text: 'Keine Folie gewählt.' })); return; }
-    var a = f.anzeige || {};
-    root.appendChild(el('p', { class: 'props-hint', text: 'Wann SignForge diese Folie zeigt. Leer = immer. Alle Angaben zusammen müssen passen.' }));
-    var speichern = function () {
-      var s = zeitAus(zs, 'start'), e = zeitAus(ze, 'ende');
-      if (s === null || e === null) { meld('error', FEHLER.ungueltig); return; }
-      var jv = parseJahr(von.value), jb = parseJahr(bis.value);
-      if (jv === null || jb === null) { meld('error', FEHLER.jahr_ungueltig); return; }
-      if ((jv === '') !== (jb === '')) { return; }   // erst speichern, wenn beide stehen
+    var W = { start: wert('start'), ende: wert('ende'), tage: wert('tage'), jahr_von: wert('jahr_von'), jahr_bis: wert('jahr_bis') };
+    var n = ids().length;
+    root.appendChild(el('p', { class: 'props-hint', text: n > 1
+      ? 'Gilt für alle ' + n + ' markierten Folien. Felder mit «verschieden» bleiben unverändert, bis du sie änderst. Leer = immer.'
+      : 'Wann SignForge diese Folie zeigt. Leer = immer. Alle Angaben zusammen müssen passen.' }));
+    var stand = {};   // angezeigter Stand je Feldgruppe: nur speichern, was sich geändert hat
+    var snap = function (k) {
+      if (k === 'start') return zs.d.value + '|' + zs.t.value;
+      if (k === 'ende') return ze.d.value + '|' + ze.t.value;
+      if (k === 'tage') return tageLesen().join(',');
+      return von.value + '|' + bis.value;
+    };
+    var tageLesen = function () {
       var tage = [];
       root.querySelectorAll('[data-wtag]').forEach(function (b) { if (b.getAttribute('aria-pressed') === 'true') tage.push(parseInt(b.getAttribute('data-wtag'), 10)); });
-      aendern({ start: s, ende: e, tage: tage, jahr_von: jv, jahr_bis: jb });
+      return tage;
     };
-    var zs = zeitZeile('start', a.start, function () { speichern(); });
-    var ze = zeitZeile('ende', a.ende, function () { speichern(); });
+    var speichern = function (k) {
+      if (snap(k) === stand[k]) return;   // nichts geändert
+      var patch = {};
+      if (k === 'start') { var s1 = zeitAus(zs, 'start'); if (s1 === null) { meld('error', FEHLER.ungueltig); return; } patch.start = s1; }
+      else if (k === 'ende') { var e1 = zeitAus(ze, 'ende'); if (e1 === null) { meld('error', FEHLER.ungueltig); return; } patch.ende = e1; }
+      else if (k === 'tage') { patch.tage = tageLesen(); }
+      else {
+        var jv = parseJahr(von.value), jb = parseJahr(bis.value);
+        if (jv === null || jb === null) { meld('error', FEHLER.jahr_ungueltig); return; }
+        if ((jv === '') !== (jb === '')) { return; }   // erst speichern, wenn beide stehen
+        patch.jahr_von = jv; patch.jahr_bis = jb;
+      }
+      stand[k] = snap(k);
+      aendern(patch);
+    };
+    var zs = zeitZeile('start', W.start.v, function () { speichern('start'); }, !W.start.gleich);
+    var ze = zeitZeile('ende', W.ende.v, function () { speichern('ende'); }, !W.ende.gleich);
     root.appendChild(zs.zeile);
     root.appendChild(ze.zeile);
     root.appendChild(el('p', { class: 'props-hint', text: 'Datum leer lassen = täglich zur angegebenen Uhrzeit (z. B. Start 06:00, Ende 11:00; über Mitternacht möglich). Start und Ende beide mit oder beide ohne Datum.' }));
 
     var seg = el('div', { class: 'sf-sg-tage', role: 'group', 'aria-label': 'Wochentage' });
     WT.forEach(function (n, k) {
-      var an = (a.tage || []).indexOf(k + 1) >= 0;
+      var an = W.tage.gleich && (W.tage.v || []).indexOf(k + 1) >= 0;
       var b = el('button', { type: 'button', class: 'sf-sg-tag' + (an ? ' is-on' : ''), 'data-wtag': String(k + 1), 'aria-pressed': String(an), text: n });
       b.addEventListener('click', function () {
         var on = b.getAttribute('aria-pressed') !== 'true';
         b.setAttribute('aria-pressed', String(on));
         b.classList.toggle('is-on', on);
-        speichern();
+        speichern('tage');
       });
       seg.appendChild(b);
     });
-    root.appendChild(el('div', { class: 'hub-admin-field sf-sg-feld', title: 'Keiner gewählt = alle Tage. Bei einem Fenster über Mitternacht zählt der Tag des Beginns.' }, [el('span', { text: 'Wochentage' }), seg]));
+    root.appendChild(el('div', { class: 'hub-admin-field sf-sg-feld', title: 'Keiner gewählt = alle Tage. Bei einem Fenster über Mitternacht zählt der Tag des Beginns.' }, [el('span', { text: 'Wochentage' + (W.tage.gleich ? '' : ' (verschieden)') }), seg]));
 
-    var von = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: 'TT.MM.', value: jahrText(a.jahr_von) });
-    var bis = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: 'TT.MM.', value: jahrText(a.jahr_bis) });
+    var von = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: W.jahr_von.gleich ? 'TT.MM.' : 'verschieden', value: W.jahr_von.gleich ? jahrText(W.jahr_von.v) : '' });
+    var bis = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: W.jahr_bis.gleich ? 'TT.MM.' : 'verschieden', value: W.jahr_bis.gleich ? jahrText(W.jahr_bis.v) : '' });
     [von, bis].forEach(function (inp) {
-      var fertig = function () { var v = parseJahr(inp.value); if (v) inp.value = jahrText(v); speichern(); };
+      var fertig = function () { var v = parseJahr(inp.value); if (v) inp.value = jahrText(v); speichern('jahr'); };
       inp.addEventListener('blur', fertig);
       inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); fertig(); } });
     });
@@ -373,10 +409,11 @@
       var z = JAHRESZEITEN[jz.value];
       von.value = z ? jahrText(z[1]) : ''; bis.value = z ? jahrText(z[2]) : '';
       jz.value = '';
-      speichern();
+      speichern('jahr');
     });
     root.appendChild(feld('Jahreszeit', jz));
     root.appendChild(el('p', { class: 'props-hint', text: 'Gilt jedes Jahr; leer = ganzes Jahr, z. B. 01.12.–28.02. = Winter.' }));
+    ['start', 'ende', 'tage', 'jahr'].forEach(function (x) { stand[x] = snap(x); });
 
   }
 
@@ -423,7 +460,7 @@
       var sel = el('select', { id: 'sgFolieGruppe' }, [el('option', { value: '', text: '– keine (läuft immer) –' })].concat(
         gruppen.map(function (g) { return el('option', { value: g.id, text: g.name }); })));
       sel.value = a.gruppe || '';
-      sel.addEventListener('change', function () { aendern({ gruppe: sel.value }); });
+      sel.addEventListener('change', function () { aendern({ gruppe: sel.value }, true); });
       root.appendChild(el('hr', {}));
       root.appendChild(el('label', { class: 'sf-sg-feld' }, [el('span', { text: 'Diese Folie gehört zur Gruppe' }), sel]));
     }
