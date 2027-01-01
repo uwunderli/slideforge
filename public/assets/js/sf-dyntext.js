@@ -129,20 +129,15 @@
     return liste.map(function (e, i) { return '<option value="' + i + '"' + (i === aktuell ? ' selected' : '') + '>' + esc(e[0]) + '</option>'; }).join('');
   }
 
-  /* Quelle des Termins: Folie oder eigener OfficeForge-Kalender (Kalender, Muster, auch in Ort/Beschreibung/Tags). */
+  /* Quelle des Termins (Urs 1.1.2027: Kalender und Suchmuster gleich sichtbar): OfficeForge-Kalender, Muster im Titel, auch in Ort/Beschreibung/Tags.
+     Ohne Kalender gilt der Termin der Folie (Reiter «SignForge › Termine»). */
   function quelleHtml(ctx) {
-    var hatEigen = !!ctx.dynTermin, t = ctx.dynTermin || {};
-    var h = '<label for="sfDynQuelle">Termin aus</label><select id="sfDynQuelle">'
-      + '<option value="folie"' + (hatEigen ? '' : ' selected') + '>Termin der Folie (Reiter «SignForge › Termine»)</option>'
-      + '<option value="eigen"' + (hatEigen ? ' selected' : '') + '>Eigener Kalender</option></select>';
-    if (hatEigen) {
-      h += '<label>Quelle</label><select disabled><option>OfficeForge-Kalender</option></select>'
-        + '<label for="sfDynKal">Kalender</label><select id="sfDynKal"><option value="">– Kalender wählen –</option>'
-        + (t.kalender ? '<option value="' + esc(t.kalender) + '" selected>' + esc(t.kalenderName || t.kalender) + '</option>' : '') + '</select>'
-        + '<label for="sfDynMuster">Muster im Titel</label><input type="text" id="sfDynMuster" value="' + esc(t.muster || '') + '" autocomplete="off" spellcheck="false">'
-        + '<label class="sf-dyn-auch"><input type="checkbox" id="sfDynAuch"' + (t.auchText ? ' checked' : '') + '> auch in Ort, Beschreibung und Tags suchen</label>';
-    }
-    return h;
+    var t = ctx.dynTermin || {}, hat = !!t.kalender;
+    return '<label for="sfDynKal">Kalender</label><select id="sfDynKal"><option value="">Termin der Folie (Reiter «SignForge › Termine»)</option>'
+      + (t.kalender ? '<option value="' + esc(t.kalender) + '" selected>' + esc(t.kalenderName || t.kalender) + '</option>' : '') + '</select>'
+      + '<label for="sfDynMuster">Muster im Titel</label><input type="text" id="sfDynMuster" value="' + esc(t.muster || '') + '" autocomplete="off" spellcheck="false"'
+      + (hat ? '' : ' disabled title="Erst einen Kalender wählen"') + '>'
+      + '<label class="sf-dyn-auch"><input type="checkbox" id="sfDynAuch"' + (t.auchText ? ' checked' : '') + (hat ? '' : ' disabled') + '> auch in Ort, Beschreibung und Tags suchen</label>';
   }
 
   function feldHtml(ctx) {
@@ -245,18 +240,13 @@
     };
     [cz, cu, cf].forEach(function (x) { if (x) x.addEventListener('change', cdSetzen); });
     /* Termin-Quelle (Kalender und Countdown bis Termin) */
-    var qs = box.querySelector('#sfDynQuelle');
-    if (qs) qs.addEventListener('change', function () {
-      ctx.dynTermin = qs.value === 'eigen' ? { quelle: 'of', kalender: '', kalenderName: '', muster: '', auchText: false } : null;
-      ctx.dynTerminSetzen(ctx.dynTermin);
-      feldZeichnen(box, ctx);
-    });
     var ks = box.querySelector('#sfDynKal'), mu = box.querySelector('#sfDynMuster'), au = box.querySelector('#sfDynAuch');
     if (ks) {
       var aendern = function () {
-        var o = ks.selectedOptions[0];
-        ctx.dynTermin = { quelle: 'of', kalender: ks.value, kalenderName: ks.value && o ? o.text : '', muster: mu ? mu.value.trim() : '', auchText: !!(au && au.checked) };
+        var o = ks.selectedOptions[0], vorher = !!ctx.dynTermin;
+        ctx.dynTermin = ks.value ? { quelle: 'of', kalender: ks.value, kalenderName: o ? o.text : '', muster: mu ? mu.value.trim() : '', auchText: !!(au && au.checked) } : null;
         ctx.dynTerminSetzen(ctx.dynTermin);
+        if (vorher !== !!ctx.dynTermin) { feldZeichnen(box, ctx); return; }   // Muster/Häkchen frei- bzw. sperren
         terminHolen(box, ctx);
       };
       ks.addEventListener('change', aendern);

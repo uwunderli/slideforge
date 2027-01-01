@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.67.1 — 2027-01-01
+- **Dynamisches Feld, Reiter Kalender:** Kalender (OfficeForge), Muster im Titel und «auch in Ort, Beschreibung und Tags» stehen direkt im Reiter, ohne Zwischenauswahl. Ohne gewählten Kalender gilt der Termin der Folie.
+
 ## 4.67.0 — 2027-01-01
 - **Dynamisches Textfeld mit drei Reitern** (Urs 1.1.2027): *Datum* (Format und Versatz in Tagen frei wählbar), *Kalender* (Termin aus dem Kalender: Datum, Wann, Beginn, Ende, Titel, Ort) und *Countdown* (bis Termin oder Uhrzeit, Format). Jede Auswahl setzt das Feld auf eine Angabe; mehrere Marken in einem Text weiterhin unter «Mehrere Angaben in einem Text».
 - **Eigener Kalender je Feld:** Unter «Termin aus» ein OfficeForge-Kalender mit Muster im Titel (auch in Ort, Beschreibung und Tags), sonst der Termin der Folie. Vorschau im Editor mit dem echten nächsten Termin.
