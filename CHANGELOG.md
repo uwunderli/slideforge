@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.63.2 — 2027-01-01
+- Raster und Filmstreifen: ausgewählte und offene Folien zeigen den Gruppenrahmen nicht (Urs), nur das Namensschild.
+
 ## 4.63.1 — 2027-01-01
 - Reiter «SignForge» › «Gruppen»: Auswahl «Diese Folie gehört zur Gruppe» entfernt (Urs), die Gruppen-Symbole decken es ab.
 
