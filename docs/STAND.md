@@ -1,5 +1,7 @@
 # STAND SlideForge (FolienSchmiede)
 
+- **1.1.2027 4.62.0 (Zweig `entwickler/sf-gruppe-zeilen`, auf 4.61.0):** Gruppen: Farbrahmen, Name, Anzeigefolge (fest/zufällig) + Anzahl. Gegenstück SignForge 0.50.0 (`reihenfolge`/`anzahl`) nötig.
+
 - **1.1.2027 4.61.0 (Zweig `entwickler/sf-gruppe-icons`, auf 4.60.1):** Gruppen per Symbol bilden/füllen/auflösen (Raster-Auswahlleiste + Reiter SignForge › Gruppen). Nicht im Browser geprüft.
 
 - **1.1.2027 4.60.1 (Zweig `entwickler/sf-gruppe-zuordnen`, auf 4.60.0):** Rasteransicht: «Zu Gruppe …» in der Auswahlleiste. Nicht im Browser geprüft.

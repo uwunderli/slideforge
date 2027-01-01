@@ -12239,3 +12239,10 @@ select.sf-fsel-native { display: none !important; }
 .sf-sg-ikon--gruppe { border-color: var(--sg-grp); color: var(--sg-grp); font-weight: 600; }
 .sf-sg-nr { display: inline-flex; align-items: center; gap: 0.2rem; color: var(--sg-grp); font-weight: 600; font-size: 0.8rem; }
 .sf-sg-gruppe { flex-wrap: wrap; }
+
+/* 4.62.0 Gruppenzeilen: Rahmen in der Gruppenfarbe, Zeile 1 Name, Zeile 2 Anzeigefolge/Anzahl */
+.sf-sg-gruppenbox { border: 2px solid var(--sg-grp); border-radius: var(--radius-sm); padding: 0.5rem; margin: 0.6rem 0; display: grid; gap: 0.4rem; }
+.sf-sg-zeile { display: flex; align-items: flex-end; gap: 0.4rem; }
+.sf-sg-zeile > .sf-sg-feld { margin: 0; flex: 1 1 0; min-width: 0; }
+.sf-sg-zeile > input[type="text"] { flex: 1 1 auto; min-width: 0; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.3rem 0.4rem; }
+.sf-sg-zeile--2 > .sf-sg-feld:last-child { flex: 0 0 9rem; }

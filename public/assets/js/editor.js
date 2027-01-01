@@ -4426,7 +4426,7 @@
     const b = document.createElement('span');
     b.className = 'sf-grid-gruppe';
     b.textContent = m.name;
-    b.title = 'Gruppe «' + m.name + '» (' + (m.modus === 'mischen' ? 'alle, zufällige Reihenfolge' : 'je Durchlauf eine zufällige') + ')';
+    b.title = 'Gruppe «' + m.name + '» (' + m.art + ')';
     th.appendChild(b);
   }
 

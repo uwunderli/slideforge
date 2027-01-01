@@ -55,7 +55,7 @@
     var id = slide && slide.anzeige && slide.anzeige.gruppe;
     if (!da || !id) return null;
     for (var i = 0; i < gruppen.length; i++) {
-      if (gruppen[i].id === id) return { name: gruppen[i].name, farbe: farbeVon(i), modus: gruppen[i].modus, nr: i + 1 };
+      if (gruppen[i].id === id) return { name: gruppen[i].name, farbe: farbeVon(i), art: artText(gruppen[i]), nr: i + 1 };
     }
     return null;
   }
@@ -64,6 +64,11 @@
   var IC_GRUPPE = SVG_A + '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 2.2"/><rect x="6.5" y="6.5" width="5" height="5" rx="1"/><rect x="12.5" y="12.5" width="5" height="5" rx="1"/></svg>';
   var IC_GRUPPE_PLUS = SVG_A + '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 2.2"/><rect x="6.5" y="6.5" width="5" height="5" rx="1"/><path d="M15 12.5v6M12 15.5h6"/></svg>';
   var IC_AUFLOESEN = SVG_A + '<rect x="3" y="3" width="7.5" height="7.5" rx="1.2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.2"/><path d="M14 10l4-4M15 6h3v3"/></svg>';
+  /** Kurztext zur Anzeigefolge einer Gruppe (Tooltip). */
+  function artText(g) {
+    if (g.reihenfolge === 'fest') return 'in der Reihenfolge der Präsentation';
+    return g.anzahl > 0 ? 'je Durchlauf ' + g.anzahl + (g.anzahl === 1 ? ' zufällige Folie' : ' zufällige Folien') : 'alle in zufälliger Reihenfolge';
+  }
   function farbeVon(i) { return 'hsl(' + ((i * 67 + 200) % 360) + ' 60% 42%)'; }
   function ikonKnopf(html, titel, klasse, onClick) {
     var b = el('button', { type: 'button', class: 'sf-sg-ikon ' + (klasse || ''), title: titel, 'aria-label': titel });
@@ -387,20 +392,31 @@
     var lh = el('div', { class: 'sf-sg-leiste' });
     leiste(lh);
     root.appendChild(lh);
-    root.appendChild(el('p', { class: 'props-hint', text: '«Eine»: bei jedem Durchlauf kommt zufällig eine Folie der Gruppe. «Mischen»: alle Folien der Gruppe, in zufälliger Reihenfolge. Die Gruppe steht dort, wo ihre erste Folie in der Präsentation liegt.' }));
+    root.appendChild(el('p', { class: 'props-hint', text: 'Eine Gruppe steht dort, wo ihre erste Folie in der Präsentation liegt. «Reihenfolge»: die Folien der Gruppe laufen in der Reihenfolge der Präsentation. «Zufällig»: bei jedem Durchlauf kommen so viele zufällig gewählte Folien der Gruppe, wie bei «Anzahl» steht (leer = alle, in zufälliger Reihenfolge).' }));
     gruppen.forEach(function (g, i) {
-      var name = el('input', { type: 'text', maxlength: '60', value: g.name });
-      name.addEventListener('change', function () { g.name = name.value.trim() || 'Gruppe'; gruppenSpeichern(); });
-      var modus = el('select', {}, [el('option', { value: 'eine', text: 'Eine zufällig' }), el('option', { value: 'mischen', text: 'Alle mischen' })]);
-      modus.value = g.modus;
-      modus.addEventListener('change', function () { g.modus = modus.value; gruppenSpeichern(); });
       var anz = C.SF.slides.filter(function (x) { return x.anzeige && x.anzeige.gruppe === g.id; }).length;
+      var box = el('div', { class: 'sf-sg-gruppenbox' });
+      box.style.setProperty('--sg-grp', farbeVon(i));
+      /* Zeile 1: Nummer, Name, Auflösen */
       var nr = el('span', { class: 'sf-sg-nr', title: 'Gruppe ' + (i + 1) }); nr.innerHTML = IC_GRUPPE + '<span>' + (i + 1) + '</span>';
-      nr.style.setProperty('--sg-grp', farbeVon(i));
+      var name = el('input', { type: 'text', maxlength: '60', value: g.name, 'aria-label': 'Name der Gruppe ' + (i + 1) });
+      name.addEventListener('change', function () { g.name = name.value.trim() || 'Gruppe'; gruppenSpeichern(); });
       var weg = ikonKnopf(IC_AUFLOESEN, 'Gruppe «' + g.name + '» auflösen (die Folien bleiben)', 'sf-sg-ikon--auf', function () {
         aufloesen([g.id], 'Die Gruppe «' + g.name + '» mit ' + anz + (anz === 1 ? ' Folie' : ' Folien') + ' auflösen? Die Folien bleiben bestehen.');
       });
-      root.appendChild(el('div', { class: 'sf-sg-gruppe' }, [nr, name, modus, el('span', { class: 'props-hint', text: anz + (anz === 1 ? ' Folie' : ' Folien') }), weg]));
+      box.appendChild(el('div', { class: 'sf-sg-zeile' }, [nr, name, weg]));
+      /* Zeile 2: Anzeigefolge (Reihenfolge wie in der Präsentation / zufällig) und, nur bei zufällig, die Anzahl Folien */
+      var rf = el('select', { 'aria-label': 'Anzeigefolge' }, [el('option', { value: 'fest', text: 'Reihenfolge (wie in der Präsentation)' }), el('option', { value: 'zufall', text: 'Zufällig' })]);
+      rf.value = g.reihenfolge === 'fest' ? 'fest' : 'zufall';
+      rf.addEventListener('change', function () { g.reihenfolge = rf.value; if (rf.value === 'zufall' && !(g.anzahl >= 0)) g.anzahl = 1; gruppenSpeichern(); });
+      var zeile2 = [feld('Anzeigefolge', rf)];
+      if (g.reihenfolge !== 'fest') {
+        var an = el('input', { type: 'number', min: '0', max: String(Math.max(anz, 1)), step: '1', placeholder: 'alle', value: g.anzahl > 0 ? String(g.anzahl) : '', 'aria-label': 'Anzahl Folien der Gruppe' });
+        an.addEventListener('change', function () { var v = parseInt(an.value || '0', 10); g.anzahl = v > 0 ? Math.min(v, Math.max(anz, 1)) : 0; gruppenSpeichern(); });
+        zeile2.push(feld('Anzahl Folien (von ' + anz + ')', an));
+      }
+      box.appendChild(el('div', { class: 'sf-sg-zeile sf-sg-zeile--2' }, zeile2));
+      root.appendChild(box);
     });
     var f = folie();
     if (f) {

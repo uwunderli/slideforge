@@ -76,7 +76,11 @@ final class SignForgeAnzeige
         return $o;
     }
 
-    /** @param mixed $g @return list<array{id:string,name:string,modus:string}> */
+    /**
+     * Gruppen säubern: {id, name, reihenfolge:'fest'|'zufall', anzahl:int (0 = alle; nur bei «zufall»)}. Alt (bis 4.61): `modus` 'eine' = zufall/1,
+     * 'mischen' = zufall/alle; `modus` wird weiter mitgeschrieben (eine = zufall mit 1, sonst mischen), damit ältere Leser nichts verlieren.
+     * @param mixed $g @return list<array{id:string,name:string,reihenfolge:string,anzahl:int,modus:string}>
+     */
     public static function gruppen($g): array
     {
         $out = [];
@@ -89,9 +93,16 @@ final class SignForgeAnzeige
             if (preg_match('/^[A-Za-z0-9_-]{1,32}\z/', $id) !== 1 || isset($ids[$id])) {
                 continue;
             }
+            if (isset($x['reihenfolge'])) {
+                $rf = (string)$x['reihenfolge'] === 'fest' ? 'fest' : 'zufall';
+                $an = $rf === 'zufall' ? max(0, min(500, (int)($x['anzahl'] ?? 1))) : 0;
+            } else {
+                $rf = 'zufall';   // alt: `modus`
+                $an = (string)($x['modus'] ?? 'eine') === 'mischen' ? 0 : 1;
+            }
             $name = mb_substr(trim((string)($x['name'] ?? '')), 0, 60);
             $ids[$id] = true;
-            $out[] = ['id' => $id, 'name' => $name !== '' ? $name : 'Gruppe', 'modus' => in_array($x['modus'] ?? '', self::MODI, true) ? (string)$x['modus'] : 'eine'];
+            $out[] = ['id' => $id, 'name' => $name !== '' ? $name : 'Gruppe', 'reihenfolge' => $rf, 'anzahl' => $an, 'modus' => $rf === 'zufall' && $an === 1 ? 'eine' : 'mischen'];
         }
         return $out;
     }
@@ -246,8 +257,8 @@ final class SignForgeAnzeige
                     return $data;
                 }
                 $gruppe = 'g' . substr(bin2hex(random_bytes(4)), 0, 7);
-                $gr[] = ['id' => $gruppe, 'name' => mb_substr(trim((string)($neu['name'] ?? '')), 0, 60) ?: 'Gruppe ' . (count($gr) + 1),
-                    'modus' => in_array($neu['modus'] ?? '', self::MODI, true) ? (string)$neu['modus'] : 'eine'];
+                $gr = self::gruppen(array_merge($gr, [['id' => $gruppe, 'name' => mb_substr(trim((string)($neu['name'] ?? '')), 0, 60) ?: 'Gruppe ' . (count($gr) + 1),
+                    'reihenfolge' => 'zufall', 'anzahl' => 1]]));
                 $data['sfGruppen'] = $gr;
             }
             if ($gruppe !== '' && !in_array($gruppe, array_column($gr, 'id'), true)) {
