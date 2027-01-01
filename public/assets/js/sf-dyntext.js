@@ -347,5 +347,5 @@
     }
   }
 
-  window.SfDynText = { echtLeeren: function () { echt = undefined; echtNr++; }, vorschau: vorschau, stand: stand, chipHtml: chipHtml, marke: marke, panel: panel };
+  window.SfDynText = { echtSetzen: function (t) { echt = t; echtNr++; }, echtLeeren: function () { echt = undefined; echtNr++; }, vorschau: vorschau, stand: stand, chipHtml: chipHtml, marke: marke, panel: panel };
 })();

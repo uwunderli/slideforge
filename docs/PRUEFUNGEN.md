@@ -1,5 +1,7 @@
 - (entwickler/sf-vorlagen-reiter, 2027-01-01, auf 4.64.8 = 1b9e87d, nicht ausgeliefert) · VERSION 4.65.0: Reiter «Vorlagen» mit eingebetteter FileForge-Ansicht im Vorlagen-Ordner (braucht Hub ≥ 3.0.10, sonst Kacheln) (index.php, sf-ff.js actions.vorlagen/vorlagenKacheln, sf-backstage.js, sf-ff.css, ASSET_VERSION 932) · `php -l`, `node --check`; nutzt bestehende API `templates`/`template_dir`/`create`, keine neue Schnittstelle; Texte per textContent (keine Fremdeingaben als HTML); nicht im Browser geprüft.
 
+- (entwickler/sf-vorlagen-reiter, 2027-01-01, auf 4.67.4 = 6b81834, nicht ausgeliefert) · VERSION 4.67.5: editor.js dynTerminPruefen (ein Abruf `dyn_termin` je Folie/Feld-Änderung, Schlüssel-Vergleich gegen Schleifen), SfDynText.echtSetzen · `node --check`; ACL/Kommunikation: gleiche Lese-Aktion wie 4.67.0, höchstens ein Abruf je Änderung; nur Editor
+
 - (entwickler/sf-vorlagen-reiter, 2027-01-01, auf 4.67.3 = a8a3492, nicht ausgeliefert) · VERSION 4.67.4: sf-dyntext.js stand() enthält Zähler des geholten Termins, damit die Bühne neu zeichnet · `node --check`; nur Anzeige im Editor
 
 - (entwickler/sf-vorlagen-reiter, 2027-01-01, auf 4.67.2 = 1009bcb, nicht ausgeliefert) · VERSION 4.67.3: sf-zeitwort.js termin().datum = datumText(lang) statt kurzDatum · `node --check`; reine Anzeigeformatierung, keine Rechte/Kommunikation berührt

@@ -7527,6 +7527,7 @@
   setInterval(() => {
     if (!SF.layer || !window.SfDynText) return;
     dynTick++;
+    if (dynTick % 3 === 0) dynTerminPruefen();   // Folienwechsel: Termin der neuen Folie holen (nur bei geändertem Schlüssel)
     const knoten = SF.layer.find((n) => n.getAttr && n.getAttr('dyn'));
     if (!knoten.length) return;
     if (dynTick % 20 === 0 || knoten.some((n) => String(n.text() || '').indexOf('{countdown:') !== -1)) SF.layer.batchDraw();
@@ -14275,10 +14276,31 @@
     wirePropsTransferButtons(node);
   }
 
+  /* 4.67.5: Dynamische Textfelder mit Termin-Marken zeigen auf der Bühne den echten nächsten Termin (nicht den Beispieltermin), auch ohne dass das Feld
+     markiert ist: beim Zeichnen prüfen, ob sich Felder/Quellen geändert haben, und dann einmal holen (erstes Feld mit Termin-Marken gilt für die Bühne). */
+  let dynTerminKey = '';
+  function dynTerminPruefen() {
+    if (!window.SfDynText || !window.SfDynText.echtSetzen || !SF.layer) return;
+    const knoten = SF.layer.find((n) => n.getAttr && n.getAttr('dyn') && /\{(termin\.|countdown:termin)/.test(String(n.text() || '')));
+    const n0 = knoten[0];
+    const key = n0 ? JSON.stringify([SF.id, n0.id ? n0.id() : '', n0.getAttr('dynTermin') || null, SF.currentIndex != null ? SF.currentIndex : '']) : '';
+    if (key === dynTerminKey) return;
+    dynTerminKey = key;
+    if (!n0) { window.SfDynText.echtSetzen(undefined); return; }
+    const t = n0.getAttr('dynTermin') || null;
+    if (t && !t.kalender) return;
+    apiSend('dyn_termin', t ? { t: t } : { obj: n0.id ? n0.id() : '' }).then((r) => {
+      if (dynTerminKey !== key) return;
+      window.SfDynText.echtSetzen(!r || !r.hat || r.fehler ? undefined : (r.termin || null));
+      SF.layer.batchDraw();
+    }).catch(() => {});
+  }
+
   function refreshCanvas() {
     if (SF.inlineEdit) SF.inlineEdit.restyle();   // Bearbeiten an Ort: Grundstil des Objekts nachführen (T4)
     if (SF.transformer) SF.transformer.forceUpdate();
     SF.layer.draw();
+    dynTerminPruefen();
   }
 
   // ---------- Toolbar ----------
