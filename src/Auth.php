@@ -676,6 +676,9 @@ class Auth
             'collapsed' => [],
             /* Mitlaufen: Geräte spielen beim Folienwechsel die Effekte ab (3.11.0, Dialog «Auf Gerät»). */
             'mitAnim' => false,
+            /* Ansicht der Arbeitsfläche (4.64.0): slide | grid (Rasteransicht) und Unterreiter im Reiter «SignForge»: zeit | termine | gruppen */
+            'viewMode' => 'slide',
+            'sgSubtab' => 'zeit',
             /* Zuletzt benutzte Einstellungen des Logos-Import-Dialogs. Bewusst nur die
                dokumentunabhängigen Werte - Abwahl einzelner Folien und eigene Notizen
                gehören zu einer bestimmten Predigt und werden nicht gemerkt. */
@@ -736,6 +739,8 @@ class Auth
             'splits' => self::normalizeSplits($ui['splits'] ?? null),
             'collapsed' => self::normalizeCollapsed($ui['collapsed'] ?? null),
             'mitAnim' => !empty($ui['mitAnim']),
+            'viewMode' => ($ui['viewMode'] ?? '') === 'grid' ? 'grid' : 'slide',
+            'sgSubtab' => in_array($ui['sgSubtab'] ?? '', ['zeit', 'termine', 'gruppen'], true) ? (string)$ui['sgSubtab'] : 'zeit',
             'import' => self::normalizeImportUi($ui['import'] ?? null, $defaults['import']),
         ];
     }

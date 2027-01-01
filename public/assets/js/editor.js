@@ -52,6 +52,8 @@
     mediaPanelOpen: true,
     selectionPanelOpen: true,
     editorViewMode: 'slide',
+    /* 4.64.0: Unterreiter im Reiter «SignForge» (zeit | termine | gruppen), serverseitig in editor_ui.sgSubtab */
+    sgSubtab: ['zeit', 'termine', 'gruppen'].indexOf(boot.editorUi && boot.editorUi.sgSubtab) !== -1 ? boot.editorUi.sgSubtab : 'zeit',
     gridThumbMin: boot.editorGridThumbMin || 168,
     // Markenfarben des Hubs (Palette, 3.9.2); ohne Antwort des Hubs die Liste des Bausteins HubColorPicker
     brandColors: (boot.brandColors && boot.brandColors.length) ? boot.brandColors
@@ -117,6 +119,8 @@
             splits: SF.splits,
             collapsed: SF.collapsed,
             mitAnim: !!SF.mitAnim,
+            viewMode: SF.editorViewMode === 'grid' ? 'grid' : 'slide',   // 4.64.0: Ansicht merken
+            sgSubtab: SF.sgSubtab,
           },
           csrf_token: SF.csrfToken,
         }),
@@ -4367,12 +4371,14 @@
       syncEditorViewModeUi();
       renderSlideGrid();
       if (window.SFRibbon?.setTab) window.SFRibbon.setTab('design');
+      persistEditorUi({ viewMode: 'grid' });
       return;
     }
     SF.editorViewMode = 'slide';
     syncEditorViewModeUi();
     syncRibbonTransitionFieldsFromSlide(SF.currentIndex);
     updateGridSelectionUi();
+    persistEditorUi({ viewMode: 'slide' });
   }
 
   function toggleSlideGridView() {
@@ -17405,6 +17411,11 @@
     }
   });
 
+  /* 4.64.0: gemerkte Ansicht wiederherstellen (Rasteransicht), sobald die Seite steht */
+  if (boot.editorUi && boot.editorUi.viewMode === 'grid') {
+    setTimeout(() => { if (SF.editorViewMode !== 'grid') setEditorViewMode('grid'); }, 0);
+  }
+
   /* 4.55.0: Reiter «SignForge» (Anzeige-Regeln: Termine, Gruppen); erscheint nur, wenn SignForge im Hub antwortet. */
   if (window.SfSignForge) {
     window.SfSignForge.init({
@@ -17412,6 +17423,7 @@
       api: apiSend,
       kalenderListe: () => apiSend('datenfeld_kalender', {}),
       setSideTab: setSideTab,
+      merkeSub: (name) => { SF.sgSubtab = name; persistEditorUi({ sgSubtab: name }); },
       gridNeu: () => { if (SF.editorViewMode === 'grid') { renderSlideGrid(); updateGridSelectionUi(); } renderSlideFilmstrip(); },
       auswahl: () => slideIdsAt(gridSelectedIndices.size > 0 ? [...gridSelectedIndices].sort((x, y) => x - y) : [SF.currentIndex]),
     });

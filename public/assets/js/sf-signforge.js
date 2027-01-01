@@ -37,16 +37,23 @@
       gridNeu();
     }).catch(function () { /* ohne SignForge bleibt der Reiter weg */ });
     var st = document.getElementById('propsSgSubtabs');
-    if (st) st.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-sg-subtab]');
-      if (!b) return;
-      sub = b.dataset.sgSubtab;
+    /* Unterreiter anzeigen (zuletzt gewählter wird gemerkt: editor_ui.sgSubtab) */
+    var zeigeSub = function (name) {
+      if (!st) return;
+      sub = name;
       st.querySelectorAll('[data-sg-subtab]').forEach(function (x) {
-        var on = x === b;
+        var on = x.dataset.sgSubtab === name;
         x.classList.toggle('active', on);
         x.setAttribute('aria-selected', on ? 'true' : 'false');
         x.tabIndex = on ? 0 : -1;
       });
+    };
+    if (['zeit', 'termine', 'gruppen'].indexOf(C.SF.sgSubtab) !== -1) zeigeSub(C.SF.sgSubtab);
+    if (st) st.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-sg-subtab]');
+      if (!b) return;
+      zeigeSub(b.dataset.sgSubtab);
+      if (C.merkeSub) C.merkeSub(sub);
       render();
     });
   }
