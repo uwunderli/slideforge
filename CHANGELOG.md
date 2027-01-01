@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.67.3 — 2027-01-01
+- **`{termin.datum}`** zeigt das Datum ausgeschrieben («Sonntag, 10. Januar 2027»), vorher die Kurzform «So 10.1.».
+
 ## 4.67.2 — 2027-01-01
 - **Menüband:** Entfernte Knöpfe (z. B. «Kopie speichern», «Vorlage speichern» in der Gruppe Datei) bleiben entfernt. Der Server setzte sie zurück, weil die Dateiablage-Knöpfe nicht im Katalog der Seite stehen; der Browser meldet jetzt alle Einträge, die er selbst gezeigt hat, als sichtbar.
 

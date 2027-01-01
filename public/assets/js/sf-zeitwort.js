@@ -111,7 +111,7 @@
     } else if (e && jetzt >= b && jetzt < e) wann = w.jetzt;
     if (!wann) wann = wannWort(diff, pb, w);
     return { wann: wann, zeit: ga ? '' : zwei(pb.h) + ':' + zwei(pb.mi), ende: ga || !pe ? '' : zwei(pe.h) + ':' + zwei(pe.mi),
-      titel: String(t.titel || '').slice(0, 300), ort: String(t.ort || '').slice(0, 300), datum: kurzDatum(pb, w) };
+      titel: String(t.titel || '').slice(0, 300), ort: String(t.ort || '').slice(0, 300), datum: datumText(pb, 'lang', w) };   // 4.67.3: «Sonntag, 10. Januar 2027» (vorher Kurzform «So 10.1.»)
   }
 
   /* ---------------------------------------------------------------- Countdown (4.17.0) */
