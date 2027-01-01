@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.56.2 — 2027-01-01
+- Reiter «Öffnen»: Dateiansicht bis 44 rem hoch und 80 rem breit (4.56.1 war zu klein, 4.56.0 zu gross).
+
 ## 4.56.1 — 2027-01-01
 - Reiter «Öffnen» der Startseite: Dateiansicht kleiner (höchstens 36 rem hoch, 64 rem breit), Knöpfe rücken an die Liste.
 
