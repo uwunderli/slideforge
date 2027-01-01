@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.62.1 — 2027-01-01
+- Reiter «SignForge» › «Gruppen»: Erklärtext oben entfernt (Urs).
+
 ## 4.62.0 — 2027-01-01
 - **Gruppen im Reiter «SignForge» neu aufgeteilt** (Urs): jede Gruppe hat einen Rahmen in ihrer Farbe; Zeile 1 = Name, Zeile 2 = Anzeigefolge («Reihenfolge wie in der Präsentation» oder «Zufällig») und bei «Zufällig» die Anzahl Folien (leer = alle). Neue Felder `reihenfolge` und `anzahl` an der Gruppe in der .cfs; das alte `modus` wird weitergeschrieben (eine = zufällig mit 1). Braucht SignForge ≥ 0.50.0.
 

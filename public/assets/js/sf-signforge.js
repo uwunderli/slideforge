@@ -392,7 +392,6 @@
     var lh = el('div', { class: 'sf-sg-leiste' });
     leiste(lh);
     root.appendChild(lh);
-    root.appendChild(el('p', { class: 'props-hint', text: 'Eine Gruppe steht dort, wo ihre erste Folie in der Präsentation liegt. «Reihenfolge»: die Folien der Gruppe laufen in der Reihenfolge der Präsentation. «Zufällig»: bei jedem Durchlauf kommen so viele zufällig gewählte Folien der Gruppe, wie bei «Anzahl» steht (leer = alle, in zufälliger Reihenfolge).' }));
     gruppen.forEach(function (g, i) {
       var anz = C.SF.slides.filter(function (x) { return x.anzeige && x.anzeige.gruppe === g.id; }).length;
       var box = el('div', { class: 'sf-sg-gruppenbox' });
