@@ -2297,16 +2297,21 @@
     const itemHeight = filmstripItemHeight();
     container.querySelectorAll('.editor-filmstrip-item').forEach((item) => {
       const wrap = item.querySelector('.filmstrip-thumb-wrap');
+      /* 4.69.3 (Urs 1.1.2027: «rechts und unten abgeschnitten»): Massstab und Höhe aus der TATSÄCHLICHEN Breite des Vorschaufelds (abzüglich Griff), nicht aus
+         der Breite des Streifens: Rahmen/Innenabstände der Kachel machten das Feld schmaler als gerechnet, die Folie ragte rechts und unten hinaus. */
+      const avail = wrap ? wrap.clientWidth - (SF.canEdit ? 18 : 0) : 0;
+      const sc = avail > 40 ? avail / Math.max(1, SF.meta.width) : fsScale;
+      const hh = avail > 40 ? Math.max(1, Math.round(SF.meta.height * sc)) : itemHeight;
       if (wrap) {
-        wrap.style.height = itemHeight + 'px';
+        wrap.style.height = hh + 'px';
       } else if (!SF.layoutSetMode) {
-        item.style.height = itemHeight + 'px';
+        item.style.height = hh + 'px';
       }
       const scaleEl = item.querySelector('.filmstrip-thumb-scale');
       if (scaleEl) {
         scaleEl.style.width = SF.meta.width + 'px';
         scaleEl.style.height = SF.meta.height + 'px';
-        scaleEl.style.transform = 'scale(' + fsScale + ')';
+        scaleEl.style.transform = 'scale(' + sc + ')';
       }
     });
   }
@@ -4438,6 +4443,28 @@
     th.appendChild(b);
   }
 
+
+  /* 4.69.3: Raster-Miniaturen: Massstab und Seitenverhältnis aus der tatsächlichen Breite der Kachel (nicht aus der Rechnung über die Spalten),
+     damit Rahmen/Striche rechts und unten nicht abgeschnitten werden und sich beim Ändern der Miniatur-Grösse Breite und Höhe gleich ändern. */
+  function gridThumbsEinpassen() {
+    const grid = document.getElementById('slideGrid');
+    if (!grid || !SF.meta || !SF.meta.width) return;
+    grid.querySelectorAll('.editor-slide-grid-thumb').forEach((th) => {
+      const w = th.clientWidth;
+      if (w < 40) return;
+      th.style.aspectRatio = SF.meta.width + ' / ' + SF.meta.height;
+      const sc = th.querySelector('.filmstrip-thumb-scale');
+      if (sc) sc.style.transform = 'scale(' + (w / SF.meta.width) + ')';
+    });
+    if (!grid.dataset.roThumbs && window.ResizeObserver) {
+      grid.dataset.roThumbs = '1';
+      let last = grid.clientWidth;
+      new ResizeObserver(() => {
+        if (grid.clientWidth !== last) { last = grid.clientWidth; gridThumbsEinpassen(); }
+      }).observe(grid);
+    }
+  }
+
   function renderSlideGrid() {
     const grid = document.getElementById('slideGrid');
     if (!grid) return;
@@ -4525,6 +4552,7 @@
       grid.appendChild(card);
     });
     gridScroller.scrollTop = keepGridScroll;
+    gridThumbsEinpassen();
     bindGridReorder(grid);
     updateGridSelectionUi();
   }

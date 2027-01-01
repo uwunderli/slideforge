@@ -1,5 +1,7 @@
 - (entwickler/sf-vorlagen-reiter, 2027-01-01, auf 4.64.8 = 1b9e87d, nicht ausgeliefert) · VERSION 4.65.0: Reiter «Vorlagen» mit eingebetteter FileForge-Ansicht im Vorlagen-Ordner (braucht Hub ≥ 3.0.10, sonst Kacheln) (index.php, sf-ff.js actions.vorlagen/vorlagenKacheln, sf-backstage.js, sf-ff.css, ASSET_VERSION 932) · `php -l`, `node --check`; nutzt bestehende API `templates`/`template_dir`/`create`, keine neue Schnittstelle; Texte per textContent (keine Fremdeingaben als HTML); nicht im Browser geprüft.
 
+- (entwickler/sf-vorlagen-reiter, 2027-01-01, auf 4.69.2 = 913affa, nicht ausgeliefert) · VERSION 4.69.3: editor.js updateFilmstripDimensions Massstab aus wrap.clientWidth, gridThumbsEinpassen (Massstab/aspect-ratio je Kachel aus clientWidth, ResizeObserver) · `node --check`; nur Darstellung im Editor
+
 - (entwickler/sf-vorlagen-reiter, 2027-01-01, auf 4.69.1 = 9756c5b, nicht ausgeliefert) · VERSION 4.69.2: SlideRenderer::renderObject Form mit Strich: `box-sizing:border-box` im Stil (Rahmen 15/15/1890/1050 + Strich 30 ragte in Vorschaubildern über 1920×1080; Masse von ha-bkb belegt) · `php -l`; reine Darstellung, keine Rechte/Kommunikation
 
 - (entwickler/sf-vorlagen-reiter, 2027-01-01, auf 4.69.0 = b668fce, nicht ausgeliefert) · VERSION 4.69.1: editor.js textObjektKlartext(.., id) nutzt den echten Termin des Feldes, Ebenenliste nach Abruf erneuert · `node --check`; nur Anzeige

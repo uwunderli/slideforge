@@ -5,6 +5,9 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.69.3 — 2027-01-01
+- **Filmstreifen und Raster:** Die Miniaturen rechnen Massstab und Höhe aus der tatsächlichen Breite des Vorschaufelds. Vorher ragte die Folie um die Breite von Rahmen und Innenabstand rechts und unten heraus (Rahmen fehlte, Text abgeschnitten). Beim Ändern der Miniatur-Grösse ändern sich Breite und Höhe jetzt gemeinsam.
+
 ## 4.69.2 — 2027-01-01
 - **Vorschaubilder (Filmstreifen, Raster, Miniaturen):** Formen mit Strich (z. B. der Rahmen um die Folie) sind nicht mehr rechts und unten abgeschnitten. Der Kasten rechnete ausserhalb der Präsentation ohne `box-sizing:border-box` und ragte um die Strichbreite über den Rand.
 
